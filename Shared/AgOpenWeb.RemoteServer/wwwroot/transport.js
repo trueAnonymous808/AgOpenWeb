@@ -439,6 +439,9 @@ window.RemoteTransport = {
             manualTurnsEnabled: !!u8(), manualTurnsSpeed: f64(), minSteerSpeed: f64(), maxSteerSpeed: f64(),
             lineWidth: i32(), nudgeDistance: i32(), nextGuidanceTime: f64(), cmPerPixel: i32(),
             lightbarEnabled: !!u8(), steerBarEnabled: !!u8(), guidanceBarOn: !!u8(), refNudgeDistance: i32(),
+            steerMethod: i32(), smartCalm: i32(), smartHorizon: f64(),
+            adaptiveLookAhead: !!u8(), calmSteering: !!u8(), playCompensation: !!u8(), fixSmoothing: !!u8(),
+            learntOffset: f64(), learntDeadTime: f64(), learntTurnRate: f64(),
           };
           handlers.onConfig && handlers.onConfig({ vehicle, gps, roll, tool, uturn, tram, machine, display, autosteer });
           break;

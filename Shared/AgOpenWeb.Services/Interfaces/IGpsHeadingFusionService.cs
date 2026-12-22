@@ -37,6 +37,10 @@ public interface IGpsHeadingFusionService
                        double speedMs, double easting, double northing,
                        bool hasDualHeading);
 
+    /// <summary>GPS's share of its normal weight on an IMU's heading from the next fix on: 1 as set, less while the
+    /// position isn't good data and the IMU carries the heading (0: held).</summary>
+    void SetGpsShare(double share) { }
+
     /// <summary>Last fix-to-fix GPS heading, degrees (heading chart).</summary>
     double GpsHeadingDeg { get; }
 

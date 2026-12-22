@@ -505,6 +505,7 @@ public partial class AutoSteerConfigViewModel : ObservableObject
         {
             // Reset all settings to defaults
             AutoSteer.ResetToDefaults();
+            Config.SmartSteering.ResetSettings();
             Config.Guidance.ResetSteeringTuning(); // the panel's algorithm/look-ahead tab (#99)
             Config.MarkChanged();
 

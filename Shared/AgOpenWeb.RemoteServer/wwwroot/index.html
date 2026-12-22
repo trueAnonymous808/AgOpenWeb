@@ -679,6 +679,7 @@
           <button class="cfg-tab" data-strip="as-left" data-tab="as-sensor" title="Steering Sensor"><img src="/icons/ST_SteerTab.png" alt="Sensor"></button>
           <button class="cfg-tab" data-strip="as-left" data-tab="as-timing" title="Deadzone / Timing"><img src="/icons/ST_NerdAdv.png" alt="Timing"></button>
           <button class="cfg-tab" data-strip="as-left" data-tab="as-gain" title="Gain / PWM"><img src="/icons/ST_GainTab.png" alt="Gain"></button>
+          <button class="cfg-tab" data-strip="as-left" data-tab="as-smart" title="Smart steering"><img id="as-smarttab-ic" src="/icons/ModePurePursuit.png" alt="Smart steering"></button>
         </div>
 
         <!-- Tab 1: Pure Pursuit / Stanley -->
@@ -733,6 +734,41 @@
           <div class="as-valrow"><span class="as-valbox cfg-ro" data-for="autosteer.maxPwm" data-fmt="f0">—</span><input class="cfg-slider" data-key="autosteer.maxPwm" data-fmt="f0" type="range" min="50" max="255" step="1"></div>
           <div class="as-caphdr">Minimum To Move (low PWM)</div>
           <div class="as-valrow"><span class="as-valbox cfg-ro" data-for="autosteer.minPwm" data-fmt="f0">—</span><input class="cfg-slider" data-key="autosteer.minPwm" data-fmt="f0" type="range" min="1" max="200" step="1"></div>
+        </div>
+
+        <!-- Tab 5: Smart steering (SmartSteeringConfig): all off = the steering without it -->
+        <div id="as-smart" class="cfg-body" data-strip="as-left" hidden>
+          <div class="as-caphdr">Steering method</div>
+          <div class="as-modes as-methods">
+            <button class="cfg-typebtn" data-key="autosteer.steerMethod" data-val="0">Pure Pursuit</button>
+            <button class="cfg-typebtn" data-key="autosteer.steerMethod" data-val="1">Stanley</button>
+            <button class="cfg-typebtn" data-key="autosteer.steerMethod" data-val="2">MPC</button>
+            <button class="cfg-typebtn" data-key="autosteer.steerMethod" data-val="3">LQR</button>
+            <button class="cfg-typebtn" data-key="autosteer.steerMethod" data-val="4">Hybrid</button>
+          </div>
+          <div data-show="modelsteer">
+            <div class="as-lblrow"><span class="lblfast">Sharp</span><span class="lblmid">Steering style</span><span class="lblslow">Calm</span></div>
+            <div class="as-valrow"><span class="as-valbox cfg-ro" data-for="autosteer.smartCalm" data-fmt="f0">—</span><input class="cfg-slider" data-key="autosteer.smartCalm" data-fmt="f0" type="range" min="1" max="10" step="1"></div>
+          </div>
+          <div data-show="mpchorizon">
+            <div class="as-caphdr">Plans ahead (s)</div>
+            <div class="as-valrow"><span class="as-valbox cfg-ro" data-for="autosteer.smartHorizon" data-fmt="f1">—</span><input class="cfg-slider" data-key="autosteer.smartHorizon" data-fmt="f1" type="range" min="2" max="5" step="0.5"></div>
+          </div>
+          <div data-show="adaptivepp">
+          <div class="as-card"><div class="as-togcard"><label>Adaptive look-ahead</label><button class="cfg-tgl" data-key="autosteer.adaptiveLookAhead">Off</button></div><div class="as-hint">Pure Pursuit: shorter in curves, longer when it weaves</div></div>
+          </div>
+          <div class="as-card"><div class="as-togcard"><label>Calm steering</label><button class="cfg-tgl" data-key="autosteer.calmSteering">Off</button></div><div class="as-hint">Smooths small wobbles of the wheels</div></div>
+          <div class="as-card"><div class="as-togcard"><label>Play compensation</label><button class="cfg-tgl" data-key="autosteer.playCompensation">Off</button></div><div class="as-hint">Makes up for the measured play of the steering</div></div>
+          <div class="as-card"><div class="as-togcard"><label>Smooth RTK changes</label><button class="cfg-tgl" data-key="autosteer.fixSmoothing">Off</button></div><div class="as-hint">No jump when the RTK fix is lost or comes back</div></div>
+          <div class="as-card">
+            <div class="as-cardtitle">Learnt by itself</div>
+            <div class="cfg-grid">
+              <label>Steering offset</label><span id="as-learnt-offset">—</span>
+              <label>Dead time</label><span id="as-learnt-dead">—</span>
+              <label>Turning speed</label><span id="as-learnt-rate">—</span>
+            </div>
+            <button id="as-learnt-forget" class="cfg-act cfg-actwide">Learn again</button>
+          </div>
         </div>
 
         <!-- Test Mode (expanded only) -->

@@ -111,7 +111,7 @@ function populateToolCfg(force) {
 const asPanel = document.getElementById('autosteercfg');
 const asResetConfirm = document.getElementById('as-resetconfirm');
 wireCfgControls(asPanel);
-wireTabStrip(asPanel, 'as-left');   // left pane: 4 tabs
+wireTabStrip(asPanel, 'as-left');   // left pane: 5 tabs
 wireTabStrip(asPanel, 'as-right');  // right pane: 5 tabs
 function hideAsResetConfirm() { asResetConfirm.hidden = true; }
 // Generic gated action buttons (Zero-WAS, Send&Save, OK, free-drive) → send only while
@@ -131,12 +131,14 @@ document.getElementById('as-expand').addEventListener('pointerdown', e => {
 document.getElementById('as-reset').addEventListener('pointerdown', e => { e.stopPropagation(); asResetConfirm.hidden = false; });
 document.getElementById('as-reset-no').addEventListener('pointerdown', e => { e.stopPropagation(); hideAsResetConfirm(); });
 document.getElementById('as-reset-yes').addEventListener('pointerdown', e => { e.stopPropagation(); hideAsResetConfirm(); rnSend('autosteer.reset'); });
-// Algorithm mode switch (Pure Pursuit ↔ Stanley): one tap-to-toggle button on the
-// Algorithm tab.
+// Algorithm mode switch: one button on the Algorithm tab, each tap the next method
+// (Pure Pursuit, Stanley, MPC, LQR, Hybrid); the Smart steering tab has them side by side.
 document.getElementById('as-modeswitch').addEventListener('pointerdown', e => {
   e.stopPropagation();
-  if (config && config.autosteer) cfgSend('autosteer.isStanleyMode', config.autosteer.isStanleyMode ? '0' : '1');
+  if (config && config.autosteer) cfgSend('autosteer.steerMethod', String((config.autosteer.steerMethod + 1) % 5));
 });
+// What the steering learnt forgotten, to be learnt again (another tractor, a repaired steering).
+document.getElementById('as-learnt-forget').addEventListener('pointerdown', e => { e.stopPropagation(); cfgSend('autosteer.smartForget', '1'); });
 // Satellite-dialog launchers — defined by their own sub-phases (Smart-WAS / Wizard).
 document.getElementById('as-smartwas').addEventListener('pointerdown', e => { e.stopPropagation(); if (typeof openSmartWas === 'function') openSmartWas(); });
 document.getElementById('as-wizard').addEventListener('pointerdown', e => { e.stopPropagation(); if (typeof openSteerWizard === 'function') openSteerWizard(); });
@@ -151,15 +153,25 @@ function populateAutoSteer(force) {
   const a = config.autosteer;
   populateCfgControls(asPanel, force);
   // Mode title + tab icon track Pure Pursuit / Stanley.
-  asSetText('as-modetitle', a.isStanleyMode ? tr('Stanley') : tr('Pure Pursuit'));
+  const method = [tr('Pure Pursuit'), tr('Stanley'), 'MPC', 'LQR', tr('Hybrid')][a.steerMethod] || tr('Pure Pursuit');
+  const methodIcon = '/icons/' + (['ModePurePursuit', 'ModeStanley', 'ModeMpc', 'ModeLqr', 'ModeHybrid'][a.steerMethod] || 'ModePurePursuit') + '.png';
+  asSetText('as-modetitle', method);
+  const smartIc = document.getElementById('as-smarttab-ic');
+  if (smartIc) smartIc.src = a.steerMethod === 0 && a.adaptiveLookAhead ? '/icons/ModeAdaptive.png' : methodIcon;
+  asSetText('as-learnt-offset', a.learntOffset ? a.learntOffset.toFixed(1) + '°' : '—');
+  asSetText('as-learnt-dead', a.learntDeadTime ? a.learntDeadTime.toFixed(2) + ' s' : '—');
+  asSetText('as-learnt-rate', a.learntTurnRate ? a.learntTurnRate.toFixed(0) + '°/s' : '—');
   const modeIc = document.getElementById('as-modetab-ic');
-  if (modeIc) modeIc.src = a.isStanleyMode ? '/icons/ModeStanley.png' : '/icons/ModePurePursuit.png';
+  if (modeIc) modeIc.src = methodIcon;
   const msw = document.getElementById('as-modeswitch');
-  if (msw) { msw.textContent = a.isStanleyMode ? tr('Stanley') : tr('Pure Pursuit'); msw.classList.toggle('stanley', a.isStanleyMode); }
+  if (msw) { msw.textContent = method; msw.classList.toggle('stanley', a.isStanleyMode); }
   // Conditional sections (data-show): shown or enabled by another setting.
   const show = (name, on) => { for (const el of asPanel.querySelectorAll('[data-show="' + name + '"]')) el.style.display = on ? '' : 'none'; };
   show('purepursuit', !a.isStanleyMode);
   show('stanley', a.isStanleyMode);
+  show('modelsteer', a.steerMethod >= 2);
+  show('mpchorizon', a.steerMethod === 2 || a.steerMethod === 4);
+  show('adaptivepp', a.steerMethod === 0);
   show('turnsensor', a.turnSensorEnabled);
   show('pressuresensor', a.pressureSensorEnabled);
   show('currentsensor', a.currentSensorEnabled);

@@ -887,6 +887,8 @@ public sealed class SceneProjector : System.IDisposable
     {
         var a = _config.AutoSteer;
         var g = _config.Guidance;
+        var s = _config.SmartSteering;
+        var learnt = s.Learnt;
         return new AutoSteerConfigDto(
             g.GoalPointLookAheadHold, g.PurePursuitIntegralGain, g.IsStanley,
             g.StanleyDistanceErrorGain, g.StanleyHeadingErrorGain,
@@ -900,8 +902,17 @@ public sealed class SceneProjector : System.IDisposable
             GuidanceConfig.UTurnCompensationToPercent(g.UTurnCompensation), a.SideHillCompensation, a.SteerInReverse,
             a.ManualTurnsEnabled, a.ManualTurnsSpeed, a.MinSteerSpeed, a.MaxSteerSpeed,
             a.LineWidth, a.NudgeDistance, a.NextGuidanceTime, a.CmPerPixel,
-            a.LightbarEnabled, a.SteerBarEnabled, a.GuidanceBarOn, a.RefNudgeDistance);
+            a.LightbarEnabled, a.SteerBarEnabled, a.GuidanceBarOn, a.RefNudgeDistance,
+            SteerMethodNumber(), s.Calm, s.HorizonS,
+            s.AdaptiveLookAhead, s.CalmSteering, s.PlayCompensation, s.FixSmoothing,
+            learnt.OffsetDeg, learnt.GearDelayS,
+            learnt.GearRightDegS > 0 && learnt.GearLeftDegS > 0 ? System.Math.Min(learnt.GearRightDegS, learnt.GearLeftDegS)
+                : System.Math.Max(learnt.GearRightDegS, learnt.GearLeftDegS));
     }
+
+    /// <summary>The steering method as the AutoSteer panel numbers it (AgOpenGPS's order).</summary>
+    private int SteerMethodNumber() => _config.Guidance.IsStanley ? 1
+        : _config.SmartSteering.Method == SteerMethod.PurePursuit ? 0 : (int)_config.SmartSteering.Method + 1;
 
     private DisplayConfigDto BuildDisplay()
     {
@@ -1017,6 +1028,11 @@ public sealed class SceneProjector : System.IDisposable
                                   gdc.GoalPointLookAheadMult, gdc.GoalPointAcquireFactor, gdc.UTurnCompensation, asc.SideHillCompensation,
                                   asc.ManualTurnsSpeed, asc.MinSteerSpeed, asc.MaxSteerSpeed, asc.NextGuidanceTime })
             h = h * 31 + d.GetHashCode();
+        var sm = _config.SmartSteering;
+        h = h * 31 + SteerMethodNumber() + sm.Calm * 8 + (sm.AdaptiveLookAhead ? 128 : 0) + (sm.CalmSteering ? 256 : 0)
+              + (sm.PlayCompensation ? 512 : 0) + (sm.FixSmoothing ? 1024 : 0);
+        h = h * 31 + sm.HorizonS.GetHashCode();
+        h = h * 31 + sm.Learnt.GetHashCode();
         return h;
     }
 

@@ -136,6 +136,7 @@ public static class VehicleProfileJsonService
             MinLookAheadDistance = store.Guidance.MinLookAheadDistance,
             StanleyIntegralDistanceAwayTriggerAB = store.Guidance.StanleyIntegralDistanceAwayTriggerAB,
         },
+        SmartSteering = ToSmartDto(store.SmartSteering),
         Gps = new GpsDto
         {
             IsDualGps = store.Connections.IsDualGps,
@@ -204,6 +205,8 @@ public static class VehicleProfileJsonService
         store.Guidance.MinLookAheadDistance = dto.Guidance?.MinLookAheadDistance ?? 2.0;
         store.Guidance.StanleyIntegralDistanceAwayTriggerAB = dto.Guidance?.StanleyIntegralDistanceAwayTriggerAB ?? 0.3;
 
+        ApplySmartSteering(dto.SmartSteering, store.SmartSteering);
+
         // GPS / heading (AgOpenGPS keeps these per vehicle). Missing in profiles saved
         // before #112, when they weren't saved at all → defaults.
         var gps = dto.Gps;
@@ -240,6 +243,62 @@ public static class VehicleProfileJsonService
         store.ActiveVehicleProfilePath = filePath;
     }
 
+    /// <summary>
+    /// Writes only what the steering learnt into a profile file, everything else in it as it stands. Nothing is written when
+    /// the file is missing, is an older format, or has the figures already.
+    /// </summary>
+    public static bool SaveLearnt(string path, SteerLearnt learnt)
+    {
+        if (!File.Exists(path)) return false;
+        if (System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path)) is not System.Text.Json.Nodes.JsonObject root) return false;
+        if ((root["formatVersion"]?.GetValue<int>() ?? 0) < 2) return false;
+        if (root["smartSteering"] is not System.Text.Json.Nodes.JsonObject smart)
+        {
+            if (learnt == new SteerLearnt()) return false;
+            root["smartSteering"] = smart = new System.Text.Json.Nodes.JsonObject();
+        }
+        double Kept(string name) => smart[name]?.GetValue<double>() ?? 0;
+        if (learnt == new SteerLearnt(Kept("offsetDeg"), Kept("gearDelayS"), Kept("gearRightDegS"), Kept("gearLeftDegS"))) return false;
+        smart["offsetDeg"] = learnt.OffsetDeg;
+        smart["gearDelayS"] = learnt.GearDelayS;
+        smart["gearRightDegS"] = learnt.GearRightDegS;
+        smart["gearLeftDegS"] = learnt.GearLeftDegS;
+        AtomicJsonFile.WriteAtomic(path, root.ToJsonString(Options));
+        return true;
+    }
+
+    private static SmartSteeringDto ToSmartDto(SmartSteeringConfig s)
+    {
+        var learnt = s.Learnt;
+        return new SmartSteeringDto
+        {
+            Method = (int)s.Method,
+            Calm = s.Calm,
+            HorizonS = s.HorizonS,
+            AdaptiveLookAhead = s.AdaptiveLookAhead,
+            CalmSteering = s.CalmSteering,
+            PlayCompensation = s.PlayCompensation,
+            FixSmoothing = s.FixSmoothing,
+            OffsetDeg = learnt.OffsetDeg,
+            GearDelayS = learnt.GearDelayS,
+            GearRightDegS = learnt.GearRightDegS,
+            GearLeftDegS = learnt.GearLeftDegS,
+        };
+    }
+
+    // A profile from before the smart steering has none of it: all off, nothing learnt.
+    private static void ApplySmartSteering(SmartSteeringDto? dto, SmartSteeringConfig s)
+    {
+        s.Method = (SteerMethod)(dto?.Method ?? 0);
+        s.Calm = dto?.Calm ?? SmartSteeringConfig.DefaultCalm;
+        s.HorizonS = dto?.HorizonS ?? SmartSteeringConfig.DefaultHorizonS;
+        s.AdaptiveLookAhead = dto?.AdaptiveLookAhead ?? false;
+        s.CalmSteering = dto?.CalmSteering ?? false;
+        s.PlayCompensation = dto?.PlayCompensation ?? false;
+        s.FixSmoothing = dto?.FixSmoothing ?? false;
+        s.Learnt = new SteerLearnt(dto?.OffsetDeg ?? 0, dto?.GearDelayS ?? 0, dto?.GearRightDegS ?? 0, dto?.GearLeftDegS ?? 0);
+    }
+
     // ── DTOs ───────────────────────────────────────────────────────────
 
     internal class VehicleProfileDto
@@ -247,6 +306,7 @@ public static class VehicleProfileJsonService
         public int FormatVersion { get; set; }
         public VehicleDto? Vehicle { get; set; }
         public GuidanceDto? Guidance { get; set; }
+        public SmartSteeringDto? SmartSteering { get; set; }
         public GpsDto? Gps { get; set; }
         public AhrsDto? Ahrs { get; set; }
         public GeneralDto? General { get; set; }
@@ -288,6 +348,22 @@ public static class VehicleProfileJsonService
         public double UTurnCompensation { get; set; }
         public double? MinLookAheadDistance { get; set; }
         public double? StanleyIntegralDistanceAwayTriggerAB { get; set; }
+    }
+
+    /// <summary>The smart steering's switches, and what the steering learnt about this vehicle.</summary>
+    internal class SmartSteeringDto
+    {
+        public int? Method { get; set; }
+        public int? Calm { get; set; }
+        public double? HorizonS { get; set; }
+        public bool? AdaptiveLookAhead { get; set; }
+        public bool? CalmSteering { get; set; }
+        public bool? PlayCompensation { get; set; }
+        public bool? FixSmoothing { get; set; }
+        public double? OffsetDeg { get; set; }
+        public double? GearDelayS { get; set; }
+        public double? GearRightDegS { get; set; }
+        public double? GearLeftDegS { get; set; }
     }
 
     internal class GpsDto

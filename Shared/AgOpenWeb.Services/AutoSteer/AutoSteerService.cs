@@ -777,7 +777,8 @@ public class AutoSteerService : IAutoSteerService
         var a = _configStore.AutoSteer;
         bool steering = _state.IsAutoSteerEngaged && !_state.IsSteerPaused && !_isReverse;
         if (steering && a.DeadzoneHeading > 0
-            && Math.Abs(steerAngle - _state.ActualSteerAngle) < a.DeadzoneHeading)
+            && Math.Abs(steerAngle - _state.ActualSteerAngle) < a.DeadzoneHeading
+                * (_configStore.SmartSteering.CalmSteering ? SmartSteering.DeadZoneBySpeed.Factor(_state.Speed * 3.6) : 1))
         {
             _deadZoneSince ??= Stopwatch.GetTimestamp();
             IsInDeadZone = Stopwatch.GetElapsedTime(_deadZoneSince.Value).TotalSeconds > a.DeadzoneDelay;

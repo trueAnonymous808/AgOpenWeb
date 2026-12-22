@@ -732,6 +732,8 @@ public static class PgnBuilder
         // Round, not truncate: the CPD test can give 110.9, which must go out as 111 (#112).
         buf[9] = (byte)Math.Clamp((int)Math.Round(config.CountsPerDegree, MidpointRounding.AwayFromZero), 1, 255);
 
+        config.NoteSentToModule(); // the learnt steering offset follows the zero the module has
+
         // WAS offset (signed 16-bit, little-endian: low byte first)
         short wasOffset = (short)Math.Clamp(config.WasOffset, -32768, 32767);
         buf[10] = (byte)(wasOffset & 0xFF);        // low byte

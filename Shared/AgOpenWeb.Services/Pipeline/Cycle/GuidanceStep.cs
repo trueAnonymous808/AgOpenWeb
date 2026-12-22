@@ -15,6 +15,7 @@ using AgOpenWeb.Models.YouTurn;
 using AgOpenWeb.Services.Contour;
 using AgOpenWeb.Services.Geometry;
 using AgOpenWeb.Services.Interfaces;
+using AgOpenWeb.Services.SmartSteering;
 using AgOpenWeb.Services.YouTurn;
 using Microsoft.Extensions.Logging;
 
@@ -58,7 +59,15 @@ internal sealed class GuidanceStep
         _youTurnGuidanceService = youTurnGuidanceService;
         _autoSteerService = autoSteerService;
         _logger = logger;
+        _smart = new SmartSteeringStep(configStore, autoSteerService, logger);
     }
+
+    // The smart steering functions (SmartSteeringConfig): the angles pass through unchanged while they are off.
+    private readonly SmartSteeringStep _smart;
+    /// <summary>The smart steering, for tests.</summary>
+    internal SmartSteeringStep Smart => _smart;
+    /// <summary>The start of this fix's guidance: whether the simulator is the source, and whether the position is settled RTK data.</summary>
+    public void SetFix(bool simulator, bool goodData) => _smart.Begin(simulator, goodData);
 
     // POCO mirroring the subset of State.Guidance the cycle works out. Single-writer contract:
     // only mutated on the cycle worker thread, here and by the U-turn's state machine it is handed
@@ -317,7 +326,7 @@ internal sealed class GuidanceStep
                 hasGoal = !_configStore.Guidance.IsStanley;
                 if (autoSteerEngaged)
                 {
-                    steerAngle = cs.SteerAngle;
+                    steerAngle = _smart.Finish(cs.SteerAngle, pos.Speed * 3.6, isReverse, roll);
                     hasGuidance = true;
                     Volatile.Write(ref _simulatorSteerAngle, steerAngle);
                     _autoSteerService.UpdateGuidanceResults(steerAngle, crossTrackError);
@@ -337,7 +346,7 @@ internal sealed class GuidanceStep
                 hasGoal = !_configStore.Guidance.IsStanley;
                 if (autoSteerEngaged)
                 {
-                    steerAngle = rp.SteerAngleDegrees;
+                    steerAngle = _smart.Finish(rp.SteerAngleDegrees, pos.Speed * 3.6, isReverse, roll);
                     hasGuidance = true;
                     Volatile.Write(ref _simulatorSteerAngle, steerAngle);
                     _autoSteerService.UpdateGuidanceResults(steerAngle, crossTrackError);
@@ -421,6 +430,7 @@ internal sealed class GuidanceStep
 
             if (hasGuidance)
             {
+                steerAngle = _smart.Finish(steerAngle, pos.Speed * 3.6, isReverse, roll);
                 Volatile.Write(ref _simulatorSteerAngle, steerAngle);
                 _autoSteerService.UpdateGuidanceResults(steerAngle, crossTrackError);
                 _lastCrossTrackError = crossTrackError;
@@ -428,6 +438,7 @@ internal sealed class GuidanceStep
             // Stanley has no look-ahead target, so no goal marker (#99).
             hasGoal = hasGuidance && !_configStore.Guidance.IsStanley;
         }
+        _smart.End();
         if (!contourOn && !autoSteerEngaged && hasTrack && !noPassOffset)
         {
             // Display-only: auto-detect nearest pass and update visualization.
@@ -586,7 +597,7 @@ internal sealed class GuidanceStep
         var config = _configStore;
 
         double speedKmh = currentPosition.Speed * 3.6;
-        double lookAhead = GoalLookAhead(speedKmh);
+        double lookAhead = _smart.LookAhead(GoalLookAhead(speedKmh), speedKmh, isReverse, _lastCrossTrackError);
 
         // Steer axle position
         double steerE = driftedEasting + Math.Sin(headingRad) * config.Vehicle.Wheelbase;
@@ -712,7 +723,8 @@ internal sealed class GuidanceStep
         if (_trackGuidanceState != null)
             _trackGuidanceState.CurrentLocationIndex = output.CurrentLocationIndex;
 
-        return (output.SteerAngle, output.CrossTrackError, output.GoalPoint.Easting, output.GoalPoint.Northing,
+        double steerAngle = _smart.Track(input, output);
+        return (steerAngle, output.CrossTrackError, output.GoalPoint.Easting, output.GoalPoint.Northing,
                 statusMessage, true, output.IsAtEndOfTrack);
     }
 
@@ -967,7 +979,8 @@ internal sealed class GuidanceStep
         // while moving, so the goal point jumped CLOSER at the track→turn handoff — a sudden
         // sharper steer that made the tractor hunt for ~½ s on entry (exit was gentler
         // because the goal jumped farther). Matching them makes the handoff seamless.
-        double lookAhead = GoalLookAhead(speedKmh); // same as track guidance (AgOpenGPS UpdateGoalPointDistance)
+        double lookAhead = _smart.LookAheadInTurn(GoalLookAhead(speedKmh), speedKmh, isReverse, _lastCrossTrackError,
+            config.Guidance.UTurnRadius); // same as track guidance (AgOpenGPS UpdateGoalPointDistance)
 
         var input = new YouTurnGuidanceInput
         {

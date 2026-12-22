@@ -71,6 +71,11 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
     private struct StepFix { public double E, N; public bool IsSet; }
     private readonly StepFix[] _steps = new StepFix[TotalFixSteps];
 
+    private double _gpsShare = 1;    // GPS's share of its normal weight on the IMU offset (FixSmoothing)
+    private readonly SmartSteering.ReverseDebounce _reverseDebounce = new();
+    /// <inheritdoc/>
+    public void SetGpsShare(double share) => _gpsShare = share;
+
     private bool _isFirstHeadingSet;
     private bool _hasHeading;        // a Fix or Dual heading has been output at least once
     private StepFix _startFix;       // where the run towards a first heading began
@@ -292,8 +297,10 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
         {
             // Reverse: travel more than 90° off where the IMU says we face.
             IsChangingDirection = false;
-            if (con.ReverseDetection
-                && Math.Abs(AngleDelta(Wrap(imuRad + _imuGpsOffset), newHeading)) > HalfPi)
+            // (while the IMU carries the heading, only after several fixes in a row say so)
+            bool reverse = _reverseDebounce.Update(_gpsShare < 1, con.ReverseDetection
+                && Math.Abs(AngleDelta(Wrap(imuRad + _imuGpsOffset), newHeading)) > HalfPi, IsReverse);
+            if (reverse)
             {
                 IsReverse = _isReverseWithImu = true;
                 newHeading = Wrap(newHeading + Math.PI);
@@ -306,7 +313,7 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
 
             // Nudge the IMU offset toward GPS by the fusion weight (a slow 0.02
             // while reversing, as AgOpenGPS does).
-            double w = _isReverseWithImu ? 0.02 : FusionWeight;
+            double w = (_isReverseWithImu ? 0.02 : FusionWeight) * (_reverseDebounce.Pending ? 0 : _gpsShare);
             _imuGpsOffset = Wrap(_imuGpsOffset + AngleDelta(imuRad + _imuGpsOffset, _gpsHeading) * w);
             _fixHeading = Wrap(imuRad + _imuGpsOffset);
         }

@@ -20,6 +20,16 @@ public class AutoSteerConfig : ObservableObject
     // Tab 2: Steering Sensor Calibration
     // ============================================
 
+    private SteerZero? _moduleZero;
+    /// <summary>The sensor zero and scale the steer module works with: as last sent to it (PgnBuilder), or as the profile loaded
+    /// has them. The learnt steering offset moves with it. Written on the host loop, read by the GPS cycle; immutable.</summary>
+    public SteerZero? ModuleZero => System.Threading.Volatile.Read(ref _moduleZero);
+    /// <summary>The steer settings go out to the module as they are now.</summary>
+    public void NoteSentToModule() => System.Threading.Volatile.Write(ref _moduleZero, new SteerZero(WasOffset, CountsPerDegree, false));
+
+    /// <summary>The settings came with another profile: no change of this vehicle's zero.</summary>
+    public void NoteLoadedWithProfile() => System.Threading.Volatile.Write(ref _moduleZero, new SteerZero(WasOffset, CountsPerDegree, true));
+
     private int _wasOffset = 3;
     /// <summary>
     /// Wheel Angle Sensor zero offset (raw counts).
@@ -578,6 +588,7 @@ public class AutoSteerConfig : ObservableObject
     {
         WasOffset = dto.WasOffset;
         CountsPerDegree = dto.CountsPerDegree;
+        NoteLoadedWithProfile();
         Ackermann = dto.Ackermann;
         DeadzoneHeading = dto.DeadzoneHeading;
         DeadzoneDelay = dto.DeadzoneDelay;
@@ -739,3 +750,7 @@ public record AutoSteerConfigDto
     public bool SteerBarEnabled { get; init; } = false;
     public bool GuidanceBarOn { get; init; } = true;
 }
+
+/// <summary>The steer angle sensor's zero (counts) and scale as the module has them; <paramref name="WithProfile"/>: they came
+/// with a profile load, not a change of the zero.</summary>
+public sealed record SteerZero(int WasOffset, double CountsPerDegree, bool WithProfile);

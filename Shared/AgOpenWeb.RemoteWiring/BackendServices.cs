@@ -167,6 +167,8 @@ public static class BackendServices
         // The map's pose between fixes, on the host loop (started by WebBackend.StartServices).
         services.AddSingleton<RenderPose>();
         services.AddSingleton<IGpsPipelineService, GpsPipelineService>();
+        // What the smart steering learnt, kept in the vehicle profile once a minute (host loop).
+        services.AddSingleton<AgOpenWeb.Services.SmartSteering.LearntKeeper>();
 
         // No native map control in the web build — the browser/CanvasKit client renders the map.
         services.AddSingleton<IMapService, NullMapService>();

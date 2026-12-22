@@ -141,6 +141,10 @@
 .as-modes .cfg-typebtn { flex: 1; padding: 7px; border: 1px solid var(--border); border-radius: 6px;
   background: rgba(var(--ov),0.04); color: var(--text-2); cursor: pointer; font: 600 12px system-ui, sans-serif; }
 .as-modes .cfg-typebtn.active { background: var(--sel); border-color: #4A90D9; color: var(--text); }
+.as-methods { flex-wrap: wrap; }
+.as-methods .cfg-typebtn { flex: 1 0 30%; min-height: 44px; }
+.as-card > .as-hint { margin-top: 4px; }
+#as-learnt-forget { width: 100%; margin-top: 10px; }
 .as-modesw { min-width: 120px; padding: 8px 12px; border: 1px solid #4A90D9; border-radius: 6px;
   background: var(--sel); color: #4A90D9; font: 700 13px system-ui, sans-serif; cursor: pointer; }
 .as-modesw.stanley { border-color: #39FF6A; color: #39FF6A; }

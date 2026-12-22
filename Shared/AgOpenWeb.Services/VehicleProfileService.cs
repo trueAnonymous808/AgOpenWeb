@@ -220,6 +220,8 @@ public class VehicleProfileService : IVehicleProfileService
         store.Guidance.StanleyIntegralGainAB = 0.0;
         store.Guidance.PurePursuitIntegralGain = 0.0;
         store.Guidance.UTurnCompensation = 1.0;
+        store.SmartSteering.ResetSettings();
+        store.SmartSteering.Learnt = new Models.Configuration.SteerLearnt(); // another tractor
 
         store.Tool.Width = 6.0;
         store.Tool.Overlap = 0.0;

@@ -39,6 +39,14 @@ internal sealed class PoseStep
         _headingFusion = headingFusion;
     }
 
+    // The RTK step smoothed and the good-data rule (SmartSteeringConfig.FixSmoothing); the position passes through while off.
+    private readonly SmartSteering.FixSmoothing _fixSmoothing = new();
+    private bool _simulator;
+    /// <summary>This fix is settled RTK data (the simulator's always): only then the steering learns from it.</summary>
+    public bool GoodData => _fixSmoothing.GoodData;
+    /// <summary>The simulator is the source of the fixes, told at the cycle's start.</summary>
+    public void SetSimulator(bool simulator) => _simulator = simulator;
+
     // Re-anchor the temporary first-fix LocalPlane when the live GPS jumps
     // farther than this from the existing origin (no field loaded). The
     // flat-earth approximation gets noisy at very large local-plane offsets
@@ -53,6 +61,7 @@ internal sealed class PoseStep
     private LocalPlane? _headingPlane; // plane the heading's stored fixes are in
     private bool _isReverse;           // this cycle's reverse detection (#125)
     private double _sentenceHeading;   // heading field of this cycle's sentence, before fusion
+    private double _lastHeadingRad;    // the fused heading of the fix before
     private double _roll;              // filtered roll, degrees (#110)
 
     // One-shot latch so the field-far warning fires once per loaded field.
@@ -172,8 +181,12 @@ internal sealed class PoseStep
         if (!ReferenceEquals(headingPlane, _headingPlane))
         {
             _headingFusion.Reset();
+            _fixSmoothing.NewPlane();
             _headingPlane = headingPlane;
         }
+        _fixSmoothing.Apply(_configStore.SmartSteering.FixSmoothing, _simulator, data.FixQuality, data.DifferentialAge,
+            _isReverse ? -Math.Abs(pos.Speed) : Math.Abs(pos.Speed), _lastHeadingRad, ref posEasting, ref posNorthing);
+        _headingFusion.SetGpsShare(_fixSmoothing.HeadingShare);
 
         // Stage 3 (Phase B C2): Heading fusion. Replaces the raw NMEA heading
         // with the dual-antenna-aware / fix-to-fix / IMU-blended value.
@@ -222,6 +235,6 @@ internal sealed class PoseStep
         // ── (2) Apply drift compensation ────────────────────────────────
         driftedEasting = posEasting + driftE;
         driftedNorthing = posNorthing + driftN;
-        headingRad = pos.Heading * Math.PI / 180.0;
+        headingRad = _lastHeadingRad = pos.Heading * Math.PI / 180.0;
     }
 }

@@ -256,6 +256,22 @@ public static partial class RemoteServerWiring
             case "autosteer.steerResponseHold": if (D(out var a1)) { gd.GoalPointLookAheadHold = a1; store.MarkChanged(); } return;
             case "autosteer.integralGain": if (D(out var a2)) { gd.PurePursuitIntegralGain = a2; store.MarkChanged(); } return;
             case "autosteer.isStanleyMode": gd.IsPurePursuit = !B(); store.MarkChanged(); return;
+            // The steering method: 0 Pure Pursuit, 1 Stanley, 2 MPC, 3 LQR, 4 Hybrid (AgOpenGPS's order), and the smart switches.
+            case "autosteer.steerMethod":
+                if (I(out var am) && am is >= 0 and <= 4)
+                {
+                    gd.IsPurePursuit = am != 1;
+                    store.SmartSteering.Method = (AgOpenWeb.Models.Configuration.SteerMethod)Math.Max(0, am - 1);
+                    store.MarkChanged();
+                }
+                return;
+            case "autosteer.smartForget": store.SmartSteering.Learnt = new AgOpenWeb.Models.Configuration.SteerLearnt(); return;
+            case "autosteer.smartCalm": if (I(out var as1)) { store.SmartSteering.Calm = as1; store.MarkChanged(); } return;
+            case "autosteer.smartHorizon": if (D(out var as2)) { store.SmartSteering.HorizonS = as2; store.MarkChanged(); } return;
+            case "autosteer.adaptiveLookAhead": store.SmartSteering.AdaptiveLookAhead = B(); store.MarkChanged(); return;
+            case "autosteer.calmSteering": store.SmartSteering.CalmSteering = B(); store.MarkChanged(); return;
+            case "autosteer.playCompensation": store.SmartSteering.PlayCompensation = B(); store.MarkChanged(); return;
+            case "autosteer.fixSmoothing": store.SmartSteering.FixSmoothing = B(); store.MarkChanged(); return;
             case "autosteer.stanleyAggressiveness": if (D(out var a3)) { gd.StanleyDistanceErrorGain = a3; store.MarkChanged(); } return;
             case "autosteer.stanleyOvershootReduction": if (D(out var a4)) { gd.StanleyHeadingErrorGain = a4; store.MarkChanged(); } return;
             // Tab 2 — Steering Sensor

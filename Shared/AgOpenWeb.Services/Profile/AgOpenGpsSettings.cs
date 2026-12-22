@@ -82,6 +82,15 @@ public static class AgOpenGpsSettings
         store.Guidance.PurePursuitIntegralGain = GetDouble(settings, "purePursuitIntegralGainAB", 0.0);
         store.Guidance.UTurnCompensation = GetDouble(settings, "setAS_uTurnCompensation", 1.0);
 
+        // The model steering of an AgOpenGPS that has it (MPC, LQR, the hybrid), and this vehicle's learnt figures
+        store.SmartSteering.Method = GetBool(settings, "setVehicle_isMpcUsed", false) ? SteerMethod.Mpc
+            : GetBool(settings, "setVehicle_isLqrUsed", false) ? SteerMethod.Lqr
+            : GetBool(settings, "setVehicle_isHybridUsed", false) ? SteerMethod.Hybrid : SteerMethod.PurePursuit;
+        store.SmartSteering.Calm = GetInt(settings, "setMpc_Calm", SmartSteeringConfig.DefaultCalm);
+        store.SmartSteering.HorizonS = GetDouble(settings, "setMpc_HorizonS", SmartSteeringConfig.DefaultHorizonS);
+        store.SmartSteering.Learnt = new SteerLearnt(GetDouble(settings, "setAS_HybridBiasDeg", 0), GetDouble(settings, "setAS_GearDelayS", 0),
+            GetDouble(settings, "setAS_GearRightDegS", 0), GetDouble(settings, "setAS_GearLeftDegS", 0));
+
         // U-Turn settings
         store.Guidance.UTurnRadius = GetDouble(settings, "set_youTurnRadius", 8.0);
         store.Guidance.UTurnExtension = GetDouble(settings, "set_youTurnExtensionLength", 20.0);
@@ -281,6 +290,7 @@ public static class AgOpenGpsSettings
         a.CountsPerDegree = GetDouble(settings, "setAS_countsPerDegree", a.CountsPerDegree);
         a.Ackermann = GetInt(settings, "setAS_ackerman", a.Ackermann);
         a.WasOffset = GetInt(settings, "setAS_wasOffset", a.WasOffset);
+        a.NoteLoadedWithProfile(); // the learnt steering offset came with this zero
         a.MaxPwm = GetInt(settings, "setAS_highSteerPWM", a.MaxPwm);
         a.MinPwm = GetInt(settings, "setAS_minSteerPWM", a.MinPwm);
         a.SideHillCompensation = GetDouble(settings, "setAS_sideHillComp", a.SideHillCompensation);

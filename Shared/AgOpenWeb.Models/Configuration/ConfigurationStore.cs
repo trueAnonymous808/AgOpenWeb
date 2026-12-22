@@ -36,6 +36,7 @@ public class ConfigurationStore : ObservableObject
     public VehicleConfig Vehicle { get; } = new();
     public ToolConfig Tool { get; } = new();
     public GuidanceConfig Guidance { get; } = new();
+    public SmartSteeringConfig SmartSteering { get; } = new();
     public DisplayConfig Display { get; } = new();
     public SimulatorConfig Simulator { get; } = new();
     public ConnectionConfig Connections { get; } = new();

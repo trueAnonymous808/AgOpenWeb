@@ -451,7 +451,11 @@ public record AutoSteerConfigDto(
     int LineWidth, int NudgeDistance, double NextGuidanceTime, int CmPerPixel,
     bool LightbarEnabled, bool SteerBarEnabled, bool GuidanceBarOn,
     // Ref Nudge panel step, cm (moves the reference line; NudgeDistance offsets the guidance line).
-    int RefNudgeDistance);
+    int RefNudgeDistance,
+    // Smart steering: 0 Pure Pursuit, 1 Stanley, 2 MPC, 3 LQR, 4 Hybrid; then its switches, and what it learnt (read only).
+    int SteerMethod, int SmartCalm, double SmartHorizon,
+    bool AdaptiveLookAhead, bool CalmSteering, bool PlayCompensation, bool FixSmoothing,
+    double LearntOffset, double LearntDeadTime, double LearntTurnRate);
 
 /// <summary>Screen &amp; Alerts panel (ConfigStore.Display): display toggles, on-screen
 /// buttons, alert sounds, plus the App-Settings device flags (keyboard / start

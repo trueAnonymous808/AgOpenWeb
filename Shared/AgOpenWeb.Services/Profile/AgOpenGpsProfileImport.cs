@@ -48,6 +48,7 @@ public static class AgOpenGpsProfileImport
         "setVehicle_isStanleyUsed", "setVehicle_goalPointLookAheadHold", "setVehicle_goalPointLookAheadMult",
         "setVehicle_goalPointAcquireFactor", "stanleyDistanceErrorGain", "stanleyHeadingErrorGain",
         "stanleyIntegralGainAB", "purePursuitIntegralGainAB", "setAS_uTurnCompensation",
+        "setVehicle_isMpcUsed", "setVehicle_isLqrUsed", "setVehicle_isHybridUsed", "setMpc_Calm", "setMpc_HorizonS",
         "setAS_deadZoneHeading", "setAS_deadZoneDelay", "setAS_snapDistance", "setAS_snapDistanceRef",
     };
 

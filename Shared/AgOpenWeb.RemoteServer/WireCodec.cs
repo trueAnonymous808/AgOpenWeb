@@ -477,6 +477,10 @@ public static class WireCodec
         w.Write(a.LineWidth); w.Write(a.NudgeDistance); w.Write(a.NextGuidanceTime); w.Write(a.CmPerPixel);
         DB(a.LightbarEnabled); DB(a.SteerBarEnabled); DB(a.GuidanceBarOn);
         w.Write(a.RefNudgeDistance); // i32 — Ref Nudge panel step, cm
+        // Smart steering
+        w.Write(a.SteerMethod); w.Write(a.SmartCalm); w.Write(a.SmartHorizon);
+        DB(a.AdaptiveLookAhead); DB(a.CalmSteering); DB(a.PlayCompensation); DB(a.FixSmoothing);
+        w.Write(a.LearntOffset); w.Write(a.LearntDeadTime); w.Write(a.LearntTurnRate);
         return ms.ToArray();
     }
 

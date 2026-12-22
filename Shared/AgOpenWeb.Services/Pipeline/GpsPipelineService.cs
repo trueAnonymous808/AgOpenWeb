@@ -655,12 +655,14 @@ public sealed class GpsPipelineService : IGpsPipelineService
         bool hasTrack = track != null && track.Points.Count >= 2;
 
         // ── Step 5: the fix's pose (PoseStep) ────────────────────────────
+        _poseStep.SetSimulator(simulatorEnabled);
         _poseStep.Locate(data, ref pos, committedLocalPlane, hasActiveField, driftE, driftN,
             out LocalPlane? firstFixLocalPlane, out LocalPlane? replacementLocalPlane, out double replacementDistanceKm,
             out FarFromFieldWarning? farFromFieldWarning, out LocalPlane? headingPlane, out string? jumpNotice,
             out double antennaE, out double antennaN,
             out double driftedEasting, out double driftedNorthing, out double headingRad);
         _guidance.SetReverse(_poseStep.IsReverse);
+        _guidance.SetFix(simulatorEnabled, _poseStep.GoodData);
         _autoSteerService.SetReverse(_poseStep.IsReverse); // deadzone is off in reverse (#110)
         _sectionControlService.IsReversing = _poseStep.IsReverse; // Auto sections off in reverse (#173)
 
