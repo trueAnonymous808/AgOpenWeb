@@ -35,6 +35,10 @@ public sealed record RtcmStreamSnapshot(
     /// <summary>No RTCM 3 was found in the stream, so its bytes are forwarded as they come.</summary>
     public bool Unframed { get; init; }
 
+    /// <summary>The base's place from 1005 or 1006 (degrees); NaN until one arrived.</summary>
+    public double BaseLatitude { get; init; } = double.NaN;
+    public double BaseLongitude { get; init; } = double.NaN;
+
     public static readonly RtcmStreamSnapshot Empty = new(0, 0, 0, false, 0, Array.Empty<RtcmTypeStat>());
 
     /// <summary>The base position (1005 or 1006) has arrived. Without it there is no RTK solution.</summary>
@@ -148,6 +152,7 @@ internal sealed class RtcmStreamStats
     private long _sessionStart;
     private bool _sessionStarted;
     private bool _chunked;
+    private double _baseLat = double.NaN, _baseLon = double.NaN;
 
     /// <param name="clock">Time source; null follows <see cref="Clock.Current"/>.</param>
     public RtcmStreamStats(IClock? clock = null) => _clock = clock;
@@ -161,6 +166,7 @@ internal sealed class RtcmStreamStats
         {
             _framer.Reset();
             _types.Clear();
+            _baseLat = _baseLon = double.NaN;
             _sessionStart = Time.GetTimestamp();
             _sessionStarted = true;
             _chunked = chunkedReply;
@@ -187,6 +193,7 @@ internal sealed class RtcmStreamStats
                 e.Count++;
                 e.Bytes += message.Length;
                 e.Last = now;
+                if (type is 1005 or 1006 && RtcmBasePosition.TryDecode(message, out double lat, out double lon)) (_baseLat, _baseLon) = (lat, lon);
                 onMessage?.Invoke(type, message);
             });
         }
@@ -205,7 +212,7 @@ internal sealed class RtcmStreamStats
             }
             double session = _sessionStarted ? Time.ElapsedMs(_sessionStart, now) / 1000.0 : 0;
             return new RtcmStreamSnapshot(_framer.Messages, _framer.ChecksumFailures, _framer.BytesSkipped,
-                _chunked, session, types);
+                _chunked, session, types) { BaseLatitude = _baseLat, BaseLongitude = _baseLon };
         }
     }
 }

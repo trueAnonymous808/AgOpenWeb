@@ -26,7 +26,7 @@ public sealed class LearntKeeper
     private readonly ILogger<LearntKeeper> _logger;
     private readonly IUiTimer _timer;
     private SteerLearnt? _saved;
-    private string _savedPath = string.Empty;
+    private string _savedPath = string.Empty, _savedZeros = string.Empty;
 
     public LearntKeeper(ConfigurationStore store, IUiTimerFactory timers, ILogger<LearntKeeper> logger)
     {
@@ -49,14 +49,15 @@ public sealed class LearntKeeper
     public void Keep()
     {
         var learnt = _store.SmartSteering.Learnt;
-        string path = _store.ActiveVehicleProfilePath;
-        if (string.IsNullOrEmpty(path) || (learnt.Equals(_saved) && path == _savedPath)) return;
+        string path = _store.ActiveVehicleProfilePath, zeros = _store.SmartSteering.ZeroHistory;
+        if (string.IsNullOrEmpty(path) || (learnt.Equals(_saved) && zeros == _savedZeros && path == _savedPath)) return;
         // remembered before the write: a file that cannot be written is not tried again every minute
         _saved = learnt;
         _savedPath = path;
+        _savedZeros = zeros;
         try
         {
-            VehicleProfileJsonService.SaveLearnt(path, learnt);
+            VehicleProfileJsonService.SaveLearnt(path, learnt, zeros);
         }
         catch (Exception ex)
         {

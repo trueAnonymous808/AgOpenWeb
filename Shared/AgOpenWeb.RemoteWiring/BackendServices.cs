@@ -173,6 +173,9 @@ public static class BackendServices
         services.AddSingleton<IGpsPipelineService, GpsPipelineService>();
         // What the smart steering learnt, kept in the vehicle profile once a minute (host loop).
         services.AddSingleton<AgOpenWeb.Services.SmartSteering.LearntKeeper>();
+        // The automatic steering tuner, and the tractor check with the other watches (host loop).
+        services.AddSingleton<AgOpenWeb.Services.SmartSteering.AutoTune.SteerAutoTuneService>();
+        services.AddSingleton<AgOpenWeb.Services.SmartSteering.WorkWatchService>();
 
         // No native map control in the web build — the browser/CanvasKit client renders the map.
         services.AddSingleton<IMapService, NullMapService>();

@@ -44,6 +44,8 @@ internal sealed class PoseStep
     private bool _simulator;
     /// <summary>This fix is settled RTK data (the simulator's always): only then the steering learns from it.</summary>
     public bool GoodData => _fixSmoothing.GoodData;
+    /// <summary>The GPS heading alone while the IMU is fused with it (radians, the way the vehicle points); NaN: not fused.</summary>
+    public double GpsHeadingRad { get; private set; } = double.NaN;
     /// <summary>The simulator is the source of the fixes, told at the cycle's start.</summary>
     public void SetSimulator(bool simulator) => _simulator = simulator;
 
@@ -210,6 +212,7 @@ internal sealed class PoseStep
         // Reverse (#125): guidance, U-turn and hydraulic lift need to know, and the
         // heading above already faces the way the vehicle points.
         _isReverse = _headingFusion.IsReverse;
+        GpsHeadingRad = data.ImuValid && !data.HasDualHeading ? _headingFusion.GpsHeadingDeg * Math.PI / 180 : double.NaN;
 
         // Roll filter (AgOpenGPS ahrs.rollFilter: roll = roll × f + new × (1 − f)). AgOpenGPS
         // smooths the steer module's IMU roll; AgOpenWeb's roll comes with the GPS

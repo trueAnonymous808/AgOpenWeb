@@ -132,6 +132,19 @@ public sealed class WebBackend
         sp.GetRequiredService<IChartDataService>().Start();
         sp.GetRequiredService<RenderPose>().Start(); // the map's pose between fixes, as the view model's start began
         sp.GetService<AgOpenWeb.Services.SmartSteering.LearntKeeper>()?.Start(); // (none in a test rig) the learnt steering figures, once a minute
+        if (sp.GetService<AgOpenWeb.Services.SmartSteering.AutoTune.SteerAutoTuneService>() is { } tuner)
+        {
+            tuner.WizardOpen = () => vm.IsSteerWizardOpen;
+            tuner.Changed += vm.ReportFailure;
+            tuner.Start();
+        }
+        if (sp.GetService<AgOpenWeb.Services.SmartSteering.WorkWatchService>() is { } watch)
+        {
+            watch.Recording = () => vm.IsRecordingCurve || vm.State.BoundaryRec.IsRecording;
+            watch.FieldFolder = () => vm.State.Field.ActiveField?.DirectoryPath;
+            watch.Told += vm.ReportFailure;
+            watch.Start();
+        }
         vm.Start(sp.GetRequiredService<IUdpCommunicationService>().StartAsync());
     }
 
@@ -145,6 +158,8 @@ public sealed class WebBackend
     public static void StopServices(IServiceProvider sp, MainViewModel vm)
     {
         vm.StopBackgroundLoops();
+        sp.GetService<AgOpenWeb.Services.SmartSteering.WorkWatchService>()?.Stop();
+        sp.GetService<AgOpenWeb.Services.SmartSteering.AutoTune.SteerAutoTuneService>()?.Stop();
         sp.GetService<AgOpenWeb.Services.SmartSteering.LearntKeeper>()?.Stop();
         sp.GetRequiredService<IChartDataService>().Stop();
         sp.GetService<ISteerMachineLoopService>()?.Stop();

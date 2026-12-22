@@ -597,6 +597,11 @@ internal sealed class GuidanceStep
         var config = _configStore;
 
         double speedKmh = currentPosition.Speed * 3.6;
+        // the tractor's own steady distance beside the line (SmartSteeringConfig.LineCentre): seen moved right by it, the
+        // guidance steers it back; what is shown and told stays the real distance
+        double centre = _smart.CentreShift(isReverse, speedKmh);
+        driftedEasting += Math.Cos(headingRad) * centre;
+        driftedNorthing -= Math.Sin(headingRad) * centre;
         double lookAhead = _smart.LookAhead(GoalLookAhead(speedKmh), speedKmh, isReverse, _lastCrossTrackError);
 
         // Steer axle position
@@ -724,7 +729,7 @@ internal sealed class GuidanceStep
             _trackGuidanceState.CurrentLocationIndex = output.CurrentLocationIndex;
 
         double steerAngle = _smart.Track(input, output);
-        return (steerAngle, output.CrossTrackError, output.GoalPoint.Easting, output.GoalPoint.Northing,
+        return (steerAngle, output.CrossTrackError - centre, output.GoalPoint.Easting, output.GoalPoint.Northing,
                 statusMessage, true, output.IsAtEndOfTrack);
     }
 

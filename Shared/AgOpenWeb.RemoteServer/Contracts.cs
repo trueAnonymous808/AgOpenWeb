@@ -455,7 +455,11 @@ public record AutoSteerConfigDto(
     // Smart steering: 0 Pure Pursuit, 1 Stanley, 2 MPC, 3 LQR, 4 Hybrid; then its switches, and what it learnt (read only).
     int SteerMethod, int SmartCalm, double SmartHorizon,
     bool AdaptiveLookAhead, bool CalmSteering, bool PlayCompensation, bool FixSmoothing,
-    double LearntOffset, double LearntDeadTime, double LearntTurnRate);
+    double LearntOffset, double LearntDeadTime, double LearntTurnRate,
+    bool LineCentre, bool TurnShare, bool FirmHold, bool ImuHeadingLead, bool TractorCheck, bool BaseWatch, double LearntCentreCm,
+    // The automatic tuner: on, its state, its log and what its limits hold back, one text a line; the tractor check, a line
+    // each: state, name, figure and advice with tabs between (texts as OperatorText.Wire).
+    bool AutoTune, string TuneStatus, string TuneLog, string TuneHeld, string TractorChecks);
 
 /// <summary>Screen &amp; Alerts panel (ConfigStore.Display): display toggles, on-screen
 /// buttons, alert sounds, plus the App-Settings device flags (keyboard / start

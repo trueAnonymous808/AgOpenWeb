@@ -247,22 +247,27 @@ public static class VehicleProfileJsonService
     /// Writes only what the steering learnt into a profile file, everything else in it as it stands. Nothing is written when
     /// the file is missing, is an older format, or has the figures already.
     /// </summary>
-    public static bool SaveLearnt(string path, SteerLearnt learnt)
+    public static bool SaveLearnt(string path, SteerLearnt learnt, string zeroHistory = "")
     {
         if (!File.Exists(path)) return false;
         if (System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path)) is not System.Text.Json.Nodes.JsonObject root) return false;
         if ((root["formatVersion"]?.GetValue<int>() ?? 0) < 2) return false;
         if (root["smartSteering"] is not System.Text.Json.Nodes.JsonObject smart)
         {
-            if (learnt == new SteerLearnt()) return false;
+            if (learnt == new SteerLearnt() && zeroHistory.Length == 0) return false;
             root["smartSteering"] = smart = new System.Text.Json.Nodes.JsonObject();
         }
         double Kept(string name) => smart[name]?.GetValue<double>() ?? 0;
-        if (learnt == new SteerLearnt(Kept("offsetDeg"), Kept("gearDelayS"), Kept("gearRightDegS"), Kept("gearLeftDegS"))) return false;
+        string KeptText(string name) => smart[name]?.GetValue<string>() ?? string.Empty;
+        if (learnt == new SteerLearnt(Kept("offsetDeg"), Kept("gearDelayS"), Kept("gearRightDegS"), Kept("gearLeftDegS"), Kept("centreM"), KeptText("turnShares"))
+            && zeroHistory == KeptText("zeroHistory")) return false;
         smart["offsetDeg"] = learnt.OffsetDeg;
         smart["gearDelayS"] = learnt.GearDelayS;
         smart["gearRightDegS"] = learnt.GearRightDegS;
         smart["gearLeftDegS"] = learnt.GearLeftDegS;
+        smart["centreM"] = learnt.CentreM;
+        smart["turnShares"] = learnt.TurnShare;
+        smart["zeroHistory"] = zeroHistory;
         AtomicJsonFile.WriteAtomic(path, root.ToJsonString(Options));
         return true;
     }
@@ -283,6 +288,17 @@ public static class VehicleProfileJsonService
             GearDelayS = learnt.GearDelayS,
             GearRightDegS = learnt.GearRightDegS,
             GearLeftDegS = learnt.GearLeftDegS,
+            CentreM = learnt.CentreM,
+            TurnShares = learnt.TurnShare,
+            ZeroHistory = s.ZeroHistory,
+            AutoTune = s.AutoTune,
+            TuneBaseline = s.TuneBaseline,
+            LineCentre = s.LineCentre,
+            TurnShare = s.TurnShare,
+            FirmHold = s.FirmHold,
+            ImuHeadingLead = s.ImuHeadingLead,
+            TractorCheck = s.TractorCheck,
+            BaseWatch = s.BaseWatch,
         };
     }
 
@@ -296,7 +312,17 @@ public static class VehicleProfileJsonService
         s.CalmSteering = dto?.CalmSteering ?? false;
         s.PlayCompensation = dto?.PlayCompensation ?? false;
         s.FixSmoothing = dto?.FixSmoothing ?? false;
-        s.Learnt = new SteerLearnt(dto?.OffsetDeg ?? 0, dto?.GearDelayS ?? 0, dto?.GearRightDegS ?? 0, dto?.GearLeftDegS ?? 0);
+        s.Learnt = new SteerLearnt(dto?.OffsetDeg ?? 0, dto?.GearDelayS ?? 0, dto?.GearRightDegS ?? 0, dto?.GearLeftDegS ?? 0,
+            dto?.CentreM ?? 0, dto?.TurnShares ?? string.Empty);
+        s.ZeroHistory = dto?.ZeroHistory ?? string.Empty;
+        s.AutoTune = dto?.AutoTune ?? false;
+        s.TuneBaseline = dto?.TuneBaseline ?? string.Empty;
+        s.LineCentre = dto?.LineCentre ?? false;
+        s.TurnShare = dto?.TurnShare ?? false;
+        s.FirmHold = dto?.FirmHold ?? false;
+        s.ImuHeadingLead = dto?.ImuHeadingLead ?? false;
+        s.TractorCheck = dto?.TractorCheck ?? false;
+        s.BaseWatch = dto?.BaseWatch ?? false;
     }
 
     // ── DTOs ───────────────────────────────────────────────────────────
@@ -364,6 +390,17 @@ public static class VehicleProfileJsonService
         public double? GearDelayS { get; set; }
         public double? GearRightDegS { get; set; }
         public double? GearLeftDegS { get; set; }
+        public double? CentreM { get; set; }
+        public string? TurnShares { get; set; }
+        public string? ZeroHistory { get; set; }
+        public bool? AutoTune { get; set; }
+        public string? TuneBaseline { get; set; }
+        public bool? LineCentre { get; set; }
+        public bool? TurnShare { get; set; }
+        public bool? FirmHold { get; set; }
+        public bool? ImuHeadingLead { get; set; }
+        public bool? TractorCheck { get; set; }
+        public bool? BaseWatch { get; set; }
     }
 
     internal class GpsDto

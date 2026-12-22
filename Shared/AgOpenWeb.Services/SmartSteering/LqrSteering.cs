@@ -23,6 +23,22 @@ namespace AgOpenWeb.Services.SmartSteering
         public double WeightHeading = 0.5;    // per rad² of heading off the line
         public double WeightSteer = 10;       // per rad² of angle asked (more: calmer; below ~5 the turning speed limit makes it swing)
 
+        /// <summary>
+        /// The weight on the angle for the driver's steering style (1 sharp ... 10 calm); below 6 it would swing. firm: for
+        /// holding the line in the hybrid (10-20 % closer to it on the field recordings, the wheels moving about 1.5 times as
+        /// much). Only there: from metres off, alone, the firm weight makes a steering with a limited turning speed swing wider
+        /// and wider - the hybrid gives that to MPC. The later the wheels answer, the calmer it stays.
+        /// </summary>
+        public static double StyleWeight(int calm, bool firm, double deadTimeS)
+        {
+            double c = Math.Max(1, Math.Min(10, calm)) - 5;
+            double plain = Math.Max(6, 10 * Math.Pow(2, c * 0.4));
+            if (!firm) return plain;
+            // (lighter than 2.5 mostly moves the wheels more; a second late, anything under about 6 swings at speed)
+            double least = Math.Max(2.5, 8 * deadTimeS * deadTimeS * deadTimeS);
+            return Math.Max(least, Math.Min(plain, 3 * Math.Pow(2, c * 0.5)));
+        }
+
         private readonly Dictionary<(double L, double V, int N, double E, double H, double S, double Step), double[]> gains = new();
 
         /// <summary>How many steps of dead time the state carries (at least one: the step itself).</summary>

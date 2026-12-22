@@ -62,6 +62,28 @@ public class BackendServicesTests
             Assert.That(sp.GetService(d.ServiceType), Is.Not.Null, d.ServiceType.FullName);
     }
 
+    /// <summary>The automatic steering tuner as the app has it: its switch takes the starting values and is kept in the profile.</summary>
+    [Test]
+    public void The_automatic_tuner_switches_on_and_gives_its_starting_values_back()
+    {
+        using var sp = Build();
+        sp.GetRequiredService<ISettingsService>().Load();
+        sp.GetRequiredService<IConfigurationService>().LoadAppSettings();
+        var store = sp.GetRequiredService<ConfigurationStore>();
+        var tuner = sp.GetRequiredService<AgOpenWeb.Services.SmartSteering.AutoTune.SteerAutoTuneService>();
+        double hold = store.Guidance.GoalPointLookAheadHold;
+
+        tuner.SetOn(true);
+        Assert.That(store.SmartSteering.AutoTune, Is.True);
+        Assert.That(store.SmartSteering.TuneBaseline, Is.Not.Empty);
+        Assert.That(store.SmartSteering.TuneReport.Status, Is.Not.Empty);
+        store.Guidance.GoalPointLookAheadHold = hold + 1;
+        tuner.Restore();
+        Assert.That(store.Guidance.GoalPointLookAheadHold, Is.EqualTo(hold).Within(1e-9));
+        tuner.SetOn(false);
+        Assert.That(store.SmartSteering.AutoTune, Is.False);
+    }
+
     [Test]
     public void The_view_model_is_built_once_from_the_real_services()
     {

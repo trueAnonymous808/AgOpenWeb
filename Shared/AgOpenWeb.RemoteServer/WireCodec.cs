@@ -482,6 +482,9 @@ public static class WireCodec
         w.Write(a.SteerMethod); w.Write(a.SmartCalm); w.Write(a.SmartHorizon);
         DB(a.AdaptiveLookAhead); DB(a.CalmSteering); DB(a.PlayCompensation); DB(a.FixSmoothing);
         w.Write(a.LearntOffset); w.Write(a.LearntDeadTime); w.Write(a.LearntTurnRate);
+        DB(a.LineCentre); DB(a.TurnShare); DB(a.FirmHold); DB(a.ImuHeadingLead); DB(a.TractorCheck); DB(a.BaseWatch);
+        w.Write(a.LearntCentreCm);
+        DB(a.AutoTune); WriteStr(w, a.TuneStatus); WriteStr(w, a.TuneLog); WriteStr(w, a.TuneHeld); WriteStr(w, a.TractorChecks);
         return ms.ToArray();
     }
 

@@ -210,6 +210,8 @@ public static partial class RemoteServerWiring
                                     return;
                                 case "config.set": // config bridge (Phase 9a). arg = "key:value"
                                     var ci = arg.IndexOf(':');
+                                    if (ci > 0 && ApplyTunerSet(services.GetService<AgOpenWeb.Services.SmartSteering.AutoTune.SteerAutoTuneService>(), arg[..ci], arg[(ci + 1)..]))
+                                        return;
                                     if (ci > 0
                                         && ApplyCheckedConfigSet(
                                             services.GetRequiredService<AgOpenWeb.Models.Configuration.ConfigurationStore>(),

@@ -46,6 +46,39 @@ public class GpsHeadingFusionServiceTests
         return h;
     }
 
+    /// <summary>After a U-turn the heading is right at once: the antenna's own swing is not taken for the course.</summary>
+    [Test]
+    public void InATurn_TheAntennasSwingComesOffTheCourse()
+    {
+        double Error(bool lead)
+        {
+            var store = new ConfigurationStore();
+            store.Connections.IsDualGps = false;
+            store.Connections.FixToFixDistance = 0.5;
+            store.Connections.HeadingFusionWeight = 0.3;
+            store.Vehicle.AntennaPivot = 1.5;
+            store.Vehicle.Wheelbase = 2.8;
+            store.SmartSteering.ImuHeadingLead = lead;
+            var fusion = new GpsHeadingFusionService(store);
+            double e = 0, n = 0, h = 0, seen = 0;
+            for (int i = 0; i < 400; i++)
+            {
+                double turn = i is >= 200 and < 200 + 100 ? Math.PI / 100 : 0;   // half a circle in ten seconds
+                h += turn;
+                e += 0.2 * Math.Sin(h);
+                n += 0.2 * Math.Cos(h);
+                double deg = h * 180 / Math.PI;
+                seen = fusion.FuseHeading(deg, deg, true, 2.0, e + 1.5 * Math.Sin(h), n + 1.5 * Math.Cos(h), false);
+                if (i == 301) break;
+            }
+            return Math.Abs(Math.IEEERemainder(seen - h * 180 / Math.PI, 360));
+        }
+        double off = Error(false), on = Error(true);
+        TestContext.Out.WriteLine($"{off:F2} deg without, {on:F2} deg with");
+        Assert.That(off, Is.GreaterThan(2));
+        Assert.That(on, Is.LessThan(off / 3));
+    }
+
     [Test]
     public void BeforeAFirstHeading_TheSentenceHeadingPassesThrough()
     {

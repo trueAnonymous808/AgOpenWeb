@@ -313,6 +313,7 @@ public class CodePathContinuityTests
         // Field folder (Plans/Completed/FILE_FORMAT_MODERNIZATION_PLAN.md)
         "field.geojson", "background.png", "contours.geojson", "recorded-paths.geojson", "elevation.csv",
         "job.json", "screenshot.png", "manifest.json", "doc.kml",
+        "RtkBase.txt", // the RTK base the field was last worked with (WorkWatchService): one line of the user's own place, kept out of the field file that is shared
         "coverage_disp.bin", "coverage_detect.bin",
         // App data
         "appsettings.json", "appstate.json", "configuration.json", "runtime_state.json",

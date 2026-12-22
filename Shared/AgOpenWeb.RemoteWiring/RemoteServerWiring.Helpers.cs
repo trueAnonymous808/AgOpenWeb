@@ -45,6 +45,18 @@ public static partial class RemoteServerWiring
         return true;
     }
 
+    // The automatic steering tuner's own switch and buttons: it takes or puts back its starting values with them.
+    private static bool ApplyTunerSet(AgOpenWeb.Services.SmartSteering.AutoTune.SteerAutoTuneService? tuner, string key, string val)
+    {
+        switch (key)
+        {
+            case "autosteer.autoTune": tuner?.SetOn(val == "1"); return true;
+            case "autosteer.tuneRestore": tuner?.Restore(); return true;
+            case "autosteer.tuneBaseline": tuner?.TakeBaseline(); return true;
+            default: return false;
+        }
+    }
+
     // config.set as the web client sends it, with the Vehicle & Tool values no machine has
     // refused (VehicleToolLimits: a negative wheelbase steers away from the line, an overlap as
     // wide as the implement puts every pass on one line). Returns why a value was refused, or
@@ -273,6 +285,12 @@ public static partial class RemoteServerWiring
             case "autosteer.calmSteering": store.SmartSteering.CalmSteering = B(); store.MarkChanged(); return;
             case "autosteer.playCompensation": store.SmartSteering.PlayCompensation = B(); store.MarkChanged(); return;
             case "autosteer.fixSmoothing": store.SmartSteering.FixSmoothing = B(); store.MarkChanged(); return;
+            case "autosteer.lineCentre": store.SmartSteering.LineCentre = B(); store.MarkChanged(); return;
+            case "autosteer.turnShare": store.SmartSteering.TurnShare = B(); store.MarkChanged(); return;
+            case "autosteer.firmHold": store.SmartSteering.FirmHold = B(); store.MarkChanged(); return;
+            case "autosteer.imuHeadingLead": store.SmartSteering.ImuHeadingLead = B(); store.MarkChanged(); return;
+            case "autosteer.tractorCheck": store.SmartSteering.TractorCheck = B(); store.MarkChanged(); return;
+            case "autosteer.baseWatch": store.SmartSteering.BaseWatch = B(); store.MarkChanged(); return;
             case "autosteer.stanleyAggressiveness": if (D(out var a3)) { gd.StanleyDistanceErrorGain = a3; store.MarkChanged(); } return;
             case "autosteer.stanleyOvershootReduction": if (D(out var a4)) { gd.StanleyHeadingErrorGain = a4; store.MarkChanged(); } return;
             // Tab 2 — Steering Sensor

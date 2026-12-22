@@ -48,6 +48,7 @@ public class SmartSteeringPipelineTests
     {
         public readonly List<double> Off = new(), Angle = new();
         public bool EverModel;
+        public GpsCycleResult? Last;
         public ConfigurationStore Store = null!;
         public double WorstAfter(double s) => Off.Skip((int)(s / Dt)).Max(Math.Abs);
         public double OverTheLine => -Off.Min();
@@ -55,7 +56,7 @@ public class SmartSteeringPipelineTests
 
     /// <summary>Drives; the off-line distance is measured to the line itself, right positive.</summary>
     private Run Drive(Action<ConfigurationStore> setup, TrackModel track, Vec3 start, double seconds, double kmh = 9,
-        double sensorErrorDeg = 0, Func<double, double, double>? offLine = null)
+        double sensorErrorDeg = 0, Func<double, double, double>? offLine = null, double headingErrorDeg = 0, double turnShare = 1)
     {
         ConfigurationStore.SetInstance(new ConfigurationStore());
         var store = ConfigurationStore.Instance;
@@ -103,11 +104,14 @@ public class SmartSteeringPipelineTests
             var w = plane.ConvertGeoCoordToWgs84(new GeoCoord(n, e));
             gps.UpdateGpsData(new GpsData
             {
-                CurrentPosition = new Position { Latitude = w.Latitude, Longitude = w.Longitude, Heading = (h * 180 / Math.PI + 360) % 360, Speed = v },
+                CurrentPosition = new Position { Latitude = w.Latitude, Longitude = w.Longitude, Heading = (h * 180 / Math.PI + headingErrorDeg + 360) % 360, Speed = v },
                 FixQuality = 4,
                 DifferentialAge = 1,
                 IsValid = true,
+                ImuValid = turnShare != 1,
+                ImuHeading = (h * 180 / Math.PI + 360) % 360,
             });
+            run.Last = result;
             double angle = result!.Guidance!.HasGuidance ? result.Guidance.SteerAngle : 0;
             run.EverModel |= pipeline.Guidance.Smart.LastByModel;
             run.Angle.Add(angle);
@@ -115,7 +119,7 @@ public class SmartSteeringPipelineTests
             sent.Enqueue(angle - sensorErrorDeg);   // the module turns until its reading is the angle asked for
             double target = sent.Dequeue();
             wheels += Math.Clamp(target - wheels, -RateDegS * Dt, RateDegS * Dt);
-            h += v * Math.Tan(wheels * Math.PI / 180) / Wheelbase * Dt;
+            h += v * Math.Tan(wheels * turnShare * Math.PI / 180) / Wheelbase * Dt;
             e += v * Math.Sin(h) * Dt;
             n += v * Math.Cos(h) * Dt;
         }
@@ -248,6 +252,96 @@ public class SmartSteeringPipelineTests
             North(), new Vec3(1, -300, 0), 20);
         Assert.That(b.EverModel, Is.False);
         Assert.That(b.Angle, Is.EqualTo(a.Angle));
+    }
+
+    [TestCase(SteerMethod.PurePursuit)]
+    [TestCase(SteerMethod.Hybrid)]
+    public void Kept_to_the_middle_a_heading_that_is_off_no_longer_shifts_the_line(SteerMethod method)
+    {
+        foreach (bool south in new[] { false, true })
+        {
+            double side = south ? -1 : 1;
+            Run Go(bool on) => Drive(s => { s.SmartSteering.Method = method; s.SmartSteering.LineCentre = on; }, North(),
+                new Vec3(0, south ? 450 : -450, south ? Math.PI : 0), 300, headingErrorDeg: 1, offLine: (e, _) => e * side);
+            var off = Go(false);
+            var on = Go(true);
+            TestContext.Out.WriteLine($"{method} south={south}: {off.WorstAfter(280):F3} m without, {on.WorstAfter(280):F3} m with, learnt {on.Store.SmartSteering.Learnt.CentreM:F3} m");
+            Assert.That(off.WorstAfter(280), Is.GreaterThan(0.03), "nothing to learn");
+            Assert.That(on.WorstAfter(280), Is.LessThan(off.WorstAfter(280) * 0.35));
+            // what is told is the real distance, not the moved one
+            Assert.That(on.Last!.Guidance!.CrossTrackError, Is.EqualTo(on.Off[^1]).Within(0.02));
+            Assert.That(on.Last!.Steer!.OffLineM, Is.EqualTo(on.Off[^1]).Within(0.02));
+        }
+    }
+
+    [TestCase(SteerMethod.Mpc)]
+    [TestCase(SteerMethod.Lqr)]
+    [TestCase(SteerMethod.Hybrid)]
+    public void Lost_turning_counted_in_a_bend_is_held_closer(SteerMethod method)
+    {
+        // soft ground: the tractor turns only as if its wheels stood at 60 % of their angle
+        Run Go(bool on, string learnt) => Drive(s =>
+        {
+            s.SmartSteering.Method = method;
+            s.SmartSteering.TurnShare = on;
+            s.SmartSteering.Learnt = new SteerLearnt(TurnShare: learnt);
+        }, Bend(), new Vec3(0, -55, 0), 60, offLine: OffBend, turnShare: 0.6);
+        var off = Go(false, "");
+        string learnt = "";
+        for (int i = 0; i < 4; i++)
+        {
+            var lesson = Drive(s =>
+            {
+                s.SmartSteering.Method = method;
+                s.SmartSteering.TurnShare = true;
+                s.SmartSteering.Learnt = new SteerLearnt(TurnShare: learnt);
+            }, Bend(), new Vec3(0, -55, 0), 125 + i, offLine: OffBend, turnShare: 0.6);
+            learnt = lesson.Store.SmartSteering.Learnt.TurnShare;
+        }
+        var on = Go(true, learnt);
+        TestContext.Out.WriteLine($"{method}: {off.WorstAfter(32):F3} m without, {on.WorstAfter(32):F3} m with; {learnt}");
+        Assert.That(learnt, Is.Not.Empty);
+        Assert.That(on.WorstAfter(32), Is.LessThan(off.WorstAfter(32)));
+    }
+
+    [Test]
+    public void The_firm_hold_is_only_the_hybrids_and_only_lighter()
+    {
+        for (int calm = 1; calm <= 10; calm++)
+        {
+            double plain = LqrSteering.StyleWeight(calm, false, 0.3), firm = LqrSteering.StyleWeight(calm, true, 0.3);
+            Assert.That(plain, Is.EqualTo(Math.Max(6, 10 * Math.Pow(2, (calm - 5) * 0.4))).Within(1e-12));
+            Assert.That(firm, Is.InRange(2.5, plain));
+        }
+        Assert.That(LqrSteering.StyleWeight(5, true, 1), Is.GreaterThanOrEqualTo(8));
+        var held = Drive(s => { s.SmartSteering.Method = SteerMethod.Hybrid; s.SmartSteering.FirmHold = true; }, North(), new Vec3(1.5, -300, 0), 40);
+        Assert.That(held.OverTheLine, Is.LessThan(0.15));
+        Assert.That(held.WorstAfter(25), Is.LessThan(0.03));
+    }
+
+    [Test]
+    public void The_new_switches_and_figures_are_kept_with_the_vehicle()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "agow-smart-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var store = new ConfigurationStore();
+            var s = store.SmartSteering;
+            s.AutoTune = s.LineCentre = s.TurnShare = s.FirmHold = s.ImuHeadingLead = s.TractorCheck = s.BaseWatch = true;
+            s.TuneBaseline = "1;2;3";
+            VehicleProfileJsonService.Save(dir, "Fendt", store);
+            string path = Path.Combine(dir, "Fendt.json"), shares = new TurnShare().Save();
+            Assert.That(VehicleProfileJsonService.SaveLearnt(path, new SteerLearnt(CentreM: 0.04, TurnShare: shares), "2026-12-20=5"), Is.True);
+            Assert.That(VehicleProfileJsonService.SaveLearnt(path, new SteerLearnt(CentreM: 0.04, TurnShare: shares), "2026-12-20=5"), Is.False);
+
+            var back = new ConfigurationStore();
+            Assert.That(VehicleProfileJsonService.Load(dir, "Fendt", back), Is.True);
+            var r = back.SmartSteering;
+            Assert.That(r.AutoTune && r.LineCentre && r.TurnShare && r.FirmHold && r.ImuHeadingLead && r.TractorCheck && r.BaseWatch, Is.True);
+            Assert.That((r.TuneBaseline, r.ZeroHistory, r.Learnt.CentreM, r.Learnt.TurnShare), Is.EqualTo(("1;2;3", "2026-12-20=5", 0.04, shares)));
+        }
+        finally { Directory.Delete(dir, true); }
     }
 
     [Test]

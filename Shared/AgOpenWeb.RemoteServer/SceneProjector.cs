@@ -907,7 +907,10 @@ public sealed class SceneProjector : System.IDisposable
             s.AdaptiveLookAhead, s.CalmSteering, s.PlayCompensation, s.FixSmoothing,
             learnt.OffsetDeg, learnt.GearDelayS,
             learnt.GearRightDegS > 0 && learnt.GearLeftDegS > 0 ? System.Math.Min(learnt.GearRightDegS, learnt.GearLeftDegS)
-                : System.Math.Max(learnt.GearRightDegS, learnt.GearLeftDegS));
+                : System.Math.Max(learnt.GearRightDegS, learnt.GearLeftDegS),
+            s.LineCentre, s.TurnShare, s.FirmHold, s.ImuHeadingLead, s.TractorCheck, s.BaseWatch, learnt.CentreM * 100,
+            s.AutoTune, s.TuneReport.Status, string.Join('\n', s.TuneReport.Log), string.Join('\n', s.TuneReport.Held),
+            string.Join('\n', s.TractorChecks.Select(c => $"{c.State}\t{c.Name}\t{c.Detail}\t{c.Advice}")));
     }
 
     /// <summary>The steering method as the AutoSteer panel numbers it (AgOpenGPS's order).</summary>
@@ -1033,6 +1036,11 @@ public sealed class SceneProjector : System.IDisposable
               + (sm.PlayCompensation ? 512 : 0) + (sm.FixSmoothing ? 1024 : 0);
         h = h * 31 + sm.HorizonS.GetHashCode();
         h = h * 31 + sm.Learnt.GetHashCode();
+        h = h * 31 + (sm.LineCentre ? 1 : 0) + (sm.TurnShare ? 2 : 0) + (sm.FirmHold ? 4 : 0) + (sm.ImuHeadingLead ? 8 : 0)
+              + (sm.TractorCheck ? 16 : 0) + (sm.BaseWatch ? 32 : 0) + (sm.AutoTune ? 64 : 0);
+        // (both are swapped for a new object when something in them changed)
+        h = h * 31 + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(sm.TuneReport);
+        h = h * 31 + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(sm.TractorChecks);
         return h;
     }
 

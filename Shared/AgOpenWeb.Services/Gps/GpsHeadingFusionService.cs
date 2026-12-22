@@ -68,7 +68,7 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
 
     private ConnectionConfig Connections => _configStore.Connections;
 
-    private struct StepFix { public double E, N; public bool IsSet; }
+    private struct StepFix { public double E, N, ImuDeg; public bool IsSet; }
     private readonly StepFix[] _steps = new StepFix[TotalFixSteps];
 
     private double _gpsShare = 1;    // GPS's share of its normal weight on the IMU offset (FixSmoothing)
@@ -81,6 +81,7 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
     private StepFix _startFix;       // where the run towards a first heading began
     private bool _lastWasDual;       // the previous fix took its heading from the dual antenna
     private volatile bool _resetDirectionRequested;
+    private double _imuNowDeg = double.NaN; // the IMU heading of this fix (or what stands in for it), kept with each step
     private double _gpsHeading;      // radians, last fix-to-fix heading
     private double _fixHeading;      // radians, the output
     private double _imuGpsOffset;    // radians, IMU → GPS alignment
@@ -213,6 +214,7 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
         double? imu = imuValid ? ToRad(imuHeading) : null;
         ImuCorrectedDeg = imu is double ir ? Wrap(ir + _imuGpsOffset) * 180.0 / Math.PI : double.NaN;
 
+        _imuNowDeg = double.NaN;
         bool useFix = true;
         if (!(con.IsDualGps && hasDualHeading)) ClearDualCheck();
         if (con.IsDualGps && hasDualHeading)
@@ -241,6 +243,7 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
 
         // ── Fix ──────────────────────────────────────────────────────────
         _lastWasDual = false;
+        _imuNowDeg = imu is double now0 ? now0 * 180.0 / Math.PI : double.NaN;
 
         // A position jump: the receiver changed its solution (another base, a re-fix) and the
         // reported position moved sideways while the tractor drove on. A heading taken across
@@ -308,6 +311,14 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
             else
             {
                 IsReverse = _isReverseWithImu = false;
+            }
+            // In a turn the antenna, ahead of the rear axle, swings out sideways: that comes off the course, or the IMU's
+            // offset is pulled off in every turn and the tractor starts the next line with a wrong heading.
+            if (_configStore.SmartSteering.ImuHeadingLead)
+            {
+                double lead = SmartSteering.HeadingLead.FromImuRad(_configStore.Vehicle.AntennaPivot, _configStore.Vehicle.Wheelbase,
+                    Math.Sqrt(d2), _steps[stepIdx].ImuDeg, _imuNowDeg, reverse);
+                if (!double.IsNaN(lead)) newHeading = Wrap(newHeading - lead);
             }
             _gpsHeading = newHeading;
 
@@ -528,7 +539,7 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
     private void PushStep(double e, double n)
     {
         for (int i = TotalFixSteps - 1; i > 0; i--) _steps[i] = _steps[i - 1];
-        _steps[0] = new StepFix { E = e, N = n, IsSet = true };
+        _steps[0] = new StepFix { E = e, N = n, ImuDeg = _imuNowDeg, IsSet = true };
     }
 
     /// <summary>Signed smallest angle that takes <paramref name="from"/> to

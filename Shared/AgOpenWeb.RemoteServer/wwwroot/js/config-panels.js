@@ -143,6 +143,43 @@ document.getElementById('as-learnt-forget').addEventListener('pointerdown', e =>
 document.getElementById('as-smartwas').addEventListener('pointerdown', e => { e.stopPropagation(); if (typeof openSmartWas === 'function') openSmartWas(); });
 document.getElementById('as-wizard').addEventListener('pointerdown', e => { e.stopPropagation(); if (typeof openSteerWizard === 'function') openSteerWizard(); });
 
+// The automatic tuner: back to the values from when it was switched on, or today's as the new start.
+document.getElementById('as-tune-restore').addEventListener('pointerdown', e => { e.stopPropagation(); cfgSend('autosteer.tuneRestore', '1'); });
+document.getElementById('as-tune-baseline').addEventListener('pointerdown', e => { e.stopPropagation(); cfgSend('autosteer.tuneBaseline', '1'); });
+
+// The tuner's state, what its limits hold back and its log (newest first); the tractor check's lines. Text only, never HTML.
+function asFillLines(id, title, lines) {
+  const box = document.getElementById(id);
+  if (!box) return;
+  box.hidden = !lines.length;
+  box.replaceChildren();
+  if (!lines.length) return;
+  const head = document.createElement('div');
+  head.className = 'as-cardtitle';
+  head.textContent = title;
+  box.append(head);
+  for (const [text, cls] of lines) {
+    const row = document.createElement('div');
+    row.className = 'as-tunerow' + (cls ? ' ' + cls : '');
+    row.textContent = text;
+    box.append(row);
+  }
+}
+function renderSmartReports(a) {
+  const split = s => s ? s.split('\n') : [];
+  asSetText('as-tune-status', a.tuneStatus ? operatorText(a.tuneStatus) : '');
+  asFillLines('as-tune-held', tr('Waiting or at the limit'), split(a.tuneHeld).map(t => [operatorText(t)]));
+  asFillLines('as-tune-log', tr('Changes'), split(a.tuneLog).map(l => {
+    const tab = l.indexOf('\t');
+    return [l.slice(0, tab) + '  ' + operatorText(l.slice(tab + 1))];
+  }));
+  asFillLines('as-checks', tr('Tractor check'), split(a.tractorChecks).map(l => {
+    const [state, name, detail, advice] = l.split('\t');
+    const mark = ['…', '✓', '!', '✕'][+state] || '';
+    return [mark + ' ' + operatorText(name) + ': ' + operatorText(detail) + (advice ? '. ' + operatorText(advice) : ''), 'st' + state];
+  }));
+}
+
 function asSetText(id, t) { const el = document.getElementById(id); if (el) el.textContent = t; }
 // Dim/disable gated controls when this browser doesn't hold control.
 function updateAsGated() {
@@ -158,6 +195,8 @@ function populateAutoSteer(force) {
   asSetText('as-modetitle', method);
   const smartIc = document.getElementById('as-smarttab-ic');
   if (smartIc) smartIc.src = a.steerMethod === 0 && a.adaptiveLookAhead ? '/icons/ModeAdaptive.png' : methodIcon;
+  renderSmartReports(a);
+  asSetText('as-learnt-centre', a.learntCentreCm ? a.learntCentreCm.toFixed(1) + ' cm' : '—');
   asSetText('as-learnt-offset', a.learntOffset ? a.learntOffset.toFixed(1) + '°' : '—');
   asSetText('as-learnt-dead', a.learntDeadTime ? a.learntDeadTime.toFixed(2) + ' s' : '—');
   asSetText('as-learnt-rate', a.learntTurnRate ? a.learntTurnRate.toFixed(0) + '°/s' : '—');
@@ -172,6 +211,8 @@ function populateAutoSteer(force) {
   show('modelsteer', a.steerMethod >= 2);
   show('mpchorizon', a.steerMethod === 2 || a.steerMethod === 4);
   show('adaptivepp', a.steerMethod === 0);
+  show('hybrid', a.steerMethod === 4);
+  show('autotune', a.autoTune);
   show('turnsensor', a.turnSensorEnabled);
   show('pressuresensor', a.pressureSensorEnabled);
   show('currentsensor', a.currentSensorEnabled);

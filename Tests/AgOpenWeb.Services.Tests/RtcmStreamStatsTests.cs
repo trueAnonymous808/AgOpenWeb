@@ -29,6 +29,38 @@ public class RtcmStreamStatsTests
 
     private static byte[] Message(int type, int payload = 20, int seed = 1) => RtcmFramerTests.Message(type, payload, seed);
 
+    [TestCase(1005, 47.5, 19.25)]
+    [TestCase(1006, -33.9, -70.6)]
+    [TestCase(1005, 0.001, 179.9)]
+    public void TheBasesPlaceIsRead(int type, double latitude, double longitude)
+    {
+        // ECEF on the ellipsoid, written as 38-bit two's complement in 0.1 mm
+        const double a = 6378137.0, f = 1 / 298.257223563, e2 = f * (2 - f);
+        double lat = latitude * Math.PI / 180, lon = longitude * Math.PI / 180, n = a / Math.Sqrt(1 - e2 * Math.Sin(lat) * Math.Sin(lat));
+        var m = Message(type, type == 1005 ? 19 : 21);
+        void Put(int bit, double metres)
+        {
+            long v = (long)Math.Round(metres * 10000);
+            for (int i = 0; i < 38; i++)
+            {
+                int at = 24 + bit + i, mask = 1 << (7 - (at & 7));
+                m[at >> 3] = (byte)(((v >> (37 - i)) & 1) != 0 ? m[at >> 3] | mask : m[at >> 3] & ~mask);
+            }
+        }
+        Put(34, n * Math.Cos(lat) * Math.Cos(lon));
+        Put(74, n * Math.Cos(lat) * Math.Sin(lon));
+        Put(114, n * (1 - e2) * Math.Sin(lat));
+        uint crc = RtcmFramer.Crc24Q(m.AsSpan(0, m.Length - 3));
+        (m[^3], m[^2], m[^1]) = ((byte)(crc >> 16), (byte)(crc >> 8), (byte)crc);
+
+        Assert.That(_stats.Snapshot().BaseLatitude, Is.NaN);
+        _stats.Feed(m);
+        Assert.That(_stats.Snapshot().BaseLatitude, Is.EqualTo(latitude).Within(1e-7));
+        Assert.That(_stats.Snapshot().BaseLongitude, Is.EqualTo(longitude).Within(1e-7));
+        _stats.Reset();
+        Assert.That(_stats.Snapshot().BaseLatitude, Is.NaN);
+    }
+
     [Test]
     public void MessagesAreCountedByType_WithTheirSpacingAndAge()
     {

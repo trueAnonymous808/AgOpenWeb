@@ -258,6 +258,8 @@ public sealed class WebClientRig : IAsyncDisposable
         services.AddSingleton<AgOpenWeb.Services.Pipeline.ControlTick>();
         services.AddSingleton<AgOpenWeb.ViewModels.RenderPose>();
         services.AddSingleton<IGpsPipelineService, GpsPipelineService>();
+        services.AddSingleton<AgOpenWeb.Services.SmartSteering.AutoTune.SteerAutoTuneService>();
+        services.AddSingleton<AgOpenWeb.Services.SmartSteering.WorkWatchService>();
         services.AddSingleton<IMapService, NullMapService>();
     }
 

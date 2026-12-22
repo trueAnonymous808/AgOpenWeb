@@ -169,6 +169,13 @@ input.as-valbox { width: 80px; box-sizing: content-box; }
 .as-valrow img.as-dia { width: 44px; height: 34px; object-fit: contain; background: #fff; border-radius: 4px; flex: none; }
 .as-caption { color: var(--text-dim); font: 500 12px system-ui, sans-serif; text-align: center; margin: -6px 0 14px; }
 .as-hint { color: var(--text-dim); font-size: 11px; font-weight: 400; }
+/* The automatic tuner's state and log, the tractor check's lines */
+.as-tunestatus { margin: 6px 0; font-size: 13px; }
+.as-tunelist { margin: 6px 0; max-height: 190px; overflow-y: auto; }
+.as-tunerow { padding: 3px 0; font-size: 12px; font-weight: 400; overflow-wrap: anywhere; }
+.as-tunerow.st2 { color: #f0b429; }
+.as-tunerow.st3 { color: #ff6b5e; }
+#as-tune .cfg-actwide + .cfg-actwide { margin-top: 8px; }
 /* Right-pane cards (Turn / Pressure / Current, etc.). */
 .as-card { border: 1px solid var(--border); border-radius: 8px; background: rgba(var(--ov),0.03); padding: 10px 12px; margin-bottom: 10px; }
 .as-card .as-cardtitle { color: #39FF6A; font: 700 14px system-ui, sans-serif; margin-bottom: 8px; }

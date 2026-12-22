@@ -79,6 +79,9 @@ public record GpsCycleResult
     public YouTurnSnapshot? YouTurn { get; init; }
     public GuidanceSnapshot? Guidance { get; init; }
 
+    /// <summary>What the automatic tuner and the tractor check see of this fix.</summary>
+    public SteerSample? Steer { get; init; }
+
     // Section states (compact — individual section properties updated from this)
     public bool[]? SectionStates { get; init; }
     public int[]? SectionColorCodes { get; init; }

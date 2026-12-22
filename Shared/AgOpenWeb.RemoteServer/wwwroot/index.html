@@ -739,6 +739,17 @@
 
         <!-- Tab 5: Smart steering (SmartSteeringConfig): all off = the steering without it -->
         <div id="as-smart" class="cfg-body" data-strip="as-left" hidden>
+          <div class="as-card" id="as-tune">
+            <div class="as-togcard"><label>Automatic tuning</label><button class="cfg-tgl" data-key="autosteer.autoTune">Off</button></div>
+            <div class="as-hint">Learns while you work and sets the steering itself, a small step at a time; a change that steers worse is undone</div>
+            <div data-show="autotune">
+              <button id="as-tune-restore" class="cfg-act cfg-actwide">Restore starting values</button>
+              <button id="as-tune-baseline" class="cfg-act cfg-actwide">Start from today's values</button>
+              <div id="as-tune-status" class="as-tunestatus"></div>
+              <div id="as-tune-held" class="as-tunelist" hidden></div>
+              <div id="as-tune-log" class="as-tunelist" hidden></div>
+            </div>
+          </div>
           <div class="as-caphdr">Steering method</div>
           <div class="as-modes as-methods">
             <button class="cfg-typebtn" data-key="autosteer.steerMethod" data-val="0">Pure Pursuit</button>
@@ -758,15 +769,23 @@
           <div data-show="adaptivepp">
           <div class="as-card"><div class="as-togcard"><label>Adaptive look-ahead</label><button class="cfg-tgl" data-key="autosteer.adaptiveLookAhead">Off</button></div><div class="as-hint">Pure Pursuit: shorter in curves, longer when it weaves</div></div>
           </div>
+          <div class="as-card" data-show="hybrid"><div class="as-togcard"><label>Firm hold</label><button class="cfg-tgl" data-key="autosteer.firmHold">Off</button></div><div class="as-hint">Holds the line closer, the wheels move more</div></div>
+          <div class="as-card" data-show="modelsteer"><div class="as-togcard"><label>Count in lost turning</label><button class="cfg-tgl" data-key="autosteer.turnShare">Off</button></div><div class="as-hint">MPC, LQR, Hybrid: on soft ground the tractor turns less than its wheels</div></div>
+          <div class="as-card"><div class="as-togcard"><label>Keep to the middle of the line</label><button class="cfg-tgl" data-key="autosteer.lineCentre">Off</button></div><div class="as-hint">Learns how far the tractor runs beside the line and takes it out</div></div>
           <div class="as-card"><div class="as-togcard"><label>Calm steering</label><button class="cfg-tgl" data-key="autosteer.calmSteering">Off</button></div><div class="as-hint">Smooths small wobbles of the wheels</div></div>
           <div class="as-card"><div class="as-togcard"><label>Play compensation</label><button class="cfg-tgl" data-key="autosteer.playCompensation">Off</button></div><div class="as-hint">Makes up for the measured play of the steering</div></div>
           <div class="as-card"><div class="as-togcard"><label>Smooth RTK changes</label><button class="cfg-tgl" data-key="autosteer.fixSmoothing">Off</button></div><div class="as-hint">No jump when the RTK fix is lost or comes back</div></div>
+          <div class="as-card"><div class="as-togcard"><label>Heading in turns from the IMU</label><button class="cfg-tgl" data-key="autosteer.imuHeadingLead">Off</button></div><div class="as-hint">One antenna with an IMU: the heading stays right after a turn</div></div>
+          <div class="as-card"><div class="as-togcard"><label>Another RTK base</label><button class="cfg-tgl" data-key="autosteer.baseWatch">Off</button></div><div class="as-hint">Tells when the field was last worked with another base</div></div>
+          <div class="as-card"><div class="as-togcard"><label>Tractor check</label><button class="cfg-tgl" data-key="autosteer.tractorCheck">Off</button></div><div class="as-hint">Tells when the sensor, the motor or the steering joints look wrong</div></div>
+          <div id="as-checks" class="as-card" hidden></div>
           <div class="as-card">
             <div class="as-cardtitle">Learnt by itself</div>
             <div class="cfg-grid">
               <label>Steering offset</label><span id="as-learnt-offset">—</span>
               <label>Dead time</label><span id="as-learnt-dead">—</span>
               <label>Turning speed</label><span id="as-learnt-rate">—</span>
+              <label>Beside the line</label><span id="as-learnt-centre">—</span>
             </div>
             <button id="as-learnt-forget" class="cfg-act cfg-actwide">Learn again</button>
           </div>

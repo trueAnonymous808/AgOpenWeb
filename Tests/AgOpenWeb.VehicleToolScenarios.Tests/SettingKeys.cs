@@ -9,7 +9,7 @@ namespace AgOpenWeb.VehicleToolScenarios.Tests;
 /// <summary>
 /// Every setting the operator can change, read from the source each run, so a setting added
 /// tomorrow shows up in the sweep's report without anyone remembering to list it:
-/// the keys the host's config bridge handles (<c>ApplyConfigSet</c> in
+/// the keys the host's config bridge handles (<c>ApplyConfigSet</c> and <c>ApplyTunerSet</c> in
 /// RemoteServerWiring.Helpers.cs, <c>case "a":</c>, <c>case "a" or "b":</c> and guarded
 /// <c>case "a" when …:</c> labels) and the keys the web client sends (<c>data-key</c>,
 /// <c>data-cfg</c>, <c>data-cfgnum</c> and <c>data-tgl</c> attributes, <c>cfgSend('…')</c>,
@@ -63,6 +63,12 @@ public static partial class SettingKeys
         int b = src.IndexOf("\n    // =====", a, StringComparison.Ordinal);
         foreach (var k in Labels(b > a ? src[a..b] : src[a..], arms: false))
             if (KeyShape().IsMatch(k)) keys.Add(k);
+        // The automatic tuner's switch and buttons, taken before the bridge.
+        int c = src.IndexOf("private static bool ApplyTunerSet(", StringComparison.Ordinal);
+        int d = c < 0 ? -1 : src.IndexOf("\n    }", c, StringComparison.Ordinal);
+        if (d > c)
+            foreach (var k in Labels(src[c..d], arms: false))
+                if (KeyShape().IsMatch(k)) keys.Add(k);
         return keys;
     }
 

@@ -48,6 +48,8 @@ public sealed class GpsPipelineService : IGpsPipelineService
     private readonly IPipelineIntents _intents;
     // Where the fix puts the vehicle: plane, heading, reversing, roll, pivot, with their own state (PoseStep).
     private readonly PoseStep _poseStep;
+    private LocalPlane? _steerPlane;      // the origin the steer samples' metres are from, and its number
+    private int _steerPlaneNumber;
     // The contour (#110): its strips, line and steering, its own state (ContourStep).
     private readonly ContourStep _contourStep;
     // Out of bounds, the steering speed limits and the RTK alarm, with their own state (AutoSteerRules).
@@ -669,6 +671,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
             out double driftedEasting, out double driftedNorthing, out double headingRad);
         _guidance.SetReverse(_poseStep.IsReverse);
         _guidance.SetFix(simulatorEnabled, _poseStep.GoodData);
+        _guidance.Smart.LearnTurning(data.ImuValid ? data.ImuHeading : double.NaN, Math.Abs(pos.Speed), _poseStep.IsReverse, _poseStep.Roll);
         _autoSteerService.SetReverse(_poseStep.IsReverse); // deadzone is off in reverse (#110)
         _sectionControlService.IsReversing = _poseStep.IsReverse; // Auto sections off in reverse (#173)
 
@@ -810,6 +813,44 @@ public sealed class GpsPipelineService : IGpsPipelineService
             }
         }
 
+        if (!ReferenceEquals(headingPlane, _steerPlane))
+        {
+            _steerPlane = headingPlane;
+            _steerPlaneNumber++;
+        }
+        var smart = _guidance.Smart;
+        var steerSample = new SteerSample
+        {
+            T = smart.T,
+            Easting = driftedEasting,
+            Northing = driftedNorthing,
+            HeadingRad = headingRad,
+            GpsHeadingRad = _poseStep.GpsHeadingRad,
+            RollDeg = data.ImuValid ? _poseStep.Roll : double.NaN,
+            OffLineM = crossTrackError,
+            SentDeg = smart.SentBeforeDeg,
+            WheelsDeg = smart.WheelsReadingDeg,
+            SpeedKmh = Math.Abs(pos.Speed) * 3.6,
+            ImuHeadingDeg = data.ImuValid ? data.ImuHeading : double.NaN,
+            OffsetDeg = smart.KnownOffsetDeg,
+            PlayDeg = smart.PlayDeg,
+            Pass = passNumber,
+            SameWay = _guidance.Working.IsHeadingSameWay,
+            Plane = _steerPlaneNumber,
+            RtkFixed = data.FixQuality == 4,
+            Engaged = autoSteerEngaged,
+            OnTrack = autoSteerEngaged && hasTrack && hasGuidance && !contourOn && recordedPath == null && !isInYouTurn,
+            InUTurn = isInYouTurn,
+            Contour = contourOn,
+            Reverse = _poseStep.IsReverse,
+            FreeDrive = _autoSteerService.IsInFreeDriveMode,
+            ModuleSteers = smart.ModuleSteers,
+            ModuleHere = smart.ModuleHere,
+            InDeadZone = _autoSteerService.IsInDeadZone,
+            GoodData = _poseStep.GoodData,
+            Simulator = simulatorEnabled,
+        };
+
         // The immutable result: the one way out to the host loop.
         var result = new GpsCycleResult
         {
@@ -853,6 +894,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
             IsContourLocked = _contourStep.LockedShown,
             HasContoursToSave = _contourStep.HasPending,
             DisengageReason = disengageReason,
+            Steer = steerSample,
 
             // Per-cycle snapshots for UI-thread mirror via ApplyGpsCycleResult.
             // JustCompleted on the YouTurn snapshot carries the one-cycle turn
