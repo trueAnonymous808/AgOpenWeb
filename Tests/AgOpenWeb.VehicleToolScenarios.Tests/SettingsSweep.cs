@@ -225,6 +225,7 @@ public static class SettingsSweep
         new("uturn.style", "", "", Probe.None, Effect.Steer, "needs a boundary and a headland"),
         new("uturn.distanceFromBoundary", "", "", Probe.None, Effect.Steer, "needs a boundary and a headland"),
         new("autosteer.smartForget", "", "", Probe.None, Effect.Steer, "needs figures learnt on a real steering module"),
+        new("uturn.maxTurnLength", "", "", Probe.None, Effect.Steer, "read only with the U-turn planner switched on"),
         new("autosteer.uTurnCompensation", "", "", Probe.None, Effect.Steer, "needs a U-turn"),
         new("tool.isSectionOffWhenOut", "", "", Probe.None, Effect.Sections, "needs a boundary"),
         new("tool.isHeadlandSectionControl", "", "", Probe.None, Effect.Sections, "needs a headland"),

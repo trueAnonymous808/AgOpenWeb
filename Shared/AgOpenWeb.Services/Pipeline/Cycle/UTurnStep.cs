@@ -43,10 +43,13 @@ internal sealed class UTurnStep
     private readonly ConfigurationStore _configStore;
     private readonly Func<double, double, bool> _isPointCovered;
     private readonly ILogger _logger;
+    private readonly UTurnPlannerLink? _planner;
 
     public UTurnStep(YouTurnStateMachine youTurnStateMachine, IAudioService audioService,
-        ConfigurationStore configStore, Func<double, double, bool> isPointCovered, ILogger logger)
+        ConfigurationStore configStore, Func<double, double, bool> isPointCovered, ILogger logger,
+        UTurnPlannerLink? planner = null)
     {
+        _planner = planner;
         _youTurnStateMachine = youTurnStateMachine;
         _audioService = audioService;
         _configStore = configStore;
@@ -73,6 +76,10 @@ internal sealed class UTurnStep
     private Boundary? _syntheticHeadlandSourceBoundary;
     private double _syntheticHeadlandConfigKey;
     private double _syntheticHeadlandInsetUsed;
+
+    /// <summary>The search planner's link, with the planner switched on (Plans/UTURN_PLANNER_BUILD_PLAN.md,
+    /// Phase 2); null with it off, as by default.</summary>
+    public UTurnPlannerLink? Planner => _planner;
 
     /// <summary>The working state itself, for tests that set a turn up.</summary>
     public YouTurnWorkingState Working => _youTurn;
@@ -164,6 +171,11 @@ internal sealed class UTurnStep
         // No U-turns in contour mode (AgOpenGPS DisableYouTurnButtons).
         hasTickableTrack = track != null && track.Points.Count >= 2 && !contourOn && recordedPath == null;
 
+        // The search planner, switched on: its inputs kept this fix's, and the tractor on its stretch.
+        // It plans no turn yet; the turns are still the present method's (2.3).
+        _planner?.Follow(boundary, track, workHeadland, guidance, driftedEasting, driftedNorthing,
+            locate: hasTickableTrack && !_youTurn.IsExecuting, working: autoSteerEngaged);
+
         var tickPosition = pos with { Easting = driftedEasting, Northing = driftedNorthing };
         // An open curve whose ends face each other turns at the opening between them as at a
         // headland: the U-turn gets the field with that opening as a virtual boundary (#694).
@@ -191,28 +203,38 @@ internal sealed class UTurnStep
             // IsHeadingSameWay is computed fresh by the state machine each tick;
             // HowManyPathsAway and NudgeOffset are already authoritative on
             // _guidanceWorking (D3 — SetActiveTrack writes directly).
-            youTurnTickEffects = _youTurnStateMachine.TriggerManual(
-                manualYouTurn.Value, autoSteerEngaged,
-                in tickCtx, guidance, _youTurn);
+            // With the search planner switched on the turn is asked of it (2.3c).
+            youTurnTickEffects = _planner != null
+                ? _youTurnStateMachine.TriggerManualPlanned(manualYouTurn.Value, autoSteerEngaged, in tickCtx, guidance, _youTurn, _planner)
+                : _youTurnStateMachine.TriggerManual(manualYouTurn.Value, autoSteerEngaged, in tickCtx, guidance, _youTurn);
         }
+        // A manual turn asked of the planner and not answered is no longer wanted without AutoSteer or a track.
+        if (!autoSteerEngaged || !hasTickableTrack) _youTurnStateMachine.CallOffManual();
+        // An end told with no turn is asked again once AutoSteer is engaged again (2.5c).
+        if (!autoSteerEngaged && _planner != null) _youTurnStateMachine.AutoSteerOff();
 
         if (autoSteerEngaged && hasTickableTrack
             && youTurnEnabled && hasValidHeadlandLine)
         {
             _youTurn.YouTurnCounter++;
 
-            var autoEffects = _youTurnStateMachine.Tick(in tickCtx, guidance, _youTurn);
+            // With the search planner switched on its turns are made, in place of the present method's.
+            var autoEffects = _planner != null
+                ? _youTurnStateMachine.TickPlanned(in tickCtx, guidance, _youTurn, _planner)
+                : _youTurnStateMachine.Tick(in tickCtx, guidance, _youTurn);
             // If a manual trigger already set effects this cycle, keep those —
             // state-machine branches make the auto tick a no-op mid-turn anyway.
             youTurnTickEffects ??= autoEffects;
         }
-        else if (autoSteerEngaged && hasTickableTrack && _youTurn.IsExecuting)
+        else if (autoSteerEngaged && hasTickableTrack && (_youTurn.IsExecuting || _youTurnStateMachine.ManualAsked))
         {
             // A manual turn is executing but the auto tick is gated off (no headland —
             // manual turns don't need one — or the YouTurn toggle off). Still run the
             // completion checks, or the turn never completes and the tractor is left
-            // without steering (#163).
-            youTurnTickEffects ??= _youTurnStateMachine.TickExecutingTurn(in tickCtx, guidance, _youTurn);
+            // without steering (#163). With the planner, a manual turn's answer is taken here too.
+            youTurnTickEffects ??= _planner != null
+                ? _youTurnStateMachine.TickManualPlanned(in tickCtx, guidance, _youTurn, _planner)
+                : _youTurnStateMachine.TickExecutingTurn(in tickCtx, guidance, _youTurn);
         }
 
         // U-turn sounds (#110); the audio service gates them on the U-turn sound setting.

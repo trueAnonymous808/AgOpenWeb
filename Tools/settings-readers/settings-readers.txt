@@ -32,6 +32,23 @@ autosteer.adConverter
   js       adConverter: wizards.js; shown in index.html
   save     ConfigurationService
 
+autosteer.adaptiveLookAhead
+  writes   SmartSteeringConfig.AdaptiveLookAhead
+  app      SmartSteeringStep.Adaptive
+  page     SceneProjector.BuildAutoSteer -> AdaptiveLookAhead
+  page     SceneProjector.ConfigFingerprint
+  js       adaptiveLookAhead: used by no script; shown in config-panels.js, index.html
+  save     VehicleProfileJsonService
+
+autosteer.calmSteering
+  writes   SmartSteeringConfig.CalmSteering
+  app      AutoSteerService.UpdateGuidanceResults
+  app      SmartSteeringStep.Finish
+  page     SceneProjector.BuildAutoSteer -> CalmSteering
+  page     SceneProjector.ConfigFingerprint
+  js       calmSteering: used by no script; shown in index.html
+  save     VehicleProfileJsonService
+
 autosteer.cmPerPixel
   writes   AutoSteerConfig.CmPerPixel
   page     SceneProjector.BuildAutoSteer -> CmPerPixel
@@ -46,6 +63,7 @@ autosteer.countsPerDegree
   app      CpdCircleTestStepViewModel.ProcessGpsUpdate
   app      CpdCircleTestStepViewModel.ReloadFromStore
   app      PgnBuilder.BuildSteerSettingsPgn
+  app      PgnBuilder.BuildSteerSettingsPgn  (via AutoSteerConfig.NoteSentToModule)
   app      SmartWasViewModel.Apply
   app      SmartWasViewModel.RecommendedOffsetCounts
   app      WasCalibrationStepViewModel.ZeroWas
@@ -113,6 +131,14 @@ autosteer.externalEnable
   js       externalEnable: wizards.js; shown in index.html
   save     ConfigurationService
 
+autosteer.fixSmoothing
+  writes   SmartSteeringConfig.FixSmoothing
+  app      PoseStep.Locate
+  page     SceneProjector.BuildAutoSteer -> FixSmoothing
+  page     SceneProjector.ConfigFingerprint
+  js       fixSmoothing: used by no script; shown in index.html
+  save     VehicleProfileJsonService
+
 autosteer.guidanceBarOn
   writes   AutoSteerConfig.GuidanceBarOn
   page     SceneProjector.BuildAutoSteer -> GuidanceBarOn
@@ -163,6 +189,7 @@ autosteer.invertWas
   app      AutoSteerConfigViewModel.InitializeTab2Commands
   app      PgnBuilder.BuildSteerConfigPgn  (via AutoSteerConfig.GetSetting0Byte)
   app      PgnBuilder.BuildSteerSettingsPgn
+  app      PgnBuilder.BuildSteerSettingsPgn  (via AutoSteerConfig.NoteSentToModule)
   app      WasCalibrationStepViewModel.OnEntering
   app      WasCalibrationStepViewModel.OnStoreChanged
   app      WasCalibrationStepViewModel.ZeroWas
@@ -182,9 +209,11 @@ autosteer.isStanleyMode
   app      GuidanceStep.CalculateTrackGuidance  (via GuidanceConfig.IsStanley)
   app      GuidanceStep.CalculateYouTurnGuidance  (via GuidanceConfig.IsStanley)
   app      GuidanceStep.Run  (via GuidanceConfig.IsStanley)
+  app      SmartSteeringStep.Stanley  (via GuidanceConfig.IsStanley)
   app      SteeringGainsStepViewModel.OnEntering  (via GuidanceConfig.IsStanley)
   page     SceneProjector.BuildAutoSteer -> IsStanleyMode  (via GuidanceConfig.IsStanley)
   page     SceneProjector.ConfigFingerprint  (via GuidanceConfig.IsStanley)
+  page     SceneProjector.SteerMethodNumber  (via GuidanceConfig.IsStanley)
   js       isStanleyMode: wizards.js; shown in config-panels.js
   save     ProfileJsonServiceV1, VehicleProfileJsonService
 
@@ -239,6 +268,7 @@ autosteer.maxSteerAngle
   app      GuidanceStep.Run
   app      MaxSteeringAngleStepViewModel.OnEntering
   app      PgnBuilder.BuildVehicleGeometryPgn
+  app      SmartSteeringStep.Finish
   page     SceneProjector.BuildAutoSteer
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
@@ -306,6 +336,14 @@ autosteer.nudgeDistance
   js       nudgeDistance: used by no script; shown in index.html
   save     AgOpenGpsSettings, ConfigurationService
 
+autosteer.playCompensation
+  writes   SmartSteeringConfig.PlayCompensation
+  app      SmartSteeringStep.Finish
+  page     SceneProjector.BuildAutoSteer -> PlayCompensation
+  page     SceneProjector.ConfigFingerprint
+  js       playCompensation: used by no script; shown in index.html
+  save     VehicleProfileJsonService
+
 autosteer.pressureSensorEnabled
   writes   AutoSteerConfig.PressureSensorEnabled
   app      AutoSteerService.ProcessSensorData
@@ -351,12 +389,41 @@ autosteer.sideHillCompensation
   writes   AutoSteerConfig.SideHillCompensation
   app      ContourStep.ContourParamsFor
   app      GuidanceStep.CalculateTrackGuidance
+  app      SmartSteeringStep.Finish
   app      SteeringGainsStepViewModel.OnEntering
   app      SteeringGainsStepViewModel.ReloadFromStore
   page     SceneProjector.BuildAutoSteer -> SideHillCompensation
   page     SceneProjector.ConfigFingerprint
   js       sideHillCompensation: wizards.js; shown in index.html
   save     AgOpenGpsSettings, ConfigurationService
+
+autosteer.smartCalm
+  writes   SmartSteeringConfig.Calm
+  app      SmartSteeringStep.LqrDeg
+  app      SmartSteeringStep.MpcDeg
+  page     SceneProjector.BuildAutoSteer -> SmartCalm
+  page     SceneProjector.ConfigFingerprint
+  js       smartCalm: used by no script; shown in index.html
+  save     VehicleProfileJsonService
+
+autosteer.smartForget
+  writes   SmartSteeringConfig.Learnt
+  app      LearntKeeper (initializer)
+  app      LearntKeeper.Keep
+  app      SmartSteeringStep (initializer)
+  app      SmartSteeringStep.Begin
+  page     SceneProjector.BuildAutoSteer
+  page     SceneProjector.ConfigFingerprint
+  save     VehicleProfileJsonService
+
+autosteer.smartHorizon
+  writes   SmartSteeringConfig.HorizonS
+  app      SmartSteeringStep.MpcDeg
+  app      SmartSteeringStep.Track
+  page     SceneProjector.BuildAutoSteer -> SmartHorizon
+  page     SceneProjector.ConfigFingerprint
+  js       smartHorizon: used by no script; shown in index.html
+  save     VehicleProfileJsonService
 
 autosteer.speedFactor
   writes   GuidanceConfig.GoalPointLookAheadMult
@@ -408,6 +475,24 @@ autosteer.steerInReverse
   js       steerInReverse: wizards.js; shown in index.html
   save     AgOpenGpsSettings, ConfigurationService
 
+autosteer.steerMethod
+  writes   GuidanceConfig.IsPurePursuit, SmartSteeringConfig.Method
+  app      ContourStep.ContourParamsFor  (via GuidanceConfig.IsStanley)
+  app      GuidanceStep.CalculateDisplayGuidance  (via GuidanceConfig.IsStanley)
+  app      GuidanceStep.CalculateTrackGuidance  (via GuidanceConfig.IsStanley)
+  app      GuidanceStep.CalculateYouTurnGuidance  (via GuidanceConfig.IsStanley)
+  app      GuidanceStep.Run  (via GuidanceConfig.IsStanley)
+  app      SmartSteeringStep.ModelDeg
+  app      SmartSteeringStep.ModelSteers
+  app      SmartSteeringStep.Stanley  (via GuidanceConfig.IsStanley)
+  app      SteeringGainsStepViewModel.OnEntering  (via GuidanceConfig.IsStanley)
+  page     SceneProjector.BuildAutoSteer -> IsStanleyMode  (via GuidanceConfig.IsStanley)
+  page     SceneProjector.ConfigFingerprint  (via GuidanceConfig.IsStanley)
+  page     SceneProjector.SteerMethodNumber
+  page     SceneProjector.SteerMethodNumber  (via GuidanceConfig.IsStanley)
+  js       isStanleyMode: wizards.js; shown in config-panels.js
+  save     ProfileJsonServiceV1, VehicleProfileJsonService
+
 autosteer.steerResponseHold
   writes   GuidanceConfig.GoalPointLookAheadHold
   app      GoalLookAheadDistance.For
@@ -448,6 +533,7 @@ autosteer.wasOffset
   writes   AutoSteerConfig.WasOffset
   app      AutoSteerConfigViewModel.InitializeTab2Commands
   app      PgnBuilder.BuildSteerSettingsPgn
+  app      PgnBuilder.BuildSteerSettingsPgn  (via AutoSteerConfig.NoteSentToModule)
   app      WasCalibrationStepViewModel.OnEntering
   app      WasCalibrationStepViewModel.OnStoreChanged
   app      WasCalibrationStepViewModel.ZeroWas
@@ -1039,6 +1125,8 @@ tool.defaultSectionWidth
   app      PassEnds.RigSides  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      PgnBuilder.BuildSectionDimensionsPgn  (via ToolConfig.GetSectionWidth)
   app      PgnBuilder.BuildSectionDimensionsPgn  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth)
+  app      PlannerInputsFromApp.Build  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      PlannerInputsFromApp.Build  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      RemoteServerWiring.ApplyCheckedConfigSet  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth > VehicleToolLimits.Check)
   app      RemoteServerWiring.ApplyCheckedConfigSet  (via VehicleToolLimits.ImplementWidthAfter > VehicleToolLimits.Check)
   app      RenderPose.OnRenderPullTick  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
@@ -1048,6 +1136,8 @@ tool.defaultSectionWidth
   app      SectionControlService.RecalculateSectionPositions  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth)
   app      TramLineService.DetectTramWheels  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      TramLineService.DetectTramWheels  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      UTurnPlannerLink.KeyOf  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      UTurnPlannerLink.KeyOf  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      YouTurnCreationService.BuildCreationInput  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      YouTurnCreationService.BuildCreationInput  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      YouTurnCreationService.BuildToolGeometry  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
@@ -1205,7 +1295,7 @@ tool.length
   app      YouTurnCreationService.CreateTurnPath
   page     SceneProjector.BuildConfig -> Length
   page     SceneProjector.ConfigFingerprint
-  js       length: app-menu.js, card-pane.js, core.js, field-builder.js, fields.js, frame.js, hud-tools.js, map-draw.js, map-input.js, map-layers.js, network.js, osk.js, overlays.js, skia-setup.js, tracks.js, vt.js, web-cards.js; shown in cfg-controls.js, index.html
+  js       length: app-menu.js, card-pane.js, core.js, field-builder.js, fields.js, frame.js, hud-tools.js, map-draw.js, map-input.js, map-layers.js, network.js, operator-text.js, osk.js, overlays.js, skia-setup.js, tracks.js, vt.js, web-cards.js; shown in cfg-controls.js, index.html
   save     ToolProfileJsonService
 
 tool.lookAheadOff
@@ -1297,6 +1387,8 @@ tool.numSections
   app      PassEnds.RigSides  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
   app      PassEnds.RigSides  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      PgnBuilder.BuildSectionDimensionsPgn  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth)
+  app      PlannerInputsFromApp.Build  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
+  app      PlannerInputsFromApp.Build  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      RemoteServerWiring.ApplyCheckedConfigSet  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth > VehicleToolLimits.Check)
   app      RemoteServerWiring.ApplyCheckedConfigSet  (via VehicleToolLimits.ImplementWidthAfter > VehicleToolLimits.Check)
   app      RenderPose.OnRenderPullTick  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
@@ -1305,6 +1397,8 @@ tool.numSections
   app      SectionControlService.RecalculateSectionPositions  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth)
   app      TramLineService.DetectTramWheels  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
   app      TramLineService.DetectTramWheels  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      UTurnPlannerLink.KeyOf  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
+  app      UTurnPlannerLink.KeyOf  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      YouTurnCreationService.BuildCreationInput  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
   app      YouTurnCreationService.BuildCreationInput  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      YouTurnCreationService.BuildToolGeometry  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
@@ -1429,7 +1523,9 @@ tool.overlap
   app      MainViewModel.SteeringGeometry
   app      MainViewModel.SwapTrackAB
   app      MainViewModel.TramValueRefused  (via VehicleToolLimits.Check)
+  app      PlannerInputsFromApp.Build
   app      RemoteServerWiring.ApplyCheckedConfigSet  (via VehicleToolLimits.Check)
+  app      UTurnPlannerLink.KeyOf
   app      YouTurnCreationService.BuildCreationInput
   app      YouTurnCreationService.CreateManualArcPath
   app      YouTurnCreationService.OntoPassLine
@@ -1469,7 +1565,9 @@ tool.overlapSide
   app      MainViewModel.SteeringGeometry
   app      MainViewModel.SwapTrackAB
   app      MainViewModel.TramValueRefused  (via VehicleToolLimits.Check)
+  app      PlannerInputsFromApp.Build
   app      RemoteServerWiring.ApplyCheckedConfigSet  (via VehicleToolLimits.Check)
+  app      UTurnPlannerLink.KeyOf
   app      YouTurnCreationService.BuildCreationInput
   app      YouTurnCreationService.CreateManualArcPath
   app      YouTurnCreationService.OntoPassLine
@@ -1542,10 +1640,12 @@ tool.sectionWidth
   app      MainViewModel.TramValueRefused  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth > VehicleToolLimits.Check)
   app      PassEnds.RigSides  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      PgnBuilder.BuildSectionDimensionsPgn  (via ToolConfig.GetSectionWidth)
+  app      PlannerInputsFromApp.Build  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      RemoteServerWiring.ApplyCheckedConfigSet  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth > VehicleToolLimits.Check)
   app      RenderPose.OnRenderPullTick  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      SectionControlService.RecalculateSectionPositions  (via ToolConfig.GetSectionWidth)
   app      TramLineService.DetectTramWheels  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      UTurnPlannerLink.KeyOf  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      YouTurnCreationService.BuildCreationInput  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      YouTurnCreationService.BuildToolGeometry  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      YouTurnCreationService.CreateManualArcPath  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
@@ -1754,6 +1854,8 @@ units
 
 uturn.distanceFromBoundary
   writes   GuidanceConfig.UTurnDistanceFromBoundary
+  app      PlannerInputsFromApp.Build
+  app      UTurnPlannerLink.KeyOf
   app      UTurnStep.GetOrComputeSyntheticHeadland
   app      UTurnStep.OpeningTurnRoom
   app      YouTurnCreationService.BuildCreationInput
@@ -1780,10 +1882,22 @@ uturn.extension
   js       extension: used by no script; shown in index.html
   save     ProfileJsonServiceV1, ToolProfileJsonService, ToolProfileService
 
+uturn.maxTurnLength
+  writes   GuidanceConfig.MaxTurnLength
+  app      PlannerInputsFromApp.Build
+  app      TurnSettings (initializer)
+  app      UTurnPlannerLink.KeyOf
+  page     SceneProjector.BuildConfig -> MaxTurnLength
+  page     SceneProjector.ConfigFingerprint
+  report   DebugDumpService.BuildConfigSnapshot
+  js       maxTurnLength: used by no script; shown in index.html
+  save     ToolProfileJsonService, ToolProfileService
+
 uturn.radius
   writes   GuidanceConfig.UTurnRadius
   app      ContourStep.ProcessContour
   app      GuidanceStep.CalculateTrackGuidance
+  app      GuidanceStep.CalculateYouTurnGuidance
   app      GuidanceStep.GuideLines
   app      GuidanceStep.Run
   app      GuidanceStep.ToolPass
@@ -1791,6 +1905,8 @@ uturn.radius
   app      MainViewModel.LoadDefaultVehicleProfile
   app      MainViewModel.RecalculateDubinsPreview
   app      MainViewModel.StartDrivingRecordedPath
+  app      PlannerInputsFromApp.Build
+  app      UTurnPlannerLink.KeyOf
   app      UTurnStep.OpeningTurnRoom
   app      YouTurnCreationService.BuildCreationInput
   app      YouTurnCreationService.CreateManualArcPath
@@ -2003,6 +2119,7 @@ vehicle.wheelbase
   app      MainViewModel.LoadDefaultVehicleProfile
   app      MainViewModel.SteeringGeometry
   app      PgnBuilder.BuildVehicleGeometryPgn
+  app      SmartSteeringStep.WheelbaseM
   app      VehicleDimensionsStepViewModel.OnEntering
   app      VehicleDimensionsStepViewModel.ReloadFromStore
   page     SceneProjector.BuildConfig -> Wheelbase
