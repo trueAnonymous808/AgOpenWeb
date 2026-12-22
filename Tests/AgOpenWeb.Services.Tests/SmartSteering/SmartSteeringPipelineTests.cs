@@ -317,6 +317,17 @@ public class SmartSteeringPipelineTests
         var held = Drive(s => { s.SmartSteering.Method = SteerMethod.Hybrid; s.SmartSteering.FirmHold = true; }, North(), new Vec3(1.5, -300, 0), 40);
         Assert.That(held.OverTheLine, Is.LessThan(0.15));
         Assert.That(held.WorstAfter(25), Is.LessThan(0.03));
+
+        // pushed a few centimetres off the line it was holding, it is back on it sooner; alone, LQR is not touched by it
+        double Back(SteerMethod method, bool firm)
+        {
+            var run = Drive(s => { s.SmartSteering.Method = method; s.SmartSteering.FirmHold = firm; }, North(), new Vec3(0.08, -300, 0), 12);
+            return run.Off.Sum(o => Math.Abs(o));
+        }
+        double plainHold = Back(SteerMethod.Hybrid, false), firmHold = Back(SteerMethod.Hybrid, true);
+        TestContext.Out.WriteLine($"off the line in all: {plainHold:F3} m plain, {firmHold:F3} m firm");
+        Assert.That(firmHold, Is.LessThan(plainHold * 0.95));
+        Assert.That(Back(SteerMethod.Lqr, true), Is.EqualTo(Back(SteerMethod.Lqr, false)));
     }
 
     [Test]

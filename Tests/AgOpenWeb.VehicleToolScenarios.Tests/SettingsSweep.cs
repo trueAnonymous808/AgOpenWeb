@@ -123,7 +123,7 @@ public static class SettingsSweep
         new("autosteer.calmSteering", "0", "1", Probe.Approach, Effect.Steer, "Calm steering"),
         new("autosteer.playCompensation", "0", "1", Probe.Approach, Effect.None, "Play compensation (until play is measured)"),
         new("autosteer.fixSmoothing", "0", "1", Probe.Approach, Effect.None, "RTK changes smoothed (a steady fix)"),
-        new("autosteer.firmHold", "0", "1", Probe.Approach, Effect.Steer, "Firm hold", "autosteer.steerMethod:4"),
+        new("autosteer.firmHold", "", "", Probe.None, Effect.Steer, "acts only while the hybrid holds the line, not on the weave (SmartSteeringPipelineTests)"),
         new("autosteer.turnShare", "0", "1", Probe.Approach, Effect.None, "Lost turning counted in (until it is measured)", "autosteer.steerMethod:2"),
         new("autosteer.baseWatch", "0", "1", Probe.Approach, Effect.None, "Another RTK base told (a message)"),
         new("autosteer.tractorCheck", "0", "1", Probe.Approach, Effect.None, "Tractor check (a message)"),
