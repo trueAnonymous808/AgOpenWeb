@@ -45,7 +45,8 @@ so a section in Auto is open until something closes it.
 ## Scenarios
 
 **S, the screen** (`ScreenScenarios.cs`). The only screen, holding control, a job running: S1 the
-10" tablet 1280×800, S2 the same in Portuguese (the longest labels). On each: the page doesn't scroll; every button of the status bar, left
+10" tablet 1280×800, S2 the same in Portuguese (the longest labels), S3 with AgOpenWeb's own look instead of
+the usual one laid out as AgOpenGPS (`js/look.js`). On each: the page doesn't scroll; every button of the status bar, left
 nav, right nav, bottom nav, section bar and camera pad can be tapped (after scrolling its bar if
 the bar scrolls); buttons under 40 px are listed; the role, speed, heading, fix, field line and
 cross-track are on the screen and not cut; AutoSteer and the section master work by touch; eleven

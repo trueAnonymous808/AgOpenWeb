@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="/css/map-side.css">
   <link rel="stylesheet" href="/css/cards.css">
   <link rel="stylesheet" href="/css/tool-panels.css">
+  <link rel="stylesheet" href="/css/look-agopengps.css">
 </head>
 <body class="fs-no-vt fs-no-webcards fs-no-agshare fs-no-planner"><!-- features switched off (FeatureSwitches): cleared by the Hello frame (onHello) for those the host runs -->
   <!-- Contents, top to bottom (each panel's look is in css/, its code in js/):
@@ -108,6 +109,11 @@
         <button id="fc-reset">Reset trip</button>
       </div>
     </div>
+    <button id="sb-look" title="Change the look: AgOpenGPS / AgOpenWeb">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+        <rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 8.5H21M8 8.5V20M16 8.5V20M8 16H16"/>
+      </svg>
+    </button>
     <button id="sb-fs" title="Fullscreen (hide browser bars)">⛶</button>
   </div>
   <!-- Dev diagnostics line (marker-gated by .show_dev_overlay): a second bar stacked under the
@@ -301,6 +307,12 @@
       <button class="sa-opt" id="sa-baron" data-key="autosteer.lightbarEnabled">On/Off</button>
       <span class="sa-lbl">cm per pixel</span>
       <input id="sa-cmpp" class="cfg-num" type="number" step="1" min="1" max="20" title="cm of cross-track error per light">
+    </div>
+    <!-- Where the bars stand and their colours (js/look.js, kept by the browser). -->
+    <div class="cfg-label">Look</div>
+    <div class="sa-grid sa-uiscale">
+      <button class="sa-scale sa-look" data-look="aog" title="Laid out as AgOpenGPS">AgOpenGPS</button>
+      <button class="sa-scale sa-look" data-look="aow" title="AgOpenWeb's own layout">AgOpenWeb</button>
     </div>
     <div class="cfg-label">UI Size</div>
     <div class="sa-grid sa-uiscale">
@@ -2066,6 +2078,7 @@
   <script src="/js/core.js"></script>
   <script src="/js/alerts.js"></script>
   <script src="/js/skia-setup.js"></script>
+  <script src="/js/look.js"></script>
   <script src="/js/map-input.js"></script>
   <script src="/js/sim-bar.js"></script>
   <script src="/js/dialogs.js"></script>

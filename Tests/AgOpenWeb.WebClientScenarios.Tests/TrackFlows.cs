@@ -772,6 +772,8 @@ public static class TrackFlows
         if (!await OpenTracksAsync(op)) return;
         int i = await op.PageAsync<int>($"() => [...document.querySelectorAll('#trk-list .trk-row .trk-name')].findIndex(r => r.textContent === {JsonSerializer.Serialize(hideMe.Name)})");
         if (i < 0) { op.S.Problem(Severity.Inconsistency, "TRACK-LIST-STALE", Masked($"'{hideMe.Name}' is not in the Tracks manager")); return; }
+        // Two taps within about 0.3 s are a double tap to the browser, which gives no click for the second.
+        await Task.Delay(500);
         if (!await op.TapAsync(FlowOp.F($"#trk-list .trk-row:nth-of-type({i + 1}) .trk-vis"), $"the tick of '{hideMe.Name}'")) return;
         if (await op.HostAsync(() => !op.Rig.Vm.SavedTracks[hideMe.Index].IsVisible, 2000)) op.S.Ok(Masked($"'{hideMe.Name}' hidden"));
         else { op.S.Problem(Severity.Bug, "HIDE-NOT-APPLIED", Masked($"the tick of '{hideMe.Name}' taken off: the host still shows it")); return; }
@@ -797,6 +799,7 @@ public static class TrackFlows
         var act = (await op.TracksAsync()).First(t => t.Active);
         if (!await OpenTracksAsync(op)) return;
         i = await op.PageAsync<int>($"() => [...document.querySelectorAll('#trk-list .trk-row .trk-name')].findIndex(r => r.textContent === {JsonSerializer.Serialize(act.Name)})");
+        await Task.Delay(500); // not a double tap with the one that opened the list
         await op.ToldAsync(); op.HostSaid();
         long t0 = ModuleListener.NowMs;
         if (!await op.TapAsync(FlowOp.F($"#trk-list .trk-row:nth-of-type({i + 1}) .trk-vis"), $"the tick of the active line '{act.Name}'")) return;

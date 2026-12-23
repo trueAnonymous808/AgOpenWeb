@@ -353,8 +353,11 @@ body.maptap #ck { cursor: crosshair; }
 .bn-flyout { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%);
   margin-bottom: 6px; display: none; flex-direction: column; gap: 5px; padding: 8px;
   border-radius: 10px; background: var(--flyout-bg); border: 1px solid var(--border);
-  box-shadow: 0 8px 28px rgba(0,0,0,0.6); }
+  box-shadow: 0 8px 28px rgba(0,0,0,0.6);
+  /* At a big UI size the AB menu is taller than the map: it scrolls. */
+  max-height: calc(100 * var(--vh) - var(--bar-bottom) - 100px - var(--sab)); overflow-y: auto; }
 .bn-flyout.open { display: flex; }
+.bn-flyout > * { flex-shrink: 0; }
 .bn-flyrow { display: flex; gap: 4px; justify-content: center; }
 .bn-row { display: flex; align-items: center; gap: 8px; min-width: 180px; padding: 9px 10px;
   border: 0; border-radius: 6px; background: rgba(var(--ov),0.08); color: var(--text);

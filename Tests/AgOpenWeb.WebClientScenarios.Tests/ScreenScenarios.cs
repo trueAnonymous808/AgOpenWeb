@@ -46,14 +46,27 @@ public static class ScreenScenarios
                 try { await OneScreenAsync(run, s, "S2", Device.Tablet10, "pt-PT"); }
                 finally { await run.Rig.SendAsync("app.setLanguage", "en"); }
             });
+
+        await run.ScenarioAsync(Group, "S3", "10\" tablet, AgOpenWeb's own look",
+            "As S1 with Screen & Alerts > Look on AgOpenWeb (S1 and S2 have the usual one, laid out as AgOpenGPS).",
+            s => OneScreenAsync(run, s, "S3", d, "en-US", "aow"));
     }
 
-    private static async Task OneScreenAsync(Run run, Scenario s, string code, Device d, string locale)
+    private static async Task OneScreenAsync(Run run, Scenario s, string code, Device d, string locale, string look = "aog")
     {
         await using var screen = await run.OpenAsync(d, d.Name, locale: locale);
         if (!await screen.WaitReadyAsync()) { s.Harness("the page did not connect within 20 s"); return; }
         if (!await screen.WaitForAsync("iHoldControl", 5000))
             s.Problem(Severity.Bug, "SOLE-SCREEN-NO-CONTROL", $"the only screen did not get control within 5 s: {await screen.ViewAsync()}");
+        await screen.EvalAsync<object?>("() => { document.querySelector('.sa-look[data-look=" + look + "]').click(); return null; }");
+        // The top bar's button: to the other look and back.
+        string there = look == "aog" ? "aow" : "aog";
+        await screen.TapAsync("#sb-look");
+        bool changed = await screen.WaitForAsync($"Look.name === '{there}'", 2000);
+        await Task.Delay(700); // two taps within about 0.3 s are a double tap: the browser gives one click for them
+        await screen.TapAsync("#sb-look");
+        if (changed && await screen.WaitForAsync($"Look.name === '{look}'", 2000)) s.Ok("the look button changes the look and back");
+        else s.Problem(Severity.Bug, "LOOK-TAP-FAILED", "the look button in the top bar did not change the look and back");
         await run.Rig.SetSpeedAsync(8);
         await Task.Delay(1500);
         var lay = await Layout.MeasureAsync(screen);

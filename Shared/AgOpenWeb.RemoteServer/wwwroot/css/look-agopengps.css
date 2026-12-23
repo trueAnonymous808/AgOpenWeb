@@ -1,0 +1,63 @@
+/* The look of AgOpenGPS (js/look.js): a solid frame round the map in its colours, the buttons
+   large and without tiles, each where AgOpenGPS has it. Without body.look-aog nothing here acts. */
+
+body.look-aog { --bar-w: 72px;
+  --frame: rgb(50,50,65); --frame-line: rgb(30,30,42);
+  --text: rgb(230,230,230); --text-2: rgb(230,230,230); --text-muted: #b4b8c8;
+  --panel: rgb(50,50,65); --bg-raised: rgb(62,62,80); --bg-sunken: rgb(38,38,50); --border: rgb(84,84,106);
+  --float-bg: var(--frame); --border-2: var(--frame-line); --float-bg2: rgba(50,50,65,0.94); --flyout-bg: var(--frame); }
+:root[data-theme="day"] body.look-aog {
+  --frame: rgb(210,210,230); --frame-line: rgb(160,160,186);
+  --text: rgb(10,10,20); --text-2: rgb(10,10,20); --text-muted: #44485c;
+  --panel: rgb(236,236,244); --bg-raised: rgb(210,210,230); --bg-sunken: rgb(224,224,236); --border: rgb(168,168,192);
+  --float-bg2: rgba(210,210,230,0.95); }
+
+/* Top: the fix and the field at the left, the speed at the right, as AgOpenGPS's title line. */
+.look-aog #statusbar { gap: 8px; }
+.look-aog #statusbar > .sb-left { order: 1; flex: 0 1 560px; }
+.look-aog #statusbar > #sb-pause { order: 2; }
+.look-aog #statusbar > .sb-spacer { order: 3; }
+.look-aog #statusbar > #sb-role { order: 4; }
+.look-aog #statusbar > .sb-mods-wrap { order: 5; }
+.look-aog #statusbar > .sb-hdg-wrap { order: 6; }
+.look-aog #statusbar > .sb-speed-wrap { order: 7; }
+.look-aog #statusbar > #sb-look { order: 8; }
+.look-aog #statusbar > #sb-fs { order: 9; }
+.look-aog.fs-on #sb-role { margin-left: 0; }
+.look-aog.fs-on #statusbar > .sb-left { margin-left: 75px; }
+.look-aog #sb-modpop { left: auto; right: 0; }
+.look-aog #sb-speed { color: var(--text); font-size: 28px; }
+.look-aog #sb-hdg { font-size: 20px; }
+.look-aog .sb-rot { color: var(--text); }
+
+/* Left and right: columns from the top bar to the screen's bottom, the buttons sharing the height. */
+.look-aog #leftnav, .look-aog #rightnav { top: var(--bar-bottom); bottom: 0; width: var(--bar-w); box-sizing: border-box;
+  max-height: none; padding: 4px 4px calc(4px + var(--sab)); gap: 2px; border-radius: 0; border-top: 0; border-bottom: 0; box-shadow: none; }
+.look-aog #rightnav { justify-content: flex-end; z-index: 11; }
+/* Sharing goes by margins, so that a column too tall for the screen still scrolls from its first button. */
+.look-aog #rightnav > :first-child { margin-top: auto; }
+.look-aog #leftnav > .ln-btn, .look-aog #rightnav > .rn-btn { width: 100%; flex: 1 0 56px; max-height: 104px; padding: 2px; border-radius: 6px; }
+.look-aog #leftnav > .ln-btn:not(.active):not(:hover), .look-aog #rightnav > .rn-btn:not([class*="on-"]):not([class*="steer-"]):not(:hover),
+.look-aog #bottomnav .bn-bar > .bn-btn:not(.active):not(.menuopen):not(:hover) { background: transparent; }
+.look-aog #leftnav .ln-ic, .look-aog #rightnav .rn-ic { max-height: 62px; }
+/* AgOpenGPS's order: display, tools, settings, field, field tools, steering, then the inputs and outputs. */
+.look-aog #ln-autosteer { order: 1; }
+.look-aog #ln-vt, .look-aog #ln-web { order: 2; }
+.look-aog #ln-network { order: 3; }
+
+/* Bottom: a bar between the two columns, filled from the right. */
+.look-aog #bottomstack { left: calc(var(--sal) + var(--bar-w)); right: calc(var(--sar) + var(--bar-w)); transform: none; bottom: 0; }
+.look-aog #bottomnav { align-self: stretch; }
+.look-aog #bottomnav .bn-bar { justify-content: flex-end; gap: 2px; padding: 4px 4px calc(4px + var(--sab)); border-radius: 0; border-left: 0; border-right: 0; box-shadow: none; }
+.look-aog #bottomnav .bn-bar > .bn-btn { flex: 0 1 120px; min-width: 40px; width: auto; height: 60px; padding: 2px; border-radius: 6px; }
+.look-aog #bottomnav #bn-skipcycle { order: -2; }
+.look-aog #bottomnav #bn-skiptoggle { order: -1; }
+.look-aog .bn-flyout { left: auto; right: 4px; transform: none; }
+.look-aog #sectionbar { background: transparent; border: 0; box-shadow: none; padding: 2px; }
+.look-aog #sectionbar .sec-btn { border-color: #101018; }
+
+.look-aog #clock { right: calc(var(--sar) + var(--bar-w) + 14px); }
+.look-aog #hud-top { left: calc(var(--map-l) + var(--bar-w)); right: calc(var(--map-r) + var(--bar-w)); }
+/* On the map, whose ground is grey by day too: light letters with a dark edge. */
+.look-aog #lb, .look-aog #clock { color: #fff; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
+:root[data-theme="day"] .look-aog #sb-roletext { filter: brightness(0.5); }

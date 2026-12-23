@@ -8,6 +8,18 @@ Some buttons are **greyed out / locked** unless this device is the one in contro
 (the "operator"). A tablet connected only to watch will see them disabled — this is a safety
 feature, covered at the [end](#a-note-on-locked-greyed-out-buttons).
 
+## Two looks
+
+The layout button at the right of the top bar, beside Fullscreen, changes how the screen is laid out, and
+**Screen &amp; Alerts → Look** does the same; every device keeps its own choice, and
+the buttons do the same in both.
+
+- **AgOpenGPS** (the usual): a solid frame round the map in AgOpenGPS's colours, with large buttons where
+  AgOpenGPS has them: the menus down the left, contour, sections, U-turn and AutoSteer down the right with
+  AutoSteer at the bottom, the field tools along the bottom, the GPS fix and the field at the top left and
+  the speed at the top right.
+- **AgOpenWeb**: floating bars over the map. The pictures below show this one.
+
 ## The whole screen
 
 ![Annotated overview of the AgOpenWeb screen](images/ui-overview.png)
