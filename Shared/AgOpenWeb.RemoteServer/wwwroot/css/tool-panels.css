@@ -1,7 +1,7 @@
 /* Roll correction, offset fix, recorded path, boundary recording and player. */
 
 /* Roll Correction panel. */
-.rc-gauge { display: flex; justify-content: center; padding: 6px 0 2px; }
+.rc-gauge { color: var(--text); display: flex; justify-content: center; padding: 6px 0 2px; }
 .rc-rows { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
 .rc-row { display: flex; align-items: center; justify-content: space-between;
   gap: 10px; font-size: 13px; color: var(--text-2); }
@@ -50,7 +50,7 @@
 .rp-del { background: none; border: 0; color: #c97c7c; font-size: 15px; cursor: pointer; padding: 2px 6px; border-radius: 4px; }
 .rp-del:hover { background: rgba(220,60,60,0.25); color: var(--text); }
 /* Boundary recording menu. */
-.bm-panel { width: 470px; }
+.bm-panel { width: 660px; }
 .bm-toolbar { display: flex; gap: 4px; justify-content: space-between; margin-bottom: 10px; }
 /* Icon over its words: a tablet shows no title (tooltip), so the words are always there. */
 .bm-tbtn { position: relative; flex: 1 1 0; min-width: 0; min-height: 70px; padding: 5px 2px 4px;
@@ -60,7 +60,7 @@
 .bm-tbtn:hover { background: rgba(var(--ov),0.12); }
 .bm-tbtn img { width: 32px; height: 32px; flex: none; }
 .bm-tbtn:disabled { opacity: 0.35; cursor: default; }
-.bm-tlbl { font-size: 11px; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
+.bm-tlbl { font-size: 11px; line-height: 1.15; text-align: center; overflow-wrap: break-word; hyphens: auto; max-width: 100%; }
 .bm-plus { position: absolute; left: calc(50% + 9px); top: 22px; color: #F5F54D; font-weight: 700; font-size: 15px;
   line-height: 1; text-shadow: 0 0 2px #000; }
 .bm-lhdr { display: grid; grid-template-columns: 1.2fr 1fr 1fr 0.8fr; background: #1565C0; color: #fff;

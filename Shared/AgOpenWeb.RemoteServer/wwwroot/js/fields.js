@@ -140,11 +140,13 @@ function renderNewField() {
     ? tr('The field is created at this position.')
     : tr('No GPS fix — a default origin will be used.');
 }
+// Create without a name did nothing and said nothing.
+function fieldNameMissing(id) { showToast(tr('Enter a name for the field')); document.getElementById(id).focus(); }
 document.getElementById('nf-back').addEventListener('pointerdown', e => { e.stopPropagation(); openFieldsAndJobs(); });
 document.getElementById('nf-create').addEventListener('pointerdown', e => {
   e.stopPropagation();
   const name = document.getElementById('nf-name').value.trim();
-  if (!name) return;
+  if (!name) { fieldNameMissing('nf-name'); return; }
   transport.send('field.new|' + name);
   fjSelField = name;
   openFieldsAndJobs(); // back to the list; the new field appears once the frame updates
@@ -173,7 +175,8 @@ document.getElementById('fe-create').addEventListener('pointerdown', e => {
   e.stopPropagation();
   const src = document.getElementById('fe-source').value;
   const name = document.getElementById('fe-name').value.trim();
-  if (!src || !name) return;
+  if (!src) return;
+  if (!name) { fieldNameMissing('fe-name'); return; }
   const on = id => document.getElementById(id).classList.contains('active') ? '1' : '0';
   transport.send('field.fromExisting|' + [src, name, on('fe-flags'), on('fe-mapping'), on('fe-headland'), on('fe-lines')].join('\t'));
   fjSelField = name; openFieldsAndJobs();
@@ -192,13 +195,15 @@ document.getElementById('kml-back').addEventListener('pointerdown', e => { e.sto
 document.getElementById('iso-create').addEventListener('pointerdown', e => {
   e.stopPropagation();
   const file = document.getElementById('iso-file').value, name = document.getElementById('iso-name').value.trim();
-  if (!file || !name) return;
+  if (!file) return;
+  if (!name) { fieldNameMissing('iso-name'); return; }
   transport.send('field.fromIsoXml|' + file + '\t' + name); fjSelField = name; openFieldsAndJobs();
 });
 document.getElementById('kml-create').addEventListener('pointerdown', e => {
   e.stopPropagation();
   const file = document.getElementById('kml-file').value, name = document.getElementById('kml-name').value.trim();
-  if (!file || !name) return;
+  if (!file) return;
+  if (!name) { fieldNameMissing('kml-name'); return; }
   transport.send('field.fromKml|' + file + '\t' + name); fjSelField = name; openFieldsAndJobs();
 });
 

@@ -170,7 +170,9 @@ for (const b of document.querySelectorAll('#fb-addhl .fb-addbtn'))
   b.addEventListener('pointerdown', e => {
     e.stopPropagation();
     const off = readUnitInput(document.getElementById('fb-hl-newoff'));
-    const offset = (Number.isFinite(off) && off > 0) ? off : fbDefaultOffset();
+    // An empty box is the usual two tool widths; 0 or less is a mistake, not that.
+    if (Number.isFinite(off) && off <= 0) { showToast(tr('Headland distance must be more than 0 m')); return; }
+    const offset = Number.isFinite(off) ? off : fbDefaultOffset();
     if (!(offset > 0)) { showToast(tr('Tool width not set: enter the headland width')); return; }
     const m = b.dataset.fbhl;
     showFbTab('headland');

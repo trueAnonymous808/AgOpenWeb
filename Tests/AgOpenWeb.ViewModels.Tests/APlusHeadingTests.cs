@@ -117,6 +117,31 @@ public class APlusHeadingTests
         Assert.That(vm.SelectedTrack!.Name, Does.StartWith("AB "));
     }
 
+    /// <summary>A line a hair west of north was named "AB 360°".</summary>
+    [Test]
+    public void LatLonAB_JustWestOfNorth_IsNamedZeroDegrees()
+    {
+        var vm = WithField();
+
+        vm.CreateLatLonABLine(52.0, 5.0, 52.01, 4.9999995);
+
+        Assert.That(vm.SelectedTrack!.Name, Is.EqualTo("AB 0°"));
+    }
+
+    /// <summary>Latitude and longitude the wrong way round made a line thousands of km away.</summary>
+    [Test]
+    public void LatLon_SwappedRound_IsRefusedAndSaid()
+    {
+        var vm = WithField();
+        string? said = null;
+        vm.FailureReported += m => said = m;
+
+        vm.CreateLatLonHeadingLine(5.0, 52.0, 90);
+
+        Assert.That(vm.SavedTracks, Is.Empty);
+        Assert.That(said, Does.StartWith("That point is more than 100 km from the field"));
+    }
+
     [Test]
     public void LatLonAB_PointsTooClose_NoTrack()
     {

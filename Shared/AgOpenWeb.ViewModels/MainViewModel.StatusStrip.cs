@@ -68,7 +68,7 @@ public partial class MainViewModel
 
     private static string FormatAbLineLine(string name, double headingDeg)
     {
-        var primary = ((headingDeg % 360) + 360) % 360;
+        var primary = Math.Round(((headingDeg % 360) + 360) % 360, 1) % 360; // 359.98 shows 0.0, not 360.0
         var reciprocal = (primary + 180) % 360;
         return string.Create(CultureInfo.InvariantCulture,
             $"AB Line: {name}  {primary:F1}°, {reciprocal:F1}°");

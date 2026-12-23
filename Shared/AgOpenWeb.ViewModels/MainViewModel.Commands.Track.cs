@@ -433,7 +433,7 @@ public partial class MainViewModel
             {
                 var (extendedA, extendedB) = ExtendABLinePastBoundary(_drawnCurvePoints[0], _drawnCurvePoints[1]);
                 newTrack = Track.FromABLine(
-                    $"AB_{extendedA.Heading * 180.0 / Math.PI:F1} {DateTime.Now:HH:mm:ss}",
+                    $"AB_{TypedPoint.ShownDegrees(extendedA.Heading * 180.0 / Math.PI):F1} {DateTime.Now:HH:mm:ss}",
                     extendedA,
                     extendedB);
                 StatusMessage = $"Created AB line: {newTrack.Name}";
@@ -604,7 +604,7 @@ public partial class MainViewModel
                         new Vec3(bE, bN, headingRadians));
 
                     var newTrack = Track.FromABLine(
-                        $"AB_{heading:F1} {DateTime.Now:HH:mm:ss}",
+                        $"AB_{TypedPoint.ShownDegrees(heading):F1} {DateTime.Now:HH:mm:ss}",
                         extendedA,
                         extendedB);
 
@@ -1550,7 +1550,7 @@ public partial class MainViewModel
         double deg = headingDeg is double h && double.IsFinite(h) ? WrapDegrees(h) : v.Heading;
         var (e, n) = ShiftRight(v.Easting, v.Northing, deg * Math.PI / 180.0, RefSideOffset());
         var track = AddABTrack($"A+ {DateTime.Now:HH:mm}", e, n, deg);
-        StatusMessage = $"A+ line '{track.Name}' created at heading {deg:F1}";
+        StatusMessage = $"A+ line '{track.Name}' created at heading {TypedPoint.ShownDegrees(deg):F1}";
     }
 
     /// <summary>
@@ -1642,7 +1642,7 @@ public partial class MainViewModel
         if (!TryLatLonToLocal(lat, lon, out var a)) return;
 
         double deg = WrapDegrees(headingDeg);
-        var track = AddABTrack(string.Create(CultureInfo.InvariantCulture, $"A+ {deg:0.#}°"), a.Easting, a.Northing, deg);
+        var track = AddABTrack(string.Create(CultureInfo.InvariantCulture, $"A+ {TypedPoint.ShownDegrees(deg):0.#}°"), a.Easting, a.Northing, deg);
         StatusMessage = $"Line '{track.Name}' created";
     }
 
@@ -1662,7 +1662,7 @@ public partial class MainViewModel
         }
 
         double deg = WrapDegrees(Math.Atan2(de, dn) * 180.0 / Math.PI);
-        var track = AddABTrack(string.Create(CultureInfo.InvariantCulture, $"AB {deg:0.#}°"), a.Easting, a.Northing, deg);
+        var track = AddABTrack(string.Create(CultureInfo.InvariantCulture, $"AB {TypedPoint.ShownDegrees(deg):0.#}°"), a.Easting, a.Northing, deg);
         StatusMessage = $"Line '{track.Name}' created";
     }
 
@@ -1673,24 +1673,9 @@ public partial class MainViewModel
     {
         local = default;
         if (!FieldIsOpen()) return false;
-        if (!double.IsFinite(lat) || lat < -90 || lat > 90)
-        {
-            ReportFailure("Invalid latitude (must be -90 to 90)");
-            return false;
-        }
-        if (!double.IsFinite(lon) || lon < -180 || lon > 180)
-        {
-            ReportFailure("Invalid longitude (must be -180 to 180)");
-            return false;
-        }
-        var plane = State.Field.LocalPlane;
-        if (plane == null)
-        {
-            ReportFailure("Open a field first");
-            return false;
-        }
-        local = plane.ConvertWgs84ToGeoCoord(new Wgs84(lat, lon));
-        return true;
+        if (TypedPoint.ToLocal(State.Field.LocalPlane, lat, lon, out local) is not { } problem) return true;
+        ReportFailure(problem);
+        return false;
     }
 
     /// <summary>Add a straight track from (e, n) along <paramref name="deg"/>, make it the active one.</summary>

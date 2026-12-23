@@ -331,7 +331,7 @@ function rotatingLineText() {
   if (!name) return tr('No AB Line');
   const h = activeTrackHeadingDeg();
   if (h == null) return tr('AB Line: {name}', { name });
-  const primary = ((h % 360) + 360) % 360, recip = (primary + 180) % 360;
+  const primary = Math.round(((h % 360) + 360) % 360 * 10) / 10 % 360, recip = (primary + 180) % 360;
   return tr('AB Line: {name}', { name }) + '  ' + primary.toFixed(1) + '°, ' + recip.toFixed(1) + '°';
 }
 setInterval(() => { if (!sbPaused) sbPage = (sbPage + 1) % 3; }, 5000); // a page every 5 s

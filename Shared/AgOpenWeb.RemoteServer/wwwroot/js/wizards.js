@@ -246,6 +246,7 @@ function renderSettings() {
     if (document.getElementById('viewsettings').classList.contains('open')) renderViewSettings();
   }
   // AutoSteer live telemetry rides every status frame (not just config changes).
+  if (statusBar) renderSteerButton();
   if (asPanel.classList.contains('open')) renderAutoSteerLive();
   // Smart-WAS stats refresh while its modal is open.
   if (swPanel.classList.contains('open')) populateSmartWas();
@@ -334,8 +335,8 @@ function hubUpdatePreviews() {
 }
 function refreshHub() {
   if (!profiles) return;
-  HUB.curVeh.textContent = 'Current: ' + profiles.activeVehicle;
-  HUB.curTool.textContent = 'Current: ' + profiles.activeTool;
+  HUB.curVeh.textContent = tr('Current: {name}', { name: profiles.activeVehicle });
+  HUB.curTool.textContent = tr('Current: {name}', { name: profiles.activeTool });
   fillHubList(HUB.vehList, profiles.vehicles, profiles.activeVehicle);
   fillHubList(HUB.toolList, profiles.tools, profiles.activeTool);
   hubUpdatePreviews();

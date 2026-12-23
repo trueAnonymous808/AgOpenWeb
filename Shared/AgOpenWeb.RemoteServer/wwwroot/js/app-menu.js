@@ -107,14 +107,18 @@ function renderLogViewer() {
 for (const b of document.querySelectorAll('#logviewer .log-filt'))
   b.addEventListener('pointerdown', e => { e.stopPropagation(); logFilter = parseInt(b.dataset.lvl); for (const x of document.querySelectorAll('#logviewer .log-filt')) x.classList.toggle('active', x === b); renderLogViewer(); });
 
-// Hotkeys — list + click-to-capture.
+// Hotkeys — list + click-to-capture. The host sends each action's name in English: naming them
+// here puts them among the strings to translate, and i18n.js translates the text as shown.
+const HK_NAMES = [tr('Auto Steer'), tr('Cycle Lines'), tr('Field Menu'), tr('Flag'), tr('Manual Section'),
+  tr('Auto Section'), tr('Snap Pivot'), tr('Nudge Left'), tr('Nudge Right'), tr('Vehicle Settings'), tr('Steer Wizard')];
 let hkCapture = null;
 function renderHotkeys() {
   const list = document.getElementById('hk-list'); list.innerHTML = '';
   for (const hk of (appInfo ? appInfo.hotkeys : [])) {
     const r = document.createElement('div'); r.className = 'hk-row';
     r.innerHTML = '<span class="hk-label"></span><button class="hk-key"></button>';
-    r.querySelector('.hk-label').textContent = hk.label;
+    const section = /^Section ?(\d+)$/.exec(hk.label);
+    r.querySelector('.hk-label').textContent = section ? tr('Section {n}', { n: section[1] }) : HK_NAMES.find(n => n === hk.label) || hk.label;
     const kb = r.querySelector('.hk-key');
     kb.textContent = hkCapture === hk.action ? tr('Press a key…') : (hk.key || '—');
     if (hkCapture === hk.action) kb.classList.add('capturing');

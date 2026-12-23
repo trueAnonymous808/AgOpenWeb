@@ -31,7 +31,7 @@ const I18n = (() => {
   const PRODUCED_MAX = 2000;
 
   const norm = s => s.replace(/\s+/g, ' ').trim();
-  const lookup = key => (dict && dict[key]) || key;
+  const lookup = key => (dict && (dict[key] || dict[norm(key)])) || key;
   const fill = (s, params) => s.replace(/\{(\w+)\}/g, (m, name) => (name in params ? String(params[name]) : m));
 
   function t(key, params) {
@@ -64,6 +64,11 @@ const I18n = (() => {
     return { src, out: render(src) };
   }
 
+  // A textarea's text is the operator's own; its placeholder and title are the app's.
+  function attrsSkipped(el) {
+    return !el || (el.tagName !== 'TEXTAREA' && SKIP_TAGS.has(el.tagName)) || el.closest('[translate="no"]') !== null;
+  }
+
   function skipped(el) {
     return !el || SKIP_TAGS.has(el.tagName) || el.closest('[translate="no"]') !== null;
   }
@@ -82,7 +87,7 @@ const I18n = (() => {
   }
 
   function applyAttrs(el, only) {
-    if (skipped(el)) return;
+    if (attrsSkipped(el)) return;
     let states = attrState.get(el);
     for (const a of only || ATTRS) {
       const cur = el.getAttribute(a);

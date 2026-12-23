@@ -246,7 +246,7 @@
     <button id="ln-screenalerts" class="ln-btn" title="Screen &amp; Alerts"><img class="ln-ic" src="/icons/NavigationSettings.png" alt="Screen & Alerts"></button>
     <button id="ln-tools" class="ln-btn" title="Tools"><img class="ln-ic" src="/icons/SpecialFunctions.png" alt="Tools"></button>
     <button id="ln-vehicle" class="ln-btn" title="Vehicle &amp; Tool Configuration"><img class="ln-ic" src="/icons/Settings48.png" alt="Vehicle & Tool Configuration"></button>
-    <button id="ln-autosteer" class="ln-btn" title="AutoSteer Configuration"><img class="ln-ic" src="/icons/AutoSteerConf.png" alt="AutoSteer Configuration"></button>
+    <button id="ln-autosteer" class="ln-btn" title="AutoSteer Configuration"><img class="ln-ic" src="/icons/AutoSteerConf.png" alt="AutoSteer Configuration"><span class="ln-angles" translate="no"><span id="ln-as-set"></span><span id="ln-as-act"></span></span></button>
     <button id="ln-fieldops" class="ln-btn" title="Field Operations"><img class="ln-ic" src="/icons/JobActive.png" alt="Field Operations"></button>
     <button id="ln-fieldtools" class="ln-btn" title="Field Tools"><img class="ln-ic" src="/icons/FieldTools.png" alt="Field Tools"></button>
     <button id="ln-vt" class="ln-btn" title="Virtual Terminal" style="display:none">
@@ -385,9 +385,9 @@
     <div class="ln-hdr"><button class="ln-back" data-back="vehiclecfg">←</button><span class="ln-hdr-title">Vehicle Configuration</span><button class="ln-x ln-closex" title="Close">✕</button></div>
     <div id="vc-name" class="ln-sub">—</div>
     <div class="cfg-tabs">
-      <button class="cfg-tab active" data-tab="vc-tab-vehicle">Vehicle</button>
-      <button class="cfg-tab" data-tab="vc-tab-gps">GPS</button>
-      <button class="cfg-tab" data-tab="vc-tab-roll">Roll</button>
+      <button class="cfg-tab active" data-tab="vc-tab-vehicle"><img class="aog-ic" src="/icons/Con_VehicleMenu.png" alt="">Vehicle</button>
+      <button class="cfg-tab" data-tab="vc-tab-gps"><img class="aog-ic" src="/icons/Con_SourcesMenu.png" alt="">GPS</button>
+      <button class="cfg-tab" data-tab="vc-tab-roll"><img class="aog-ic" src="/icons/ConS_SourcesRoll.png" alt="">Roll</button>
     </div>
     <div id="vc-tab-vehicle" class="cfg-body">
       <div class="cfg-label">Vehicle type</div>
@@ -495,21 +495,21 @@
     <div class="ln-hdr"><button class="ln-back" data-back="toolcfg">←</button><span class="ln-hdr-title">Tool Configuration</span><button class="ln-x ln-closex" title="Close">✕</button></div>
     <div id="tc-name" class="ln-sub">—</div>
     <div class="cfg-tabs">
-      <button class="cfg-tab active" data-strip="tc-top" data-tab="tc-tool">Tool</button>
-      <button class="cfg-tab" data-strip="tc-top" data-tab="tc-uturn">U-Turn</button>
-      <button class="cfg-tab" data-strip="tc-top" data-tab="tc-machine">Machine</button>
-      <button class="cfg-tab" data-strip="tc-top" data-tab="tc-tram">Tram</button>
+      <button class="cfg-tab active" data-strip="tc-top" data-tab="tc-tool"><img class="aog-ic" src="/icons/Con_ImplementMenu.png" alt="">Tool</button>
+      <button class="cfg-tab" data-strip="tc-top" data-tab="tc-uturn"><img class="aog-ic" src="/icons/Con_UTurnMenu.png" alt="">U-Turn</button>
+      <button class="cfg-tab" data-strip="tc-top" data-tab="tc-machine"><img class="aog-ic" src="/icons/Con_ModulesMenu.png" alt="">Machine</button>
+      <button class="cfg-tab" data-strip="tc-top" data-tab="tc-tram"><img class="aog-ic" src="/icons/Con_TramMenu.png" alt="">Tram</button>
     </div>
     <!-- ===== TOOL / IMPLEMENT ===== -->
     <div id="tc-tool" class="cfg-body" data-strip="tc-top">
       <div class="cfg-tabs cfg-subtabs">
-        <button class="cfg-tab active" data-strip="tc-sub" data-tab="tcs-type">Type</button>
-        <button class="cfg-tab" data-strip="tc-sub" data-tab="tcs-hitch">Hitch</button>
-        <button class="cfg-tab" data-strip="tc-sub" data-tab="tcs-timing">Timing</button>
-        <button class="cfg-tab" data-strip="tc-sub" data-tab="tcs-offset">Offset</button>
-        <button class="cfg-tab" data-strip="tc-sub" data-tab="tcs-pivot">Pivot</button>
-        <button class="cfg-tab" data-strip="tc-sub" data-tab="tcs-sections">Sections</button>
-        <button class="cfg-tab" data-strip="tc-sub" data-tab="tcs-switches">Switches</button>
+        <button class="cfg-tab active" data-strip="tc-sub" data-tab="tcs-type"><img class="aog-ic" src="/icons/ConS_ImplementConfig.png" alt="">Type</button>
+        <button class="cfg-tab" data-strip="tc-sub" data-tab="tcs-hitch"><img class="aog-ic" src="/icons/ConS_ImplementHitch.png" alt="">Hitch</button>
+        <button class="cfg-tab" data-strip="tc-sub" data-tab="tcs-timing"><img class="aog-ic" src="/icons/ConS_ImplementSettings.png" alt="">Timing</button>
+        <button class="cfg-tab" data-strip="tc-sub" data-tab="tcs-offset"><img class="aog-ic" src="/icons/ConS_ImplementOffset.png" alt="">Offset</button>
+        <button class="cfg-tab" data-strip="tc-sub" data-tab="tcs-pivot"><img class="aog-ic" src="/icons/ConS_ImplementPivot.png" alt="">Pivot</button>
+        <button class="cfg-tab" data-strip="tc-sub" data-tab="tcs-sections"><img class="aog-ic" src="/icons/ConS_ImplementSection.png" alt="">Sections</button>
+        <button class="cfg-tab" data-strip="tc-sub" data-tab="tcs-switches"><img class="aog-ic" src="/icons/ConS_ImplementSwitch.png" alt="">Switches</button>
       </div>
       <div id="tcs-type" class="cfg-body" data-strip="tc-sub">
         <div class="vc-typecards">
@@ -692,7 +692,7 @@
           <button class="cfg-tab" data-strip="as-left" data-tab="as-sensor" title="Steering Sensor"><img src="/icons/ST_SteerTab.png" alt="Sensor"></button>
           <button class="cfg-tab" data-strip="as-left" data-tab="as-timing" title="Deadzone / Timing"><img src="/icons/ST_NerdAdv.png" alt="Timing"></button>
           <button class="cfg-tab" data-strip="as-left" data-tab="as-gain" title="Gain / PWM"><img src="/icons/ST_GainTab.png" alt="Gain"></button>
-          <button class="cfg-tab" data-strip="as-left" data-tab="as-smart" title="Smart steering"><img id="as-smarttab-ic" src="/icons/ModePurePursuit.png" alt="Smart steering"></button>
+          <button class="cfg-tab" data-strip="as-left" data-tab="as-smart" title="Smart steering"><img src="/icons/WizardWand.png" alt="Smart steering"></button>
         </div>
 
         <!-- Tab 1: Pure Pursuit / Stanley -->
@@ -1123,7 +1123,7 @@
       <button class="fo-btn" id="fo-fields"><img class="fo-ic" src="/icons/FileOpen.png">Fields and Jobs</button>
       <button class="fo-btn" id="fo-resumelast"><img class="fo-ic" src="/icons/FilePrevious.png">Resume Last Job</button>
       <button class="fo-btn" id="fo-resumejob"><img class="fo-ic" src="/icons/FilePrevious.png">Resume Job</button>
-      <button class="fo-btn" id="fo-drivein"><img class="fo-ic" src="/icons/SteerDriveOn.png">Drive In</button>
+      <button class="fo-btn" id="fo-drivein"><img class="fo-ic" src="/icons/AutoManualIsAuto.png">Drive In</button>
       <button class="fo-btn" id="fo-close"><img class="fo-ic" src="/icons/FileClose.png">Close</button>
     </div>
     <div class="cfg-label fs-agshare" style="margin-top:10px">AgShare</div>
@@ -1274,25 +1274,25 @@
     <div class="ln-hdr"><span class="ln-hdr-title">File / Application Menu</span><button class="ln-x ln-closex" title="Close">✕</button></div>
     <div class="cfg-label">General</div>
     <div class="fo-grid">
-      <button class="fo-btn" id="fm-language">Language</button>
-      <button class="fo-btn" id="fm-reset">Reset All Settings</button>
+      <button class="fo-btn" id="fm-language"><img class="fo-ic aog-ic" src="/icons/Con_Display.png" alt="">Language</button>
+      <button class="fo-btn" id="fm-reset"><img class="fo-ic aog-ic" src="/icons/Reset_Default.png" alt="">Reset All Settings</button>
     </div>
     <div class="cfg-label" style="margin-top:10px">App Configuration</div>
     <div class="fo-grid">
-      <button class="fo-btn" id="fm-appsettings">App Settings</button>
-      <button class="fo-btn" id="fm-viewsettings">View All Settings</button>
-      <button class="fo-btn" id="fm-logviewer">Log Viewer</button>
-      <button class="fo-btn" id="fm-hotkeys">Hotkeys</button>
+      <button class="fo-btn" id="fm-appsettings"><img class="fo-ic aog-ic" src="/icons/Settings48.png" alt="">App Settings</button>
+      <button class="fo-btn" id="fm-viewsettings"><img class="fo-ic aog-ic" src="/icons/ScreenShot.png" alt="">View All Settings</button>
+      <button class="fo-btn" id="fm-logviewer"><img class="fo-ic aog-ic" src="/icons/ABTracks.png" alt="">Log Viewer</button>
+      <button class="fo-btn" id="fm-hotkeys"><img class="fo-ic aog-ic" src="/icons/ConD_KeyBoard.png" alt="">Hotkeys</button>
     </div>
     <div class="cfg-label" style="margin-top:10px">Simulator</div>
     <div class="fo-grid">
-      <button class="fo-btn" id="fm-simulator">Simulator</button>
+      <button class="fo-btn" id="fm-simulator"><img class="fo-ic aog-ic" src="/icons/SteerDriveOn.png" alt="">Simulator</button>
     </div>
     <div class="cfg-label" style="margin-top:10px">Help &amp; Info</div>
     <div class="fo-grid">
-      <button class="fo-btn" id="fm-help">Help</button>
-      <button class="fo-btn" id="fm-about">About</button>
-      <button class="fo-btn" id="fm-bugreport">Bug Report Dump</button>
+      <button class="fo-btn" id="fm-help"><img class="fo-ic aog-ic" src="/icons/Discourse.png" alt="">Help</button>
+      <button class="fo-btn" id="fm-about"><img class="fo-ic aog-ic" src="/icons/InfoSign.png" alt="">About</button>
+      <button class="fo-btn" id="fm-bugreport"><img class="fo-ic aog-ic" src="/icons/FileSave.png" alt="">Bug Report Dump</button>
     </div>
   </div>
   <!-- Tools fly-out: Steer Wizard / Log Viewer / Roll Correction
@@ -1301,15 +1301,15 @@
     <div class="ln-hdr"><span class="ln-hdr-title">Tools</span><button class="ln-x ln-closex" title="Close">✕</button></div>
     <div class="cfg-label">Utilities</div>
     <div class="fo-grid">
-      <button class="fo-btn" id="tl-wizard">Steer Wizard</button>
-      <button class="fo-btn" id="tl-logviewer">Log Viewer</button>
-      <button class="fo-btn" id="tl-rollcorr">Roll Correction</button>
+      <button class="fo-btn" id="tl-wizard"><img class="fo-ic aog-ic" src="/icons/WizardWand.png" alt="">Steer Wizard</button>
+      <button class="fo-btn" id="tl-logviewer"><img class="fo-ic aog-ic" src="/icons/ABTracks.png" alt="">Log Viewer</button>
+      <button class="fo-btn" id="tl-rollcorr"><img class="fo-ic aog-ic" src="/icons/ConS_SourcesRoll.png" alt="">Roll Correction</button>
     </div>
     <div class="cfg-label" style="margin-top:10px">Diagnostic Charts</div>
     <div class="fo-grid">
-      <button class="fo-btn tl-chartbtn" id="tl-steerchart" data-chart="steer">Steer Chart</button>
-      <button class="fo-btn tl-chartbtn" id="tl-headingchart" data-chart="heading">Heading Chart</button>
-      <button class="fo-btn tl-chartbtn" id="tl-xtechart" data-chart="xte">XTE Chart</button>
+      <button class="fo-btn tl-chartbtn" id="tl-steerchart" data-chart="steer"><img class="fo-ic aog-ic" src="/icons/AutoSteerOn.png" alt="">Steer Chart</button>
+      <button class="fo-btn tl-chartbtn" id="tl-headingchart" data-chart="heading"><img class="fo-ic aog-ic" src="/icons/ConS_SourcesHeading.png" alt="">Heading Chart</button>
+      <button class="fo-btn tl-chartbtn" id="tl-xtechart" data-chart="xte"><img class="fo-ic aog-ic" src="/icons/AutoManualIsAuto.png" alt="">XTE Chart</button>
     </div>
   </div>
   <!-- Roll Correction (Tools): the roll-calibration piece of the Steer Wizard as a
@@ -1323,7 +1323,7 @@
         <path fill="none" stroke="#E91E90" stroke-width="2.5" stroke-linecap="round" d="M 130,12 A 22,28 0 0 1 130,68 M 141,20 L 149,20 M 148,30 L 156,30 M 152,40 L 160,40 M 148,50 L 156,50 M 141,60 L 149,60"/>
         <rect id="rc-roll-bar" x="50" y="38" width="100" height="4" rx="2" fill="#2ECC71"/>
         <circle cx="100" cy="40" r="3" fill="#fff"/>
-        <text id="rc-roll-deg" x="100" y="32" text-anchor="middle" fill="#fff" font-size="24" font-weight="bold" font-family="system-ui,sans-serif">0.0</text>
+        <text id="rc-roll-deg" x="100" y="32" text-anchor="middle" fill="currentColor" font-size="24" font-weight="bold" font-family="system-ui,sans-serif">0.0</text>
       </svg>
     </div>
     <div class="rc-rows">
@@ -1384,12 +1384,12 @@
   <div id="fieldtools" class="ln-panel fm-panel">
     <div class="ln-hdr"><span class="ln-hdr-title">Field Tools</span><button class="ln-x ln-closex" title="Close">✕</button></div>
     <div class="fo-grid">
-      <button class="fo-btn" id="ft-fieldbuilder" title="On-map track / headland / tram editor">Field Builder</button>
-      <button class="fo-btn" id="ft-boundary">Boundary</button>
-      <button class="fo-btn" id="ft-deleteapplied">Delete Applied Area</button>
-      <button class="fo-btn" id="ft-importtracks">Import Tracks</button>
-      <button class="fo-btn" id="ft-recpath">Recorded Path</button>
-      <button class="fo-btn" id="ft-offsetfix">Offset Fix</button>
+      <button class="fo-btn" id="ft-fieldbuilder" title="On-map track / headland / tram editor"><img class="fo-ic aog-ic" src="/icons/HeadlandBuild.png" alt="">Field Builder</button>
+      <button class="fo-btn" id="ft-boundary"><img class="fo-ic aog-ic" src="/icons/Boundary.png" alt="">Boundary</button>
+      <button class="fo-btn" id="ft-deleteapplied"><img class="fo-ic aog-ic" src="/icons/TrashApplied.png" alt="">Delete Applied Area</button>
+      <button class="fo-btn" id="ft-importtracks"><img class="fo-ic aog-ic" src="/icons/FileNew.png" alt="">Import Tracks</button>
+      <button class="fo-btn" id="ft-recpath"><img class="fo-ic aog-ic" src="/icons/RecPath.png" alt="">Recorded Path</button>
+      <button class="fo-btn" id="ft-offsetfix"><img class="fo-ic aog-ic" src="/icons/ABSnapNudgeMenu.png" alt="">Offset Fix</button>
     </div>
   </div>
   <!-- Field Builder — Tracks / Headland / Tram editor.
@@ -1523,8 +1523,8 @@
   <div id="recpath" class="ln-panel fm-panel">
     <div class="ln-hdr"><button class="ln-x" id="rp-back" title="Back">←</button><span class="ln-hdr-title">Recorded Path</span><button class="ln-x ln-closex" title="Close">✕</button></div>
     <div class="ln-seg rp-tabs">
-      <button id="rp-tab-rec" class="rp-tab">Record</button>
-      <button id="rp-tab-play" class="rp-tab">Playback</button>
+      <button id="rp-tab-rec" class="ln-segbtn rp-tab">Record</button>
+      <button id="rp-tab-play" class="ln-segbtn rp-tab">Playback</button>
     </div>
     <div id="rp-record" class="rp-tabbody">
       <div class="rp-iconrow">
@@ -1647,7 +1647,7 @@
     <button class="fo-btn help-link" data-url="https://docs.agopenweb.org/">Documentation</button>
     <button class="fo-btn help-link" data-url="https://github.com/AgOpenGPS-Official/AgOpenWeb">GitHub Repository</button>
     <button class="fo-btn help-link" data-url="https://github.com/AgOpenGPS-Official/AgOpenWeb/discussions">Discussions / Forum</button>
-    <button class="fo-btn help-link" data-url="https://github.com/AgOpenGPS-Official/AgOpenWeb/releases">Check for Updates</button>
+    <button class="fo-btn help-link" data-url="https://github.com/trueAnonymous808/AgOpenWeb/releases">Check for Updates</button>
     <button class="fo-btn help-link" data-url="https://www.youtube.com/results?search_query=AgOpenGPS">YouTube Tutorials</button>
   </div>
   <!-- About. -->

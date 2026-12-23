@@ -14,6 +14,10 @@
   background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 18px;
   box-shadow: 0 10px 40px rgba(0,0,0,0.6); display: none; flex-direction: column; }
 .dlg-card.open { display: flex; }
+/* The tallest card: on a 10-inch tablet its Cancel was under the screen's edge. */
+#dlg-quickab { margin-top: 12px; max-height: calc(100 * var(--vh) - 24px - var(--sab)); box-sizing: border-box; overflow-y: auto; }
+#dlg-quickab > * { flex-shrink: 0; }
+#dlg-quickab .dlg-mode { min-height: 76px; }
 .dlg-title { color: var(--text); font: 700 18px system-ui, sans-serif; text-align: center; margin-bottom: 14px; }
 .dlg-label { color: var(--text-muted); font: 500 13px system-ui, sans-serif; margin: 6px 0 4px; }
 .dlg-input { height: 44px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg-input);
@@ -172,6 +176,7 @@
 .fb-act:active { background: rgba(74,144,217,0.35); }
 .fb-act.disabled { opacity: 0.4; pointer-events: none; }
 .fb-del { color: #f3a99f; border-color: rgba(230,120,110,0.5); }
+:root[data-theme="day"] .fb-del { color: #b3261e; } /* the pale red could not be read by day */
 .fb-subhdr { display: flex; align-items: center; gap: 10px; color: var(--text); font: 700 15px system-ui, sans-serif; }
 .fb-subhdr button { flex: 0 0 auto; }
 .fb-sublbl { color: var(--text-muted); font: 700 12px system-ui, sans-serif; margin-top: 4px; }

@@ -101,7 +101,7 @@ document.getElementById('vc-rollzero').addEventListener('pointerdown', e => { e.
 // skip the focused number input so we don't clobber what the user is typing.
 function populateVehicleCfg(force) {
   if (!config || !config.vehicle) return;
-  vcName.textContent = config.vehicle.name || '—';
+  vcName.textContent = tr('Vehicle: {name}', { name: config.vehicle.name || (profiles && profiles.activeVehicle) || '—' });
   populateCfgControls(vcPanel, force);
   // Type-dependent measurement diagrams (index by VehicleType 0 Tractor / 1 Harvester / 2 FourWD; '' = no image).
   const ty = Math.max(0, Math.min(2, cfgGet('vehicle.type') | 0));

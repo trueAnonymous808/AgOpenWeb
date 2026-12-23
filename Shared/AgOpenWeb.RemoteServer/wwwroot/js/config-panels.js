@@ -193,15 +193,13 @@ function populateAutoSteer(force) {
   const method = [tr('Pure Pursuit'), tr('Stanley'), 'MPC', 'LQR', tr('Hybrid')][a.steerMethod] || tr('Pure Pursuit');
   const methodIcon = '/icons/' + (['ModePurePursuit', 'ModeStanley', 'ModeMpc', 'ModeLqr', 'ModeHybrid'][a.steerMethod] || 'ModePurePursuit') + '.png';
   asSetText('as-modetitle', method);
-  const smartIc = document.getElementById('as-smarttab-ic');
-  if (smartIc) smartIc.src = a.steerMethod === 0 && a.adaptiveLookAhead ? '/icons/ModeAdaptive.png' : methodIcon;
   renderSmartReports(a);
   asSetText('as-learnt-centre', a.learntCentreCm ? a.learntCentreCm.toFixed(1) + ' cm' : '—');
   asSetText('as-learnt-offset', a.learntOffset ? a.learntOffset.toFixed(1) + '°' : '—');
   asSetText('as-learnt-dead', a.learntDeadTime ? a.learntDeadTime.toFixed(2) + ' s' : '—');
   asSetText('as-learnt-rate', a.learntTurnRate ? a.learntTurnRate.toFixed(0) + '°/s' : '—');
   const modeIc = document.getElementById('as-modetab-ic');
-  if (modeIc) modeIc.src = methodIcon;
+  if (modeIc) modeIc.src = a.steerMethod === 0 && a.adaptiveLookAhead ? '/icons/ModeAdaptive.png' : methodIcon;
   const msw = document.getElementById('as-modeswitch');
   if (msw) { msw.textContent = method; msw.classList.toggle('stanley', a.isStanleyMode); }
   // Conditional sections (data-show): shown or enabled by another setting.
@@ -217,6 +215,11 @@ function populateAutoSteer(force) {
   show('pressuresensor', a.pressureSensorEnabled);
   show('currentsensor', a.currentSensorEnabled);
   updateAsGated();
+}
+// The steering button's plate shows the wanted angle over the measured one, as AgOpenGPS's.
+function renderSteerButton() {
+  asSetText('ln-as-set', (statusBar.setSteerAngle || 0).toFixed(1));
+  asSetText('ln-as-act', (statusBar.actualSteerAngle || 0).toFixed(1));
 }
 // Live steer telemetry — the status bar (Set/Act/Err) + Test-mode angle + free-drive
 // button state. Refreshed every status frame.

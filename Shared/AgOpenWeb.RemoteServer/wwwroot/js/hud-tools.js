@@ -334,6 +334,10 @@ function renderRecPath() {
 
 // Boundary recording menu: the field's boundaries (Outer / Inner N) with area + the
 // Drive-Thru / Hard flags. Tap a row to select; tap a flag cell to select + toggle it.
+function boundaryName(type) { // the host's "Outer" or "Inner 2"
+  const inner = /^Inner (\d+)$/.exec(type);
+  return inner ? tr('Inner {n}', { n: inner[1] }) : type === 'Outer' ? tr('Outer') : type;
+}
 function renderBoundaryMenu() {
   const b = boundary;
   const list = document.getElementById('bm-list'); list.innerHTML = '';
@@ -345,7 +349,7 @@ function renderBoundaryMenu() {
     row.innerHTML = '<span class="bm-name"></span><span class="bm-area"></span>'
       + '<span class="bm-flag ' + (it.driveThru ? 'on' : 'off') + '" data-flag="driveThru"></span>'
       + '<span class="bm-flag ' + (it.hard ? 'on' : 'off') + '" data-flag="hard"></span>';
-    row.querySelector('.bm-name').textContent = it.boundaryType;
+    row.querySelector('.bm-name').textContent = boundaryName(it.boundaryType);
     row.querySelector('.bm-area').textContent = fmtUnit(it.areaHa, 'ha');
     row.querySelector('[data-flag="driveThru"]').textContent = it.driveThru ? tr('Yes') : '--';
     row.querySelector('[data-flag="hard"]').textContent = it.hard ? tr('Hard') : tr('Soft');

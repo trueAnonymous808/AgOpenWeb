@@ -17,7 +17,9 @@ the buttons do the same in both.
 - **AgOpenGPS** (the usual): a solid frame round the map in AgOpenGPS's colours, with large buttons where
   AgOpenGPS has them: the menus down the left, contour, sections, U-turn and AutoSteer down the right with
   AutoSteer at the bottom, the field tools along the bottom, the GPS fix and the field at the top left and
-  the speed at the top right.
+  the speed at the top right. The menus and windows follow it: one list of large buttons with pictures, the
+  configuration pages chosen from a column of pictures at the left, green for what is on, and the set and
+  actual steer angle on the steering button.
 - **AgOpenWeb**: floating bars over the map. The pictures below show this one.
 
 ## The whole screen
