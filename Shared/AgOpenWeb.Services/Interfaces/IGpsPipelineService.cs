@@ -79,6 +79,9 @@ public interface IGpsPipelineService
     /// route when playback stops.</summary>
     void SetRecordedPathGuidance(IReadOnlyList<Vec3>? approach, IReadOnlyList<Vec3>? route, int routeStartIndex);
 
+    /// <summary>The road route AutoSteer may follow while no field is open; null when there is none (RoadNavigationService).</summary>
+    void SetRoadSteering(Navigation.RoadSteering? road) { }
+
     // ── Contour (#110, AgOpenGPS CContour) ───────────────────────────────
 
     /// <summary>Contour button: guide along recorded contour strips instead of the track.</summary>
@@ -130,6 +133,9 @@ public interface IGpsPipelineService
     void SetHeadlandOn(bool on);
 
     // ── Read-back state the ViewModel needs for commands ─────────────────
+
+    /// <summary>What the cycle learnt that is kept in files of its own, and the receiver's raw data for the RTK bridge; null: none.</summary>
+    SmartSteering.SteerMemory? Memory => null;
 
     /// <summary>Whether autosteer is currently engaged.</summary>
     bool IsAutoSteerEngaged { get; }

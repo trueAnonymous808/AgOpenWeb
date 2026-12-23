@@ -36,4 +36,17 @@ public class WasZeroTuneTests
         t.Add(1, 0, 0.5);
         Assert.That(t.Count, Is.EqualTo(400));
     }
+
+    [TestCase(1.0, 1.0, true)]
+    [TestCase(-1.0, -0.8, true)]
+    [TestCase(0.0, 1.0, false)]   // the last minutes only
+    [TestCase(-0.6, 0.6, false)]
+    public void A_step_is_asked_for_only_by_both_halves(double older, double newer, bool agree)
+    {
+        var t = new WasZeroTune();
+        for (int i = 0; i < 400; i++) t.Add(older, 0, 9);
+        for (int i = 0; i < 420; i++) t.Add(newer, 0, 9);
+        Assert.That(t.HalvesAgree(), Is.EqualTo(agree));
+        Assert.That(new WasZeroTune().HalvesAgree(), Is.False);
+    }
 }

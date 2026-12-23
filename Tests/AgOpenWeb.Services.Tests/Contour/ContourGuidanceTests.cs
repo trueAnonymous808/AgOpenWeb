@@ -241,20 +241,25 @@ public class ContourGuidanceTests
     }
 
     [Test]
-    public void NearTheLinesEnd_TheGoalIsTheEnd_NeverTheFieldOrigin()
+    public void NearTheLinesEnd_TheGoalStaysAhead_NeverTheFieldOrigin()
     {
-        // The line runs out less than the look-ahead (4 m) ahead. AgOpenGPS keeps its last goal
-        // point there; the port started each cycle at (0,0) and steered at the field's origin.
+        // The line runs out less than the look-ahead (4 m) ahead. The port started each cycle at (0,0) and
+        // steered at the field's origin; held at the line's end, the goal came under the wheels and a few
+        // centimetres beside it were steered at with full lock.
         var c = WithNorthPass(0);
-        c.BuildContourGuidanceLine(new Vec3(0.3, 197.5, North), North, P(), 0, isAutoSteerOn: true);
-        var s = c.DistanceFromContourLine(new Vec3(0.3, 197.5, North), new Vec3(0.3, 200.5, North),
-            new Vec2(0.3, 197.5), North, P(), 10, false, true, 0);
-
-        if (s is { } steer)
+        c.BuildContourGuidanceLine(new Vec3(0.1, 197.5, North), North, P(), 0, isAutoSteerOn: false);
+        double end = c.Line[^1].Northing;
+        int steered = 0;
+        for (double n = end - 3; n < end + 3; n += 0.25)
         {
-            Assert.That(steer.GoalPoint.Northing, Is.EqualTo(c.Line[^1].Northing).Within(0.5), "the goal is the line's end");
-            Assert.That(steer.GoalPoint.Easting, Is.EqualTo(0).Within(0.5));
+            var at = new Vec3(0.1, n, North);
+            if (c.DistanceFromContourLine(at, new Vec3(0.1, n + 3, North), new Vec2(0.1, n), North, P(), 10, false, false, 0) is not { } s) continue;
+            steered++;
+            Assert.That(s.GoalPoint.Northing, Is.EqualTo(n + 4).Within(1e-6));
+            Assert.That(s.GoalPoint.Easting, Is.EqualTo(0).Within(1e-6));
+            Assert.That(s.SteerAngle, Is.InRange(-5, 0), $"at {n - end:F2} m from the end");
         }
+        Assert.That(steered, Is.GreaterThan(20));
     }
 
     /// <summary>A lap's two sides either side of a corner: sections close at the corner, so the

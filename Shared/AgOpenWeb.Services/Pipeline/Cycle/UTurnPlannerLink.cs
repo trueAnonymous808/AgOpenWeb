@@ -135,7 +135,7 @@ internal sealed class UTurnPlannerLink : IPlannerView
         var c = _config;
         var g = c.Guidance;
         return new InputsKey(
-            boundary, outer, outer?.Points, outer?.Points.Count ?? 0, outer?.IsHard ?? false,
+            boundary, outer, outer?.Points, outer?.Points.Count ?? 0, (outer?.IsHard ?? false) || _config.Guidance.UTurnToolInside,
             inner, inner?.Count ?? 0, driveThrough,
             track, track?.Points, track?.Points.Count ?? 0, track?.IsClosed ?? false, track?.NoPassOffset ?? false, nudge,
             workHeadland, workHeadland?.Count ?? 0,

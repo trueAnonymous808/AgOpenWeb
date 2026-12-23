@@ -695,7 +695,9 @@ function rnIcon(img, name) { if (img && !img.src.endsWith(name)) img.src = '/ico
 function renderRightNav() {
   if (!RN.root) return;
   const op = tick && tick.op;
-  if (!op || !scene || !scene.hasField) { RN.root.style.display = 'none'; return; }
+  const road = roadSteerAllowed(); // no field open, but AutoSteer may follow the road route: that button alone
+  if (!op || !scene || !(scene.hasField || road)) { RN.root.style.display = 'none'; return; }
+  RN.root.classList.toggle('rn-road', road);
   RN.root.style.display = 'flex';
   // Dim + hint when we don't hold control (buttons are no-ops then; the host also gates).
   RN.root.classList.toggle('locked', !iHoldControl);
@@ -742,6 +744,7 @@ function renderRightNav() {
   // Engaged but the module isn't steering (kickout / switch / button): red, like
   // AgOpenGPS's steer circle (#126).
   RN.steerI.parentElement.classList.toggle('not-steering', !!(op.autoSteer && op.moduleNotSteering));
+  RightButtons.update(op);
 }
 
 // Auto-U-turn approach indicator (upper-right): direction arrow + distance to trigger +

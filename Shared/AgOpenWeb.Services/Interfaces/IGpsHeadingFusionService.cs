@@ -41,6 +41,13 @@ public interface IGpsHeadingFusionService
     /// position isn't good data and the IMU carries the heading (0: held).</summary>
     void SetGpsShare(double share) { }
 
+    /// <summary>Whether a front taken the wrong way round may be put right from the next fix on ("reversing" at road
+    /// speed); not while AutoSteer holds the line: the wheel would be thrown over.</summary>
+    void SetMayTurnRound(bool may) { }
+
+    /// <summary>How many times the front was put right (<see cref="SetMayTurnRound"/>).</summary>
+    int TurnedRoundCount => 0;
+
     /// <summary>Last fix-to-fix GPS heading, degrees (heading chart).</summary>
     double GpsHeadingDeg { get; }
 

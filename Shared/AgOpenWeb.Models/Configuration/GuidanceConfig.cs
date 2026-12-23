@@ -176,6 +176,22 @@ public class GuidanceConfig : ObservableObject
         set => SetProperty(ref _maxTurnLength, double.IsFinite(value) && value > 0 ? value : DefaultMaxTurnLength);
     }
 
+    private bool _uTurnToolInside;
+    /// <summary>Turns are held back so that the implement too keeps the distance from the boundary, not only beside a hard one.</summary>
+    public bool UTurnToolInside
+    {
+        get => _uTurnToolInside;
+        set => SetProperty(ref _uTurnToolInside, value);
+    }
+
+    private bool _uTurnPreview;
+    /// <summary>The map shows the way of the implement's ends in the planned turn, red where they leave the field.</summary>
+    public bool UTurnPreview
+    {
+        get => _uTurnPreview;
+        set => SetProperty(ref _uTurnPreview, value);
+    }
+
     private int _uTurnSmoothing = 14;
     public int UTurnSmoothing
     {

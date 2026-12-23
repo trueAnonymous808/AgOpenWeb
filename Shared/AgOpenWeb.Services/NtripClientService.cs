@@ -544,6 +544,15 @@ public class NtripClientService : INtripClientService, IDisposable
         RtcmDataReceived?.Invoke(this, new RtcmDataReceivedEventArgs { BytesReceived = rtcmData.Length });
     }
 
+    /// <inheritdoc/>
+    public event Action<byte[]>? EphemerisReceived;
+
+    private void QueueMessage(int type, ReadOnlySpan<byte> frame)
+    {
+        _pacer.Enqueue(type, frame);
+        if (EphemerisReceived is { } told && Gps.Tdcp.Rtcm3Frames.IsEphemeris(type)) told(frame.ToArray());
+    }
+
     /// <summary>Stream bytes (chunking removed) → whole RTCM messages → the send queue.</summary>
     private void QueueStreamBytes(ReadOnlySpan<byte> data)
     {
@@ -553,7 +562,7 @@ public class NtripClientService : INtripClientService, IDisposable
             return;
         }
 
-        _rtcmStats.Feed(data, _pacer.Enqueue);
+        _rtcmStats.Feed(data, QueueMessage);
 
         if (_rtcmStats.Messages == 0 && _rtcmStats.BytesSkipped >= UnframedAfterBytes)
         {

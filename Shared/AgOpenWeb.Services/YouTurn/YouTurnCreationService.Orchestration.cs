@@ -95,6 +95,36 @@ public partial class YouTurnCreationService
         double headlandCalculatedWidth,
         double headlandDistance)
     {
+        TurnPathResult Build(bool toolInside) => BuildTurnPath(currentPosition, selectedTrack, headingRadians, abHeading, boundary,
+            headlandLine, guidance, turn, uTurnSkipRows, headlandCalculatedWidth, headlandDistance, toolInside);
+
+        // The implement kept inside a soft boundary too, where a turn allows it; none that does: the turn as without
+        // it (the K-turn's reversing is not in the implement's calculated way).
+        var guided = _configStore.Guidance;
+        if (guided.UTurnToolInside && guided.UTurnStyle != (int)YouTurnType.KStyle
+            && boundary?.OuterBoundary is { IsValid: true, IsHard: false })
+        {
+            var held = Build(true);
+            if (held.Path != null && !held.UsedFallback) return held;
+            _logger.LogInformation("[YouTurn] No turn keeps the implement inside the boundary here; the usual turn is made.");
+        }
+        return Build(false);
+    }
+
+    private TurnPathResult BuildTurnPath(
+        Position currentPosition,
+        Models.Track.Track selectedTrack,
+        double headingRadians,
+        double abHeading,
+        Boundary? boundary,
+        IReadOnlyList<Vec3>? headlandLine,
+        GuidanceWorkingState guidance,
+        YouTurnWorkingState turn,
+        int uTurnSkipRows,
+        double headlandCalculatedWidth,
+        double headlandDistance,
+        bool toolInside)
+    {
         TurnPathBuilds++;
         if (headlandLine == null)
             return new TurnPathResult(null, false);
@@ -110,7 +140,7 @@ public partial class YouTurnCreationService
         // mounted tool's rear corners) must stay clear of the fence/obstacle
         // edge. When set, we shift the turn inward and regenerate until the
         // implement clears, or give up and refuse to auto-engage.
-        bool hardOuter = boundary?.OuterBoundary?.IsHard == true && boundary.OuterBoundary.IsValid;
+        bool hardOuter = (boundary?.OuterBoundary?.IsHard == true || toolInside) && boundary!.OuterBoundary!.IsValid;
         var outerPolygon = hardOuter
             ? boundary!.OuterBoundary!.Points.Select(p => new Vec2(p.Easting, p.Northing)).ToList()
             : null;

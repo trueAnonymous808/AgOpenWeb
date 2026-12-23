@@ -47,6 +47,9 @@ public sealed class SmartWasCalibrationService : ISmartWasCalibrationService
 
     private readonly List<double> _history = new(MAX_SAMPLES + 1);
     private readonly object _dataLock = new();
+    // the sensor's zero and scale the readings were taken with
+    private (int Zero, double Cpd, int Ackermann) _takenWith;
+    private (int, double, int) SensorNow() => (_configStore.AutoSteer.WasOffset, _configStore.AutoSteer.CountsPerDegree, _configStore.AutoSteer.Ackermann);
 
     private double _meanAngle;
     private double _medianAngle;
@@ -118,6 +121,15 @@ public sealed class SmartWasCalibrationService : ISmartWasCalibrationService
         SmartWasSnapshot snap;
         lock (_dataLock)
         {
+            // moved by hand or by the tuner: the readings so far would ask for the same step once more
+            var with = SensorNow();
+            if (with != _takenWith)
+            {
+                _history.Clear();
+                _meanAngle = _medianAngle = _stdDeviation = _recommendedOffset = _confidenceLevel = 0;
+                _hasValidCalibration = false;
+                _takenWith = with;
+            }
             _history.Add(steerAngleDegrees);
             if (_history.Count > MAX_SAMPLES)
                 _history.RemoveAt(0);
@@ -135,6 +147,7 @@ public sealed class SmartWasCalibrationService : ISmartWasCalibrationService
         SmartWasSnapshot snap;
         lock (_dataLock)
         {
+            _takenWith = SensorNow();   // its own step: the readings are turned over to it
             if (_history.Count == 0)
             {
                 snap = BuildSnapshotLocked();

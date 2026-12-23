@@ -313,6 +313,8 @@ public class AutoSteerService : IAutoSteerService
         SendSectionDimensions();
     }
 
+    private readonly SpeedGainSender _speedGain = new();
+
     private void SendVehicleGeometry() =>
         _udpService.SendToModules(PgnBuilder.BuildVehicleGeometryPgn(_configStore.Vehicle));
 
@@ -365,9 +367,26 @@ public class AutoSteerService : IAutoSteerService
     /// <summary>The roll a fix carries: the sentence's own, else a fresh IMU roll, else 0.</summary>
     private double FixRoll()
     {
-        if (_state.RollValid) return _state.Roll;
+        if (_state.RollValid) return SummaryRoll(_state.Roll);
         return Environment.TickCount64 - Volatile.Read(ref _imuRollAtMs) <= ImuRollStaleMs
             ? Volatile.Read(ref _imuRoll) : 0;
+    }
+
+    // What the IMU did between two fixes, sent by the module just before its $PANDA: the average of its 50-100 readings
+    // a second says the roll with far less noise than the one in the sentence. A summary far from the sentence's (another IMU
+    // axis, a firmware mix-up) is not used. Written on the UDP receive thread, whole, and read where a fix is published.
+    private volatile SmartSteering.ImuSummary? _imuSummary;
+
+    private static double SummaryNowS => Environment.TickCount64 * 0.001;
+
+    private SmartSteering.ImuSummary? FreshSummary() => _imuSummary is { } s && s.Fresh(SummaryNowS) ? s : null;
+
+    private double SummaryRoll(double sentenceRoll)
+    {
+        if (FreshSummary() is not { } s) return sentenceRoll;
+        double roll = s.RollAvgDeg;
+        NmeaParserServiceFast.ApplyAhrsRollCalibration(ref roll, _configStore);
+        return Math.Abs(roll - sentenceRoll) < 3 ? roll : sentenceRoll;
     }
 
     private void SetImuRoll(double rawRoll)
@@ -435,6 +454,11 @@ public class AutoSteerService : IAutoSteerService
                     SetImuHeading(heading);
                     SetImuRoll(roll);
                 }
+                break;
+
+            case PgnNumbers.IMU_SUMMARY: // 178 - what the IMU did since the last fix
+                var summary = new SmartSteering.ImuSummary();
+                if (summary.Parse(e.Data, SummaryNowS)) _imuSummary = summary;
                 break;
 
             case PgnNumbers.IMU_DISCONNECT: // 212 - external IMU gone
@@ -905,6 +929,9 @@ public class AutoSteerService : IAutoSteerService
         _state.Heading = headingDegrees;
         _state.HeadingRadians = headingDegrees * Math.PI / 180.0;
         _state.Speed = speedMps;
+        double now = Models.Timing.Clock.Current.ElapsedSeconds(0, Models.Timing.Clock.Current.GetTimestamp());
+        if (_speedGain.Due(_configStore.AutoSteer, speedMps * 3.6, now, (DateTime.UtcNow - _lastSteerDataUtc).TotalSeconds))
+            _udpService.SendToModules(PgnBuilder.BuildSteerSettingsPgn(_configStore.AutoSteer));
         _state.FixQuality = fixQuality;
         _state.Satellites = satellites;
         _state.Hdop = hdop;
@@ -988,6 +1015,8 @@ public class AutoSteerService : IAutoSteerService
             Hdop = _state.Hdop,
             DifferentialAge = _state.DifferentialAge,
             ImuRoll = FixRoll(),
+            ImuRollPeakDegS = FreshSummary()?.RollRatePeakDegS ?? double.NaN,
+            ImuTurnRateDegS = FreshSummary()?.YawRateDegS ?? double.NaN,
             ImuPitch = _state.Pitch,
             ImuYawRate = _state.YawRate,
             ImuHeading = imuHeading,

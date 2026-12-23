@@ -155,6 +155,8 @@ public class BusyFieldLifecycleTests
         vm.DriveAroundFieldCommand.Execute(null);                                         // boundary.driveAround
         if (!vm.IsBoundaryRecording) vm.ToggleRecordingCommand.Execute(null);             // boundary.toggleRecording
         b.Drive(LatA, LonA, -60, 40, 95);
+        // On this first pass the contour has no strip beside it to follow, so AutoSteer went off: on again.
+        if (!vm.IsAutoSteerEngaged) vm.ToggleAutoSteerCommand.Execute(null);
 
         var notInUse = new List<string>();
         void Need(bool inUse, string what) { if (!inUse) notInUse.Add(what); }

@@ -258,17 +258,17 @@ public class BoundaryBuilderService : IBoundaryBuilderService
         var intersectionDistances = new List<double>();
         foreach (var pt in intersections)
         {
+            // the piece the crossing lies on: the nearest one (others within reach lie before it on the track)
+            double nearest = double.MaxValue, along = 0;
             for (int i = 0; i < points.Count - 1; i++)
             {
                 var projected = Vec2.ProjectOnSegment(pt, points[i], points[i + 1]);
                 double distToSeg = GeometryMath.Distance(pt, projected);
-
-                if (distToSeg < IntersectionSearchRadius)
-                {
-                    intersectionDistances.Add(distances[i] + GeometryMath.Distance(points[i], pt));
-                    break;
-                }
+                if (distToSeg >= nearest) continue;
+                nearest = distToSeg;
+                along = distances[i] + GeometryMath.Distance(points[i], projected);
             }
+            intersectionDistances.Add(along);
         }
 
         if (intersectionDistances.Count < 2) return (0, 0);
@@ -380,6 +380,10 @@ public class BoundaryBuilderService : IBoundaryBuilderService
             polygon.Add(segments[nextIdx].End);
             visited.Add(nextIdx);
         }
+
+        // It has to come round to where it began: a side that crosses only one other leaves a gap, and the
+        // straight line over the gap would pass for a field edge.
+        if (GeometryMath.Distance(polygon[^1], polygon[0]) > IntersectionTolerance) return new List<Vec2>();
 
         return polygon;
     }

@@ -100,7 +100,7 @@ function wzLive(lbl, key) { return '<div class="wz-live"><div class="big" data-l
 function buildWizardContent(w) {
   const cfg = config || {}, veh = cfg.vehicle || {}, ast = cfg.autosteer || {}, roll = cfg.roll || {};
   const ty = Math.max(0, Math.min(2, (veh.type | 0)));
-  const head = '<div class="wz-h1">' + esc(w.title) + '</div><div class="wz-desc">' + esc(w.description) + '</div>';
+  const head = '<div class="wz-h1">' + esc(wizardText(w.title)) + '</div><div class="wz-desc">' + esc(wizardText(w.description)) + '</div>';
   switch (w.stepKind) {
     case 'welcome': return head + '<div class="wz-center"><div class="wz-okcard"><div class="t">AutoSteer</div><div class="s">Configuration Wizard</div></div></div>';
     case 'vehicleType': {
@@ -195,10 +195,10 @@ function renderWizard() {
   document.getElementById('wz-back').classList.toggle('disabled', !w.canBack);
   document.getElementById('wz-skip').style.display = w.canSkip ? '' : 'none';
   // Why Next / Finish did nothing (the host's check of the step), until it passes.
-  asSetText('wz-validation', w.validation || '');
+  asSetText('wz-validation', wizardText(w.validation));
   // Rebuild content only on step change. The step's markup is fixed; every text in it (the host's
   // title and description, the labels) goes through esc() in buildWizardContent and its helpers.
-  const key = w.stepKind + '|' + w.stepIndex;
+  const key = w.stepKind + '|' + w.stepIndex + '|' + I18n.language + (I18n.dict ? '+' : '');
   if (key !== _wzKey) { _wzKey = key; wzContent.innerHTML = buildWizardContent(w); }
   // Active states (selection cards / segments / toggles) + live values, every frame.
   for (const el of wzContent.querySelectorAll('[data-activekey]'))
@@ -211,13 +211,13 @@ function renderWizard() {
   for (const el of wzContent.querySelectorAll('[data-act]')) el.classList.toggle('disabled', !iHoldControl);
   const live = (k, v) => { for (const el of wzContent.querySelectorAll('[data-live="' + k + '"]')) el.textContent = v; };
   live('angle', (w.liveAngle || 0).toFixed(1) + '°'); live('roll', (w.liveRoll || 0).toFixed(2) + '°');
-  live('error', (w.liveError || 0).toFixed(1)); live('phase', w.testPhase || ''); live('result', w.testResult || '');
+  live('error', (w.liveError || 0).toFixed(1)); live('phase', wizardText(w.testPhase)); live('result', wizardText(w.testResult));
   live('fix', w.fixLabel || (w.statusGps || '—')); live('speed', fmtUnit(w.statusSpeed || 0, 'kmh', 1));
   live('rollzero', wzVal('roll.rollZero').toFixed(2)); live('wasoffset', wzVal('autosteer.wasOffset') | 0);
   // Roll gauge (roll-calibration step): rotate the bar by the live roll, like the map.
   const rb = document.getElementById('wz-roll-bar');
   if (rb) { const rv = w.liveRoll || w.statusRoll || 0; rb.setAttribute('transform', 'rotate(' + rv.toFixed(2) + ' 100 40)'); const rd = document.getElementById('wz-roll-deg'); if (rd) rd.textContent = rv.toFixed(1); }
-  live('hint', w.recordHint || '');
+  live('hint', wizardText(w.recordHint));
   const rec = document.getElementById('wz-recbtn');
   if (rec) {
     rec.textContent = w.testActive ? tr('Stop') : tr('Record'); rec.dataset.act = w.testActive ? 'StopRecording' : 'StartRecording';
@@ -324,7 +324,7 @@ function fillHubList(sel, entries, activeName) {
   }
   sel.value = entries.some(e => e.name === prev) ? prev : activeName;
 }
-function hubPreview(entries, name) { const e = entries.find(x => x.name === name); return e ? e.preview : ''; }
+function hubPreview(entries, name) { const e = entries.find(x => x.name === name); return e ? profileText(e.preview) : ''; }
 function hubUpdatePreviews() {
   if (!profiles) return;
   HUB.vehPrev.textContent = hubPreview(profiles.vehicles, HUB.vehList.value);

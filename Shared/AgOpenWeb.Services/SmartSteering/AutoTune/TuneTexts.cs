@@ -11,7 +11,8 @@ namespace AgOpenWeb.Services.SmartSteering.AutoTune;
 /// <summary>What the automatic tuner changes: each has its own tuner, limits and undo.</summary>
 public enum Tuned
 {
-    WasZero, RollZero, CountsPerDegree, Ackermann, Motor, Fusion, DeadZone, LookAhead, SpeedFactor, Acquire, Integral, UTurn, SideHill, Style, Horizon,
+    WasZero, RollZero, CountsPerDegree, Ackermann, Motor, Fusion, DeadZone, LookAhead, SpeedFactor, Acquire, Integral, UTurn, SideHill, Style, Horizon, MotorFast, MinPwm,
+    RollCompensation, PitRate, Linearity,
 }
 
 /// <summary>The tuner's words, as sentences the panel translates.</summary>
@@ -26,6 +27,8 @@ internal static class TuneTexts
         Tuned.CountsPerDegree => OperatorText.Say("Counts per degree"),
         Tuned.Ackermann => OperatorText.Say("Ackermann"),
         Tuned.Motor => OperatorText.Say("Motor strength (Kp / Min PWM)"),
+        Tuned.MotorFast => OperatorText.Say("Gain above 12 km/h"),
+        Tuned.MinPwm => OperatorText.Say("Minimum PWM"),
         Tuned.Fusion => OperatorText.Say("Heading fusion"),
         Tuned.DeadZone => OperatorText.Say("Dead zone and delay"),
         Tuned.LookAhead => OperatorText.Say("Look-ahead"),
@@ -34,6 +37,9 @@ internal static class TuneTexts
         Tuned.Integral => OperatorText.Say("Integral"),
         Tuned.UTurn => OperatorText.Say("U-turn compensation"),
         Tuned.SideHill => OperatorText.Say("Side-hill compensation"),
+        Tuned.RollCompensation => OperatorText.Say("Roll compensation"),
+        Tuned.PitRate => OperatorText.Say("Pit mode"),
+        Tuned.Linearity => OperatorText.Say("Sensor linearity"),
         Tuned.Style => OperatorText.Say("Steering style"),
         _ => OperatorText.Say("Planning ahead"),
     };
@@ -61,6 +67,7 @@ internal static class TuneTexts
         TuneVerdict.TurnEndsWide => OperatorText.Say("Ends wide of the next line: more compensation"),
         TuneVerdict.FusionDrifts => OperatorText.Say("The IMU drifts off the GPS heading: faster fusion"),
         TuneVerdict.FusionNoisy => OperatorText.Say("GPS heading noise gets through: slower fusion"),
+        TuneVerdict.SensorNotLinear => OperatorText.Say("The sensor does not read big angles as small ones"),
         _ => OperatorText.Say("New value found"),
     };
 }

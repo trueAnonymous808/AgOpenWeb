@@ -119,6 +119,9 @@ public static class PgnNumbers
     /// </summary>
     public const byte IMU_DATA = 211;
 
+    /// <summary>What the IMU did between two fixes (0xB2 = 178), from the newer all-in-one module firmwares (ImuSummary).</summary>
+    public const byte IMU_SUMMARY = 178;
+
     /// <summary>External IMU disconnected (0xD4 = 212): byte 5 = 1 (AgOpenGPS case 0xD4) (#353).</summary>
     public const byte IMU_DISCONNECT = 212;
 

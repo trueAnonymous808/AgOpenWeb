@@ -122,5 +122,76 @@ namespace AgOpenWeb.Services.Tests.SmartSteering
             Assert.That(SteerOffset.AfterZeroChange(1, 0, 0, 100), Is.EqualTo(1));
         }
 
+        [Test]
+        public void ANewScale_MovesTheOffsetWithTheReading()
+        {
+            // straight ahead reads +3 (offset -3): at 1.5 times the counts per degree the same wheels read +2
+            Assert.That(SteerOffset.AfterScaleChange(-3, 100, 150, 100, 80, 1), Is.EqualTo(-2).Within(1e-9));
+            // on the left side the Ackermann too: -3 read at 100 % is -2.4 at 80 %
+            Assert.That(SteerOffset.AfterScaleChange(3, 100, 100, 100, 80, 1), Is.EqualTo(2.4).Within(1e-9));
+            Assert.That(SteerOffset.AfterScaleChange(3, 0, 100, 100, 100, 1), Is.EqualTo(3));
+            // and a new zero in the module's own reading: on the left side the step is worth 80 % too
+            Assert.That(SteerOffset.AfterZeroChange(4, 0, 100, 100, 80), Is.EqualTo(3.2).Within(1e-9));
+        }
+
+        // what the offset is learnt to in a bend of so many degrees per second (the heading in steps of 0.1 degrees, as the
+        // IMU sends it), the sensor right
+        private static double LearntInABend(double degPerS, bool twiceAFix)
+        {
+            var gate = new TurnGate();
+            var rnd = new System.Random(3);
+            double bias = 0, wheels = System.Math.Atan(degPerS * System.Math.PI / 180 * 2.8 / 2.5) * 180 / System.Math.PI;
+            for (int i = 0; i < 600; i++)
+            {
+                double heading = System.Math.Round((i * 0.1 * degPerS + 355 + (rnd.NextDouble() - 0.5) * 0.15) * 10) / 10 % 360;
+                bool straight = gate.Straight(i * 0.1, heading * System.Math.PI / 180, out double turn);
+                if (twiceAFix) Assert.That(gate.Straight(i * 0.1, heading * System.Math.PI / 180, out _), Is.False);
+                if (straight) bias = SteerOffset.Learn(bias, System.Math.Atan(turn * 2.8 / 2.5) * 180 / System.Math.PI - wheels, 0.1, 5);
+            }
+            return bias;
+        }
+
+        [TestCase(0)]
+        [TestCase(0.8)]
+        [TestCase(-1.2)]
+        [TestCase(1.5)]
+        [TestCase(1.9)]
+        [TestCase(3)]
+        public void AGentleBendIsNoOffsetOfTheSensor(double degPerS)
+        {
+            Assert.That(LearntInABend(degPerS, false), Is.EqualTo(0).Within(0.35));
+            Assert.That(LearntInABend(degPerS, true), Is.EqualTo(0).Within(0.35));
+        }
+
+        [Test]
+        public void AJumpOfTheHeadingAndAGapTeachNothing()
+        {
+            var gate = new TurnGate();
+            for (int i = 0; i < 20; i++) gate.Straight(i * 0.1, 0, out _);
+            Assert.That(gate.Straight(2.0, 0, out _), Is.True);
+            Assert.That(gate.Straight(2.1, 0.02, out _), Is.False);     // 1 degree at once
+            Assert.That(gate.Straight(4.0, 0.02, out _), Is.False);     // nothing came for two seconds
+            Assert.That(gate.Straight(4.1, 0.02, out _), Is.False);
+        }
+
+        [Test]
+        public void CalmDrivingTeachesSlowlyALastingChangeQuickly()
+        {
+            var pace = new OffsetPace();
+            double tau = 0;
+            for (int i = 0; i < 200; i++) tau = pace.Tau(i % 20 < 10 ? 0.6 : -0.6, 0.1, false, false);   // the wheels working about straight ahead
+            Assert.That(tau, Is.EqualTo(OffsetPace.CalmS).Within(0.01));
+            for (int i = 0; i < 60; i++) tau = pace.Tau(1.5, 0.1, false, false);                         // a slope: six seconds of it
+            Assert.That(tau, Is.EqualTo(5).Within(0.01));
+        }
+
+        [Test]
+        public void AfterASensorChangeAndOnTheWideBranchThePaceIsAsBefore()
+        {
+            var pace = new OffsetPace();
+            Assert.That(pace.Tau(0, 0.1, true, false), Is.EqualTo(1));
+            Assert.That(pace.Tau(0, 0.1, true, true), Is.EqualTo(5));
+            Assert.That(pace.Tau(0, 0.1, false, true), Is.EqualTo(5));
+        }
     }
 }

@@ -145,6 +145,7 @@ public sealed class WebClientRig : IAsyncDisposable
             port: FreePort());
         await hostLoop.InvokeAsync(() =>
             RemoteServerWiring.Wire(server, vm, sp, configService, new NoImagery()));
+        await hostLoop.InvokeAsync(() => sp.GetRequiredService<AgOpenWeb.Services.Navigation.RoadNavigationService>().Start());
         // The tractor here is the internal simulator, and the harness reads what the steer module
         // is told. On the simulator that is "don't steer" unless the operator chose the bench
         // test, so the rig makes that choice: PGN 254 then says what it says on a receiver.
@@ -212,6 +213,11 @@ public sealed class WebClientRig : IAsyncDisposable
         services.AddSingleton<IDisplaySettingsService, DisplaySettingsService>();
         services.AddSingleton<IFieldStatisticsService, FieldStatisticsService>();
         services.AddSingleton<IGpsSimulationService, GpsSimulationService>();
+        services.AddSingleton(sp =>
+        {
+            var state = sp.GetRequiredService<ApplicationState>();
+            return ActivatorUtilities.CreateInstance<AgOpenWeb.Services.Navigation.RoadNavigationService>(sp, state.Vehicle, state.Field);
+        });
         services.AddSingleton<IFieldService, FieldService>();
         services.AddSingleton<INtripClientService, NtripClientService>();
         services.AddSingleton<ISettingsService, SettingsService>();

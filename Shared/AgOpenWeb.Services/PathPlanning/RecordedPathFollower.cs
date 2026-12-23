@@ -83,14 +83,26 @@ public sealed class RecordedPathFollower
     }
 }
 
+/// <summary>A path AutoSteer follows in the place of the track: a recorded route, a road route.</summary>
+public interface IPathGuide
+{
+    /// <summary>The steer for the pivot at (e, n); null where it cannot be followed (any more).</summary>
+    RecordedPathFollower.Steer? Follow(double e, double n, double headingRad, double wheelbase, double maxSteerDegrees);
+
+    /// <summary>Why AutoSteer goes off when <see cref="Follow"/> gives null.</summary>
+    string EndReason { get; }
+}
+
 /// <summary>
 /// A played route as the GPS pipeline follows it: the Dubins approach, then the route from the
 /// point the approach leads to, handed over in the same cycle (no gap where AutoSteer has no
 /// line). The search starts there, not at the route's nearest point: a lap's two ends can lie
 /// side by side.
 /// </summary>
-public sealed class RecordedRouteGuide
+public sealed class RecordedRouteGuide : IPathGuide
 {
+    public string EndReason => Pipeline.GpsPipelineService.RecordedPathEndReason;
+
     private readonly IReadOnlyList<Vec3> _route;
     private readonly int _routeStart;
     private RecordedPathFollower _current;

@@ -70,7 +70,7 @@ window.RemoteTransport = {
     window.addEventListener('offline', () => note('the device is offline'));
     window.addEventListener('online', () => note('the device is online'));
 
-    const TYPE = { SCENE: 1, TICK: 2, COVERAGE_INIT: 3, COVERAGE_CELLS: 4, STATUS: 5, CONTROL_STATE: 6, HELLO: 7, CONFIG: 8, PROFILES: 9, WIZARD: 10, NTRIP_PROFILES: 11, FIELD_OPS: 12, AGSHARE: 13, APP_INFO: 14, FIELD_TOOLS: 15, RECORDED_PATH: 16, BOUNDARY: 17, SOUND: 18, PONG: 19, COVERAGE_EDGE: 20, VIEW_PREFS: 21, PROMPT: 22, TOAST: 23, DRIVE_PICK: 24, HW_MSG: 25, VT: 26, VT_IMAGE: 27, NTRIP_MOUNTPOINTS: 28, WEB_CARDS: 29 };
+    const TYPE = { SCENE: 1, TICK: 2, COVERAGE_INIT: 3, COVERAGE_CELLS: 4, STATUS: 5, CONTROL_STATE: 6, HELLO: 7, CONFIG: 8, PROFILES: 9, WIZARD: 10, NTRIP_PROFILES: 11, FIELD_OPS: 12, AGSHARE: 13, APP_INFO: 14, FIELD_TOOLS: 15, RECORDED_PATH: 16, BOUNDARY: 17, SOUND: 18, PONG: 19, COVERAGE_EDGE: 20, VIEW_PREFS: 21, PROMPT: 22, TOAST: 23, DRIVE_PICK: 24, HW_MSG: 25, VT: 26, VT_IMAGE: 27, NTRIP_MOUNTPOINTS: 28, WEB_CARDS: 29, ROAD_NAV: 30 };
     const td = new TextDecoder();
 
     function decode(buffer) {
@@ -126,11 +126,12 @@ window.RemoteTransport = {
           for (let k = 0; k < glc; k++) guideLines[k] = pts();
           const toolPass = optPts();
           const headlandCanUndo = !!u8(); // #978
+          const turnToolLeft = optPts(), turnToolRight = optPts(), turnToolOutside = !!u8();
           handlers.onScene && handlers.onScene({
             version, originLat, originLon, fieldName, hasField, boundaries, boundaryInner, tracks,
             headland, guidanceLine, toolSections, uTurnPath, nextTrack, flags, imagery, trackList,
             headlandSegs, tramSystems, tramLines, recordedPaths, contourStrips, contourRef, contourLocked,
-            guideLines, toolPass, headlandCanUndo,
+            guideLines, toolPass, headlandCanUndo, turnToolLeft, turnToolRight, turnToolOutside,
           });
           break;
         }
@@ -407,9 +408,9 @@ window.RemoteTransport = {
             isSectionOffWhenOut: !!u8(), isHeadlandSectionControl: !!u8(), minCoverage: i32(),
             slowSpeedCutoff: f64(), coverageMargin: f64(),
             isWorkSwitchEnabled: !!u8(), isWorkSwitchActiveLow: !!u8(), isWorkSwitchManualSections: !!u8(),
-            isSteerSwitchEnabled: !!u8(), isSteerSwitchManualSections: !!u8(), totalWidth: f64(),
+            isSteerSwitchEnabled: !!u8(), isSteerSwitchManualSections: !!u8(), totalWidth: f64(), isSectionHalfIn: !!u8(), keepOnLine: !!u8(), slopeSlide: f64(),
           };
-          const uturn = { style: i32(), extension: f64(), smoothing: i32(), radius: f64(), distanceFromBoundary: f64(), maxTurnLength: f64() };
+          const uturn = { style: i32(), extension: f64(), smoothing: i32(), radius: f64(), distanceFromBoundary: f64(), maxTurnLength: f64(), toolInside: !!u8(), preview: !!u8() };
           const tram = { passes: i32(), display: !!u8(), line: i32(), width: f64(), outerInverted: !!u8() };
           const machine = {
             hydraulicLiftEnabled: !!u8(), raiseTime: i32(), lookAhead: f64(), lowerTime: i32(), invertRelay: !!u8(),
@@ -442,9 +443,13 @@ window.RemoteTransport = {
             steerMethod: i32(), smartCalm: i32(), smartHorizon: f64(),
             adaptiveLookAhead: !!u8(), calmSteering: !!u8(), playCompensation: !!u8(), fixSmoothing: !!u8(),
             learntOffset: f64(), learntDeadTime: f64(), learntTurnRate: f64(),
-            lineCentre: !!u8(), turnShare: !!u8(), firmHold: !!u8(), imuHeadingLead: !!u8(), tractorCheck: !!u8(), baseWatch: !!u8(),
+            lineCentre: !!u8(), turnShare: !!u8(), firmHold: !!u8(), imuHeadingLead: !!u8(), tractorCheck: !!u8(), baseWatch: !!u8(), frontCheck: !!u8(),
             learntCentreCm: f64(),
             autoTune: !!u8(), tuneStatus: str(), tuneLog: str(), tuneHeld: str(), tractorChecks: str(),
+            proportionalGainFast: i32(),
+            pitMode: !!u8(), pitRate: f64(), rollShift: f64(), rollGain: f64(), wasLinMiddle: f64(), wasLinBig: f64(),
+            fieldLearning: !!u8(), fieldPlaces: i32(), perTool: !!u8(), toolTunes: i32(), estimator: !!u8(),
+            rtkBridge: !!u8(), bridgeMaxS: f64(), bridgeMaxCm: f64(),
           };
           handlers.onConfig && handlers.onConfig({ vehicle, gps, roll, tool, uturn, tram, machine, display, autosteer });
           break;
@@ -522,6 +527,11 @@ window.RemoteTransport = {
           const seq = i32(), kind = u8(), title = str(), message = str();
           const confirmLabel = str(), cancelLabel = str(), checkboxLabel = str(), checkboxChecked = !!u8();
           handlers.onPrompt && handlers.onPrompt({ seq, kind, title, message, confirmLabel, cancelLabel, checkboxLabel, checkboxChecked });
+          break;
+        }
+        case TYPE.ROAD_NAV: { // road navigation: 0 its state, 1 the route's line (js/road-nav.js)
+          const route = !!u8(), data = JSON.parse(str());
+          handlers.onRoadNav && handlers.onRoadNav(route, data);
           break;
         }
         case TYPE.HW_MSG: { // module hardware message, PGN 221 (#110)

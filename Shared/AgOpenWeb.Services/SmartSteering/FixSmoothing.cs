@@ -44,8 +44,10 @@ internal sealed class FixSmoothing
     /// <summary>One fix: the position in the local plane, smoothed when switched on.</summary>
     /// <param name="speedMs">Along the heading the tractor faces, negative in reverse.</param>
     /// <param name="headingRad">The heading of the fix before.</param>
+    /// <param name="bridged">The RTK bridge carries the position (its end is a step to work off too).</param>
+    /// <param name="slowTauS">After a bridge that ran out: the offset goes with this time constant (s).</param>
     public void Apply(bool on, bool simulator, int fixQuality, double ageS, double speedMs, double headingRad,
-        ref double easting, ref double northing)
+        ref double easting, ref double northing, bool bridged = false, double slowTauS = 0)
     {
         long now = Clock.Current.GetTimestamp();
         if (_start == 0) _start = now;
@@ -70,7 +72,7 @@ internal sealed class FixSmoothing
         if (!runs) _smoother.Reset();
         else if (fixQuality > 0 && double.IsFinite(easting) && double.IsFinite(northing) && double.IsFinite(speedMs))
         {
-            _smoother.Step(t, fixQuality, rtk, easting, northing, speedMs, headingRad, out double e, out double n);
+            _smoother.Step(t, FixStepSmoother.QualityKey(fixQuality, bridged), rtk, easting, northing, speedMs, headingRad, out double e, out double n, slowTauS);
             easting = e;
             northing = n;
         }

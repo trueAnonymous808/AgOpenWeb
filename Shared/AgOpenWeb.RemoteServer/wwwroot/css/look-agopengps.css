@@ -36,7 +36,7 @@ body.look-aog { --bar-w: 72px;
   max-height: none; padding: 4px 4px calc(4px + var(--sab)); gap: 2px; border-radius: 0; border-top: 0; border-bottom: 0; box-shadow: none; }
 .look-aog #rightnav { justify-content: flex-end; z-index: 11; }
 /* Sharing goes by margins, so that a column too tall for the screen still scrolls from its first button. */
-.look-aog #rightnav > :first-child { margin-top: auto; }
+.look-aog #rightnav::before { content: ""; margin-top: auto; } /* (the buttons' order is the operator's) */
 .look-aog #leftnav > .ln-btn, .look-aog #rightnav > .rn-btn { width: 100%; flex: 1 0 56px; max-height: 104px; padding: 2px; border-radius: 6px; }
 .look-aog #leftnav > .ln-btn:not(.active):not(:hover), .look-aog #rightnav > .rn-btn:not([class*="on-"]):not([class*="steer-"]):not(:hover),
 .look-aog #bottomnav .bn-bar > .bn-btn:not(.active):not(.menuopen):not(:hover) { background: transparent; }
@@ -153,4 +153,122 @@ body.look-aog :where(.fo-btn, .cfg-act:not(.fj-danger, .fj-primary), .sa-tgl, .s
 .look-aog .vc-2col > *, .look-aog .vc-2col .cfg-sel { min-width: 0; max-width: 100%; }
 /* Black drawings on the night buttons. */
 :root:not([data-theme="day"]) .look-aog #help .fo-btn:nth-of-type(2)::before { filter: invert(1); }
-:root:not([data-theme="day"]) .look-aog .rp-iconbtn img { background: rgb(240,248,255); border-radius: 4px; }
+:root:not([data-theme="day"]) .look-aog :is(.rp-iconbtn img, .dlg-mode img, .sa-tgl img, .sa-act img, .fb-addbtn img, .bp-btn img, .as-tabrow .cfg-tab:not(.active) img) { background: rgb(240,248,255); border-radius: 4px; }
+
+/* ---- Every other window, card and message ---- */
+
+/* The rest of the buttons, as pale as the ones above. */
+body.look-aog :where(.dlg-btn, .fj-primary, .fj-danger, .hub-danger, .nio-tbtn, .bp-btn, .fb-act, .fb-addbtn, .fb-tab, .flg-loc, .flg-del,
+  .rf-panel .rf-btn, .sim-btn, .sim-toggle, .web-edit button, .vt-keys button, .vt-msg button, .vt-edit button, .wz-seg button, .wz-tgl,
+  .wz-btn, .wz-testbtn, #fc-reset, #sim-launch, #campad button, #draw-toolbar button, #maptap-cancel, #osk button, .as-tab, .as-pm) { font-family: inherit; }
+.look-aog :is(.dlg-btn, .fj-primary, .nio-tbtn, .bp-btn, .fb-act, .fb-addbtn, .flg-loc, .flg-del, .rf-panel .rf-btn, .sim-btn, .sim-toggle,
+  .web-edit button, .vt-keys button, .vt-msg button, .vt-edit button, .wz-seg button, .wz-tgl, .wz-btn, .wz-testbtn, .osk-key) {
+  background-color: var(--btn); color: var(--btn-text); border: 1px solid var(--btn-line); border-radius: 4px; }
+.look-aog :is(.sw-b, .rc-tgl:not(.on), .of-btn, .as-valrow .as-nudge, .as-tabrow .cfg-tab:not(.active), .fb-tab:not(.active), .rp-tab:not(.active), .ln-segbtn:not(.active), .as-actbtn, .as-modes .cfg-typebtn:not(.active)) {
+  background: var(--btn); color: var(--btn-text); border: 1px solid var(--btn-line); border-radius: 4px; }
+.look-aog :is(.dlg-btn, .fj-primary, .nio-tbtn, .bp-btn, .fb-act, .fb-addbtn, .rf-panel .rf-btn, .sim-btn, .wz-btn, .wz-seg button):hover { background-color: var(--btn-hover); }
+.look-aog :is(.bp-btn.on, .fb-addbtn.sel, .sim-toggle.on, .wz-seg button.active, .wz-tgl.on, .wz-card.active, .tl-chartbtn.active) {
+  background: var(--chosen); color: rgb(10,10,20); border-color: rgb(40,120,96); }
+/* Deleting: AgOpenGPS's salmon. */
+.look-aog .rc-tgl.on, .look-aog .as-fd-btn.on { background: var(--chosen); color: rgb(10,10,20); border-color: rgb(40,120,96); }
+.look-aog :is(#of-z, #as-reset) { background: rgb(250,128,114); }
+.look-aog :is(.fj-danger, .hub-danger, .flg-del, .sim-stopbtn) { background: rgb(250,128,114); color: rgb(30,0,0); border: 1px solid rgb(160,60,50); border-radius: 4px; }
+.look-aog :is(.fj-danger, .hub-danger):hover { background: rgb(255,160,148); }
+
+/* Questions and entries (FormDialog, FormYes): a title bar, the green tick and the red cross on the answers. */
+.look-aog .dlg-card { padding-top: 0; }
+.look-aog .dlg-card > .dlg-title { margin: 0 -18px 14px; padding: 10px 14px; background: var(--frame); border-bottom: 1px solid var(--btn-line); text-align: left; }
+.look-aog .dlg-buttons .dlg-btn { min-height: 52px; height: auto; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 4px 8px; }
+.look-aog .dlg-buttons .dlg-ok::after, .look-aog .dlg-buttons .dlg-cancel::after, .look-aog #flag-placehere::after, .look-aog #flag-placemap::after,
+.look-aog .fj-primary::after, .look-aog .wz-blue::after, .look-aog .wz-red::after {
+  content: ""; width: 30px; height: 30px; flex: none; background: url(/icons/OK64.png) center / contain no-repeat; }
+.look-aog .dlg-buttons .dlg-cancel::after, .look-aog .wz-red::after { background-image: url(/icons/Cancel64.png); }
+.look-aog .dlg-buttons :is(#flag-close, #dlg-tracks-close, #ntm-close)::after { background-image: url(/icons/OK64.png); }
+.look-aog .dlg-buttons :is(#flag-deleteall, #ucov-discard)::after { background-image: url(/icons/Trash.png); }
+.look-aog :is(#flag-placehere, #flag-placemap)::after { background-image: url(/icons/FlagRed.png); }
+.look-aog #dlg-flags .dlg-btn { flex-direction: column-reverse; gap: 2px; font-size: 13px; }
+.look-aog .fj-primary { min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 15px; }
+.look-aog .fj-primary[hidden] { display: none; }
+.look-aog .dlg-input, .look-aog .cfg-num, .look-aog .cfg-sel, .look-aog .cfg-isel { border-radius: 3px; border-color: var(--btn-line); }
+.look-aog :is(.trk-toolbar, .nio-nttoolbar) { background: var(--side); border-radius: 4px; }
+.look-aog #nt-default { color: #c08a00; }
+.look-aog #nt-del { color: #d42020; }
+:root:not([data-theme="day"]) .look-aog #nt-del { color: #ff8a80; }
+.look-aog .ln-hdr-title { margin-right: 10px; }
+
+/* Lists: a white page (dark by night), the chosen line in green, as FormJob's and FormFilePicker's. */
+.look-aog :is(.trk-list, .fj-list, .ntm-list, .hub-list, .nio-ntlist) { background: var(--bg-input); }
+.look-aog :is(.trk-row.active, .trk-row.sel, .fb-trkrow.sel, .fb-hlrow.sel, .nio-ntrow.sel, .fj-row.sel, .hub-row.sel) { background: var(--sel); box-shadow: none; }
+.look-aog .hub-banner { background: var(--frame); color: var(--text); border: 1px solid var(--btn-line); border-radius: 4px; }
+
+/* Cards on and beside the map: GPS data, field data, modules, nudging, the graphs, a terminal, web pages. */
+.look-aog :is(#sb-modpop, #sb-gpscard, #sb-fieldcard, .rf-panel, .chart-card, .bn-flyout, #simbar) { background: var(--win); border: 2px solid var(--btn-line); border-radius: 4px; color: var(--text); }
+/* Beside the column of buttons, not over it; and out of the way of an opened window. */
+.look-aog :is(#sb-gpscard, #sb-fieldcard) { left: var(--bar-w); }
+.look-aog:has(.ln-panel.open) :is(#sb-gpscard, #sb-fieldcard, #sb-modpop) { display: none !important; }
+.look-aog #bottomnav .bn-flyout .bn-btn:not(.active):not(:hover) { background: var(--btn); border: 1px solid var(--btn-line); border-radius: 4px; color: var(--btn-text); }
+.look-aog .chart-hdr { min-height: 34px; padding: 2px 6px 2px 10px; background: var(--frame); border-bottom: 1px solid var(--btn-line); color: var(--text); font-size: 14px; }
+.look-aog .chart-x { min-width: 34px; height: 28px; border: 1px solid var(--btn-line); border-radius: 4px; background: var(--btn); color: #d42020; font-size: 16px; }
+:root:not([data-theme="day"]) .look-aog .chart-x { color: #ff8a80; }
+:root[data-theme="day"] .look-aog #sb-gpscard .gc-ll { color: #7a5600; }
+:root[data-theme="day"] .look-aog #sb-fieldcard .gc-ll { color: #0b4f8a; }
+.look-aog #fc-reset, .look-aog #sim-launch { background: var(--btn); color: var(--btn-text); border: 1px solid var(--btn-line); border-radius: 4px; }
+.look-aog #campad button { background: var(--btn); color: var(--btn-text); border: 1px solid var(--btn-line); border-radius: 4px; }
+.look-aog #campad .cp-center:not(.free) { background: var(--chosen); color: rgb(10,10,20); }
+
+/* Drawing on the map: the prompt and its buttons. */
+.look-aog #maptap-hint { background: var(--frame); color: var(--text); border: 2px solid var(--btn-line); border-radius: 4px; }
+.look-aog :is(#draw-toolbar button, #maptap-cancel) { background: var(--btn); color: var(--btn-text) !important; border: 1px solid var(--btn-line) !important; border-radius: 4px; min-height: 48px; }
+.look-aog :is(#draw-finish, #draw-setpoint)::before, .look-aog :is(#draw-cancel, #maptap-cancel)::before { content: ""; display: inline-block; vertical-align: middle;
+  width: 26px; height: 26px; margin-right: 8px; background: url(/icons/OK64.png) center / contain no-repeat; }
+.look-aog :is(#draw-cancel, #maptap-cancel)::before { background-image: url(/icons/Cancel64.png); }
+.look-aog #draw-toolbar button.active { background: var(--chosen); color: rgb(10,10,20) !important; }
+
+/* Passing messages (FormTimedMessage): black on old lace in a red frame. */
+.look-aog #toast { background: rgb(253,245,230); color: rgb(20,10,10); border: 5px solid rgb(220,30,30); border-radius: 2px; font-size: 17px; }
+.look-aog :is(#gpslost, #linklost) { border-radius: 4px; border-width: 4px; }
+
+/* The keyboards (FormKeyboard, FormNumeric): grey windows with large light keys. */
+.look-aog #osk { background: var(--win); border-top: 2px solid var(--btn-line); }
+.look-aog #osk button { background: var(--key, rgb(240,240,240)); color: rgb(10,10,20); border: 1px solid rgb(120,120,130); border-radius: 4px; font-size: 24px; }
+.look-aog #osk button:active { background: rgb(192,192,255); }
+.look-aog #osk button.on { background: var(--chosen); }
+.look-aog #osk button[data-k="CLR"] { background: rgb(250,128,114); }
+.look-aog #osk button:is(.ok, .esc) { font-size: 15px; padding: 0 2px; }
+.look-aog #osk button:is(.ok, .esc)::after { content: ""; display: inline-block; vertical-align: middle; width: 24px; height: 24px; margin-left: 4px; background: url(/icons/OK64.png) center / contain no-repeat; }
+.look-aog #osk button.esc::after { background-image: url(/icons/Cancel64.png); }
+.look-aog #osk .osk-pv { background: var(--bg-input); color: var(--text); border: 1px solid var(--btn-line); border-radius: 3px; }
+.look-aog #osk .osk-pv-lbl { color: var(--text-muted); }
+.look-aog #osk.num { left: 50%; right: auto; transform: translateX(-50%); width: 420px; max-width: 100%; box-sizing: border-box; border: 2px solid var(--btn-line); border-bottom: 0; }
+.look-aog #osk.num .osk-row { max-width: none; }
+.look-aog #osk.num button { height: 62px; font-size: 28px; }
+.look-aog #osk.num button:is(.ok, .esc) { font-size: 0; }
+.look-aog #osk.num button:is(.ok, .esc)::after { width: 44px; height: 44px; margin: 0; }
+
+/* The steering wizard (FormSteerWiz). */
+.look-aog .wz-overlay { background: var(--win); }
+.look-aog :is(.wz-header, .wz-footer, .wz-statusbar) { background: var(--frame); border-color: var(--btn-line); }
+.look-aog .wz-title { color: var(--text); }
+.look-aog .wz-step { color: var(--text); }
+.look-aog .wz-progressbar { background: rgb(40,150,110); }
+.look-aog :is(.wz-card, .wz-panel, .wz-prereq, .wz-okcard) { background: var(--btn); color: var(--btn-text); border: 1px solid var(--btn-line); border-radius: 4px; }
+.look-aog .wz-okcard .ok { background: rgb(40,150,110); }
+.look-aog .wz-num { border-color: var(--btn-line); border-radius: 3px; background: var(--bg-input); }
+.look-aog :is(.wz-live .big, .wz-prereq .it b) { color: var(--text); }
+.look-aog .wz-btn { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; }
+.look-aog .wz-testbtn.stop { background: rgb(250,128,114); }
+:root[data-theme="day"] .look-aog .wz-validation { color: #a01010; }
+:root[data-theme="day"] .look-aog .wz-hint { color: #8a4b00; }
+
+/* The simulator bar stays between the columns: on a narrow screen it goes on to a second row. */
+.look-aog #simbar { flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 2 * var(--bar-w) - 8px); }
+/* On a low screen every button of the column still shows. */
+@media (max-height: 540px) {
+  .look-aog #leftnav > .ln-btn, .look-aog #rightnav > .rn-btn { flex-basis: 44px; }
+  .look-aog #leftnav .ln-ic, .look-aog #rightnav .rn-ic { max-height: 44px; }
+}
+/* The wizard's roll gauge is on the window, not on the map. */
+.look-aog #wz-roll-deg, .look-aog #wz-roll-bar ~ circle { fill: var(--text); }
+.look-aog .bp-offin { background: var(--bg-input); color: var(--text); }
+.look-aog .bm-lhdr { background: var(--frame); color: var(--text); }
+:root:not([data-theme="day"]) .look-aog #fj-iso img { background: rgb(240,248,255); border-radius: 4px; }

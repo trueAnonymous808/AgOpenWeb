@@ -499,6 +499,10 @@ public class UdpCommunicationService : IUdpCommunicationService, IDisposable
             BeginReceive(l);
     }
 
+    /// <inheritdoc/>
+    public event Action<byte[]>? RawGnssReceived;
+    private readonly Gps.Tdcp.RawGnssStream _rawGnss = new();
+
     private void ProcessReceivedData(byte[] data, IPEndPoint remoteEndPoint)
     {
         // PERF-05 #6 (UDP RX). Cycle = one inbound packet processed.
@@ -509,6 +513,24 @@ public class UdpCommunicationService : IUdpCommunicationService, IDisposable
         long perfA0 = perf ? GC.GetAllocatedBytesForCurrentThread() : 0;
         try
         {
+            // The receiver's binary frames among its sentences (raw observations for the RTK bridge)
+            if (_rawGnss.Take(data, out var frames, out string[] sentences))
+            {
+                foreach (byte[] frame in frames) RawGnssReceived?.Invoke(frame);
+                foreach (string line in sentences)
+                {
+                    MarkSourceSeen(SourceGpsNmea, remoteEndPoint);
+                    DataReceived?.Invoke(this, new UdpDataReceivedEventArgs
+                    {
+                        Data = System.Text.Encoding.ASCII.GetBytes(line + "\r\n"),
+                        RemoteEndPoint = remoteEndPoint,
+                        PGN = 0,
+                        Timestamp = DateTime.Now
+                    });
+                }
+                return;
+            }
+
             // Check if this is a binary PGN message or text NMEA sentence
             if (data.Length >= 2 && data[0] == PgnMessage.HEADER1 && data[1] == PgnMessage.HEADER2)
             {

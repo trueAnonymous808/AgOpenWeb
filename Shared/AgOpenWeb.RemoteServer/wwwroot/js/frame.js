@@ -11,10 +11,12 @@ function renderSkia(canvas, rp) {
   updateLineWidths(); // world-metre line weights × current zoom
   drawGroundTextureSk(canvas); // ground backdrop (under everything)
   drawSatelliteSk(canvas); // Bing aerial underlay while drawing a boundary on map
+  drawRoadMapSk(canvas); // the street or aerial map under a road route (js/road-nav.js)
   drawImagerySk(canvas); // imagery overlays the ground where present
   drawCoverageSk(canvas);
   drawCoverageEdgeSk(canvas); // crisp vector perimeter over the raster (server-fed)
   drawGridSk(canvas);
+  drawRoadRouteSk(canvas);
   const outOfBounds = !!(tick && tick.op && tick.op.outOfBounds); // #494
   if (scene) {
     for (let bi = 0; bi < scene.boundaries.length; bi++)
@@ -28,6 +30,9 @@ function renderSkia(canvas, rp) {
     for (const l of scene.contourStrips || []) strokeFixedPtsSk(canvas, l, false, SKP.contourStrip);
     drawContourRefSk(canvas);
     if (scene.nextTrack) strokeFixedPtsSk(canvas, scene.nextTrack, false, SKP.next);
+    // The way of the implement's ends in the planned turn, red where some of it leaves the field.
+    for (const end of [scene.turnToolLeft, scene.turnToolRight])
+      if (end) strokeFixedPtsSk(canvas, end, false, scene.turnToolOutside ? SKP.turnToolOut : SKP.turnTool);
     if (scene.uTurnPath) strokeFixedPtsSk(canvas, scene.uTurnPath, false, SKP.uturn);
     // Purple reference (extended across the field). The reference is the edge between passes
     // (PassGeometry), so pass 0 lies half a width from it; only a track driven on the line
@@ -132,6 +137,8 @@ function skFrame(ts) {
     renderCampad();
     renderCharts();
     renderRollCorr();
+    renderTrackGap();
+    renderRoadNav();
     renderOffsetFix();
   } catch (e) {
     const msg = String(e && e.message || e);

@@ -192,6 +192,7 @@ function startMapTap(cfg) {
 }
 function endMapTap() {
   mapTap = null;
+  nvPicking = false; // the street map shown for picking a destination (js/road-nav.js)
   document.body.classList.remove('maptap');
   document.getElementById('maptap-hint').classList.remove('show');
   document.getElementById('maptap-cancel').classList.remove('show'); // hide the touch-cancel pill

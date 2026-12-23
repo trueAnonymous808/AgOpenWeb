@@ -72,6 +72,7 @@ public static class ReporterSettings
         (new[] { "AutoSteer", "DeadzoneDelay" }, "autosteer.deadzoneDelay"),
         (new[] { "AutoSteer", "AcquireFactor" }, "autosteer.acquireFactor"),
         (new[] { "AutoSteer", "ProportionalGain" }, "autosteer.proportionalGain"),
+        (new[] { "AutoSteer", "ProportionalGainFast" }, "autosteer.proportionalGainFast"),
         (new[] { "AutoSteer", "MaxPwm" }, "autosteer.maxPwm"),
         (new[] { "AutoSteer", "MinPwm" }, "autosteer.minPwm"),
         (new[] { "AutoSteer", "SideHillCompensation" }, "autosteer.sideHillCompensation"),

@@ -162,6 +162,10 @@ Finding codes the flows share (each group adds its own, named for what was wrong
 | `…-LIST-STALE`, `…-NOT-SHOWN`, `…-STALE` | the host has it, the screen doesn't show it (or shows the old) |
 | `…-SILENT` | the app did something other than what was typed, or nothing, and said nothing |
 
+**N, road navigation** (`NavigationFlows.cs`). N1 no field open, on a stored road map of two made-up roads (no map
+server is asked): the destination typed as a position, the next turn on the bar, AutoSteer allowed for the trip and
+switched on by its own button, in the right-hand lane round the corner, and let go before the destination.
+
 ## Running
 
 The browser is Playwright's Chromium:

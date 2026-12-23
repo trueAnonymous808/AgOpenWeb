@@ -143,6 +143,9 @@ public static class ToolProfileJsonService
                 SingleCoverageColor = store.Tool.SingleCoverageColor,
                 IsSectionsNotZones = store.Tool.IsSectionsNotZones,
                 IsSectionOffWhenOut = store.Tool.IsSectionOffWhenOut,
+                IsSectionHalfIn = store.Tool.IsSectionHalfIn,
+                KeepOnLine = store.Tool.KeepOnLine,
+                SlopeSlideCmPerDeg = store.Tool.SlopeSlideCmPerDeg,
                 IsHeadlandSectionControl = store.Tool.IsHeadlandSectionControl,
                 LookAheadOn = store.Tool.LookAheadOnSetting,
                 LookAheadOff = store.Tool.LookAheadOffSetting,
@@ -186,6 +189,8 @@ public static class ToolProfileJsonService
                 Style = store.Guidance.UTurnStyle,
                 Smoothing = store.Guidance.UTurnSmoothing,
                 MaxTurnLength = store.Guidance.MaxTurnLength,
+                ToolInside = store.Guidance.UTurnToolInside,
+                Preview = store.Guidance.UTurnPreview,
             },
             Tram = new TramDto
             {
@@ -235,6 +240,9 @@ public static class ToolProfileJsonService
         store.Tool.SingleCoverageColor = dto.Tool?.SingleCoverageColor ?? 0x98FB98u;
         store.Tool.IsSectionsNotZones = dto.Tool?.IsSectionsNotZones ?? true;
         store.Tool.IsSectionOffWhenOut = dto.Tool?.IsSectionOffWhenOut ?? true;
+        store.Tool.IsSectionHalfIn = dto.Tool?.IsSectionHalfIn ?? false;
+        store.Tool.KeepOnLine = dto.Tool?.KeepOnLine ?? false;
+        store.Tool.SlopeSlideCmPerDeg = dto.Tool?.SlopeSlideCmPerDeg ?? 0;
         store.Tool.IsHeadlandSectionControl = dto.Tool?.IsHeadlandSectionControl ?? true;
         store.Tool.DefaultSectionWidth = dto.Tool?.DefaultSectionWidth ?? 100.0;
         store.Tool.SlowSpeedCutoff = dto.Tool?.SlowSpeedCutoff ?? 0.5;
@@ -312,6 +320,8 @@ public static class ToolProfileJsonService
         store.Guidance.UTurnStyle = dto.YouTurn?.Style ?? dg.UTurnStyle;
         store.Guidance.UTurnSmoothing = dto.YouTurn?.Smoothing ?? dg.UTurnSmoothing;
         store.Guidance.MaxTurnLength = VehicleToolLimits.Hold("uturn.maxTurnLength", dto.YouTurn?.MaxTurnLength ?? dg.MaxTurnLength, dg.MaxTurnLength);
+        store.Guidance.UTurnToolInside = dto.YouTurn?.ToolInside ?? dg.UTurnToolInside;
+        store.Guidance.UTurnPreview = dto.YouTurn?.Preview ?? dg.UTurnPreview;
 
         store.Tram.TramWidth = dto.Tram?.Width ?? new TramConfig().TramWidth;
         store.Guidance.TramPasses = dto.Tram?.Passes ?? dg.TramPasses;
@@ -360,6 +370,9 @@ public static class ToolProfileJsonService
         public uint? SingleCoverageColor { get; set; }
         public bool IsSectionsNotZones { get; set; }
         public bool IsSectionOffWhenOut { get; set; }
+        public bool IsSectionHalfIn { get; set; }
+        public bool KeepOnLine { get; set; }
+        public double SlopeSlideCmPerDeg { get; set; }
         public bool IsHeadlandSectionControl { get; set; }
         public double LookAheadOn { get; set; }
         public double LookAheadOff { get; set; }
@@ -392,6 +405,8 @@ public static class ToolProfileJsonService
         public int? Style { get; set; }
         public int? Smoothing { get; set; }
         public double? MaxTurnLength { get; set; }
+        public bool? ToolInside { get; set; }
+        public bool? Preview { get; set; }
     }
 
     internal class TramDto

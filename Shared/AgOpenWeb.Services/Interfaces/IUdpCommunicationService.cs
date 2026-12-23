@@ -21,6 +21,12 @@ public interface IUdpCommunicationService
     event EventHandler<UdpDataReceivedEventArgs>? DataReceived;
 
     /// <summary>
+    /// A whole binary frame of the GPS receiver (RTCM 3 or u-blox) that came among its sentences: its raw observations,
+    /// for the RTK bridge. Raised on the receiving thread.
+    /// </summary>
+    event Action<byte[]>? RawGnssReceived { add { } remove { } }
+
+    /// <summary>
     /// Event fired when module connection status changes
     /// </summary>
     event EventHandler<ModuleConnectionEventArgs>? ModuleConnectionChanged;

@@ -154,6 +154,7 @@ const I18n = (() => {
   try { const saved = localStorage.getItem('agopenweb.lang'); if (saved) setLanguage(saved); } catch { /* private mode */ }
 
   // text(key): the translation right now, for text drawn on a canvas.
-  return { t, text: lookup, setLanguage, get language() { return lang; } };
+  // dict: the language's entries (null: English), for texts put together elsewhere (js/wizard-text.js).
+  return { t, text: lookup, setLanguage, get language() { return lang; }, get dict() { return dict; } };
 })();
 const tr = I18n.t;

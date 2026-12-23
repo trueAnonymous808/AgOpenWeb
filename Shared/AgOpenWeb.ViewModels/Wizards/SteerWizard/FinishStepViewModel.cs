@@ -30,7 +30,7 @@ public class FinishStepViewModel : WizardStepViewModel
         {
             var missing = _notTested?.Invoke();
             if (missing == null || missing.Count == 0) return "";
-            return "Not tested: " + string.Join(", ", missing) + ". AutoSteer will steer with the values as "
+            return $"Not tested: {string.Join(", ", missing)}. AutoSteer will steer with the values as "
                 + "typed; a sensor or motor wired the other way was not caught. Go Back to run them, or Finish to keep what is there.";
         }
     }

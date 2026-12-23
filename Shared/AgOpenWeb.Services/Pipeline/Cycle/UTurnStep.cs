@@ -154,7 +154,7 @@ internal sealed class UTurnStep
         Position pos, double driftedEasting, double driftedNorthing,
         Models.Track.Track? track, Boundary? boundary, List<Vec3>? turnLine, List<Vec3>? workHeadland,
         int uTurnSkipRows, bool isSkipWorkedMode, double headlandCalculatedWidth, double headlandDistanceConfig,
-        bool isAlternateSkipMode, bool contourOn, PathPlanning.RecordedRouteGuide? recordedPath,
+        bool isAlternateSkipMode, bool contourOn, PathPlanning.IPathGuide? recordedPath,
         GuidanceWorkingState guidance,
         out bool hasValidHeadlandLine, out bool hasTickableTrack, out YouTurnStateMachine.TickContext tickCtx)
     {

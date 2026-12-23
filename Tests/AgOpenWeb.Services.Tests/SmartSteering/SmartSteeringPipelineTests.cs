@@ -48,6 +48,8 @@ public class SmartSteeringPipelineTests
     {
         public readonly List<double> Off = new(), Angle = new();
         public bool EverModel;
+        public double EstimatorWeight;
+        public readonly List<double> Shown = new();   // the easting the cycle goes by
         public GpsCycleResult? Last;
         public ConfigurationStore Store = null!;
         public double WorstAfter(double s) => Off.Skip((int)(s / Dt)).Max(Math.Abs);
@@ -56,7 +58,8 @@ public class SmartSteeringPipelineTests
 
     /// <summary>Drives; the off-line distance is measured to the line itself, right positive.</summary>
     private Run Drive(Action<ConfigurationStore> setup, TrackModel track, Vec3 start, double seconds, double kmh = 9,
-        double sensorErrorDeg = 0, Func<double, double, double>? offLine = null, double headingErrorDeg = 0, double turnShare = 1)
+        double sensorErrorDeg = 0, Func<double, double, double>? offLine = null, double headingErrorDeg = 0, double turnShare = 1, Action<ConfigurationStore, double>? before = null,
+        Action<GpsData, double>? fix = null, FieldLearning? field = null, Func<double, double>? pushMs = null)
     {
         ConfigurationStore.SetInstance(new ConfigurationStore());
         var store = ConfigurationStore.Instance;
@@ -88,6 +91,7 @@ public class SmartSteeringPipelineTests
             Substitute.For<IAudioService>(), new PipelineIntents(), fusion, NullLogger<GpsPipelineService>.Instance, store, new PositionEstimator());
         var plane = new LocalPlane(_origin, new SharedFieldProperties());
         pipeline.SetLocalPlane(plane);
+        if (field != null) pipeline.Memory!.Field = new FieldMemory(field, plane);
         pipeline.SynchronousMode = true;
         pipeline.Start();
         GpsCycleResult? result = null;
@@ -100,9 +104,10 @@ public class SmartSteeringPipelineTests
         var sent = new Queue<double>(new[] { 0.0, 0.0 });   // 0.2 s dead time
         for (double t = 0; t < seconds; t += Dt)
         {
+            before?.Invoke(store, t);
             _clock.AdvanceSeconds(Dt);
             var w = plane.ConvertGeoCoordToWgs84(new GeoCoord(n, e));
-            gps.UpdateGpsData(new GpsData
+            var data = new GpsData
             {
                 CurrentPosition = new Position { Latitude = w.Latitude, Longitude = w.Longitude, Heading = (h * 180 / Math.PI + headingErrorDeg + 360) % 360, Speed = v },
                 FixQuality = 4,
@@ -110,7 +115,12 @@ public class SmartSteeringPipelineTests
                 IsValid = true,
                 ImuValid = turnShare != 1,
                 ImuHeading = (h * 180 / Math.PI + 360) % 360,
-            });
+            };
+            fix?.Invoke(data, t);
+            fusion.GpsHeadingDeg.Returns((h * 180 / Math.PI + 360) % 360);
+            gps.UpdateGpsData(data);
+            run.EstimatorWeight = Math.Max(run.EstimatorWeight, pipeline.Pose.Estimator.Weight);
+            run.Shown.Add(result!.Easting);
             run.Last = result;
             double angle = result!.Guidance!.HasGuidance ? result.Guidance.SteerAngle : 0;
             run.EverModel |= pipeline.Guidance.Smart.LastByModel;
@@ -122,6 +132,7 @@ public class SmartSteeringPipelineTests
             h += v * Math.Tan(wheels * turnShare * Math.PI / 180) / Wheelbase * Dt;
             e += v * Math.Sin(h) * Dt;
             n += v * Math.Cos(h) * Dt;
+            e += (pushMs?.Invoke(n) ?? 0) * Dt;
         }
         pipeline.Stop();
         gps.Stop();
@@ -145,6 +156,27 @@ public class SmartSteeringPipelineTests
         for (double a = 0; a < Math.PI; a += 2 / Radius) p.Add(new Vec3(Radius - (Radius + Half) * Math.Cos(a), (Radius + Half) * Math.Sin(a), a));
         return new TrackModel { Name = "bend", Type = AgOpenWeb.Models.Track.TrackType.Curve, Points = p };
     }
+    // bends of 25 m radius to the right and to the left in turn
+    private static TrackModel Winding()
+    {
+        var p = new List<Vec3>();
+        double e = -Half, n = -60, h = 0;
+        for (int i = 0; i < 160; i++)
+        {
+            p.Add(new Vec3(e, n, h));
+            if (i >= 10) h += (i - 10) / 12 % 2 == 0 ? 1 / 25.0 : -1 / 25.0;
+            e += Math.Sin(h);
+            n += Math.Cos(h);
+        }
+        return new TrackModel { Name = "winding", Type = AgOpenWeb.Models.Track.TrackType.Curve, Points = p };
+    }
+    // the fixes on which the angle asked for moved by more than half a degree a second
+    private static int Moves(Run run)
+    {
+        int moves = 0;
+        for (int i = 1; i < run.Angle.Count; i++) if (Math.Abs(run.Angle[i] - run.Angle[i - 1]) / Dt > 0.5) moves++;
+        return moves;
+    }
     private static double OffBend(double e, double n) =>
         n < 0 ? e : Radius - Math.Sqrt((e - Radius) * (e - Radius) + n * n);
 
@@ -163,6 +195,46 @@ public class SmartSteeringPipelineTests
             Assert.That(run.OverTheLine, Is.LessThan(0.15));
             Assert.That(run.WorstAfter(25), Is.LessThan(0.03));
         }
+    }
+
+    [TestCase(SteerMethod.PurePursuit)]
+    [TestCase(SteerMethod.Hybrid)]
+    public void A_trailed_implement_is_kept_on_the_bend(SteerMethod method)
+    {
+        const double Hitch = 1, Drawbar = 6;
+        (double Implement, double Shown) Worst(bool on)
+        {
+            double lastE = double.NaN, lastN = 0, wheelsE = 0, wheelsN = 0;
+            // the implement pulled along behind the hitch; its own distance from the line
+            double Implement(double e, double n)
+            {
+                if (double.IsNaN(lastE)) (wheelsE, wheelsN) = (e, n - Hitch - Drawbar);
+                else
+                {
+                    double way = Math.Atan2(e - lastE, n - lastN), hitchE = e - Hitch * Math.Sin(way), hitchN = n - Hitch * Math.Cos(way);
+                    double de = hitchE - wheelsE, dn = hitchN - wheelsN, d = Math.Sqrt(de * de + dn * dn);
+                    (wheelsE, wheelsN) = (hitchE - de / d * Drawbar, hitchN - dn / d * Drawbar);
+                }
+                (lastE, lastN) = (e, n);
+                return OffBend(wheelsE, wheelsN);
+            }
+            var run = Drive(s =>
+            {
+                s.SmartSteering.Method = method;
+                s.Tool.SetToolType("trailing");
+                s.Tool.TrailingHitchLength = Drawbar;
+                s.Tool.TrailingToolToPivotLength = 0;
+                s.Vehicle.HitchLength = Hitch;
+                s.Tool.KeepOnLine = on;
+            }, Bend(), new Vec3(0, -55, 0), 58, offLine: Implement);
+            return (run.WorstAfter(42), Math.Abs(run.Last!.Guidance!.CrossTrackError));
+        }
+        var off = Worst(false);
+        var on = Worst(true);
+        TestContext.Out.WriteLine($"{method}: implement off the bend {off.Implement:F3} m, kept on it {on.Implement:F3} m; shown {on.Shown:F3} m");
+        Assert.That(off.Implement, Is.GreaterThan(0.3));
+        Assert.That(on.Implement, Is.LessThan(off.Implement * 0.35));
+        Assert.That(on.Shown, Is.LessThan(0.15), "beside the line on purpose is not shown as an error");
     }
 
     [TestCase(SteerMethod.Mpc)]
@@ -226,10 +298,29 @@ public class SmartSteeringPipelineTests
     }
 
     [Test]
+    public void A_new_sensor_scale_takes_the_learnt_straight_ahead_with_it()
+    {
+        // the module reads 2 degrees straight ahead; at twice the counts per degree the same wheels read 1
+        double learnt = 0;
+        var run = Drive(s => { s.SmartSteering.Method = SteerMethod.Mpc; s.AutoSteer.CountsPerDegree = 100; s.AutoSteer.NoteSentToModule(); },
+            North(), new Vec3(0.5, -900, 0), 60, sensorErrorDeg: 2, before: (s, t) =>
+            {
+                if (s.AutoSteer.CountsPerDegree != 100 || t < 60 - 1.5 * Dt) return;
+                learnt = s.SmartSteering.Learnt.OffsetDeg;
+                s.AutoSteer.CountsPerDegree = 200;
+                s.AutoSteer.NoteSentToModule();
+            });
+        Assert.That(learnt, Is.EqualTo(-2).Within(0.3));
+        Assert.That(run.Store.SmartSteering.Learnt.OffsetDeg, Is.EqualTo(learnt / 2).Within(0.15));
+    }
+
+    [Test]
     public void Measures_the_steering_gear()
     {
-        var run = Drive(s => s.SmartSteering.Method = SteerMethod.Lqr, Bend(), new Vec3(3, -55, 0.2), 60, offLine: OffBend);
-        TestContext.Out.WriteLine(run.Store.SmartSteering.Learnt);
+        // (a winding line: in one even bend the wheels move for a few seconds only, too little to measure by)
+        var run = Drive(s => s.SmartSteering.Method = SteerMethod.Lqr, Winding(), new Vec3(1, -55, 0), 60);
+        TestContext.Out.WriteLine($"{run.Store.SmartSteering.Learnt}; moving on {Moves(run)} fixes, in the one bend on "
+            + Moves(Drive(s => s.SmartSteering.Method = SteerMethod.Lqr, Bend(), new Vec3(3, -55, 0.2), 60, offLine: OffBend)));
         Assert.That(run.Store.SmartSteering.Learnt.GearDelayS, Is.EqualTo(0.2).Within(0.15));
     }
 
@@ -331,6 +422,72 @@ public class SmartSteeringPipelineTests
     }
 
     [Test]
+    public void What_a_place_did_before_is_steered_against_the_next_time()
+    {
+        // the ground pushes the tractor to the right over 40 m, on every pass the same
+        double Pass(FieldLearning field, bool on) => Drive(s => { s.SmartSteering.Method = SteerMethod.Hybrid; s.SmartSteering.FieldLearning = on; },
+            North(), new Vec3(0, -60, 0), 52, field: field, pushMs: n => n > 0 && n < 40 ? 0.12 : 0).Off.Skip(240).Take(160).Average(Math.Abs);
+        var learnt = new FieldLearning();
+        double first = Pass(learnt, true), last = 0;
+        for (int i = 0; i < 6; i++) last = Pass(learnt, true);
+        var unused = new FieldLearning();
+        double off = Pass(unused, false);
+        TestContext.Out.WriteLine($"off the line where it is pushed: {first * 100:F1} cm first, {last * 100:F1} cm on the 7th pass, {off * 100:F1} cm switched off");
+        Assert.That(first, Is.GreaterThan(0.02));
+        Assert.That(last, Is.LessThan(first * 0.6));
+        Assert.That(unused.Count, Is.Zero);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void The_rtk_bridge_holds_the_line_through_a_loss(bool on)
+    {
+        // 12 s of float half a metre to the side, after a minute and a half of RTK
+        var run = Drive(s => { s.SmartSteering.Method = SteerMethod.Hybrid; s.SmartSteering.RtkBridge = on; }, North(), new Vec3(0, -300, 0), 120,
+            fix: (d, t) =>
+            {
+                d.ImuValid = true;
+                if (t < 90 || t >= 102) return;
+                d.FixQuality = 5;
+                var there = new LocalPlane(_origin, new SharedFieldProperties());
+                var at = there.ConvertWgs84ToGeoCoord(new Wgs84(d.CurrentPosition.Latitude, d.CurrentPosition.Longitude));
+                var moved = there.ConvertGeoCoordToWgs84(new GeoCoord(at.Northing, at.Easting + 0.5));
+                d.CurrentPosition = d.CurrentPosition with { Latitude = moved.Latitude, Longitude = moved.Longitude };
+            });
+        double worst = run.WorstAfter(90);
+        TestContext.Out.WriteLine($"worst {worst * 100:F1} cm, bridge {(on ? "on" : "off")}");
+        if (on) Assert.That(worst, Is.LessThan(0.06));
+        else Assert.That(worst, Is.GreaterThan(0.3));
+    }
+
+    [Test]
+    public void The_estimator_takes_the_noise_out_of_the_position()
+    {
+        (double Noise, Run Run) Go(bool on)
+        {
+            var rnd = new Random(3);
+            var run = Drive(s => { s.SmartSteering.Method = SteerMethod.Hybrid; s.SmartSteering.Estimator = on; }, North(), new Vec3(0, -400, 0), 90,
+                fix: (d, _) =>
+                {
+                    d.ImuValid = true;
+                    d.CurrentPosition = d.CurrentPosition with
+                    {
+                        Longitude = d.CurrentPosition.Longitude + (rnd.NextDouble() - 0.5) * 0.04 / 76000,
+                        Latitude = d.CurrentPosition.Latitude + (rnd.NextDouble() - 0.5) * 0.04 / 111000,
+                    };
+                });
+            return (Enumerable.Range(500, 390).Average(i => Math.Abs(run.Shown[i] - run.Off[i])), run);
+        }
+        var plain = Go(false);
+        var filtered = Go(true);
+        TestContext.Out.WriteLine($"position off by {plain.Noise * 1000:F1} mm plain, {filtered.Noise * 1000:F1} mm filtered; off the line {plain.Run.WorstAfter(50) * 100:F1} / {filtered.Run.WorstAfter(50) * 100:F1} cm");
+        Assert.That(plain.Run.EstimatorWeight, Is.Zero);
+        Assert.That(filtered.Run.EstimatorWeight, Is.EqualTo(1).Within(1e-6));
+        Assert.That(filtered.Noise, Is.LessThan(plain.Noise * 0.7));
+        Assert.That(filtered.Run.WorstAfter(50), Is.LessThan(0.03));
+    }
+
+    [Test]
     public void The_new_switches_and_figures_are_kept_with_the_vehicle()
     {
         string dir = Path.Combine(Path.GetTempPath(), "agow-smart-" + Guid.NewGuid().ToString("N"));
@@ -339,8 +496,10 @@ public class SmartSteeringPipelineTests
         {
             var store = new ConfigurationStore();
             var s = store.SmartSteering;
-            s.AutoTune = s.LineCentre = s.TurnShare = s.FirmHold = s.ImuHeadingLead = s.TractorCheck = s.BaseWatch = true;
+            s.AutoTune = s.LineCentre = s.TurnShare = s.FirmHold = s.ImuHeadingLead = s.TractorCheck = s.BaseWatch = s.FrontCheck = true;
             s.TuneBaseline = "1;2;3";
+            s.PitMode = s.FieldLearning = s.PerTool = s.Estimator = s.RtkBridge = true;
+            (s.PitRateDegS, s.RollShiftS, s.RollGain, s.WasLinMiddle, s.WasLinBig, s.BridgeMaxS, s.BridgeMaxCm) = (3.5, 0.12, 0.85, 0.95, 1.08, 200, 15);
             VehicleProfileJsonService.Save(dir, "Fendt", store);
             string path = Path.Combine(dir, "Fendt.json"), shares = new TurnShare().Save();
             Assert.That(VehicleProfileJsonService.SaveLearnt(path, new SteerLearnt(CentreM: 0.04, TurnShare: shares), "2026-12-20=5"), Is.True);
@@ -349,7 +508,10 @@ public class SmartSteeringPipelineTests
             var back = new ConfigurationStore();
             Assert.That(VehicleProfileJsonService.Load(dir, "Fendt", back), Is.True);
             var r = back.SmartSteering;
-            Assert.That(r.AutoTune && r.LineCentre && r.TurnShare && r.FirmHold && r.ImuHeadingLead && r.TractorCheck && r.BaseWatch, Is.True);
+            Assert.That(r.AutoTune && r.LineCentre && r.TurnShare && r.FirmHold && r.ImuHeadingLead && r.TractorCheck && r.BaseWatch && r.FrontCheck, Is.True);
+            Assert.That(r.PitMode && r.FieldLearning && r.PerTool && r.Estimator && r.RtkBridge, Is.True);
+            Assert.That((r.PitRateDegS, r.RollShiftS, r.RollGain, r.WasLinMiddle, r.WasLinBig, (double)r.BridgeMaxS, (double)r.BridgeMaxCm),
+                Is.EqualTo((3.5, 0.12, 0.85, 0.95, 1.08, 200.0, 15.0)));
             Assert.That((r.TuneBaseline, r.ZeroHistory, r.Learnt.CentreM, r.Learnt.TurnShare), Is.EqualTo(("1;2;3", "2026-12-20=5", 0.04, shares)));
         }
         finally { Directory.Delete(dir, true); }

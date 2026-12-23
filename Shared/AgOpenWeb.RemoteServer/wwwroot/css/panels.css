@@ -67,6 +67,7 @@
   font: 600 12px system-ui, sans-serif; }
 .sa-scale.active { background: #1f6fb2; border-color: #4A90D9; color: #fff; }
 .sa-tgl:hover, .sa-act:hover, .sa-opt:hover { background: rgba(var(--ov),0.14); }
+.sa-pos { opacity: 0.7; font-variant-numeric: tabular-nums; }
 .sa-tgl.active, .sa-opt.active { background: #1f6fb2; border-color: #4A90D9; color: #fff; }
 .sa-lbl { align-self: center; color: var(--text-2); font: 600 12px system-ui, sans-serif; }
 .sa-act { background: rgba(var(--ov),0.10); }
@@ -176,6 +177,7 @@ input.as-valbox { width: 80px; box-sizing: content-box; }
 .as-valrow img.as-dia { width: 44px; height: 34px; object-fit: contain; background: #fff; border-radius: 4px; flex: none; }
 .as-caption { color: var(--text-dim); font: 500 12px system-ui, sans-serif; text-align: center; margin: -6px 0 14px; }
 .as-hint { color: var(--text-dim); font-size: 11px; font-weight: 400; }
+.as-hint + .as-caphdr { margin-top: 14px; }
 /* The automatic tuner's state and log, the tractor check's lines */
 .as-tunestatus { margin: 6px 0; font-size: 13px; }
 .as-tunelist { margin: 6px 0; max-height: 190px; overflow-y: auto; }
@@ -185,6 +187,8 @@ input.as-valbox { width: 80px; box-sizing: content-box; }
 #as-tune .cfg-actwide + .cfg-actwide { margin-top: 8px; }
 /* Right-pane cards (Turn / Pressure / Current, etc.). */
 .as-card { border: 1px solid var(--border); border-radius: 8px; background: rgba(var(--ov),0.03); padding: 10px 12px; margin-bottom: 10px; }
+.as-card .as-caphdr { margin-top: 12px; font-size: 13px; }
+.as-card .as-valrow { margin: 0 6px 8px 0; }
 .as-card .as-cardtitle { color: #39FF6A; font: 700 14px system-ui, sans-serif; margin-bottom: 8px; }
 .as-togcard { display: flex; align-items: center; gap: 10px; }
 .as-togcard img { width: 44px; height: 34px; object-fit: contain; background: #fff; border-radius: 4px; flex: none; }
@@ -315,7 +319,7 @@ input.as-valbox { width: 80px; box-sizing: content-box; }
 .nio-tbtn-x { color: #ff7a6b; } .nio-tbtn-star { color: #F1C40F; font-size: 22px; }
 .nio-tbtn-use { width: auto; padding: 0 12px; font-weight: 700; }
 .nio-tbsep { width: 1px; height: 28px; background: var(--border); margin: 0 4px; }
-.nio-nthead, .nio-ntrow { display: grid; grid-template-columns: 1fr 230px 60px; align-items: center; }
+.nio-nthead, .nio-ntrow { display: grid; grid-template-columns: 1fr 210px 100px; align-items: center; }
 .nio-nthead { color: var(--text-muted); font: 600 12px system-ui, sans-serif; padding: 8px 12px; background: rgba(var(--ov),0.05); border-radius: 6px 6px 0 0; }
 .nio-nthead span:last-child, .nio-ntrow .nt-def { text-align: center; }
 .nio-ntlist { border: 1px solid var(--border); border-top: 0; border-radius: 0 0 6px 6px; min-height: 120px; max-height: 320px; overflow: auto; }
@@ -569,7 +573,9 @@ input.as-valbox { width: 80px; box-sizing: content-box; }
 /* Two-column section layout (Antenna beside Hitch/Wheelbase/Track) to save height. */
 .vc-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
 .vc-2col .vc-diag { width: 120px; height: 80px; }
-.vc-2col .vc-fieldcol { grid-template-columns: auto max-content; }
+.vc-2col .vc-fieldcol { grid-template-columns: minmax(0, 1fr) max-content; }
+/* The coupling names are wider than the value column: a row of their own, or the list runs under the next column. */
+.vc-2col .vc-fieldcol .cfg-sel { grid-column: 1 / -1; width: 100%; min-width: 0; box-sizing: border-box; }
 /* Tool config: sub-tabs, dynamic grids (section widths/zones/colours/pins), notes. */
 .cfg-subtabs { font-size: 12px; flex-wrap: wrap; }
 .cfg-subtabs .cfg-tab { padding: 5px 9px; }

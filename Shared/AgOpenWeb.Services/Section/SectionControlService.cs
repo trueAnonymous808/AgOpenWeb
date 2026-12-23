@@ -373,7 +373,7 @@ public class SectionControlService : ISectionControlService
         // Check boundary conditions using segment-based detection
         _sectionSw.Restart();
         bool isInBoundary, lookOnInBoundary, lookOffInBoundary;
-        if (tool.IsSectionOffWhenOut)
+        if (tool.IsSectionOffWhenOut || tool.IsSectionHalfIn)
         {
             // "Off outside boundary" (AgOpenGPS tool.isSectionOffWhenOut): a section is out as
             // soon as it isn't (all but) fully inside the field and clear of obstacles. One rule
@@ -829,12 +829,28 @@ public class SectionControlService : ISectionControlService
     {
         const double BOUNDARY_THRESHOLD_STRICT = 0.95;
         double h = Math.Max(halfWidth - EdgeLeewayM, halfWidth / 2);
+        if (_configStore.Tool.IsSectionHalfIn) return HalfOfItIsIn(center, heading, halfWidth, h);
         if (GetSegmentBoundaryStatus(center, heading, h).InsidePercent < BOUNDARY_THRESHOLD_STRICT)
             return false;
         double perpHeading = heading + Math.PI / 2.0;
         double dE = Math.Sin(perpHeading) * h, dN = Math.Cos(perpHeading) * h;
         return IsPointInBoundary(new Vec2(center.Easting - dE, center.Northing - dN))
             && IsPointInBoundary(new Vec2(center.Easting + dE, center.Northing + dN));
+    }
+
+    /// <summary>
+    /// The rule with "Half inside is enough" on: at least half of the section is inside the outer boundary (AgOpenGPS: its
+    /// middle), so no strip is left unworked along the fence. An obstacle counts as before: nothing is applied on it.
+    /// </summary>
+    private bool HalfOfItIsIn(Vec2 center, double heading, double halfWidth, double obstacleHalfWidth)
+    {
+        var field = Volatile.Read(ref _field);
+        var boundary = field.Boundary;
+        if (boundary?.OuterBoundary is not { } outer || !boundary.IsValid) return field.HasActiveField;
+        if (outer.GetSegmentBoundaryStatus(center, heading, halfWidth).InsidePercent < 0.5 - 1e-6) return false;
+        foreach (var obstacle in boundary.InnerBoundaries)
+            if (obstacle.IsValid && obstacle.GetSegmentBoundaryStatus(center, heading, obstacleHalfWidth).InsidePercent > 0.05) return false;
+        return true;
     }
 
     /// <summary>

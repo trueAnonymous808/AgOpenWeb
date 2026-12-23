@@ -115,8 +115,10 @@
 .ln-seg-v { flex-direction: column; }
 .ln-seg-v .ln-segbtn { padding: 6px 14px; }
 .ll-pt { margin-top: 10px; }
-.ll-hdr { display: flex; align-items: center; justify-content: space-between; font: 700 14px system-ui, sans-serif; }
-.ll-hdr .ll-fill { padding: 6px 10px; font-size: 12px; }
+.ll-hdr { color: var(--text); display: flex; align-items: center; justify-content: space-between; font: 700 14px system-ui, sans-serif; }
+.ll-hdr .ll-fill { flex: 0 0 auto; padding: 6px 10px; font-size: 12px; }
+.ll-pt .dlg-label { display: block; }
+.ll-pt .dlg-input { width: 100%; }
 .ll-err { color: #e74c3c; font: 600 13px system-ui, sans-serif; min-height: 18px; margin-top: 8px; }
 .dlg-mode { flex: 1; min-height: 84px; display: flex; flex-direction: column; align-items: center;
   justify-content: center; gap: 6px; border-radius: 8px; border: 1px solid var(--border);

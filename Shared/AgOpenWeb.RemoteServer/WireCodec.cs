@@ -24,7 +24,18 @@ public static class WireCodec
         ControlState = 6, Hello = 7, Config = 8, Profiles = 9, Wizard = 10, NtripProfiles = 11,
         FieldOps = 12, AgShare = 13, AppInfo = 14, FieldTools = 15, RecordedPath = 16, Boundary = 17,
         Sound = 18, Pong = 19, CoverageEdge = 20, ViewPrefs = 21, Prompt = 22, Toast = 23, DrivePick = 24, HardwareMessage = 25,
-        Vt = 26, VtImage = 27, NtripMountpoints = 28, WebCards = 29;
+        Vt = 26, VtImage = 27, NtripMountpoints = 28, WebCards = 29, RoadNav = 30;
+
+    /// <summary>Road navigation: its state, or (<paramref name="route"/>) the line of the route, as JSON.</summary>
+    public static byte[] EncodeRoadNav(bool route, string json)
+    {
+        using var ms = new MemoryStream();
+        using var w = new BinaryWriter(ms);
+        w.Write(RoadNav);
+        w.Write((byte)(route ? 1 : 0));
+        WriteStr(w, json);
+        return ms.ToArray();
+    }
 
     /// <summary>One-shot alert: tells the client to play sound effect
     /// <paramref name="effectId"/> (the <c>SoundEffect</c> enum value). Pushed
@@ -411,6 +422,9 @@ public static class WireCodec
         w.Write((byte)(t.IsSteerSwitchEnabled ? 1 : 0));
         w.Write((byte)(t.IsSteerSwitchManualSections ? 1 : 0));
         w.Write(t.TotalWidth);         // f64
+        w.Write((byte)(t.IsSectionHalfIn ? 1 : 0));
+        w.Write((byte)(t.KeepOnLine ? 1 : 0));
+        w.Write(t.SlopeSlide);         // f64
         // U-Turn tab.
         var u = c.Uturn;
         w.Write(u.Style);              // i32
@@ -419,6 +433,8 @@ public static class WireCodec
         w.Write(u.Radius);             // f64
         w.Write(u.DistanceFromBoundary);
         w.Write(u.MaxTurnLength);      // f64
+        w.Write((byte)(u.ToolInside ? 1 : 0));
+        w.Write((byte)(u.Preview ? 1 : 0));
         // Tram tab.
         var tr = c.Tram;
         w.Write(tr.Passes);            // i32
@@ -482,9 +498,13 @@ public static class WireCodec
         w.Write(a.SteerMethod); w.Write(a.SmartCalm); w.Write(a.SmartHorizon);
         DB(a.AdaptiveLookAhead); DB(a.CalmSteering); DB(a.PlayCompensation); DB(a.FixSmoothing);
         w.Write(a.LearntOffset); w.Write(a.LearntDeadTime); w.Write(a.LearntTurnRate);
-        DB(a.LineCentre); DB(a.TurnShare); DB(a.FirmHold); DB(a.ImuHeadingLead); DB(a.TractorCheck); DB(a.BaseWatch);
+        DB(a.LineCentre); DB(a.TurnShare); DB(a.FirmHold); DB(a.ImuHeadingLead); DB(a.TractorCheck); DB(a.BaseWatch); DB(a.FrontCheck);
         w.Write(a.LearntCentreCm);
         DB(a.AutoTune); WriteStr(w, a.TuneStatus); WriteStr(w, a.TuneLog); WriteStr(w, a.TuneHeld); WriteStr(w, a.TractorChecks);
+        w.Write(a.ProportionalGainFast);
+        DB(a.PitMode); w.Write(a.PitRate); w.Write(a.RollShift); w.Write(a.RollGain); w.Write(a.WasLinMiddle); w.Write(a.WasLinBig);
+        DB(a.FieldLearning); w.Write(a.FieldPlaces); DB(a.PerTool); w.Write(a.ToolTunes); DB(a.Estimator);
+        DB(a.RtkBridge); w.Write(a.BridgeMaxS); w.Write(a.BridgeMaxCm);
         return ms.ToArray();
     }
 
@@ -625,6 +645,9 @@ public static class WireCodec
         foreach (var line in s.GuideLines) WritePts(w, line);
         WriteOptPts(w, s.ToolPass);
         w.Write((byte)(s.HeadlandCanUndo ? 1 : 0));               // #978
+        WriteOptPts(w, s.TurnTool?.Left);
+        WriteOptPts(w, s.TurnTool?.Right);
+        w.Write((byte)(s.TurnTool?.Outside == true ? 1 : 0));
 
         return ms.ToArray();
     }

@@ -58,6 +58,7 @@ public static class VehicleToolLimits
         ["tool.lookAheadOn"] = new(0, 22, Unit.Second, "Look ahead on"),
         ["tool.lookAheadOff"] = new(0, 20, Unit.Second, "Look ahead off"),
         ["tool.turnOffDelay"] = new(0, 10, Unit.Second, "Turn off delay"),
+        ["tool.slopeSlide"] = new(0, 30, Unit.None, "Slide on slopes"),
         ["tool.slowSpeedCutoff"] = new(0, 30, Unit.KmH, "Slow speed cutoff"),
         ["tool.coverageMargin"] = new(0, 100, Unit.Centimetre, "Coverage margin"),
         ["tool.defaultSectionWidth"] = new(10, 1000, Unit.Centimetre, "Default width"),
@@ -90,6 +91,7 @@ public static class VehicleToolLimits
         ["autosteer.speedFactor"] = new(0.5, 3, Unit.None, "Speed factor"),
         ["autosteer.acquireFactor"] = new(0.2, 3, Unit.None, "Acquire factor"),
         ["autosteer.proportionalGain"] = new(1, 200, Unit.None, "Proportional gain"),
+        ["autosteer.proportionalGainFast"] = new(0, 200, Unit.None, "Gain above 12 km/h"),
         ["autosteer.integralGain"] = new(0, 1, Unit.None, "Integral gain"),
         ["autosteer.steerResponseHold"] = new(1, 10, Unit.None, "Steer response hold"),
         ["autosteer.stanleyAggressiveness"] = new(0, 10, Unit.None, "Stanley aggressiveness"),
@@ -146,7 +148,7 @@ public static class VehicleToolLimits
             return $"{r.Name} must be {Show(r.Min, r.Unit, metric)} to {Show(r.Max, r.Unit, metric)}{unit} (not {Show(v, r.Unit, metric)}{unit})";
         }
 
-        if (key == "autosteer.proportionalGain" && v != Math.Floor(v))
+        if (key is "autosteer.proportionalGain" or "autosteer.proportionalGainFast" && v != Math.Floor(v))
             return r.Name + " must be a whole number";
 
         // The passes are the implement width less the overlap apart: they must stay apart.

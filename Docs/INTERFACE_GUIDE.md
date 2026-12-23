@@ -19,7 +19,9 @@ the buttons do the same in both.
   AutoSteer at the bottom, the field tools along the bottom, the GPS fix and the field at the top left and
   the speed at the top right. The menus and windows follow it: one list of large buttons with pictures, the
   configuration pages chosen from a column of pictures at the left, green for what is on, and the set and
-  actual steer angle on the steering button.
+  actual steer angle on the steering button. So do the question boxes, the cards, the steer wizard, the
+  simulator bar and the on-screen keyboard and number pad: pale buttons with AgOpenGPS's tick and cross,
+  salmon for what deletes.
 - **AgOpenWeb**: floating bars over the map. The pictures below show this one.
 
 ## The whole screen
@@ -242,11 +244,70 @@ buttons to pick types and options.
 - **Sections layout:** Individual sections · Zones.
 - **Tram mode:** Wheel Track · Edge, with direction Left · Both · Right.
 - **U-Turn style:** Sagitta (single smooth arc) · K-turn.
+- **On while half inside:** a section partly outside the boundary stays on while at least half of it
+  is inside, so no unworked strip is left along the boundary. Off by default.
+
+- **Implement inside in turns** — a U-turn starts earlier, so that the implement too keeps the set
+  distance from the boundary. (Beside a hard boundary it always does.) Where no such turn fits, the
+  usual turn is made; with the U-turn planner on, none. Off by default.
+- **Show the implement's way** — along the planned turn the map shows where the implement's two ends
+  will go, in red when they leave the field. Off by default. Both are not for K-turns.
 
 ### AutoSteer configuration
 
 Tabs of sliders and toggles for steering response, with a **Free Drive** toggle for bench-testing
 the motor, and **Send + Save** to write the settings to the steering module.
+
+- **Gain above 12 km/h** — a second proportional gain for road-like speeds. Up to 8 km/h the normal
+  gain steers, from 12 km/h on this one, in between a mix of the two. 0 switches it off.
+- **Trailed implement on the line** (only with a trailed tool) — the tractor runs wider in curves so
+  that the implement, not the tractor, follows the line. With **Slide on slopes** set, it also runs
+  uphill by as much as the implement slides down: measure that once on a slope you know. Off by
+  default.
+
+More switches on the **Smart steering** tab, all off by default; off, the steering is as without them:
+
+- **Calm on rough ground** — for a moment after a jolt the roll compensation could not take out, the
+  wheels turn only slowly instead of chasing the jump.
+- **Learn the field** — where the tractor ran off the line before (a slope, a rut) is remembered in the
+  field's folder, for each driving direction, and steered against in advance the next time. Learnt only
+  on RTK while holding the line. **Forget this field** starts it again. Easy Drive keeps nothing.
+- **Steering values per implement** — the steering values are kept for each implement and come back when
+  it is loaded. The values of the steer angle sensor and the IMU belong to the tractor and stay.
+- **Filtered position** — position, IMU and steer angle are put together in a filter. It is used only
+  once it has learnt enough and while it agrees with the receiver, and it is blended in slowly.
+- **RTK bridge** — with the RTK fix lost, the position is carried on from the last RTK position by the
+  heading and the speed, up to the time and the error set. It examines itself in the background while
+  RTK is good and takes its error estimate from that. A receiver that sends raw observations (RTCM 3
+  MSM or u-blox RAWX) through the module helps it: their movement is used once it proves better. The
+  "RTK lost" alarm comes when the bridge ends.
+- **Roll compensation and sensor** — how early the roll is applied, how much of the antenna height
+  counts, and how the steer angle sensor reads at middle and big angles. The automatic tuner measures
+  these; 0 and 1 change nothing.
+
+---
+
+## Quick start without a field
+
+**Easy Drive** (in **Field Operations**) gives guidance at once from a working width and a distance.
+Nothing of it is kept.
+
+---
+
+## Road navigation
+
+**Road navigation** (in **Field Operations**, with no field open) shows the way to a field by road.
+
+- **Where to** — an address, a typed latitude and longitude, a saved field, or a point tapped on the map.
+- **The road map** — kept on the device, so a trip it covers needs no internet. Where it does not cover the trip,
+  AgOpenWeb asks before downloading one; the area of the trip then goes to the OpenStreetMap server. An address
+  search sends the text typed, not where the tractor is.
+- **On the way** — the bar at the top shows the next turn, the road, what is left and the time of arrival. Off the
+  route, another is planned from where the tractor is. The street or aerial map under it needs internet.
+- **AutoSteer on the route (experimental)** — off until allowed, for one trip at a time; then the AutoSteer button
+  switches it on. It keeps to the right-hand lane (both distances can be set), up to 15 km/h and only on RTK, and lets
+  go 40 m before the destination, off the route, in reverse or without RTK, saying why. It only steers: speed, brakes
+  and the traffic stay with the driver. Check that your country's law allows it on the road.
 
 ---
 
@@ -261,6 +322,8 @@ Opened from **Field Tools** on the left bar.
 - **Boundary** — build a field boundary by driving around it, importing a KML, drawing on satellite
   imagery, or building from driven tracks. While recording you can add/remove points, switch
   left/right side, and record at the antenna or the tool.
+  A recording cut short, by a power cut for example, is kept with the field: start the same recording
+  again and it asks whether to go on with it.
 - **Recorded Path** — record a path by driving it, then play it back (including reverse).
 - **GPS Offset Fix** — a compass D-pad (N/E/S/W with a center zero) to nudge your position a
   centimeter at a time to correct GPS drift.

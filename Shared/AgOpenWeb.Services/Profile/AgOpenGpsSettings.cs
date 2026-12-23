@@ -89,7 +89,15 @@ public static class AgOpenGpsSettings
         store.SmartSteering.Calm = GetInt(settings, "setMpc_Calm", SmartSteeringConfig.DefaultCalm);
         store.SmartSteering.HorizonS = GetDouble(settings, "setMpc_HorizonS", SmartSteeringConfig.DefaultHorizonS);
         store.SmartSteering.Learnt = new SteerLearnt(GetDouble(settings, "setAS_HybridBiasDeg", 0), GetDouble(settings, "setAS_GearDelayS", 0),
-            GetDouble(settings, "setAS_GearRightDegS", 0), GetDouble(settings, "setAS_GearLeftDegS", 0));
+            GetDouble(settings, "setAS_GearRightDegS", 0), GetDouble(settings, "setAS_GearLeftDegS", 0),
+            GearAnswerPerS: Math.Max(0, GetDouble(settings, "setAS_GearAnswerPerS", 0)));
+
+        // what that vehicle's sensor and roll compensation were measured to need
+        store.SmartSteering.WasLinMiddle = GetDouble(settings, "setAS_WasLinMiddle", 1);
+        store.SmartSteering.WasLinBig = GetDouble(settings, "setAS_WasLinBig", 1);
+        store.SmartSteering.RollShiftS = GetDouble(settings, "setAS_RollShiftS", 0);
+        store.SmartSteering.RollGain = GetDouble(settings, "setAS_RollGain", 1);
+        store.SmartSteering.PitRateDegS = GetDouble(settings, "setAS_PitRateDegS", SmartSteeringConfig.DefaultPitRateDegS);
 
         // U-Turn settings
         store.Guidance.UTurnRadius = GetDouble(settings, "set_youTurnRadius", 8.0);
@@ -140,6 +148,8 @@ public static class AgOpenGpsSettings
             GetBool(settings, "setTool_isMultiColoredSections", false));
         store.Tool.IsSectionsNotZones = GetBool(settings, "setTool_isSectionsNotZones", true);
         store.Tool.IsSectionOffWhenOut = GetBool(settings, "setTool_isSectionOffWhenOut", true);
+        store.Tool.SlopeSlideCmPerDeg = GetDouble(settings, "setTool_SlopeSlideCmPerDeg", 0);
+        store.Tool.IsSectionHalfIn = GetBool(settings, "setTool_isSectionHalfIn", false);
         // AgOpenGPS names it setHeadland_isSectionControlled (setTool_isHeadlandSectionControl,
         // read here before, is a name it never wrote).
         store.Tool.IsHeadlandSectionControl = GetBool(settings, "setHeadland_isSectionControlled",
@@ -287,6 +297,7 @@ public static class AgOpenGpsSettings
     {
         a.ResetToDefaults();
         a.ProportionalGain = GetInt(settings, "setAS_Kp", a.ProportionalGain);
+        a.ProportionalGainFast = GetInt(settings, "setAS_KpFast", a.ProportionalGainFast);
         a.CountsPerDegree = GetDouble(settings, "setAS_countsPerDegree", a.CountsPerDegree);
         a.Ackermann = GetInt(settings, "setAS_ackerman", a.Ackermann);
         a.WasOffset = GetInt(settings, "setAS_wasOffset", a.WasOffset);

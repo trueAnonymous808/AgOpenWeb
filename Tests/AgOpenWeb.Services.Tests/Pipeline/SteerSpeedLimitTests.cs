@@ -154,6 +154,21 @@ public class SteerSpeedLimitTests
     }
 
     [Test]
+    public void ContourWithoutAStrip_TurnsAutoSteerOff_WithTheReason()
+    {
+        // the last wheel angle used to be held until the guidance went stale a second later
+        _pipeline.SetContourMode(true);
+        Engage(min: 0, max: 0);
+
+        Drive(8);
+        Drive(8);
+        Assert.That(Last.AutoSteerDisengagedThisCycle, Is.False, "one or two fixes without a strip are let through");
+        Drive(8);
+        Assert.That(Last.AutoSteerDisengagedThisCycle, Is.True);
+        Assert.That(Last.DisengageReason, Is.EqualTo(GpsPipelineService.NoContourReason));
+    }
+
+    [Test]
     public void Simulator_IsExempt_LikeAgOpenGps()
     {
         Engage(min: 0, max: 15);

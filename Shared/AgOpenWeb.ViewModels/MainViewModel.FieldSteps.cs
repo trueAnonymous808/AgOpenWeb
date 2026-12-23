@@ -195,7 +195,7 @@ public partial class MainViewModel
     {
         var fieldName = o.FieldName;
         // Save as last opened field (persistent state → appstate.json)
-        PersistentState.LastOpenedField = fieldName;
+        if (!EasyDriveField.Is(o.FieldPath)) PersistentState.LastOpenedField = fieldName; // (an Easy Drive is gone by then)
         _persistentStateService.Save();
         return Task.CompletedTask;
     }

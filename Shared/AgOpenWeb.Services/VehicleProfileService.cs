@@ -240,6 +240,9 @@ public class VehicleProfileService : IVehicleProfileService
         store.Tool.MinCoverage = 100;
         store.Tool.IsMultiColoredSections = false;
         store.Tool.IsSectionOffWhenOut = true;
+        store.Tool.IsSectionHalfIn = false;
+        store.Tool.KeepOnLine = false;
+        store.Tool.SlopeSlideCmPerDeg = 0;
         store.Tool.IsHeadlandSectionControl = true;
 
         store.NumSections = 1;

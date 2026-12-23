@@ -53,6 +53,23 @@ public sealed class WasZeroTune
         if (_angles.Count >= MinSamples) Analyze();
     }
 
+    /// <summary>
+    /// Whether the older and the newer half of the readings both ask for a step to this side, at least half as big: else it
+    /// is the last minutes' noise, and the next ones would take it back.
+    /// </summary>
+    public bool HalvesAgree()
+    {
+        int half = _angles.Count / 2;
+        return Known && half >= 2 && Agrees(0, half) && Agrees(half, _angles.Count - half);
+
+        bool Agrees(int from, int count)
+        {
+            var part = _angles.GetRange(from, count);
+            part.Sort();
+            return part[count / 2] * Math.Sign(ReadsDeg) >= Math.Abs(ReadsDeg) / 2;
+        }
+    }
+
     private void Analyze()
     {
         int n = _angles.Count;

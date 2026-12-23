@@ -192,6 +192,9 @@ public static partial class RemoteServerWiring
             case "tool.zones": if (I(out var t16)) tool.Zones = t16; return;
             case "tool.isSectionsNotZones": tool.IsSectionsNotZones = B(); return;
             case "tool.isMultiColoredSections": tool.IsMultiColoredSections = B(); return;
+            case "tool.keepOnLine": tool.KeepOnLine = B(); return;
+            case "tool.slopeSlide": if (D(out var tss)) tool.SlopeSlideCmPerDeg = tss; return;
+            case "tool.isSectionHalfIn": tool.IsSectionHalfIn = B(); return;
             case "tool.isSectionOffWhenOut": tool.IsSectionOffWhenOut = B(); return;
             case "tool.isHeadlandSectionControl": tool.IsHeadlandSectionControl = B(); return;
             case "tool.isWorkSwitchEnabled": tool.IsWorkSwitchEnabled = B(); return;
@@ -218,6 +221,8 @@ public static partial class RemoteServerWiring
             case "uturn.smoothing": if (I(out var u3)) gd.UTurnSmoothing = u3; return;
             case "uturn.radius": if (D(out var u4)) gd.UTurnRadius = u4; return;
             case "uturn.distanceFromBoundary": if (D(out var u5)) gd.UTurnDistanceFromBoundary = u5; return;
+            case "uturn.toolInside": gd.UTurnToolInside = B(); return;
+            case "uturn.preview": gd.UTurnPreview = B(); return;
             case "uturn.maxTurnLength": if (D(out var u6)) gd.MaxTurnLength = u6; return;
             // --- Tram (ConfigStore.Guidance + Tram.TramWidth; saved with the tool profile, #330) ---
             case "tram.passes": if (I(out var tp)) gd.TramPasses = tp; return;
@@ -278,6 +283,7 @@ public static partial class RemoteServerWiring
                     store.MarkChanged();
                 }
                 return;
+            case "autosteer.fieldForget": store.SmartSteering.ForgetField(); return;
             case "autosteer.smartForget": store.SmartSteering.Learnt = new AgOpenWeb.Models.Configuration.SteerLearnt(); return;
             case "autosteer.smartCalm": if (I(out var as1)) { store.SmartSteering.Calm = as1; store.MarkChanged(); } return;
             case "autosteer.smartHorizon": if (D(out var as2)) { store.SmartSteering.HorizonS = as2; store.MarkChanged(); } return;
@@ -290,7 +296,20 @@ public static partial class RemoteServerWiring
             case "autosteer.firmHold": store.SmartSteering.FirmHold = B(); store.MarkChanged(); return;
             case "autosteer.imuHeadingLead": store.SmartSteering.ImuHeadingLead = B(); store.MarkChanged(); return;
             case "autosteer.tractorCheck": store.SmartSteering.TractorCheck = B(); store.MarkChanged(); return;
+            case "autosteer.frontCheck": store.SmartSteering.FrontCheck = B(); store.MarkChanged(); return;
             case "autosteer.baseWatch": store.SmartSteering.BaseWatch = B(); store.MarkChanged(); return;
+            case "autosteer.pitMode": store.SmartSteering.PitMode = B(); store.MarkChanged(); return;
+            case "autosteer.fieldLearning": store.SmartSteering.FieldLearning = B(); store.MarkChanged(); return;
+            case "autosteer.perTool": AgOpenWeb.Services.SmartSteering.ToolTunes.SetOn(store, B()); store.MarkChanged(); return;
+            case "autosteer.estimator": store.SmartSteering.Estimator = B(); store.MarkChanged(); return;
+            case "autosteer.rtkBridge": store.SmartSteering.RtkBridge = B(); store.MarkChanged(); return;
+            case "autosteer.pitRate": if (D(out var ar1)) { store.SmartSteering.PitRateDegS = ar1; store.MarkChanged(); } return;
+            case "autosteer.rollShift": if (D(out var ar2)) { store.SmartSteering.RollShiftS = ar2; store.MarkChanged(); } return;
+            case "autosteer.rollGain": if (D(out var ar3)) { store.SmartSteering.RollGain = ar3; store.MarkChanged(); } return;
+            case "autosteer.wasLinMiddle": if (D(out var ar4)) { store.SmartSteering.WasLinMiddle = ar4; store.MarkChanged(); } return;
+            case "autosteer.wasLinBig": if (D(out var ar5)) { store.SmartSteering.WasLinBig = ar5; store.MarkChanged(); } return;
+            case "autosteer.bridgeMaxS": if (D(out var ar6)) { store.SmartSteering.BridgeMaxS = ar6; store.MarkChanged(); } return;
+            case "autosteer.bridgeMaxCm": if (D(out var ar7)) { store.SmartSteering.BridgeMaxCm = ar7; store.MarkChanged(); } return;
             case "autosteer.stanleyAggressiveness": if (D(out var a3)) { gd.StanleyDistanceErrorGain = a3; store.MarkChanged(); } return;
             case "autosteer.stanleyOvershootReduction": if (D(out var a4)) { gd.StanleyHeadingErrorGain = a4; store.MarkChanged(); } return;
             // Tab 2 — Steering Sensor
@@ -306,6 +325,7 @@ public static partial class RemoteServerWiring
             // Acquire factor lives with the other Pure Pursuit tuning (#99, #110).
             case "autosteer.acquireFactor": if (D(out var a12)) { gd.GoalPointAcquireFactor = Math.Clamp(a12, 0.2, 3.0); store.MarkChanged(); } return;
             // Tab 4 — Gain / PWM
+            case "autosteer.proportionalGainFast": if (I(out var a13f)) { ast.ProportionalGainFast = a13f; store.MarkChanged(); } return;
             case "autosteer.proportionalGain": if (I(out var a13)) { ast.ProportionalGain = a13; store.MarkChanged(); } return;
             case "autosteer.maxPwm": if (I(out var a14)) { ast.MaxPwm = a14; store.MarkChanged(); } return;
             case "autosteer.minPwm": if (I(out var a15)) { ast.MinPwm = a15; store.MarkChanged(); } return;

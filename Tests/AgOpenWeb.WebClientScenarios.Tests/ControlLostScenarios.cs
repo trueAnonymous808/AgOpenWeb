@@ -282,11 +282,21 @@ public static class ControlLostScenarios
         await run.Rig.SetSpeedAsync(8);
         // Section 1's button, twice: Off → Auto → On.
         string sel = "#sectionbar button";
-        for (int i = 0; i < 2; i++) { await op.TapAsync(sel); await Task.Delay(300); }
-        var host = await run.Rig.HostAsync();
+        Task<string> SectionOneAsync() => run.Rig.ReadAsync(() => run.Rig.Sections.SectionStates[0].ButtonState.ToString());
+        // Each tap is looked for on the host: on a page just loaded the bar can still move under the first one.
+        int taps = 0;
+        for (; taps < 4 && (await run.Rig.HostAsync()).SectionsForcedOn == 0; taps++)
+        {
+            string before = await SectionOneAsync();
+            var tap = await op.TapAsync(sel);
+            for (int w = 0; w < 15 && await SectionOneAsync() == before; w++) await Task.Delay(100);
+            if (await SectionOneAsync() == before) s.Note($"tap {taps + 1} on section 1 changed nothing ({before}; {(tap.Hit ? "on the button" : tap.Why)})");
+            await Task.Delay(300);
+        }
         await Task.Delay(500);
+        var host = await run.Rig.HostAsync();
         var m = run.Rig.Module.Last;
-        s.Step($"section 1 tapped twice: host {host}; the module gets {m}");
+        s.Step($"section 1 tapped {taps} times: host {host}; the module gets {m}");
         if (host.SectionsForcedOn == 0 || m is not { } mm || (mm.Sections & 1) == 0) { s.Harness("section 1 did not turn on by hand"); return; }
         long t0 = ModuleListener.NowMs;
         await op.CloseTabAsync();

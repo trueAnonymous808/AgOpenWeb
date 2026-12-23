@@ -45,7 +45,8 @@ public sealed class WorkWatchService
     private readonly WeakRecording _weak = new();
     private string? _profile;
     private (int, double, int) _sensor;
-    private bool _moduleBefore, _rtkSeen;
+    private SteerZero? _zero;
+    private bool _moduleBefore, _rtkSeen, _weakNow;
     private double _checkedT = -1e9, _baseT = -1e9, _zeroSum, _zeroS, _zeroT = double.NaN, _play = double.NaN;
 
     /// <summary>Something to tell the operator (<see cref="OperatorText.Wire"/>).</summary>
@@ -92,7 +93,11 @@ public sealed class WorkWatchService
     {
         while (_queue.TryDequeue(out var s))
         {
-            if (_failed || s.Simulator) continue;   // the simulator has no parts to wear and no base
+            if (_failed || s.Simulator)   // the simulator has no parts to wear and no base
+            {
+                _weakNow = false;
+                continue;
+            }
             try
             {
                 Health(s);
@@ -138,6 +143,20 @@ public sealed class WorkWatchService
             _health.SensorValuesChanged(s.T);
             _zeroSum = _zeroS = 0;
         }
+        if (a.ModuleZero is { } zero && !ReferenceEquals(zero, _zero))
+        {
+            // set anew by so much, and not with another profile: the sensor was turned or fitted anew, and where it stood
+            // before says nothing any more
+            bool moved = _zero != null && !zero.WithProfile
+                && Math.Abs(zero.WasOffset - _zero.WasOffset) > SteerOffset.SensorMovedDeg * Math.Max(1, zero.CountsPerDegree * s.WasScale);
+            _zero = zero;
+            if (moved)
+            {
+                smart.ZeroHistory = "";
+                smart.WasLinMiddle = smart.WasLinBig = 1;   // measured on the old place of its arm
+                if (smart.TractorCheck) TellShortSensorSide(s.WasScale);
+            }
+        }
         if (s.ModuleHere && !_moduleBefore) _health.Pause(s.T);
         _moduleBefore = s.ModuleHere;
         if (s.ModuleHere)
@@ -154,11 +173,27 @@ public sealed class WorkWatchService
             return;
         }
         var gear = new GearMemory();
-        gear.Load(smart.Learnt.GearDelayS, smart.Learnt.GearRightDegS, smart.Learnt.GearLeftDegS);
-        var items = _health.Items(s.OffsetDeg, ZeroHistory.WanderDeg(smart.ZeroHistory, a.CountsPerDegree), _play, gear);
+        gear.Load(smart.Learnt.GearDelayS, smart.Learnt.GearRightDegS, smart.Learnt.GearLeftDegS, smart.Learnt.GearAnswerPerS);
+        var items = _health.Items(s.OffsetDeg, ZeroHistory.WanderDeg(smart.ZeroHistory, a.CountsPerDegree * s.WasScale), _play, gear,
+            SignalEndDeg(false, s.WasScale), SignalEndDeg(true, s.WasScale));
         var lines = items.Select(i => new TractorCheckLine(i.State, Name(i.Check).Wire, Detail(i).Wire, i.State >= HealthState.Attention ? Advice(i).Wire : "")).ToArray();
         if (!lines.SequenceEqual(smart.TractorChecks)) smart.TractorChecks = lines;
         if (_messages.Next(s.T, DateTime.Now, items) is { } tell) Tell(OperatorText.Say("Tractor check:").Then(Advice(tell)));
+    }
+
+    private double SignalEndDeg(bool right, int scale)
+    {
+        var a = _store.AutoSteer;
+        return AutoTune.WasZeroMath.EndDeg(right, a.WasOffset, a.CountsPerDegree, a.Ackermann, scale);
+    }
+
+    // after the zero of a sensor fitted anew: set right, but with little of the sensor left on one side the steering is blind there
+    private void TellShortSensorSide(int scale)
+    {
+        double left = SignalEndDeg(false, scale), right = SignalEndDeg(true, scale);
+        if (!(Math.Min(left, right) < TractorHealth.RangeLessThanDeg)) return;
+        var it = new HealthItem { Check = HealthCheck.SensorRange, State = HealthState.Attention, A = left, B = right };
+        Tell(Name(it.Check).Then(Detail(it)).Then(Advice(it)));
     }
 
     // where the sensor stands straight ahead, averaged over ten minutes of steering, kept for the day (in the module's counts)
@@ -166,12 +201,12 @@ public sealed class WorkWatchService
     {
         double dt = s.T - _zeroT;
         _zeroT = s.T;
-        double cpd = _store.AutoSteer.CountsPerDegree;
+        double cpd = _store.AutoSteer.CountsPerDegree * s.WasScale;
         if (!steering || double.IsNaN(s.OffsetDeg) || !(dt > 0 && dt <= 1) || cpd <= 0) return;
         _zeroSum += s.OffsetDeg * dt;
         _zeroS += dt;
         if (_zeroS < 600) return;
-        double reading = AutoTune.WasZeroMath.Unack(-_zeroSum / _zeroS, _store.AutoSteer.Ackermann);
+        double reading = AutoTune.WasZeroMath.Unack(AutoTune.WasZeroMath.Unmap(-_zeroSum / _zeroS, s.WasScale), _store.AutoSteer.Ackermann);
         _zeroSum = _zeroS = 0;
         _store.SmartSteering.ZeroHistory = ZeroHistory.With(_store.SmartSteering.ZeroHistory, DateTime.Now, (int)Math.Round(reading * cpd) - _store.AutoSteer.WasOffset);
     }
@@ -222,9 +257,16 @@ public sealed class WorkWatchService
     private void Recordings(SteerSample s)
     {
         _rtkSeen |= s.RtkFixed;
-        bool weak = !s.GoodData && (_rtkSeen || _ntrip.IsActive);
+        bool weak = _weakNow = !s.GoodData && (_rtkSeen || _ntrip.IsActive);
         if (_weak.Step(s.T, Recording?.Invoke() ?? false, weak))
             Tell(OperatorText.Say("No steady RTK fix: the part recorded now can be far off. Pause the recording and stop until the fix is back."));
+    }
+
+    /// <summary>A point of a new line was just set where the tractor stands (called on the host loop).</summary>
+    public void LinePointSet()
+    {
+        if (_running && _weakNow)
+            Tell(OperatorText.Say("No steady RTK fix: the point set now can be far off, and every pass made from it too. Wait for the fix, then set it again."));
     }
 
     // ---- the RTK base ----

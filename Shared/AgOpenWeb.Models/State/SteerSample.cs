@@ -5,6 +5,13 @@
 namespace AgOpenWeb.Models.State;
 
 /// <summary>
+/// What rocking ground taught (RoughGround): the roll compensation's timing and height factor, and pit mode's rate, each with
+/// whether it is worth a change, and the values they were measured with (a suggestion for others is out of date).
+/// </summary>
+public sealed record RoughGroundReport(bool RollWants, double RollShiftS, double RollGain, bool PitWants, double PitRateDegS,
+    double PitNowCm, double PitOtherCm, double WithShiftS, double WithGain, double WithPitRateDegS);
+
+/// <summary>
 /// One fix as the automatic steering tuner sees it: what was steered, what the wheels did and how far the tractor was off the
 /// line. Made by the GPS cycle, immutable, read on the host loop.
 /// </summary>
@@ -31,8 +38,16 @@ public sealed record SteerSample
     public double OffsetDeg { get; init; } = double.NaN;
     /// <summary>The steering's play as measured (degrees); NaN: not yet.</summary>
     public double PlayDeg { get; init; } = double.NaN;
+    /// <summary>MPC's share of the angle in the hybrid (0 to 1).</summary>
+    public double MpcShare { get; init; }
+    /// <summary>The steering's dead time in use (s).</summary>
+    public double DeadTimeS { get; init; } = 0.2;
     /// <summary>Another number: another field's (or origin's) metres.</summary>
     public int Plane { get; init; }
+    /// <summary>How many times finer the module's sensor offset is than its counts per degree (SensorModuleData).</summary>
+    public int WasScale { get; init; } = 1;
+    /// <summary>Another number: the line was moved since (nudged, snapped to the tractor) or is another one.</summary>
+    public int LineMoves { get; init; }
     /// <summary>The pass driven, counted from the track.</summary>
     public int Pass { get; init; }
     public bool SameWay { get; init; }
@@ -54,4 +69,6 @@ public sealed record SteerSample
     /// <summary>A settled RTK fix: only then something is learnt.</summary>
     public bool GoodData { get; init; }
     public bool Simulator { get; init; }
+    /// <summary>What rocking ground taught so far; null: nothing yet.</summary>
+    public RoughGroundReport? Rough { get; init; }
 }

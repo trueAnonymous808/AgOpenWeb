@@ -63,6 +63,7 @@ public class ProfilePersistenceGuardTests
         ["Connections.MinFixQuality"] = "fixed at its default; not settable",
         ["Connections.MaxDifferentialAge"] = "fixed at its default; not settable",
         ["Connections.MaxHdop"] = "fixed at its default; not settable",
+        ["SmartSteering.FieldPlaces"] = "a count for the page; the places are in the field's own folder (SteerMemoryKeeper)",
         // Unused: no control in the web client and nothing reads them at runtime.
         ["Connections.HeadingSource"] = "unused",
         ["Ahrs.FusionWeight"] = "unused (the live one is Connections.HeadingFusionWeight)",

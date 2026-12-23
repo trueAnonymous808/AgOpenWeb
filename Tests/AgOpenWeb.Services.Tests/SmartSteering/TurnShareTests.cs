@@ -253,5 +253,17 @@ namespace AgOpenWeb.Services.Tests.SmartSteering
                 Assert.That(Hold(s, 1, kmh), Is.LessThan(Hold(null, 1, kmh) * 1.05), kmh + " km/h on hard ground");
             }
         }
+
+        [Test]
+        public void ANewLinearity_IsNotMadeUpForTwice()
+        {
+            var s = new TurnShare();
+            Teach(s, (w, v) => 0.8, 1200);
+            double small = s.Measured(4, 7), big = s.Measured(13, 7);
+            // the middle band's factor 1 -> 0.9: the same wheels count for less at the middle angles
+            s.LinearityChanged(1, 1, 0.9, 0.9);
+            Assert.That(s.Measured(4, 7), Is.EqualTo(small).Within(1e-9));
+            Assert.That(s.Measured(13, 7), Is.EqualTo(big / WasLinearity.Factor(13, 0.9, 0.9)).Within(0.01));
+        }
     }
 }

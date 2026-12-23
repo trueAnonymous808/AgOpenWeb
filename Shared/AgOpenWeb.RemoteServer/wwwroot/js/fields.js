@@ -22,6 +22,8 @@ function renderFieldOps() {
     pill.style.display = 'block';
   } else pill.style.display = 'none';
   document.getElementById('fo-close').classList.toggle('disabled', !has);
+  document.getElementById('fo-roadnav').classList.toggle('disabled', has);
+  document.getElementById('fo-easydrive').classList.toggle('disabled', has); // no field open, as in AgOpenGPS
 }
 document.getElementById('fo-fields').addEventListener('pointerdown', e => { e.stopPropagation(); openFieldsAndJobs(); });
 document.getElementById('fo-resumelast').addEventListener('pointerdown', e => { e.stopPropagation(); transport.send('field.resumeLast'); lnCloseAll(); });
@@ -54,7 +56,34 @@ function showDrivePick(fields) {
   openDialog('dlg-drivepick');
 }
 document.getElementById('dp-cancel').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); closeDialog(); });
-document.getElementById('fo-close').addEventListener('pointerdown', e => { e.stopPropagation(); if (scene && scene.hasField) { transport.send('field.close'); lnCloseAll(); } });
+document.getElementById('fo-close').addEventListener('pointerdown', e => { e.stopPropagation(); if (scene && scene.hasField) closeField(); });
+function closeField() {
+  const close = () => { transport.send('field.close'); lnCloseAll(); };
+  if (fieldOps && fieldOps.easyDrive)
+    showConfirm(tr('Easy Drive'), tr('Close Easy Drive? Its lines and coverage are not kept.'), close);
+  else close();
+}
+
+// Easy Drive (AgOpenGPS FormEasyDrive): a width and a distance, and guidance with no field made.
+document.getElementById('fo-easydrive').addEventListener('pointerdown', e => {
+  e.stopPropagation();
+  if (scene && scene.hasField) return;
+  lnOpen('easydrive', 'ln-fieldops', () => {
+    const w = document.getElementById('ed-width'), b = document.getElementById('ed-back-m');
+    if (!w.value) writeUnitInput(w, 6);
+    if (!b.value) writeUnitInput(b, 1);
+  });
+});
+document.getElementById('ed-back').addEventListener('pointerdown', e => { e.stopPropagation(); lnOpen('fieldops', 'ln-fieldops', renderFieldOps); });
+document.getElementById('ed-start').addEventListener('pointerdown', e => {
+  e.stopPropagation();
+  const w = document.getElementById('ed-width'), b = document.getElementById('ed-back-m');
+  const width = readUnitInput(w), back = readUnitInput(b);
+  const bad = !(width >= 0.5 && width <= 100) ? w : !(back >= 0 && back <= 20) ? b : null;
+  if (bad) { bad.focus(); return; }
+  transport.send('field.easyDrive|' + width + '|' + back);
+  lnCloseAll();
+});
 
 // Fields-and-Jobs chain panel.
 function openFieldsAndJobs() {

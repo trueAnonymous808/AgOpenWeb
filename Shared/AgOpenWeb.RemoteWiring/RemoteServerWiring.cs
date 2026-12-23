@@ -53,6 +53,8 @@ public static partial class RemoteServerWiring
         // Was the App instance field _remoteWizardActive; now a captured local
         // shared by the command-handler and wizard-projector closures below.
         bool wizardActive = false;
+        var workWatch = services.GetService<AgOpenWeb.Services.SmartSteering.WorkWatchService>();
+        var easyDrive = services.GetService<AgOpenWeb.ViewModels.EasyDriveSession>(); // (none in a test rig)
 
                     // The ISOBUS virtual terminal (VT card), when this head has one.
                     var vt = services.GetService<IVirtualTerminalService>();
@@ -85,12 +87,16 @@ public static partial class RemoteServerWiring
                         });
                     }
 
+                    if (services.GetService<AgOpenWeb.Services.Navigation.RoadNavigationService>() is { } roadNav) RoadNavigationRemote.Start(server, roadNav, vm);
+
                     server.CommandHandler = (cmd, arg) =>
                         dispatcher.Post(() =>
                         {
                             // A feature switched off (VT, web cards, AgShare) takes no
                             // commands: its controls are gone, and an old page can't reach it.
                             if (!AgOpenWeb.Models.FeatureSwitches.Allows(cmd, arg, AgOpenWeb.Models.FeatureSwitches.Enabled)) return;
+                            if (easyDrive?.Refusal(cmd, arg) is { } notInEasyDrive) { vm.ReportFailure(notInEasyDrive); return; }
+                            if (RoadNavigationRemote.Command(services, cmd, arg)) return;
                             var inv = System.Globalization.CultureInfo.InvariantCulture;
                             // Starting a line or path turns contour off first, like AgOpenGPS's
                             // track / AB+ / draw / record / path Go buttons (#110).
@@ -321,7 +327,14 @@ public static partial class RemoteServerWiring
                                 }
                                 case "track.aPlus": // Quick AB. arg = heading in degrees, or empty for
                                     // the vehicle's heading (#335). Ungated, like the other creators.
+                                    var before = vm.SelectedTrack;
                                     vm.CreateAPlusLine(FiniteNumber(arg, out var apd) ? apd : null);
+                                    if (!ReferenceEquals(before, vm.SelectedTrack)) workWatch?.LinePointSet();
+                                    return;
+                                case "track.setABGps" when vm.CurrentABCreationMode == AgOpenWeb.Models.ABCreationMode.DriveAB:
+                                    var (pointA, line) = (vm.PendingPointA, vm.SelectedTrack);
+                                    ExecCmd(vm.SetABPointCommand);
+                                    if (!ReferenceEquals(pointA, vm.PendingPointA) || !ReferenceEquals(line, vm.SelectedTrack)) workWatch?.LinePointSet();
                                     return;
                                 case "track.refSide": // Quick AB. arg = left|right: the side of a driven
                                     // line its first pass lies on; sent before A+ / Drive AB / Curve (#345)
@@ -699,6 +712,13 @@ public static partial class RemoteServerWiring
                                 case "field.driveIn": ExecCmd(vm.DriveInCommand); return;
                                 case "field.driveInOpen": vm.DriveInOpen(arg); return; // pick-list choice (#109)
                                 case "field.close": ExecCmd(vm.CloseFieldCommand); return;
+                                case "field.easyDrive": // arg = "width|distance behind the rear axle" (m)
+                                {
+                                    var ed = arg.Split('|');
+                                    if (easyDrive != null && ed.Length == 2 && FiniteNumber(ed[0], out var edWidth) && FiniteNumber(ed[1], out var edBack))
+                                        _ = easyDrive.StartAsync(edWidth, edBack);
+                                    return;
+                                }
                                 // Unsaved-coverage guard resolution (the web prompt mirrors the
                                 // host's DialogType.UnsavedCoverage). Save creates a job then
                                 // finishes the close; Discard closes dropping coverage; Cancel

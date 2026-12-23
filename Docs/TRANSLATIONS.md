@@ -120,10 +120,25 @@ carries `Wire`; the page (`js/operator-text.js`) translates each sentence and fi
 values, a length (`Metres`) in the operator's units. `ToString()` is the English, for the log.
 A sentence with no values is the plain template, translated whole as any text.
 
+## The steer wizard
+
+The steps of the steer wizard keep their plain English strings: the tool puts every sentence of
+`Wizards/**/*.cs` in `en.json`, a value in it as `{0}`, `{1}`…, and the page
+(`js/wizard-text.js`) finds the sentence again and puts the value in its place. A sentence with
+a value has to be one interpolated string, not pieces added together.
+
+## The host's notices and questions
+
+The host's other messages are plain English too (`ReportFailure`, `ShowErrorDialog`,
+`ShowConfirmationDialog`), and go the same way: the tool collects the strings written in those
+calls, the page (`hostText` in `js/wizard-text.js`) looks each sentence up. A reason worked out in
+another file and handed to such a call is collected only when that file is in `NOTICE_FILES` in
+`Tools/i18n-extract.py`: add the file there with a pattern for its texts. A value between quotes
+is the operator's own name and is never translated.
+
 ## Not translated yet
 
-- Messages composed by the host (C#) without `OperatorText`: status and error text, wizard
-  step titles, fix quality names. So far the U-turn planner's messages use it.
+- Fix quality names (`RTK Fixed`).
 - Unit symbols (`cm`, `km/h`, `ha`).
 
 ## Weblate setup (maintainers)

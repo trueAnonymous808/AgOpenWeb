@@ -62,7 +62,11 @@ public record SceneDto(
     bool ContourLocked, // contour lock on
     IReadOnlyList<IReadOnlyList<Vec2Dto>> GuideLines, // a curve's extra guidelines, built by the host (#450)
     IReadOnlyList<Vec2Dto>? ToolPass, // the centre of the pass shown, where the tool runs: the map draws the tool's width along it
-    bool HeadlandCanUndo); // the Field Builder's headland edits can be undone (#978)
+    bool HeadlandCanUndo, // the Field Builder's headland edits can be undone (#978)
+    TurnToolDto? TurnTool = null); // the way of the implement's ends in the planned U-turn, when its preview is on
+
+/// <summary>The implement's two ends along the planned U-turn; Outside: some of it leaves the field.</summary>
+public record TurnToolDto(IReadOnlyList<Vec2Dto> Left, IReadOnlyList<Vec2Dto> Right, bool Outside);
 
 /// <summary>A field flag marker: field-local position (m) + display colour hex + name.</summary>
 public record FlagDto(double E, double N, string ColorHex, string Name);
@@ -456,10 +460,13 @@ public record AutoSteerConfigDto(
     int SteerMethod, int SmartCalm, double SmartHorizon,
     bool AdaptiveLookAhead, bool CalmSteering, bool PlayCompensation, bool FixSmoothing,
     double LearntOffset, double LearntDeadTime, double LearntTurnRate,
-    bool LineCentre, bool TurnShare, bool FirmHold, bool ImuHeadingLead, bool TractorCheck, bool BaseWatch, double LearntCentreCm,
+    bool LineCentre, bool TurnShare, bool FirmHold, bool ImuHeadingLead, bool TractorCheck, bool BaseWatch, bool FrontCheck, double LearntCentreCm,
     // The automatic tuner: on, its state, its log and what its limits hold back, one text a line; the tractor check, a line
     // each: state, name, figure and advice with tabs between (texts as OperatorText.Wire).
-    bool AutoTune, string TuneStatus, string TuneLog, string TuneHeld, string TractorChecks);
+    bool AutoTune, string TuneStatus, string TuneLog, string TuneHeld, string TractorChecks,
+    int ProportionalGainFast,
+    bool PitMode, double PitRate, double RollShift, double RollGain, double WasLinMiddle, double WasLinBig,
+    bool FieldLearning, int FieldPlaces, bool PerTool, int ToolTunes, bool Estimator, bool RtkBridge, double BridgeMaxS, double BridgeMaxCm);
 
 /// <summary>Screen &amp; Alerts panel (ConfigStore.Display): display toggles, on-screen
 /// buttons, alert sounds, plus the App-Settings device flags (keyboard / start
@@ -496,10 +503,10 @@ public record ToolConfigDto(
     double SlowSpeedCutoff, double CoverageMargin,
     bool IsWorkSwitchEnabled, bool IsWorkSwitchActiveLow, bool IsWorkSwitchManualSections,
     bool IsSteerSwitchEnabled, bool IsSteerSwitchManualSections,
-    double TotalWidth);
+    double TotalWidth, bool IsSectionHalfIn, bool KeepOnLine, double SlopeSlide);
 
 /// <summary>U-Turn tab (ConfigStore.Guidance). Style: 0 Omega, 1 Sagitta.</summary>
-public record UturnConfigDto(int Style, double Extension, int Smoothing, double Radius, double DistanceFromBoundary, double MaxTurnLength);
+public record UturnConfigDto(int Style, double Extension, int Smoothing, double Radius, double DistanceFromBoundary, double MaxTurnLength, bool ToolInside = false, bool Preview = false);
 
 /// <summary>Tram Lines tab (ConfigStore.Guidance tram fields).</summary>
 public record TramConfigDto(int Passes, bool Display, int Line, double Width, bool OuterInverted);
@@ -642,7 +649,8 @@ public record FieldOpsDto(
     IReadOnlyList<string> WorkTypeSuggestions,
     IReadOnlyList<string> IsoXmlFiles,
     IReadOnlyList<string> KmlFiles,
-    string ActiveFieldName);
+    string ActiveFieldName,
+    bool EasyDrive = false);
 
 /// <summary>One field row: name + great-circle distance (HasDistance=false → "—") +
 /// outer-boundary area (ha). Mirrors NearbyField.</summary>

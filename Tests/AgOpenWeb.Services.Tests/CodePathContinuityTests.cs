@@ -287,7 +287,7 @@ public class CodePathContinuityTests
 
         // Handlers on the host: `case "id":` and `"id" => ...` in the wiring, plus the hub's
         // own control.* ids. config.set is a table of keys with its own switch.
-        var host = string.Concat(Directory.EnumerateFiles(Path.Combine(root, "Shared", "AgOpenWeb.RemoteWiring"), "RemoteServerWiring*.cs")
+        var host = string.Concat(Directory.EnumerateFiles(Path.Combine(root, "Shared", "AgOpenWeb.RemoteWiring"), "*.cs")
             .Select(File.ReadAllText));
         var hub = File.ReadAllText(Path.Combine(root, "Shared", "AgOpenWeb.RemoteServer", "WebSocketHub.cs"));
         var handled = new HashSet<string>(StringComparer.Ordinal);
@@ -314,6 +314,10 @@ public class CodePathContinuityTests
         "field.geojson", "background.png", "contours.geojson", "recorded-paths.geojson", "elevation.csv",
         "job.json", "screenshot.png", "manifest.json", "doc.kml",
         "RtkBase.txt", // the RTK base the field was last worked with (WorkWatchService): one line of the user's own place, kept out of the field file that is shared
+        "SteerLearning.csv", // where the steering ran off the line on this field (SteerMemoryKeeper): this tractor's own, kept out of the shared field file
+        ".RtkBridge.csv", // how well the RTK bridge did in its exams, beside the vehicle profile
+        "roads.bin", // the road map for navigation without internet (RoadNavigationService), in Navigation/ beside Fields/: no field's data
+        "boundary-draft.txt", "boundary-draft-inner.txt", // a boundary still being driven, until it is finished (BoundaryDraftFiles): a power cut no longer costs the round
         "coverage_disp.bin", "coverage_detect.bin",
         // App data
         "appsettings.json", "appstate.json", "configuration.json", "runtime_state.json",

@@ -40,6 +40,65 @@ namespace AgOpenWeb.Services.Tests.SmartSteering
             return d;
         }
 
+        // a motor driven by the error (dead time, how firmly it goes, its top speed, the play), holding a line with small moves
+        private static SteerDynamics Motor(double dead, double gain, double rate, double play)
+        {
+            var rnd = new Random(5);
+            double G() => Math.Sqrt(-2 * Math.Log(1 - rnd.NextDouble())) * Math.Cos(2 * Math.PI * rnd.NextDouble());
+            var d = new SteerDynamics();
+            var sent = new System.Collections.Generic.List<double>();
+            double gear = 0, wheels = 0, asked = 0, noise = 0;
+            for (int k = 0; k < 1800; k++)
+            {
+                double t = k * 0.1;
+                noise += -noise * 0.1 / 1.5 + G() * 0.9;
+                asked += Math.Max(-rate * 0.12, Math.Min(rate * 0.12, noise + 2 * Math.Sin(t / 3) - asked));
+                sent.Add(asked);
+                d.AddSample(t, asked, wheels + G() * 0.03, true);
+                for (int i = 0; i < 10; i++)
+                {
+                    int j = (int)Math.Floor((t + i * 0.01 - dead) * 10 + 1e-6);
+                    gear += Math.Max(-rate, Math.Min(rate, gain * ((j >= 0 ? sent[j] : 0) - gear))) * 0.01;
+                    wheels = Math.Max(gear - play / 2, Math.Min(gear + play / 2, wheels));
+                }
+            }
+            d.Analyze();
+            return d;
+        }
+
+        [TestCase(0.1, 6, 30)]
+        [TestCase(0.15, 3, 20)]
+        [TestCase(0.2, 2.5, 20)]
+        [TestCase(0.2, 2, 14)]
+        [TestCase(0.3, 1.5, 10)]
+        [TestCase(0.4, 2, 12)]
+        public void TheDelayPlannedWithCountsTheWheelsEasingOn(double dead, double gain, double rate)
+        {
+            SteerDynamics d = Motor(dead, gain, rate, 0.2);
+            // (what the simulations found best to plan with: FieldTractorTests)
+            Assert.That(SteerDynamics.PlannedDelayS(d.DelayS, d.AnswerPerS), Is.EqualTo(dead + 0.55 / gain + 0.05).Within(0.1));
+        }
+
+        [Test]
+        public void TheDelayPlannedWithIsTheMeasuredOneWhileNoMoreIsKnown()
+        {
+            Assert.That(SteerDynamics.PlannedDelayS(0.3, double.NaN), Is.EqualTo(0.3));
+            Assert.That(SteerDynamics.PlannedDelayS(0.3, 0), Is.EqualTo(0.3));
+            Assert.That(SteerDynamics.PlannedDelayS(0.3, 0.2), Is.InRange(0.3, 0.51), "however weak, not endless");
+        }
+
+        [TestCase(2, 14, 0.0)]
+        [TestCase(1.5, 10, 0.2)]
+        [TestCase(3, 20, 0.2)]
+        [TestCase(6, 30, 1.6)]
+        [TestCase(2, 14, 1.6)]
+        public void ASlowMotorIsNoPlay_AndPlayIsStillSeen(double gain, double rate, double play)
+        {
+            SteerDynamics d = Motor(0.2, gain, rate, play);
+            Assert.That(d.BacklashDeg, Is.EqualTo(play).Within(0.6));
+            Assert.That(d.MuchPlay, Is.EqualTo(play > 1));
+        }
+
         [Test]
         public void Dynamics_FindsTheDeadTimeAndThePlay()
         {
@@ -202,6 +261,17 @@ namespace AgOpenWeb.Services.Tests.SmartSteering
             for (double t = 0; t < 20; t += 0.1) d.AddSample(t, 1, 1, true);
             d.Analyze();
             Assert.That(d.Ready, Is.False);
+        }
+
+        [Test]
+        public void Dynamics_TheSameStretch_IsNotNewTwice()
+        {
+            // standing in the yard for ten minutes: the last three minutes driven would have been taken sixty times over
+            SteerDynamics d = Steps(18, 11);
+            Assert.That(d.TakeNew(), Is.True);
+            Assert.That(d.TakeNew(), Is.False);
+            for (int i = 0; i < SteerDynamics.NewSamples; i++) d.AddSample(1000 + i * 0.1, 0, 0, true);
+            Assert.That(d.TakeNew(), Is.True);
         }
     }
 }

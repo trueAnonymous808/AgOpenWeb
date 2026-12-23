@@ -95,6 +95,47 @@ public sealed class RemoteServerHost
     public void ShowDrivePick(IReadOnlyList<FieldEntryDto> fields)
         => _ = _ws?.BroadcastAsync(WireCodec.EncodeDrivePick(fields));
 
+    /// <summary>Road navigation's state and route as JSON (RoadNavigationService). Set after <see cref="StartAsync"/>.</summary>
+    public Func<(string State, string Route)>? RoadNavProvider
+    {
+        get => _broadcaster?.RoadNavProvider;
+        set { _roadNavProvider = value; if (_broadcaster is not null) _broadcaster.RoadNavProvider = value; }
+    }
+    private Func<(string State, string Route)>? _roadNavProvider;
+
+    // The street map under a road route: OpenStreetMap's own tiles, through the host as the aerial ones are.
+    private static readonly System.Net.Http.HttpClient _streetHttp = StreetClient();
+    private static System.Net.Http.HttpClient StreetClient()
+    {
+        var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("AgOpenWeb"); // the tile server refuses a client without a name
+        return http;
+    }
+
+    /// <summary>The tile a "z/x/y" names; null when there is no such tile.</summary>
+    internal static (int Z, int X, int Y)? StreetTile(string path)
+    {
+        var p = path.Split('/');
+        if (p.Length != 3) return null;
+        var n = new int[3];
+        for (int i = 0; i < 3; i++)
+            if (!int.TryParse(p[i], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out n[i])) return null;
+        return n[0] <= 19 && n[1] < 1 << n[0] && n[2] < 1 << n[0] ? (n[0], n[1], n[2]) : null;
+    }
+
+    private static async System.Threading.Tasks.Task<byte[]?> FetchStreetTileAsync(int z, int x, int y)
+    {
+        string key = $"street/{z}/{x}/{y}";
+        if (_tileCache.TryGetValue(key, out var cached)) return cached;
+        try
+        {
+            var bytes = await _streetHttp.GetByteArrayAsync($"https://tile.openstreetmap.org/{z}/{x}/{y}.png").ConfigureAwait(false);
+            if (_tileCache.Count > 1024) _tileCache.Clear();
+            return _tileCache[key] = bytes;
+        }
+        catch { return null; }
+    }
+
     /// <summary>Host-supplied projector for the pending confirm/error dialog (#109).
     /// Read every broadcast tick. Set after <see cref="StartAsync"/>.</summary>
     public Func<PromptDto?>? PromptProvider
@@ -342,6 +383,7 @@ public sealed class RemoteServerHost
         _ws.CommandAccepted = sceneProjector.OnCommand;
         _broadcaster.WizardProvider = _wizardProvider;
         _broadcaster.PromptProvider = _promptProvider;
+        _broadcaster.RoadNavProvider = _roadNavProvider;
         _broadcaster.VtSeedProvider = _vtSeedProvider;
         _broadcaster.VtFramesProvider = _vtFramesProvider;
         _broadcaster.RecordedPathProvider = _recordedPathProvider;
@@ -464,6 +506,14 @@ public sealed class RemoteServerHost
             if (bytes is null) return new SimpleWebServer.Response(502, "text/plain", "tile fetch failed"u8.ToArray());
             return SimpleWebServer.Response.Bytes(bytes, "image/jpeg",
                 new[] { ("Cache-Control", "public, max-age=604800") }); // a week
+        });
+
+        server.MapGetPrefix("/streettile/", async path =>
+        {
+            if (StreetTile(path) is not { } t) return SimpleWebServer.Response.NotFound;
+            var bytes = await FetchStreetTileAsync(t.Z, t.X, t.Y).ConfigureAwait(false);
+            if (bytes is null) return new SimpleWebServer.Response(502, "text/plain", "tile fetch failed"u8.ToArray());
+            return SimpleWebServer.Response.Bytes(bytes, "image/png", new[] { ("Cache-Control", "public, max-age=604800") }); // a week
         });
 
         // Bug report zips, as a download: the report is made on the host, and this is how it

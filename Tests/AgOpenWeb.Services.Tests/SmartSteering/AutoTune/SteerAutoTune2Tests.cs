@@ -248,5 +248,30 @@ namespace AgOpenWeb.Services.Tests.SmartSteering.AutoTune
             for (double d = 0; d <= 25; d += 0.5) tune.AddSample(0, s += 0.5, 0.3, false, true, n++ != 10);
             Assert.That(tune.Turns, Is.EqualTo(1));
         }
+
+        [Test]
+        public void Acquire_ApproachesCutShort_DoNotCrowdOutTheWholeOnes()
+        {
+            var tune = new AcquireTune();
+            double s = 0;
+            // comes on, and autosteer is let go right after: nothing to say of the overshoot
+            for (int i = 0; i < 15; i++)
+            {
+                for (double d = 0; d < 5; d += 0.5, s += 0.5) tune.AddSample(0, s, 0.6, true);
+                for (double d = 0; d < 40; d += 0.5, s += 0.5) tune.AddSample(0, s, 0.4 * (1 - d / 40), true);
+                for (double d = 0; d < 3; d += 0.5, s += 0.5) tune.AddSample(0, s, 0, true);
+                tune.AddSample(0, s, 0, false);
+            }
+            Assert.That(tune.Events, Is.Zero);
+            for (int i = 0; i < 6; i++)
+            {
+                for (double d = 0; d < 5; d += 0.5, s += 0.5) tune.AddSample(0, s, 0.6, true);
+                for (double d = 0; d < 10; d += 0.5, s += 0.5) tune.AddSample(0, s, 0.4 * (1 - d / 10), true);
+                for (double d = 0; d < 25; d += 0.5, s += 0.5) tune.AddSample(0, s, 0, true);
+            }
+            tune.Measure(out _, out double distance, out int events);
+            Assert.That(events, Is.EqualTo(6));
+            Assert.That(distance, Is.LessThan(15), "the whole approaches' own distances");
+        }
     }
 }

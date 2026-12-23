@@ -32,7 +32,7 @@ public class SteerAutoTunerTests
         /// <summary>When a value changed while AutoSteer drove along a pass, outside the first seconds of it.</summary>
         public readonly List<string> Untimely = new();
         public readonly List<double> PassRmsCm = new();
-        public double SensorErrorDeg, SpeedKmh = 9, NoiseM = 0.004, DeadS = 0.2;
+        public double SensorErrorDeg, SpeedKmh = 9, NoiseM = 0.004, DeadS = 0.2, SwingsAboveFastGain = double.PositiveInfinity;
         public bool Simulator;
         public double T;
         private double _wheels, _sent, _e, _n, _h, _push;
@@ -99,7 +99,7 @@ public class SteerAutoTunerTests
             Tuner.Feed(new SteerSample
             {
                 T = T, Easting = _e, Northing = _n, HeadingRad = _h, OffLineM = off + (_random.NextDouble() - 0.5) * 2 * NoiseM, SentDeg = _sent,
-                WheelsDeg = Reading, SpeedKmh = SpeedKmh, Engaged = engaged, OnTrack = engaged && !turning, InUTurn = turning, ModuleSteers = true,
+                WheelsDeg = Reading + (Store.AutoSteer.ProportionalGainFast > SwingsAboveFastGain ? 0.8 * Math.Sin(2 * Math.PI * 1.5 * T) : 0), SpeedKmh = SpeedKmh, Engaged = engaged, OnTrack = engaged && !turning, InUTurn = turning, ModuleSteers = true,
                 ModuleHere = true, GoodData = true, RtkFixed = true, Pass = pass, SameWay = pass % 2 == 0, Simulator = Simulator,
             });
         }
@@ -166,6 +166,22 @@ public class SteerAutoTunerTests
     }
 
     [Test]
+    public void The_gain_above_12_kmh_is_lowered_alone_when_the_wheels_swing_fast()
+    {
+        var f = new Field { SpeedKmh = 14, SwingsAboveFastGain = 40 };
+        f.Store.AutoSteer.ProportionalGain = f.Store.AutoSteer.ProportionalGainFast = 50;
+        f.Store.AutoSteer.MinPwm = 5;
+        f.Tuner.SetOn(true);
+        f.Work(16);
+        TestContext.Out.WriteLine(string.Join("\n", f.Said));
+        Assert.That(f.Store.AutoSteer.ProportionalGainFast, Is.InRange(25, 40));
+        Assert.That(f.Store.AutoSteer.ProportionalGain, Is.EqualTo(50), "it was never tried: no slow driving");
+        Assert.That(f.Untimely, Is.Empty);
+        f.Tuner.Restore();
+        Assert.That(f.Store.AutoSteer.ProportionalGainFast, Is.EqualTo(50));
+    }
+
+    [Test]
     public void Switched_off_or_in_the_simulator_nothing_changes()
     {
         foreach (bool simulator in new[] { false, true })
@@ -200,6 +216,20 @@ public class SteerAutoTunerTests
         f.Work(1);
         Assert.That(f.Store.Guidance.GoalPointLookAheadHold, Is.EqualTo(4.4));
         Assert.That(f.Store.SmartSteering.TuneReport.Log.Any(l => l.Contains("Changed by hand")), Is.True);
+    }
+
+    [TestCase(20, true)]
+    [TestCase(1, false)]
+    public void A_sensor_fitted_anew_takes_its_new_zero_as_the_starting_one(double movedDeg, bool anew)
+    {
+        // "starting values" must not bring back the zero of the sensor's old place
+        var f = new Field();
+        f.Tuner.SetOn(true);
+        f.Work(1);
+        int start = f.Tuner.Baseline!.WasOffset, moved = (int)(movedDeg * f.Store.AutoSteer.CountsPerDegree);
+        f.Store.AutoSteer.WasOffset += moved;
+        f.Work(1);
+        Assert.That(f.Tuner.Baseline!.WasOffset - start, anew ? Is.EqualTo(moved).Within(moved * 0.1) : Is.Zero);
     }
 
     [Test]

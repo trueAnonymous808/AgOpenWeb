@@ -51,27 +51,70 @@ namespace AgOpenWeb.Services.SmartSteering
         }
 
         /// <summary>
-        /// For pure pursuit on curves: it steers with the path's mean curvature out to its goal point, so it turns in
-        /// before a curve as early as the look-ahead and cuts it. The correction (degrees) swaps that for the curvature
-        /// where the wheels will be when they have answered: after the dead time and the time they need to turn half
-        /// way to the curve's angle (a slow steering must start earlier). On a straight or an even arc it is 0.
+        /// For pure pursuit on curves: it steers with the path's curvature between the tractor and its goal point, so it
+        /// turns in before a curve as early as the look-ahead and cuts it. The correction (degrees) swaps that for the
+        /// curvature where the wheels will have come round: after the dead time and the time they lag behind (lagS), or
+        /// need to turn half way to the curve's angle, if that is longer (a slow motor). On a straight or an even arc it is 0.
         /// </summary>
-        public static double CurvePreviewDeg(IList<Vec2> path, double goalDistanceM, double speedMs, double deadTimeS, double wheelbaseM,
-            double turnRateDegS = 25, double limitDeg = 5)
+        public static double CurvePreviewDeg(IList<Vec2> path, CurveMemory curve, double goalDistanceM, double speedMs, double deadTimeS, double lagS,
+            double wheelbaseM, double turnRateDegS = 25, double limitDeg = 5)
         {
             if (path == null || path.Count < 2 || goalDistanceM < 1 || wheelbaseM < 0.5) return 0;
-            // the wheels' answer: the dead time, and half the swing to the tightest angle ahead at their turning speed
-            double tightest = 0;
-            for (double s = 1; s + 3 <= goalDistanceM + 1e-9; s += 1) tightest = Math.Max(tightest, Math.Abs(MeanCurvature(path, s, s + 3)));
+            // what it sees: the goal point's distance to the side comes from each curvature on the way times the rest of the
+            // way to it, so the near ones count most (an even mean took too much of the far end off: worse than no preview)
+            const double step = 0.5;
+            double sees = 0, weights = 0, tightest = 0;
+            for (double s = step / 2; s < goalDistanceM; s += step)
+            {
+                double c = curve.At(path, s);
+                tightest = Math.Max(tightest, Math.Abs(c));
+                sees += c * (goalDistanceM - s);
+                weights += goalDistanceM - s;
+            }
             double swingS = Math.Atan(wheelbaseM * tightest) * 180 / Math.PI / 2 / Math.Max(1, turnRateDegS);
-            // (headings from 1 m on: at the very start the 2 m chord would reach behind the path)
-            double at = Math.Max(0, speedMs * (deadTimeS + swingS));
-            if (at >= goalDistanceM) return 0;   // pure pursuit's own turn-in is not even early enough
-            double from = Math.Max(1, at - 1.5);
-            double ahead = MeanCurvature(path, from, from + 3);
-            double ppSees = MeanCurvature(path, 1, Math.Max(2, goalDistanceM));
-            double deg = (Math.Atan(wheelbaseM * ahead) - Math.Atan(wheelbaseM * ppSees)) * 180 / Math.PI;
-            return Math.Max(-limitDeg, Math.Min(limitDeg, deg));
+            // (the way driven until the wheels have come all the way round: most of the way to the goal point, and the swap
+            // only makes it later - 68 cm off instead of 18 on an 8 m bend with a slow motor)
+            double wayM = speedMs * (deadTimeS + Math.Max(lagS, 2 * swingS));
+            double share = Math.Max(0, Math.Min(1, (NoPreviewPart - wayM / goalDistanceM) / (NoPreviewPart - FullPreviewPart)));
+            if (share <= 0) return 0;
+            double ahead = curve.At(path, speedMs * (deadTimeS + Math.Max(lagS, swingS)));
+            double deg = (Math.Atan(wheelbaseM * ahead) - Math.Atan(wheelbaseM * sees / weights)) * 180 / Math.PI;
+            return Math.Max(-limitDeg, Math.Min(limitDeg, deg * share));
+        }
+
+        /// <summary>The preview counts fully while the wheels come round within the first part of the look-ahead, not at all from the second.</summary>
+        public const double FullPreviewPart = 0.5, NoPreviewPart = 0.75;
+
+        /// <summary>
+        /// The path's heading beside the tractor (rad). A curve is a row of points a metre apart: its first stretch has one
+        /// heading from point to point, and measured against that the tractor's own heading jumped at every point (a degree
+        /// on a 60 m bend). So the turn at the next point is spread over the stretch, as on the real curve.
+        /// </summary>
+        public static double StartHeading(IList<Vec2> path)
+        {
+            double first = Math.Atan2(path[1].Easting - path[0].Easting, path[1].Northing - path[0].Northing);
+            if (path.Count < 3) return first;
+            double next = Dist(path[1], path[2]);
+            if (next < 0.2) return first;
+            double turn = Wrap(Math.Atan2(path[2].Easting - path[1].Easting, path[2].Northing - path[1].Northing) - first);
+            if (Math.Abs(turn) > 0.5) return first;   // a corner, no bend
+            return first + turn * Math.Max(-0.5, Math.Min(0.5, 0.5 - Dist(path[0], path[1]) / next));
+        }
+
+        /// <summary>
+        /// The point beside the tractor and the next one of the curve all but in one place, or that one just passed already:
+        /// the first stretch's heading would be anything, even backwards. The next point goes then.
+        /// </summary>
+        public static void DropPointAtStart(List<Vec2> path)
+        {
+            while (path.Count > 2)
+            {
+                double gone = Dist(path[0], path[1]);
+                double ahead = (path[1].Easting - path[0].Easting) * (path[2].Easting - path[1].Easting)
+                    + (path[1].Northing - path[0].Northing) * (path[2].Northing - path[1].Northing);
+                if (gone > 0.05 && (ahead > 0 || gone > 0.5)) return;
+                path.RemoveAt(1);
+            }
         }
 
         public static double Wrap(double a)
@@ -102,7 +145,7 @@ namespace AgOpenWeb.Services.SmartSteering
         public double HorizonS = 3.0;
         public double StepS = 0.05;
         public double FirstMoveS = 0.5;
-        public double WeightHeading = 0.5;     // m² per rad² of heading off the path
+        public double WeightHeading = PlainWeightHeading;     // m² per rad² of heading off the path
         public double WeightMove = 3e-5;       // per deg² of change in the angle asked for (1° ≈ 0.5 cm off the line)
 
         /// <summary>The longest look ahead when coming onto the line (s).</summary>
@@ -118,10 +161,35 @@ namespace AgOpenWeb.Services.SmartSteering
         public static double EntryHorizonS(double settingS, double deadTimeS, double rateDegS, double offLineM, double headingOffRad)
         {
             double need = 3 + Math.Max(0, deadTimeS) + 30 / Math.Max(5, rateDegS);
-            double share = Math.Max((Math.Abs(offLineM) - 0.3) / 0.7, (Math.Abs(headingOffRad) * 180 / Math.PI - 4) / 8);
-            share = Math.Max(0, Math.Min(1, share));
+            double share = EntryShare(offLineM, headingOffRad);
             return Math.Max(settingS, settingS + (Math.Min(MaxEntryHorizonS, need) - settingS) * share);
         }
+
+        // how much it is coming onto the line rather than holding it (0: on the line, 1: a metre off, or 12 degrees turned away)
+        private static double EntryShare(double offLineM, double headingOffRad)
+        {
+            double share = Math.Max((Math.Abs(offLineM) - 0.3) / 0.7, (Math.Abs(headingOffRad) * 180 / Math.PI - 4) / 8);
+            return Math.Max(0, Math.Min(1, share));
+        }
+
+        /// <summary>The weight of the heading off the path while holding the line, and while coming onto it (m² per rad²).</summary>
+        public const double PlainWeightHeading = 0.5, EntryWeight = 2;
+
+        /// <summary>
+        /// The weight of the heading here. With the plain one a tractor below 8 km/h came onto the line too steeply and ran
+        /// 10-30 cm over; heavier it straightens up sooner, for about half a second more until it is there. On the line
+        /// the plain weight.
+        /// </summary>
+        public static double EntryWeightHeading(double offLineM, double headingOffRad) =>
+            PlainWeightHeading + (EntryWeight - PlainWeightHeading) * EntryShare(offLineM, headingOffRad);
+
+        /// <summary>
+        /// What to plan with from the measured answer near the angle asked (deg/s per degree to go; 0: full speed to the
+        /// end, as before). Planned a third firmer than measured: planned weaker than it is, it asks for too much and
+        /// swings. A steering that answers firmly needs none of this.
+        /// </summary>
+        public static double PlanAnswer(double measuredPerS) =>
+            double.IsNaN(measuredPerS) || measuredPerS <= 0 || measuredPerS > 2.6 ? 0 : Math.Max(1.5, measuredPerS * 1.3);
 
         /// <summary>A coarser search (about a third of the work), for a slow computer.</summary>
         public bool Quick;
@@ -138,7 +206,9 @@ namespace AgOpenWeb.Services.SmartSteering
             public double East, North, HeadingRad, SpeedMs, WheelbaseM;
             public double WheelDeg;            // where the wheels are now (the model's angle, the offset not in it)
             public double MaxDeg, RateDegS;
+            public double MaxRightDeg, MaxLeftDeg;   // the most it can really turn each way, when known apart (0: MaxDeg)
             public double RateRightDegS, RateLeftDegS;   // the turning speed each way, when measured apart (0: RateDegS)
+            public double AnswerPerS;          // near the angle asked the wheels slow down: deg/s per degree still to go (0: not known, full speed to the end)
             public double BiasDeg;             // learnt: the angle the tractor drives straight with
             public double SlipMs;              // the tractor's slide sideways (+ right; a slope), from the state estimator
             public double LastDeg;             // the angle asked for on the fix before
@@ -154,16 +224,17 @@ namespace AgOpenWeb.Services.SmartSteering
         {
             Prepare(path);
             if (segCount == 0 || st.SpeedMs <= 0.1 || st.WheelbaseM < 0.5) return st.LastDeg;
-            double max = Math.Max(5, st.MaxDeg);
+            double maxRight = Math.Max(5, st.MaxRightDeg > 0 ? st.MaxRightDeg : st.MaxDeg);
+            double maxLeft = Math.Max(5, st.MaxLeftDeg > 0 ? st.MaxLeftDeg : st.MaxDeg);
 
             // the angles worth trying: what the sideways grip allows at this speed (around the learnt offset). At work
             // speed that is the whole range; fast, only tenths of a degree - so the search's steps shrink with it, else
             // a 2 degree step would be far too coarse and it would swing from side to side
             double reach = LateralLimitDeg(st.SpeedMs, st.WheelbaseM);
             double centre = -st.BiasDeg;
-            lo = Math.Max(-max, centre - reach);
-            hi = Math.Min(max, centre + reach);
-            if (hi - lo < 0.02) { lo = Math.Max(-max, centre - 0.01); hi = Math.Min(max, centre + 0.01); }
+            lo = Math.Max(-maxLeft, centre - reach);
+            hi = Math.Min(maxRight, centre + reach);
+            if (hi - lo < 0.02) { lo = Math.Max(-maxLeft, centre - 0.01); hi = Math.Min(maxRight, centre + 0.01); }
             double f = Math.Min(1, (hi - lo) / 70);   // 1 at the whole range of +-35 degrees
 
             double best1 = Math.Max(lo, Math.Min(hi, 0)), best2 = best1, bestCost = double.MaxValue;
@@ -259,6 +330,7 @@ namespace AgOpenWeb.Services.SmartSteering
             double v = st.SpeedMs, rate = Math.Max(1, st.RateDegS) * dt;
             double rateRight = st.RateRightDegS > 0 ? Math.Max(1, st.RateRightDegS) * dt : rate;
             double rateLeft = st.RateLeftDegS > 0 ? Math.Max(1, st.RateLeftDegS) * dt : rate;
+            double close = st.AnswerPerS > 0 ? 1 - Math.Exp(-st.AnswerPerS * dt) : 1;   // the share of the way still to go covered in a step
             double cost = WeightMove * ((u1 - st.LastDeg) * (u1 - st.LastDeg) + (u2 - u1) * (u2 - u1));
             int seg = Nearest(x, y);
             // the heading's sine and cosine turned on step by step (the same as working them out each step, a fraction of
@@ -269,7 +341,7 @@ namespace AgOpenWeb.Services.SmartSteering
             for (int k = 0; k < steps; k++)
             {
                 double target = k < pending ? st.Pending[k] : ((k - pending) * dt < FirstMoveS ? u1 : u2);
-                double move = target - d;
+                double move = (target - d) * close;
                 d += move > rateRight ? rateRight : move < -rateLeft ? -rateLeft : move;
                 if (d != turnD)
                 {

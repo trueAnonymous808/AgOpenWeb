@@ -259,12 +259,14 @@ public static class VehicleProfileJsonService
         }
         double Kept(string name) => smart[name]?.GetValue<double>() ?? 0;
         string KeptText(string name) => smart[name]?.GetValue<string>() ?? string.Empty;
-        if (learnt == new SteerLearnt(Kept("offsetDeg"), Kept("gearDelayS"), Kept("gearRightDegS"), Kept("gearLeftDegS"), Kept("centreM"), KeptText("turnShares"))
+        if (learnt == new SteerLearnt(Kept("offsetDeg"), Kept("gearDelayS"), Kept("gearRightDegS"), Kept("gearLeftDegS"), Kept("centreM"), KeptText("turnShares"),
+                Kept("gearAnswerPerS"))
             && zeroHistory == KeptText("zeroHistory")) return false;
         smart["offsetDeg"] = learnt.OffsetDeg;
         smart["gearDelayS"] = learnt.GearDelayS;
         smart["gearRightDegS"] = learnt.GearRightDegS;
         smart["gearLeftDegS"] = learnt.GearLeftDegS;
+        smart["gearAnswerPerS"] = learnt.GearAnswerPerS;
         smart["centreM"] = learnt.CentreM;
         smart["turnShares"] = learnt.TurnShare;
         smart["zeroHistory"] = zeroHistory;
@@ -278,8 +280,8 @@ public static class VehicleProfileJsonService
         return new SmartSteeringDto
         {
             Method = (int)s.Method,
-            Calm = s.Calm,
-            HorizonS = s.HorizonS,
+            Calm = s.CalmToSave,
+            HorizonS = s.HorizonToSave,
             AdaptiveLookAhead = s.AdaptiveLookAhead,
             CalmSteering = s.CalmSteering,
             PlayCompensation = s.PlayCompensation,
@@ -288,6 +290,7 @@ public static class VehicleProfileJsonService
             GearDelayS = learnt.GearDelayS,
             GearRightDegS = learnt.GearRightDegS,
             GearLeftDegS = learnt.GearLeftDegS,
+            GearAnswerPerS = learnt.GearAnswerPerS,
             CentreM = learnt.CentreM,
             TurnShares = learnt.TurnShare,
             ZeroHistory = s.ZeroHistory,
@@ -299,6 +302,20 @@ public static class VehicleProfileJsonService
             ImuHeadingLead = s.ImuHeadingLead,
             TractorCheck = s.TractorCheck,
             BaseWatch = s.BaseWatch,
+            FrontCheck = s.FrontCheck,
+            PitMode = s.PitMode,
+            FieldLearning = s.FieldLearning,
+            PerTool = s.PerTool,
+            Estimator = s.Estimator,
+            RtkBridge = s.RtkBridge,
+            PitRateDegS = s.PitRateDegS,
+            RollShiftS = s.RollShiftS,
+            RollGain = s.RollGain,
+            WasLinMiddle = s.WasLinMiddle,
+            WasLinBig = s.WasLinBig,
+            BridgeMaxS = s.BridgeMaxS,
+            BridgeMaxCm = s.BridgeMaxCm,
+            ToolTunes = s.ToolTunes,
         };
     }
 
@@ -306,6 +323,7 @@ public static class VehicleProfileJsonService
     private static void ApplySmartSteering(SmartSteeringDto? dto, SmartSteeringConfig s)
     {
         s.Method = (SteerMethod)(dto?.Method ?? 0);
+        s.Trial = null;   // (another profile's value)
         s.Calm = dto?.Calm ?? SmartSteeringConfig.DefaultCalm;
         s.HorizonS = dto?.HorizonS ?? SmartSteeringConfig.DefaultHorizonS;
         s.AdaptiveLookAhead = dto?.AdaptiveLookAhead ?? false;
@@ -313,7 +331,7 @@ public static class VehicleProfileJsonService
         s.PlayCompensation = dto?.PlayCompensation ?? false;
         s.FixSmoothing = dto?.FixSmoothing ?? false;
         s.Learnt = new SteerLearnt(dto?.OffsetDeg ?? 0, dto?.GearDelayS ?? 0, dto?.GearRightDegS ?? 0, dto?.GearLeftDegS ?? 0,
-            dto?.CentreM ?? 0, dto?.TurnShares ?? string.Empty);
+            dto?.CentreM ?? 0, dto?.TurnShares ?? string.Empty, dto?.GearAnswerPerS ?? 0);
         s.ZeroHistory = dto?.ZeroHistory ?? string.Empty;
         s.AutoTune = dto?.AutoTune ?? false;
         s.TuneBaseline = dto?.TuneBaseline ?? string.Empty;
@@ -323,6 +341,20 @@ public static class VehicleProfileJsonService
         s.ImuHeadingLead = dto?.ImuHeadingLead ?? false;
         s.TractorCheck = dto?.TractorCheck ?? false;
         s.BaseWatch = dto?.BaseWatch ?? false;
+        s.FrontCheck = dto?.FrontCheck ?? false;
+        s.PitMode = dto?.PitMode ?? false;
+        s.FieldLearning = dto?.FieldLearning ?? false;
+        s.PerTool = dto?.PerTool ?? false;
+        s.Estimator = dto?.Estimator ?? false;
+        s.RtkBridge = dto?.RtkBridge ?? false;
+        s.PitRateDegS = dto?.PitRateDegS ?? SmartSteeringConfig.DefaultPitRateDegS;
+        s.RollShiftS = dto?.RollShiftS ?? 0;
+        s.RollGain = dto?.RollGain ?? 1;
+        s.WasLinMiddle = dto?.WasLinMiddle ?? 1;
+        s.WasLinBig = dto?.WasLinBig ?? 1;
+        s.BridgeMaxS = dto?.BridgeMaxS ?? SmartSteeringConfig.DefaultBridgeMaxS;
+        s.BridgeMaxCm = dto?.BridgeMaxCm ?? SmartSteeringConfig.DefaultBridgeMaxCm;
+        s.ToolTunes = dto?.ToolTunes ?? string.Empty;
     }
 
     // ── DTOs ───────────────────────────────────────────────────────────
@@ -390,6 +422,7 @@ public static class VehicleProfileJsonService
         public double? GearDelayS { get; set; }
         public double? GearRightDegS { get; set; }
         public double? GearLeftDegS { get; set; }
+        public double? GearAnswerPerS { get; set; }
         public double? CentreM { get; set; }
         public string? TurnShares { get; set; }
         public string? ZeroHistory { get; set; }
@@ -401,6 +434,20 @@ public static class VehicleProfileJsonService
         public bool? ImuHeadingLead { get; set; }
         public bool? TractorCheck { get; set; }
         public bool? BaseWatch { get; set; }
+        public bool? FrontCheck { get; set; }
+        public bool? PitMode { get; set; }
+        public bool? FieldLearning { get; set; }
+        public bool? PerTool { get; set; }
+        public bool? Estimator { get; set; }
+        public bool? RtkBridge { get; set; }
+        public double? PitRateDegS { get; set; }
+        public double? RollShiftS { get; set; }
+        public double? RollGain { get; set; }
+        public double? WasLinMiddle { get; set; }
+        public double? WasLinBig { get; set; }
+        public double? BridgeMaxS { get; set; }
+        public double? BridgeMaxCm { get; set; }
+        public string? ToolTunes { get; set; }
     }
 
     internal class GpsDto

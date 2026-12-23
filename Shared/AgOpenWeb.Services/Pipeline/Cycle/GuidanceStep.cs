@@ -64,6 +64,13 @@ internal sealed class GuidanceStep
 
     // The smart steering functions (SmartSteeringConfig): the angles pass through unchanged while they are off.
     private readonly SmartSteeringStep _smart;
+    private readonly TrailedImplement _implement = new();
+    // what was learnt on this field (SmartSteeringConfig.FieldLearning); settled: on the line, not coming onto it
+    private readonly SmartSteering.AutoTune.LineSettle _fieldSettle = new();
+    private FieldLearning? _field;
+    private bool _mayLearnField;
+    /// <summary>The open field's memory, null: none to use now; and whether this fix may teach it.</summary>
+    public void SetField(FieldLearning? field, bool mayLearn) => (_field, _mayLearnField) = (field, mayLearn);
     /// <summary>The smart steering, for tests.</summary>
     internal SmartSteeringStep Smart => _smart;
     /// <summary>The start of this fix's guidance: whether the simulator is the source, and whether the position is settled RTK data.</summary>
@@ -119,6 +126,7 @@ internal sealed class GuidanceStep
         _guidanceWorking.NudgeOffset = nudgeOffset;
         // Reset guidance state when track changes so we do a global search
         _trackGuidanceState = null;
+        _fieldSettle.LineMoved();
         _lastCrossTrackError = 0; // a new line has no previous XTE for the look-ahead (#110)
     }
 
@@ -128,6 +136,11 @@ internal sealed class GuidanceStep
     /// <summary>The track this cycle's pass and nudge belong to (#107), and this cycle's contour and reversing.</summary>
     public void Stamp(Models.Track.Track? track) => _guidanceWorking.ActiveTrack = track;
     public void SetContourMode(bool contourOn) => _guidanceWorking.IsContourMode = contourOn;
+
+    /// <summary>This many fixes in a row without a contour line turn AutoSteer off; a lock let go at a strip's end
+    /// leaves one fix without a line and goes on after it.</summary>
+    public const int ContourLostFixes = 3;
+    private int _contourLostFixes;
     public void SetReverse(bool isReverse) => _guidanceWorking.IsReverse = isReverse;
 
     /// <summary>
@@ -161,6 +174,7 @@ internal sealed class GuidanceStep
                 intents.GuidanceSnap.Value ? "left" : "right", PassName(from), PassName(from + delta));
             // The nudge stays: a lateral move is a pass, not a reset (AgOpenGPS BuildManualYouLateral).
             _trackGuidanceState = null;
+            _fieldSettle.LineMoved();
 
             // #408. If a u-turn is plotted but not yet executing, drop it
             // so the state machine re-arms for the new pass direction on
@@ -185,12 +199,14 @@ internal sealed class GuidanceStep
                 ? intents.GuidanceNudgeMeters
                 : -intents.GuidanceNudgeMeters;
             _guidanceWorking.NudgeOffset += adjusted;
+            _fieldSettle.LineMoved();
             _trackGuidanceState = null;
             if (!uTurn.IsExecuting) uTurn.DiscardPlanned();
         }
         if (intents.GuidanceResetNudge)
         {
             _guidanceWorking.NudgeOffset = 0;
+            _fieldSettle.LineMoved();
             _trackGuidanceState = null;
             if (!uTurn.IsExecuting) uTurn.DiscardPlanned();
         }
@@ -204,7 +220,7 @@ internal sealed class GuidanceStep
     public void Run(Position pos, Models.Track.Track? track, bool hasTrack, bool noPassOffset,
         double driftedEasting, double driftedNorthing, double headingRad, bool isReverse, double roll, int cycleCounter,
         ref int passNumber, double nudgeOffset,
-        bool contourOn, ContourSteer? contourSteer, Models.Track.Track? contourDisplay, PathPlanning.RecordedRouteGuide? recordedPath,
+        bool contourOn, ContourSteer? contourSteer, Models.Track.Track? contourDisplay, PathPlanning.IPathGuide? recordedPath,
         ref bool autoSteerEngaged, ref bool autoSteerDisengaged, ref string? disengageReason, bool youTurnEnabled,
         bool isYouTurnTriggered, bool isInYouTurn, List<Vec3>? youTurnPath,
         UTurnStep uTurn, in YouTurnStateMachine.TickContext tickCtx, ref YouTurnEffects? youTurnTickEffects,
@@ -320,6 +336,7 @@ internal sealed class GuidanceStep
             baseTrack = null;
             if (contourSteer is { } cs)
             {
+                _contourLostFixes = 0;
                 crossTrackError = cs.CrossTrackError;
                 goalE = cs.GoalPoint.Easting;
                 goalN = cs.GoalPoint.Northing;
@@ -331,6 +348,20 @@ internal sealed class GuidanceStep
                     Volatile.Write(ref _simulatorSteerAngle, steerAngle);
                     _autoSteerService.UpdateGuidanceResults(steerAngle, crossTrackError);
                 }
+            }
+            else if (!autoSteerEngaged)
+            {
+                _contourLostFixes = 0;
+            }
+            else if (++_contourLostFixes >= ContourLostFixes)
+            {
+                // No strip to follow (any more): AutoSteer off with the reason, rather than the wheels
+                // left at the last angle until the guidance goes stale.
+                _contourLostFixes = 0;
+                autoSteerEngaged = false;
+                autoSteerDisengaged = true;
+                disengageReason = GpsPipelineService.NoContourReason;
+                _autoSteerService.UpdateGuidanceResults(0, NoLineDistance);
             }
         }
         else if (recordedPath != null)
@@ -358,7 +389,7 @@ internal sealed class GuidanceStep
                 // reason, as past the end of an open curve (AgOpenGPS stops playback there).
                 autoSteerEngaged = false;
                 autoSteerDisengaged = true;
-                disengageReason = GpsPipelineService.RecordedPathEndReason;
+                disengageReason = recordedPath.EndReason;
                 _autoSteerService.UpdateGuidanceResults(0, NoLineDistance);
             }
         }
@@ -439,6 +470,7 @@ internal sealed class GuidanceStep
             hasGoal = hasGuidance && !_configStore.Guidance.IsStanley;
         }
         _smart.End();
+        _implement.End(_smart.Seconds);
         if (!contourOn && !autoSteerEngaged && hasTrack && !noPassOffset)
         {
             // Display-only: auto-detect nearest pass and update visualization.
@@ -600,8 +632,20 @@ internal sealed class GuidanceStep
         // the tractor's own steady distance beside the line (SmartSteeringConfig.LineCentre): seen moved right by it, the
         // guidance steers it back; what is shown and told stays the real distance
         double centre = _smart.CentreShift(isReverse, speedKmh);
-        driftedEasting += Math.Cos(headingRad) * centre;
-        driftedNorthing -= Math.Sin(headingRad) * centre;
+        // a trailed implement kept on the line: the tractor runs beside it on purpose, and the distance shown is from there
+        double beside = centre + _implement.Shift(_smart.Seconds, config.Tool.KeepOnLine && !isReverse && speedKmh > 1, config.Tool, roll);
+        // what the tractor ran off the line here before, a little ahead: in place when it gets there
+        var field = !isReverse && speedKmh > 1 ? _field : null;
+        double fieldShift = 0, atE = driftedEasting, atN = driftedNorthing;
+        if (field != null)
+        {
+            double ahead = Math.Max(1, speedKmh / 3.6 * (_smart.DeadTimeS + 0.5));
+            fieldShift = field.ShiftAt(atE + Math.Sin(headingRad) * ahead, atN + Math.Cos(headingRad) * ahead, headingRad);
+            beside += fieldShift;
+        }
+        _smart.FieldShiftM = fieldShift;
+        driftedEasting += Math.Cos(headingRad) * beside;
+        driftedNorthing -= Math.Sin(headingRad) * beside;
         double lookAhead = _smart.LookAhead(GoalLookAhead(speedKmh), speedKmh, isReverse, _lastCrossTrackError);
 
         // Steer axle position
@@ -728,8 +772,18 @@ internal sealed class GuidanceStep
         if (_trackGuidanceState != null)
             _trackGuidanceState.CurrentLocationIndex = output.CurrentLocationIndex;
 
+        if (config.Tool.KeepOnLine)
+            _implement.LookAtLine(currentTrack, output.CurrentLocationIndex, isHeadingSameWay, config.Vehicle, config.Tool, currentPosition.Speed);
         double steerAngle = _smart.Track(input, output);
-        return (steerAngle, output.CrossTrackError - centre, output.GoalPoint.Easting, output.GoalPoint.Northing,
+        if (field != null)
+        {
+            // how far it really ran from where it should (the implement's part is on purpose)
+            double off = output.CrossTrackError - centre - fieldShift;
+            if (_fieldSettle.Update(atE, atN, off, Math.Abs(output.DistanceFromLinePivot) < NoLineDistance && speedKmh > 3 && _mayLearnField))
+                field.Learn(atE, atN, headingRad, off);
+        }
+        else _fieldSettle.Reset();
+        return (steerAngle, output.CrossTrackError - centre - fieldShift, output.GoalPoint.Easting, output.GoalPoint.Northing,
                 statusMessage, true, output.IsAtEndOfTrack);
     }
 

@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using System.Windows.Input;
 
 using AgOpenWeb.Models.Configuration;
+using AgOpenWeb.Services.SmartSteering.AutoTune;
 using AgOpenWeb.Services.Interfaces;
 
 using CommunityToolkit.Mvvm.Input;
@@ -174,7 +175,7 @@ public class WasCalibrationStepViewModel : WizardStepViewModel
         _confirmUtc = default;
 
         var autoSteer = _configService.Store.AutoSteer;
-        if (!WasCalibration.TryZero(autoSteer.WasOffset, actualAngle, autoSteer.CountsPerDegree, out int zeroed))
+        if (!WasZeroMath.TryZero(autoSteer, actualAngle, _autoSteerService.LastSensorData.WasOffsetScale, out int zeroed))
         {
             TestResult = string.Create(CultureInfo.InvariantCulture,
                 $"Cannot zero: the offset would be beyond ±{WasCalibration.MaxOffset} counts. Check the sensor's mounting and counts per degree.");

@@ -50,6 +50,9 @@ public sealed class GpsPipelineService : IGpsPipelineService
     private readonly PoseStep _poseStep;
     private LocalPlane? _steerPlane;      // the origin the steer samples' metres are from, and its number
     private int _steerPlaneNumber;
+    private double _steerNudge;
+    private Models.Track.Track? _steerTrack;
+    private int _steerLineMoves;
     // The contour (#110): its strips, line and steering, its own state (ContourStep).
     private readonly ContourStep _contourStep;
     // Out of bounds, the steering speed limits and the RTK alarm, with their own state (AutoSteerRules).
@@ -136,6 +139,9 @@ public sealed class GpsPipelineService : IGpsPipelineService
 
     private readonly IPositionEstimator? _positionEstimator;
 
+    /// <inheritdoc/>
+    public SmartSteering.SteerMemory? Memory { get; } = new();
+
     public GpsPipelineService(
         IGpsService gpsService,
         IToolPositionService toolPositionService,
@@ -168,7 +174,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
         _autoSteerRules = new AutoSteerRules(configStore, audioService);
         _headlandStep = new HeadlandStep(configStore, sectionControlService);
         _intents = intents;
-        _poseStep = new PoseStep(configStore, headingFusion);
+        _poseStep = new PoseStep(configStore, headingFusion, Memory);
         _logger = logger;
         _configStore = configStore;
         _positionEstimator = positionEstimator;
@@ -317,6 +323,10 @@ public sealed class GpsPipelineService : IGpsPipelineService
     public void SetRecordedPathGuidance(IReadOnlyList<Vec3>? approach, IReadOnlyList<Vec3>? route, int routeStartIndex) =>
         Volatile.Write(ref _recordedPath, route is { Count: >= 2 } ? new PathPlanning.RecordedRouteGuide(approach, route, routeStartIndex) : null);
 
+    // The road route AutoSteer may follow while no field is open (RoadNavigationService).
+    private Navigation.RoadSteering? _roadSteering;
+    public void SetRoadSteering(Navigation.RoadSteering? road) => Volatile.Write(ref _roadSteering, road);
+
     // The contour's switch, lock and strips, from the host loop (ContourStep).
     public void SetContourMode(bool on) => _contourStep.SetContourMode(on);
     public bool ToggleContourLock() => _contourStep.ToggleContourLock();
@@ -395,6 +405,8 @@ public sealed class GpsPipelineService : IGpsPipelineService
 
     /// <summary>The U-turn's working state, for tests that set a turn up (UTurnStep).</summary>
     internal YouTurnWorkingState YouTurnWorking => _uTurnStep.Working;
+    /// <summary>The pose step, for tests.</summary>
+    internal PoseStep Pose => _poseStep;
     /// <summary>The guidance step, for tests that read its working state or steering memory.</summary>
     internal GuidanceStep Guidance => _guidance;
     public double SimulatorSteerAngle => _guidance.SimulatorSteerAngle;
@@ -657,19 +669,30 @@ public sealed class GpsPipelineService : IGpsPipelineService
         bool contourOn;
         contourOn = _contourStep.IsOn;
         _guidance.SetContourMode(contourOn);
-        var recordedPath = contourOn ? null : Volatile.Read(ref _recordedPath);
+        PathPlanning.IPathGuide? recordedPath = contourOn ? null : Volatile.Read(ref _recordedPath);
+        var roadSteering = hasActiveField || contourOn || recordedPath != null ? null : Volatile.Read(ref _roadSteering);
+        recordedPath ??= roadSteering;
 
         var pos = data.CurrentPosition;
         bool hasTrack = track != null && track.Points.Count >= 2;
 
         // ── Step 5: the fix's pose (PoseStep) ────────────────────────────
         _poseStep.SetSimulator(simulatorEnabled);
+        _poseStep.SetEngaged(autoSteerEngaged);
+        _poseStep.SetStraight(Math.Abs(_autoSteerService.LastSteerData.ActualSteerAngle) < 5);
+        var (wheelsDeg, turningDeg) = _guidance.Smart.WheelsNow(pos.Speed * 3.6, _poseStep.Roll);
+        _poseStep.SetWheels(wheelsDeg, turningDeg);
         _poseStep.Locate(data, ref pos, committedLocalPlane, hasActiveField, driftE, driftN,
             out LocalPlane? firstFixLocalPlane, out LocalPlane? replacementLocalPlane, out double replacementDistanceKm,
             out FarFromFieldWarning? farFromFieldWarning, out LocalPlane? headingPlane, out string? jumpNotice,
             out double antennaE, out double antennaN,
             out double driftedEasting, out double driftedNorthing, out double headingRad);
         _guidance.SetReverse(_poseStep.IsReverse);
+        _guidance.Smart.Rough = _poseStep.Rough;
+        _guidance.Smart.RawHeadingRad = _poseStep.RawHeadingRad;
+        // what was learnt on this field, while the plane its places are in is the one in use
+        var field = !simulatorEnabled && _configStore.SmartSteering.FieldLearning ? Memory!.Field : null;
+        _guidance.SetField(field != null && ReferenceEquals(field.Plane, headingPlane) ? field.Learning : null, _poseStep.GoodData);
         _guidance.SetFix(simulatorEnabled, _poseStep.GoodData);
         _guidance.Smart.LearnTurning(data.ImuValid ? data.ImuHeading : double.NaN, Math.Abs(pos.Speed), _poseStep.IsReverse, _poseStep.Roll);
         _autoSteerService.SetReverse(_poseStep.IsReverse); // deadzone is off in reverse (#110)
@@ -677,6 +700,10 @@ public sealed class GpsPipelineService : IGpsPipelineService
 
         // ── Step 6: the pose to the estimator ────────────────────────────
         PublishPose(data, pos, driftedEasting, driftedNorthing, headingRad);
+
+        roadSteering?.SetFix(headingPlane, pos.Latitude, pos.Longitude, pos.Speed * 3.6, _poseStep.IsReverse,
+            simulatorEnabled || (data.FixQuality == 4 && data.DifferentialAge <= Navigation.RouteSteer.MaxCorrectionAgeS),
+            GoalLookAheadDistance.For(_configStore, pos.Speed * 3.6, roadSteering.LastOffM));
 
         // ── Step 7: the U-turn (UTurnStep), before the guidance: completing a turn moves the pass ──
         var youTurnTickEffects = _uTurnStep.Tick(intents.ManualYouTurn, autoSteerEngaged, youTurnEnabled,
@@ -790,7 +817,8 @@ public sealed class GpsPipelineService : IGpsPipelineService
             out double? headlandDist, out bool headlandWarning);
 
         // RTK quality sounds.
-        if (_autoSteerRules.CheckRtkQualityChange(data.FixQuality) && autoSteerEngaged)
+        // (while the RTK bridge carries the position on the steering goes on; the alarm comes when it ends)
+        if (_autoSteerRules.CheckRtkQualityChange(_poseStep.Bridge.Active ? 4 : data.FixQuality) && autoSteerEngaged)
         {
             // "Alarm stops AutoSteer" (#106) — same path as the boundary kickout.
             autoSteerEngaged = false;
@@ -818,13 +846,20 @@ public sealed class GpsPipelineService : IGpsPipelineService
             _steerPlane = headingPlane;
             _steerPlaneNumber++;
         }
+        // the line moved under the tractor (nudged, snapped, another one): the step in the distance is no steering error
+        if (nudgeOffset != _steerNudge || !ReferenceEquals(track, _steerTrack))
+        {
+            _steerNudge = nudgeOffset;
+            _steerTrack = track;
+            _steerLineMoves++;
+        }
         var smart = _guidance.Smart;
         var steerSample = new SteerSample
         {
             T = smart.T,
-            Easting = driftedEasting,
-            Northing = driftedNorthing,
-            HeadingRad = headingRad,
+            Easting = _poseStep.RawEasting,
+            Northing = _poseStep.RawNorthing,
+            HeadingRad = _poseStep.RawHeadingRad,
             GpsHeadingRad = _poseStep.GpsHeadingRad,
             RollDeg = data.ImuValid ? _poseStep.Roll : double.NaN,
             OffLineM = crossTrackError,
@@ -834,9 +869,13 @@ public sealed class GpsPipelineService : IGpsPipelineService
             ImuHeadingDeg = data.ImuValid ? data.ImuHeading : double.NaN,
             OffsetDeg = smart.KnownOffsetDeg,
             PlayDeg = smart.PlayDeg,
+            MpcShare = smart.MpcShare,
+            DeadTimeS = smart.DeadTimeS,
             Pass = passNumber,
             SameWay = _guidance.Working.IsHeadingSameWay,
             Plane = _steerPlaneNumber,
+            LineMoves = _steerLineMoves,
+            WasScale = _autoSteerService.LastSensorData.WasOffsetScale,
             RtkFixed = data.FixQuality == 4,
             Engaged = autoSteerEngaged,
             OnTrack = autoSteerEngaged && hasTrack && hasGuidance && !contourOn && recordedPath == null && !isInYouTurn,
@@ -849,7 +888,9 @@ public sealed class GpsPipelineService : IGpsPipelineService
             InDeadZone = _autoSteerService.IsInDeadZone,
             GoodData = _poseStep.GoodData,
             Simulator = simulatorEnabled,
+            Rough = _poseStep.Rough.Report,
         };
+        _poseStep.Rough.OffLine(crossTrackError, steerSample.OnTrack && steerSample.SpeedKmh > 3 && steerSample.GoodData);
 
         // The immutable result: the one way out to the host loop.
         var result = new GpsCycleResult
@@ -1171,6 +1212,8 @@ public sealed class GpsPipelineService : IGpsPipelineService
 
     /// <summary>Why AutoSteer went off at the end of an open curve (AgOpenGPS gsGuidanceStopped, gsPastEndOfCurve).</summary>
     public const string PastEndOfCurveReason = "AutoSteer disengaged - past end of curve";
+    /// <summary>Why AutoSteer went off with the contour on and no strip beside the tractor.</summary>
+    public static readonly string NoContourReason = OperatorText.Say("AutoSteer disengaged - no contour strip to follow").Wire;
     public const string RecordedPathEndReason = "AutoSteer disengaged - end of the recorded path";
 
     /// <summary>The lift byte for a tool at this pose (HeadlandStep), reversing as the cycle last saw it.</summary>

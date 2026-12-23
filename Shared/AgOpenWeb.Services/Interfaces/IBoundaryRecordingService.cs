@@ -17,8 +17,13 @@ public class BoundaryRecordingStateChangedEventArgs : EventArgs
     public int PointCount { get; }
     public double AreaHectares { get; }
 
-    public BoundaryRecordingStateChangedEventArgs(BoundaryRecordingState state, int pointCount, double areaHectares)
+    /// <summary>The points thrown away when a recording is cancelled (its field was closed); null otherwise.</summary>
+    public IReadOnlyList<BoundaryPoint>? CancelledPoints { get; }
+
+    public BoundaryRecordingStateChangedEventArgs(BoundaryRecordingState state, int pointCount, double areaHectares,
+        IReadOnlyList<BoundaryPoint>? cancelledPoints = null)
     {
+        CancelledPoints = cancelledPoints;
         State = state;
         PointCount = pointCount;
         AreaHectares = areaHectares;
@@ -151,6 +156,12 @@ public interface IBoundaryRecordingService
     /// </summary>
     /// <returns>True if a point was removed</returns>
     bool RemoveLastPoint();
+
+    /// <summary>
+    /// Puts the points of a recording that was cut off before those of the one going on now.
+    /// Nothing when none goes on.
+    /// </summary>
+    void Prepend(IReadOnlyList<BoundaryPoint> points);
 
     /// <summary>
     /// Clear all recorded points without stopping recording

@@ -45,11 +45,11 @@ const OSK = (() => {
     root.classList.toggle('num', num);
     const rows = (num ? NUM : sym ? [TEXT[0], ...SYM] : TEXT).map(r => [...r].map(c => ({ k: c, t: shift ? c.toUpperCase() : c })));
     const cancel = { k: 'ESC', t: tr('Cancel'), c: 'wide esc' };
-    if (num) rows.push([{ k: 'CLR', t: 'Clear' }, { k: 'BS', t: '⌫' }, { k: 'ESC', t: tr('Cancel'), c: 'esc' }, { k: 'OK', t: 'OK', c: 'ok' }]);
+    if (num) rows.push([{ k: 'CLR', t: tr('Clear') }, { k: 'BS', t: '⌫' }, { k: 'ESC', t: tr('Cancel'), c: 'esc' }, { k: 'OK', t: 'OK', c: 'ok' }]);
     else {
       if (!sym) rows[3].unshift({ k: 'SH', t: shift === 2 ? '⇪' : '⇧', c: ['wide', 'wide on', 'wide on lock'][shift] });
       rows[3].push({ k: 'BS', t: '⌫', c: 'wide' });
-      rows.push([{ k: 'SYM', t: sym ? 'abc' : '#+=', c: 'wide' }, { k: '-', t: '-' }, { k: '_', t: '_' }, { k: ' ', t: 'space', c: 'xwide' }, { k: '.', t: '.' }, { k: 'CLR', t: 'Clear', c: 'wide' }, cancel, { k: 'OK', t: 'OK', c: 'wide ok' }]);
+      rows.push([{ k: 'SYM', t: sym ? 'abc' : '#+=', c: 'wide' }, { k: '-', t: '-' }, { k: '_', t: '_' }, { k: ' ', t: tr('Space'), c: 'xwide' }, { k: '.', t: '.' }, { k: 'CLR', t: 'Clear', c: 'wide' }, cancel, { k: 'OK', t: 'OK', c: 'wide ok' }]);
     }
     root.replaceChildren(pv);
     for (const r of rows) {

@@ -169,7 +169,7 @@ public partial class MainViewModel
     private static string ScreenLostWords(string reason) =>
         reason.Contains("deadman", StringComparison.Ordinal) ? "stopped answering (its link went quiet)"
         : reason.Contains("disconnected", StringComparison.Ordinal) ? "lost its connection"
-        : "was gone (" + reason + ")";
+        : $"was gone ({reason})";
 
     private void DisengageForSteerWizard()
     {

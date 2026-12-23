@@ -123,6 +123,9 @@ public class ToolProfileService : IToolProfileService
         store.Tool.MinCoverage = 100;
         store.Tool.IsMultiColoredSections = false;
         store.Tool.IsSectionOffWhenOut = true;
+        store.Tool.IsSectionHalfIn = false;
+        store.Tool.KeepOnLine = false;
+        store.Tool.SlopeSlideCmPerDeg = 0;
         store.Tool.IsHeadlandSectionControl = true;
 
         store.NumSections = 1;
@@ -152,6 +155,8 @@ public class ToolProfileService : IToolProfileService
         store.Guidance.UTurnStyle = dg.UTurnStyle; // Sagitta (Twol parity; no Dubins loop)
         store.Guidance.UTurnSmoothing = dg.UTurnSmoothing;
         store.Guidance.MaxTurnLength = dg.MaxTurnLength;
+        store.Guidance.UTurnToolInside = dg.UTurnToolInside;
+        store.Guidance.UTurnPreview = dg.UTurnPreview;
         store.Tram.TramWidth = new TramConfig().TramWidth;
         store.Guidance.TramPasses = dg.TramPasses;
         store.Guidance.TramDisplay = dg.TramDisplay;

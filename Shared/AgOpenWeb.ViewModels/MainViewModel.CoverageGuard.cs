@@ -108,7 +108,7 @@ public partial class MainViewModel
     /// </summary>
     public bool TryShowUnsavedCoverageGuard(Action onProceed)
     {
-        if (ActiveField == null
+        if (ActiveField == null || Services.Fields.EasyDriveField.Is(ActiveField.DirectoryPath) // nothing of it is kept
             || _jobService.ActiveJob != null
             || _coverageMapService.PatchCount <= 0)
         {

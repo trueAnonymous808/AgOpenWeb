@@ -268,7 +268,24 @@ public sealed class SceneProjector : System.IDisposable
             _state.Operation.IsContourOn && _state.Operation.IsContourLocked,
             guideLines,
             _state.Guidance.ToolPass?.Select(p => new Vec2Dto(p.Easting, p.Northing)).ToList(),
-            HeadlandCanUndoProvider?.Invoke() ?? false);
+            HeadlandCanUndoProvider?.Invoke() ?? false,
+            TurnTool());
+    }
+
+    // The implement's way in the planned turn, worked out again only for another turn or another implement.
+    private (object? Turn, int Rig, double Width, TurnToolDto? Shown) _turnTool;
+
+    private TurnToolDto? TurnTool()
+    {
+        var turn = _state.YouTurn.TurnPath;
+        if (!_config.Guidance.UTurnPreview || turn == null || _state.RecordedPath.IsDrivingRecordedPath) return null;
+        int rig = AgOpenWeb.Models.Tool.RigGeometry.Stamp(_config.Vehicle, _config.Tool);
+        double width = _config.ActualToolWidth;
+        if (ReferenceEquals(_turnTool.Turn, turn) && _turnTool.Rig == rig && _turnTool.Width == width) return _turnTool.Shown;
+        static List<Vec2Dto> Points(IReadOnlyList<AgOpenWeb.Models.Base.Vec3> line) => line.Select(p => new Vec2Dto(p.Easting, p.Northing)).ToList();
+        var preview = AgOpenWeb.Services.YouTurn.TurnPreview.Of(turn.ToArray(), _config, _state.Field.CurrentBoundary);
+        _turnTool = (turn, rig, width, preview == null ? null : new TurnToolDto(Points(preview.Left), Points(preview.Right), preview.LeavesField));
+        return _turnTool.Shown;
     }
 
     /// <summary>The way to the recorded path while it is driven, else null (the VM's list:
@@ -646,7 +663,8 @@ public sealed class SceneProjector : System.IDisposable
         // The Import folder as last listed when a picker opened (import.scan): a field or job
         // change re-sends this frame and must not walk the folder.
         var listing = ImportScan.Latest;
-        return new FieldOpsDto(fields, jobs, suggestions, listing.IsoXml, listing.Kml, _fields.ActiveField?.Name ?? "");
+        return new FieldOpsDto(fields, jobs, suggestions, listing.IsoXml, listing.Kml, _fields.ActiveField?.Name ?? "",
+            AgOpenWeb.Services.Fields.EasyDriveField.Is(_fields.ActiveField?.DirectoryPath));
     }
 
     /// <summary>
@@ -870,8 +888,8 @@ public sealed class SceneProjector : System.IDisposable
                 t.Zones, zones, t.IsMultiColoredSections, colors, (int)t.SingleCoverageColor,
                 t.IsSectionOffWhenOut, t.IsHeadlandSectionControl, t.MinCoverage, t.SlowSpeedCutoff,
                 t.CoverageMargin, t.IsWorkSwitchEnabled, t.IsWorkSwitchActiveLow, t.IsWorkSwitchManualSections,
-                t.IsSteerSwitchEnabled, t.IsSteerSwitchManualSections, _config.ActualToolWidth),
-            new UturnConfigDto(g.UTurnStyle, g.UTurnExtension, g.UTurnSmoothing, g.UTurnRadius, g.UTurnDistanceFromBoundary, g.MaxTurnLength),
+                t.IsSteerSwitchEnabled, t.IsSteerSwitchManualSections, _config.ActualToolWidth, t.IsSectionHalfIn, t.KeepOnLine, t.SlopeSlideCmPerDeg),
+            new UturnConfigDto(g.UTurnStyle, g.UTurnExtension, g.UTurnSmoothing, g.UTurnRadius, g.UTurnDistanceFromBoundary, g.MaxTurnLength, g.UTurnToolInside, g.UTurnPreview),
             // Line = the field's actual start pass (tram settings live with the field), 1-based.
             new TramConfigDto(g.TramPasses, g.TramDisplay, _config.Tram.StartPass + 1, _config.Tram.TramWidth,
                 _config.Tram.IsOuterInverted),
@@ -908,9 +926,13 @@ public sealed class SceneProjector : System.IDisposable
             learnt.OffsetDeg, learnt.GearDelayS,
             learnt.GearRightDegS > 0 && learnt.GearLeftDegS > 0 ? System.Math.Min(learnt.GearRightDegS, learnt.GearLeftDegS)
                 : System.Math.Max(learnt.GearRightDegS, learnt.GearLeftDegS),
-            s.LineCentre, s.TurnShare, s.FirmHold, s.ImuHeadingLead, s.TractorCheck, s.BaseWatch, learnt.CentreM * 100,
+            s.LineCentre, s.TurnShare, s.FirmHold, s.ImuHeadingLead, s.TractorCheck, s.BaseWatch, s.FrontCheck, learnt.CentreM * 100,
             s.AutoTune, s.TuneReport.Status, string.Join('\n', s.TuneReport.Log), string.Join('\n', s.TuneReport.Held),
-            string.Join('\n', s.TractorChecks.Select(c => $"{c.State}\t{c.Name}\t{c.Detail}\t{c.Advice}")));
+            string.Join('\n', s.TractorChecks.Select(c => $"{c.State}\t{c.Name}\t{c.Detail}\t{c.Advice}")),
+            a.ProportionalGainFast,
+            s.PitMode, s.PitRateDegS, s.RollShiftS, s.RollGain, s.WasLinMiddle, s.WasLinBig,
+            s.FieldLearning, s.FieldPlaces, s.PerTool, AgOpenWeb.Services.SmartSteering.ToolTunes.Count(s.ToolTunes),
+            s.Estimator, s.RtkBridge, s.BridgeMaxS, s.BridgeMaxCm);
     }
 
     /// <summary>The steering method as the AutoSteer panel numbers it (AgOpenGPS's order).</summary>
@@ -981,7 +1003,7 @@ public sealed class SceneProjector : System.IDisposable
         h = h * 31 + (int)AgOpenWeb.Models.Tool.RigGeometry.Mount(t) + 1;
         h = h * 31 + t.HitchType + t.Zones * 31 + _config.NumSections * 7
               + (t.IsSectionsNotZones ? 1 : 0) + (t.IsMultiColoredSections ? 2 : 0)
-              + (t.IsSectionOffWhenOut ? 4 : 0) + (t.IsHeadlandSectionControl ? 8 : 0) + t.MinCoverage
+              + (t.IsSectionHalfIn ? 1 << 20 : 0) + (t.KeepOnLine ? 1 << 21 : 0) + t.SlopeSlideCmPerDeg.GetHashCode() + (t.IsSectionOffWhenOut ? 4 : 0) + (t.IsHeadlandSectionControl ? 8 : 0) + t.MinCoverage
               + (t.IsWorkSwitchEnabled ? 16 : 0) + (t.IsWorkSwitchActiveLow ? 32 : 0) + (t.IsWorkSwitchManualSections ? 64 : 0)
               + (t.IsSteerSwitchEnabled ? 128 : 0) + (t.IsSteerSwitchManualSections ? 256 : 0);
         foreach (var d in new[] { t.WorkingPointFromHitch, t.TrailingHitchLength, t.TankTrailingHitchLength, t.Length,
@@ -993,6 +1015,7 @@ public sealed class SceneProjector : System.IDisposable
         for (int i = 0; i < 9; i++) h = h * 31 + t.GetZoneEndSection(i);
         h = h * 31 + (int)t.SingleCoverageColor;
         h = h * 31 + g.UTurnStyle * 7 + g.UTurnSmoothing * 11 + g.TramPasses * 13 + (g.TramDisplay ? 1 : 0) + g.TramLine * 17;
+        h = h * 31 + (g.UTurnToolInside ? 1 : 0) + (g.UTurnPreview ? 2 : 0);
         h = h * 31 + _config.Tram.StartPass * 19 + _config.Tram.TramWidth.GetHashCode(); // #110
         h = h * 31 + (_config.Tram.IsOuterInverted ? 1 : 0); // #451
         h = h * 31 + (mc.HydraulicLiftEnabled ? 1 : 0) + mc.RaiseTime * 7 + mc.LowerTime * 11 + (mc.InvertRelay ? 64 : 0)
@@ -1025,7 +1048,7 @@ public sealed class SceneProjector : System.IDisposable
         h = h * 31 + asc.WasOffset * 3 + asc.Ackermann * 5 + (int)System.Math.Round(_config.Vehicle.MaxSteerAngle) * 7 + asc.DeadzoneDelay * 11
               + asc.ProportionalGain * 13 + asc.MaxPwm * 17 + asc.MinPwm * 19 + asc.TurnSensorCounts * 23
               + asc.PressureTripPoint * 29 + asc.CurrentTripPoint * 31 + asc.MotorDriver * 37 + asc.AdConverter * 41
-              + asc.ImuAxisSwap * 43 + asc.ExternalEnable * 47 + asc.LineWidth * 53 + asc.NudgeDistance * 59 + asc.CmPerPixel * 61 + asc.RefNudgeDistance * 67;
+              + asc.ImuAxisSwap * 43 + asc.ExternalEnable * 47 + asc.LineWidth * 53 + asc.NudgeDistance * 59 + asc.CmPerPixel * 61 + asc.RefNudgeDistance * 67 + asc.ProportionalGainFast * 71;
         foreach (var d in new[] { gdc.GoalPointLookAheadHold, gdc.PurePursuitIntegralGain, gdc.StanleyDistanceErrorGain,
                                   gdc.StanleyHeadingErrorGain, asc.CountsPerDegree, asc.DeadzoneHeading,
                                   gdc.GoalPointLookAheadMult, gdc.GoalPointAcquireFactor, gdc.UTurnCompensation, asc.SideHillCompensation,
@@ -1037,7 +1060,10 @@ public sealed class SceneProjector : System.IDisposable
         h = h * 31 + sm.HorizonS.GetHashCode();
         h = h * 31 + sm.Learnt.GetHashCode();
         h = h * 31 + (sm.LineCentre ? 1 : 0) + (sm.TurnShare ? 2 : 0) + (sm.FirmHold ? 4 : 0) + (sm.ImuHeadingLead ? 8 : 0)
-              + (sm.TractorCheck ? 16 : 0) + (sm.BaseWatch ? 32 : 0) + (sm.AutoTune ? 64 : 0);
+              + (sm.TractorCheck ? 16 : 0) + (sm.BaseWatch ? 32 : 0) + (sm.AutoTune ? 64 : 0) + (sm.FrontCheck ? 128 : 0)
+              + (sm.PitMode ? 256 : 0) + (sm.FieldLearning ? 512 : 0) + (sm.PerTool ? 1024 : 0) + (sm.Estimator ? 2048 : 0) + (sm.RtkBridge ? 4096 : 0);
+        h = h * 31 + System.HashCode.Combine(sm.PitRateDegS, sm.RollShiftS, sm.RollGain, sm.WasLinMiddle, sm.WasLinBig, sm.BridgeMaxS, sm.BridgeMaxCm,
+            System.HashCode.Combine(sm.FieldPlaces, sm.ToolTunes));
         // (both are swapped for a new object when something in them changed)
         h = h * 31 + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(sm.TuneReport);
         h = h * 31 + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(sm.TractorChecks);
@@ -1156,6 +1182,8 @@ public sealed class SceneProjector : System.IDisposable
             h = h * 31 + (long)System.Math.Round(p0.Easting * 10);
             h = h * 31 + (long)System.Math.Round(p0.Northing * 10);
         }
+
+        h = h * 31 + (_config.Guidance.UTurnPreview ? 1 : 0);
 
         // Recorded path: playing or not (it takes the U-turn path's place), the route in use (a
         // new list per pick, reverse or recording; cleared in place when turned off) and the way

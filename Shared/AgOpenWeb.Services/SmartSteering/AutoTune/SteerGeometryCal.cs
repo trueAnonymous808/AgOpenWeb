@@ -30,6 +30,7 @@ namespace AgOpenWeb.Services.SmartSteering.AutoTune
         public const double MaxSpread = 0.08;       // relative spread (median absolute deviation / median) to trust a side
         public const double MaxCpdChange = 0.30;    // one apply changes CPD by at most 30 %
         public const int MinAckermann = 50, MaxAckermann = 150;
+        public const double NoSlipRatio = 1.05;     // turning so much more than the sensor says is the sensor's fault
         private const int MaxSamples = 2000;
 
         private struct Fix
@@ -135,12 +136,15 @@ namespace AgOpenWeb.Services.SmartSteering.AutoTune
         /// <summary>
         /// The counts per degree to use: the reported angle is counts / CPD, so CPD / ratio makes it the real one.
         /// Null until the right side is ready. Limited to MaxCpdChange per apply and to 1..255.
+        /// slipMadeUpFor: the turning the tyres lose is made up for elsewhere (TurnShare). On worked ground the wheels stand
+        /// at 20 degrees and the tractor turns as 15 would: that is no wrong scale, only turning more than the wheels stand is.
         /// </summary>
-        public int? RecommendedCpd(int currentCpd)
+        public int? RecommendedCpd(int currentCpd, bool slipMadeUpFor = false)
         {
             if (!RightReady || currentCpd <= 0) return null;
             double spread;
             double k = Ratio(true, out spread);
+            if (slipMadeUpFor && k < NoSlipRatio) return currentCpd;
             double target = currentCpd / k;
             target = Math.Max(currentCpd * (1 - MaxCpdChange), Math.Min(currentCpd * (1 + MaxCpdChange), target));
             return (int)Math.Max(1, Math.Min(255, Math.Round(target)));
@@ -149,14 +153,41 @@ namespace AgOpenWeb.Services.SmartSteering.AutoTune
         /// <summary>
         /// The Ackermann to use: left angles are scaled by Ackermann / 100 on top of the CPD, so the left ratio over the
         /// right ratio is the Ackermann error alone. Null until both sides are ready. Limited to 50..150.
+        /// slipMadeUpFor: as for the scale; the tyres lose more at small angles than at big ones, so only like angles are
+        /// compared (a headland driven round one way only would look like an Ackermann error).
         /// </summary>
-        public int? RecommendedAckermann(int currentAckermann)
+        public int? RecommendedAckermann(int currentAckermann, bool slipMadeUpFor = false)
         {
+            if (slipMadeUpFor)
+            {
+                double leftToRight = LeftToRight();
+                if (currentAckermann <= 0 || RightCount < MinSamples || LeftCount < MinSamples || double.IsNaN(leftToRight)) return null;
+                return (int)Math.Max(MinAckermann, Math.Min(MaxAckermann, Math.Round(currentAckermann * leftToRight)));
+            }
             if (!RightReady || !LeftReady || currentAckermann <= 0) return null;
             double s;
             double kRight = Ratio(true, out s), kLeft = Ratio(false, out s);
             double target = currentAckermann * kLeft / kRight;
             return (int)Math.Max(MinAckermann, Math.Min(MaxAckermann, Math.Round(target)));
+        }
+
+        // the left ratio over the right one, averaged over the angle bands with enough samples on both sides; NaN: none
+        private double LeftToRight()
+        {
+            lock (sync)
+            {
+                double sum = 0;
+                int n = 0;
+                for (int band = 0; band < 3; band++)
+                {
+                    if (bands[0, band].Count < MinBandSamples || bands[1, band].Count < MinBandSamples) continue;
+                    double onRight = Median(bands[0, band], out double spreadRight), onLeft = Median(bands[1, band], out double spreadLeft);
+                    if (!(onRight > 0) || spreadRight > MaxSpread || spreadLeft > MaxSpread) continue;
+                    sum += onLeft / onRight;
+                    n++;
+                }
+                return n > 0 ? sum / n : double.NaN;
+            }
         }
 
         /// <summary>Samples per band (small, middle, big), both sides together.</summary>

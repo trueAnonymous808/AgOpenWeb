@@ -34,6 +34,7 @@ public sealed class SteerAutoTuner
 
     public SteerAutoTuner(ConfigurationStore store, Action save)
     {
+        _motorFast = new MotorTune(_motor);
         _store = store;
         _save = save;
     }
@@ -45,6 +46,10 @@ public sealed class SteerAutoTuner
     public bool WizardOpen { get; set; }
 
     private SmartSteeringConfig Smart => _store.SmartSteering;
+    // MPC, LQR and the hybrid learn the straight ahead by themselves; Pure Pursuit and Stanley do not
+    private bool OwnOffsetLearns => !_store.Guidance.IsStanley && Smart.Method != SteerMethod.PurePursuit;
+    // what the tyres lose is made up for already, side by side, angle by angle: the sensor's scale must not be moved for it as well
+    private bool LostTurningMadeUpFor => Smart.TurnShare && OwnOffsetLearns;
     private bool PurePursuitSteers => !_store.Guidance.IsStanley && Smart.Method == SteerMethod.PurePursuit;
     private string Profile => _store.ActiveVehicleProfileName ?? "";
 
@@ -54,10 +59,14 @@ public sealed class SteerAutoTuner
     private readonly RollZeroTune _roll = new();
     private readonly SteerGeometryCal _geometry = new();
     private readonly MotorTune _motor = new();
+    /// <summary>From here on (km/h) the fast gain is most of what the module is sent.</summary>
+    private const double FastGainFromKmh = 11;
+    private readonly MotorTune _motorFast;   // the gain above 12 km/h
     private readonly MotorLearnGate _motorGate = new();
     private readonly FusionTune _fusion = new();
     private readonly DeadZoneTune _deadZone = new();
     private readonly LineSettle _settle = new();
+    private int _lineMoves, _wasScale = 1;
     private readonly LookAheadTune _lookAhead = new();
     private readonly LookAheadSpeedTune _lookAheadSpeed = new();
     private readonly LostLineRaises _lostLineRaises = new();
@@ -86,7 +95,7 @@ public sealed class SteerAutoTuner
     private readonly Dictionary<Tuned, string> _held = new();
     private OperatorText? _status;
     private string? _profile, _seen;
-    private int? _wasWarned;
+    private int? _wasWarned, _lastZero;
 
     public SteerBaseline? Baseline => SteerBaseline.Load(Smart.TuneBaseline);
     /// <summary>Something still has to be put back although the tuner is off: go on feeding.</summary>
@@ -201,13 +210,19 @@ public sealed class SteerAutoTuner
     {
         bool steering = s.Engaged && !s.FreeDrive && !s.Reverse && s.ModuleSteers;
         bool onLine = steering && s.OnTrack && s.SpeedKmh > 3 && s.GoodData;
+        _wasScale = s.WasScale;
+        _rough = s.Rough;
+        if (s.LineMoves != _lineMoves) { _lineMoves = s.LineMoves; _settle.LineMoved(); }
         bool held = _settle.Update(s.Easting, s.Northing, s.OffLineM, onLine);
         bool straight = onLine && Math.Abs(s.WheelsDeg) < 5;
         var a = _store.AutoSteer;
 
         _wasPath.Add(s.Easting, s.Northing, s.HeadingRad, steering && s.OnTrack && s.SpeedKmh > 2);
         if (_wasPath.Straight && s.GoodData) _was.Add(s.WheelsDeg, s.OffLineM, s.SpeedKmh);
-        _geometry.AddFix(s.T, s.Easting, s.Northing, s.HeadingRad, s.WheelsDeg, s.SpeedKmh, s.Reverse, s.GoodData && s.ModuleSteers, _store.Vehicle.Wheelbase);
+        // from the straight ahead as the steering has learnt it: a zero a little off reads one side's angles too big and the other's
+        // too small, which would pass for an Ackermann error (the learnt offset is without the side-hill compensation's part)
+        double straightAhead = OwnOffsetLearns && !double.IsNaN(s.OffsetDeg) ? s.OffsetDeg + (double.IsNaN(s.RollDeg) ? 0 : s.RollDeg * a.SideHillCompensation) : 0;
+        _geometry.AddFix(s.T, s.Easting, s.Northing, s.HeadingRad, s.WheelsDeg + straightAhead, s.SpeedKmh, s.Reverse, s.GoodData && s.ModuleSteers, _store.Vehicle.Wheelbase);
 
         // the motor and the dead zone only while the line is held: the wheels slamming about while it is lost look like a motor fault
         _motor.DeadZoneDeg = a.DeadzoneHeading;
@@ -215,9 +230,13 @@ public sealed class SteerAutoTuner
         if (_motorGate.LossBegan)
         {
             _motor.Reset();
+            _motorFast.Reset();
             _deadZone.Reset();
         }
-        _motor.AddSample(s.T, s.SentDeg, s.WheelsDeg, s.SpeedKmh, motorMay);
+        // with a fast gain the plain one is judged only where it steers alone: between the two speeds it is a blend of both
+        _motor.AddSample(s.T, s.SentDeg, s.WheelsDeg, s.SpeedKmh, motorMay && (a.ProportionalGainFast <= 0 || s.SpeedKmh <= SpeedGain.SlowKmh));
+        _motorFast.DeadZoneDeg = a.DeadzoneHeading;
+        _motorFast.AddSample(s.T, s.SentDeg, s.WheelsDeg, s.SpeedKmh, motorMay && s.SpeedKmh >= FastGainFromKmh);
         _deadZone.AddSample(s.T, s.SentDeg, s.WheelsDeg, s.InDeadZone, s.SpeedKmh, motorMay);
 
         bool pp = PurePursuitSteers;
@@ -242,27 +261,37 @@ public sealed class SteerAutoTuner
         if (_t - _analyzedT > 10)
         {
             _analyzedT = _t;
-            _gear.Analyze();
+            if (_gear.TakeNew()) _gear.Analyze();
         }
         _trial.Feed(s.T, s.OffLineM, s.SpeedKmh, Math.Abs(s.WheelsDeg) >= 5, held);
 
         bool holding = steering && s.OnTrack && s.SpeedKmh > 1;
+        if (_useOf != Smart.Method) { _useOf = Smart.Method; _mpcUse.Reset(); }
+        if (holding && held) _mpcUse.Add(Smart.Method == SteerMethod.Hybrid ? s.MpcShare : Smart.Method == SteerMethod.Mpc ? 1 : 0);
+        _deadTimeS = s.DeadTimeS;
         // (the method in the key: another one is another pass; the direction: the way back is one too)
-        if (_passes.Feed(s.T, holding, s.Pass + (s.SameWay ? "+" : "-"), Smart.Method.ToString(), s.Easting, s.Northing, s.OffLineM, onLine) is { } pass) TurnsPass(pass);
+        if (_passes.Feed(s.T, holding, s.Pass + (s.SameWay ? "+" : "-"), Smart.Method.ToString(), s.Easting, s.Northing, s.OffLineM, onLine && !_settle.Moved) is { } pass) TurnsPass(pass);
     }
 
     private int _plane;
+    private RoughGroundReport? _rough;
 
     // another vehicle loaded: its own steering, its own learning
     private void NoteProfile()
     {
-        string profile = Profile;
-        if (profile == _profile) return;
+        string profile = Profile, tool = _store.ActiveToolProfileName ?? "";
+        bool toolChanged = _tool != null && _tool != tool;
+        _tool = tool;
+        if (profile == _profile)
+        {
+            if (toolChanged && Smart.PerTool) NoteTool(tool);
+            return;
+        }
         bool first = _profile == null;
         _profile = profile;
         if (first) return;
         _heldUndo.Drop();   // judged on the other vehicle
-        _turns = null;      // the profile brought its own value
+        DropTurns();      // the profile brought its own value
         ResetAll();
         _roll.Reset();
         _gear.Reset();
@@ -274,6 +303,19 @@ public sealed class SteerAutoTuner
         _seen = null;
         _status = null;
         _lastApplyT = _t;
+    }
+
+    private string? _tool;
+
+    // another implement with its own steering values (ToolTunes put them in at the load): the tuners learnt the one before
+    private void NoteTool(string tool)
+    {
+        DropTurns();
+        ResetAll();
+        _held.Clear();
+        _seen = null;
+        _lastApplyT = _t;
+        Note(OperatorText.Say("Implement: {name}, with its own steering values", Words("name", tool)));
     }
 
     // ---- deciding ----
@@ -371,17 +413,20 @@ public sealed class SteerAutoTuner
         static string N(int? v) => v?.ToString(CultureInfo.InvariantCulture) ?? "";
 
         double reads = _was.Known ? _was.ReadsDeg : 0;
-        int counts = WasZeroMath.CountsToMove(reads, 0, (int)Math.Round(now.Cpd), now.Ackermann, 1);
-        if (Allowed(Tuned.WasZero, _was.Known && Math.Abs(reads) >= SteerAutoGuard.MinWasStepDeg, SteerAutoGuard.WasOffsetOk(b, now.WasOffset + counts, now.Cpd),
+        int counts = WasZeroMath.CountsToMove(reads, 0, (int)Math.Round(now.Cpd), now.Ackermann, _wasScale);
+        double leastZeroStep = OwnOffsetLearns ? SteerAutoGuard.MinWasStepOwnOffsetDeg : SteerAutoGuard.MinWasStepDeg;
+        if (Allowed(Tuned.WasZero, _was.Known && Math.Abs(reads) >= leastZeroStep && _was.HalvesAgree(), SteerAutoGuard.WasOffsetOk(b, now.WasOffset + counts, now.Cpd * _wasScale),
             N(b.WasOffset), N((now.WasOffset + counts))))
         {
             int old = now.WasOffset;
             now.WasOffset += counts;
             Write(now);
             _was.Moved(-reads);
+            _geometry.Reset();   // measured with the old zero: further with the new one it would look like an Ackermann error
+            _sideHill.Reset();
             ResetLineTuners();
             var text = TuneTexts.Change(Tuned.WasZero, N(old), N(now.WasOffset));
-            if (SteerAutoGuard.WasMountWarning(reads, now.WasOffset, _wasWarned ?? b.WasOffset, now.Cpd))
+            if (SteerAutoGuard.WasMountWarning(reads, now.WasOffset, _wasWarned ?? b.WasOffset, now.Cpd * _wasScale))
             {
                 _wasWarned = now.WasOffset;
                 text = text.ThenSay("Check the steer angle sensor's mounting: a move this big is usually mechanical.");
@@ -405,18 +450,43 @@ public sealed class SteerAutoTuner
             }
         }
 
+        // the roll compensation's timing and height, right after its zero: every position on rough ground rests on them
+        var rough = _rough is { } r && r.WithShiftS == now.RollShift && r.WithGain == now.RollGain ? _rough : null;
+        if (Allowed(Tuned.RollCompensation, rough is { RollWants: true }, rough != null && SteerAutoGuard.RollShiftOk(b, rough.RollShiftS) && SteerAutoGuard.RollGainOk(b, rough.RollGain),
+            Roll(b.RollShift, b.RollGain), rough != null ? Roll(rough.RollShiftS, rough.RollGain) : ""))
+        {
+            var text = TuneTexts.Change(Tuned.RollCompensation, Roll(now.RollShift, now.RollGain), Roll(rough!.RollShiftS, rough.RollGain));
+            now.RollShift = rough.RollShiftS;
+            now.RollGain = rough.RollGain;
+            Write(now);
+            ResetLineTuners();
+            return text;
+        }
+        static string Roll(double shift, double gain) => TuneTexts.F(shift, 2) + " s / " + TuneTexts.F(gain * 100, 0) + " %";
+
+        var pit = _rough is { } p && p.WithPitRateDegS == now.PitRate ? _rough : null;
+        if (Allowed(Tuned.PitRate, Smart.PitMode && pit is { PitWants: true }, pit != null && SteerAutoGuard.PitRateOk(b, pit.PitRateDegS), F(b.PitRate, 1) + " °/s", F(pit?.PitRateDegS ?? 0, 1) + " °/s"))
+        {
+            var text = TuneTexts.Change(Tuned.PitRate, F(now.PitRate, 1) + " °/s", F(pit!.PitRateDegS, 1) + " °/s")
+                .ThenSay("({old} → {new} cm)", Words("old", F(pit.PitNowCm, 1)), Words("new", F(pit.PitOtherCm, 1)));
+            now.PitRate = pit.PitRateDegS;
+            Write(now);
+            return text;
+        }
+
         // the geometry only on a sensor zero known to be right: a zero error would be taken for its own
-        bool zeroKnown = _was.Known && Math.Abs(reads) < SteerAutoGuard.MinWasStepDeg;
+        bool zeroKnown = _was.Known && Math.Abs(reads) < leastZeroStep;
         int cpdNow = (int)Math.Round(now.Cpd);
-        int? cpd = zeroKnown ? _geometry.RecommendedCpd(cpdNow) : null;
-        int? ackermann = zeroKnown ? _geometry.RecommendedAckermann(now.Ackermann) : null;
-        if (Allowed(Tuned.CountsPerDegree, cpd.HasValue && cpd != cpdNow, cpd.HasValue && SteerAutoGuard.CpdOk(b, cpd.Value), F(b.Cpd, 0), N(cpd)))
+        int? cpd = zeroKnown ? _geometry.RecommendedCpd(cpdNow, LostTurningMadeUpFor) : null;
+        int? ackermann = zeroKnown ? _geometry.RecommendedAckermann(now.Ackermann, LostTurningMadeUpFor) : null;
+        if (Allowed(Tuned.CountsPerDegree, cpd.HasValue && SteerAutoGuard.ScaleStepWorth(cpdNow, cpd.Value), cpd.HasValue && SteerAutoGuard.CpdOk(b, cpd.Value), F(b.Cpd, 0), N(cpd)))
         {
             var text = TuneTexts.Change(Tuned.CountsPerDegree, N(cpdNow), N(cpd));
             now.Cpd = cpd.Value;
             return Geometry(text);
         }
-        if (Allowed(Tuned.Ackermann, ackermann.HasValue && ackermann != now.Ackermann, ackermann.HasValue && SteerAutoGuard.AckermannOk(b, ackermann.Value),
+        if (Allowed(Tuned.Ackermann, ackermann.HasValue && SteerAutoGuard.ScaleStepWorth(now.Ackermann, ackermann.Value,
+                LostTurningMadeUpFor ? SteerAutoGuard.MinAckermannStepShareLearnt : 0.03), ackermann.HasValue && SteerAutoGuard.AckermannOk(b, ackermann.Value),
             N(b.Ackermann), N(ackermann)))
         {
             var text = TuneTexts.Change(Tuned.Ackermann, N(now.Ackermann), N(ackermann));
@@ -428,7 +498,20 @@ public sealed class SteerAutoTuner
             Write(now);
             _geometry.Reset();
             _was.Reset();   // the readings so far are on the old scale
+            _sideHill.Reset();
             ResetLineTuners();
+            return text;
+        }
+
+        // the sensor's linearity right after its scale
+        var lin = Linearity(now, out double middle, out double big);
+        if (Allowed(Tuned.Linearity, zeroKnown && lin == TuneVerdict.SensorNotLinear, SteerAutoGuard.LinearityOk(b, middle, big),
+            F(b.LinMiddle, 2) + " / " + F(b.LinBig, 2), F(middle, 2) + " / " + F(big, 2)))
+        {
+            var text = TuneTexts.Change(Tuned.Linearity, F(now.LinMiddle, 2) + " / " + F(now.LinBig, 2), F(middle, 2) + " / " + F(big, 2)).Then(TuneTexts.Why(lin));
+            now.LinMiddle = middle;
+            now.LinBig = big;
+            Write(now);
             return text;
         }
 
@@ -441,6 +524,31 @@ public sealed class SteerAutoTuner
             now.MinPwm = pwm;
             Write(now);
             _motor.Reset();
+            _motorFast.Reset();   // without a fast gain of its own the fast side steers with this one too
+            return text;
+        }
+
+        // The fast gain. Where there is one, the plain tuner sees no fast driving: on a field worked only fast nobody else would put
+        // a wrong minimum PWM right (the one value for both), and the fast gain would go down to its limit for it.
+        v = _motorFast.Recommend(now.KpFast > 0 ? now.KpFast : now.Kp, now.MinPwm, out int kpFast, out int fastPwm, _store.AutoSteer.MaxPwm);
+        bool pwmFirst = fastPwm != now.MinPwm;
+        if (Allowed(Tuned.MinPwm, now.KpFast > 0 && pwmFirst && v is TuneVerdict.Oscillates or TuneVerdict.DeadBand, SteerAutoGuard.MinPwmOk(b, fastPwm),
+            b.MinPwm.ToString(CultureInfo.InvariantCulture), fastPwm.ToString(CultureInfo.InvariantCulture)))
+        {
+            var text = TuneTexts.Change(Tuned.MinPwm, N(now.MinPwm), N(fastPwm)).Then(TuneTexts.Why(v));
+            now.MinPwm = fastPwm;
+            Write(now);
+            _motorFast.Reset();
+            _motor.Reset();
+            return text;
+        }
+        if (Allowed(Tuned.MotorFast, !pwmFirst && v is TuneVerdict.Oscillates or TuneVerdict.Slow && kpFast != now.KpFast, SteerAutoGuard.KpFastOk(b, kpFast), N(b.Kp), N(kpFast)))
+        {
+            var text = TuneTexts.Change(Tuned.MotorFast, now.KpFast > 0 ? N(now.KpFast) : "-", N(kpFast)).Then(TuneTexts.Why(v));
+            now.KpFast = kpFast;
+            Write(now);
+            _motorFast.Reset();
+            _motor.Reset();   // a fast gain switched on: the plain one's samples so far had the fast side in them
             return text;
         }
 
@@ -548,6 +656,21 @@ public sealed class SteerAutoTuner
         return null;
     }
 
+    // the linearity the geometry has measured (the one in use where a band has too few samples)
+    private TuneVerdict Linearity(SteerBaseline now, out double middle, out double big)
+    {
+        middle = now.LinMiddle;
+        big = now.LinBig;
+        _geometry.Linearity(out double m, out double b);
+        if (double.IsNaN(m) && double.IsNaN(b)) return TuneVerdict.Collecting;
+        // the turning share is learnt by angle: the tyres lose more at small angles than at big ones, which looks just like a
+        // sensor that is not linear
+        if (LostTurningMadeUpFor) return TuneVerdict.Good;
+        if (!double.IsNaN(m)) middle = Math.Round(WasLinearity.Clamp(m), 3);
+        if (!double.IsNaN(b)) big = Math.Round(WasLinearity.Clamp(b), 3);
+        return Math.Abs(middle - now.LinMiddle) < 0.02 && Math.Abs(big - now.LinBig) < 0.02 ? TuneVerdict.Good : TuneVerdict.SensorNotLinear;
+    }
+
     private static bool Wants(TuneVerdict v) => v != TuneVerdict.Collecting && v != TuneVerdict.Good;
 
     // a look-ahead change is tried in a simulation of this tractor first, once its steering gear is measured
@@ -556,7 +679,9 @@ public sealed class SteerAutoTuner
         if (!_gear.Ready) return true;
         var current = new SteerSim.Look { Hold = now.Hold, Mult = now.SpeedFactor, Acquire = now.AcquireFactor };
         var candidate = new SteerSim.Look { Hold = hold, Mult = mult, Acquire = acquire };
-        if (SteerSim.NotWorse(current, candidate, _store.Vehicle.Wheelbase, _speedKmh > 3 ? _speedKmh : 8, _gear.DelayS, _gear.MaxRateDegS, _gear.BacklashDeg,
+        // (the simulated wheels do not ease onto the angle: that time is in the delay, or a weak motor's weaving is missed)
+        double delay = SteerDynamics.PlannedDelayS(_gear.DelayS, _gear.AnswerPerS);
+        if (SteerSim.NotWorse(current, candidate, _store.Vehicle.Wheelbase, _speedKmh > 3 ? _speedKmh : 8, delay, _gear.MaxRateDegS, _gear.BacklashDeg,
             _store.Vehicle.MaxSteerAngle, out double nowCm, out double candidateCm)) return true;
         _held[what] = TuneTexts.Name(what).ThenSay("Worse in the simulation ({old} → {new} cm)", Words("old", TuneTexts.F(nowCm, 1)), Words("new", TuneTexts.F(candidateCm, 1))).Wire;
         return false;
@@ -564,9 +689,18 @@ public sealed class SteerAutoTuner
 
     // ---- a change on trial ----
 
-    private static bool IsSensorZero(Tuned what) => what is Tuned.WasZero or Tuned.RollZero;
+    // what of a sensor a change moved; null: nothing of a sensor
+    private static HeldValue? SensorChange(Tuned what) => what switch
+    {
+        Tuned.WasZero => HeldValue.WasZero,
+        Tuned.RollZero => HeldValue.RollZero,
+        Tuned.CountsPerDegree or Tuned.Ackermann => HeldValue.WasScale,
+        Tuned.Linearity => HeldValue.WasLinearity,
+        Tuned.RollCompensation => HeldValue.RollCompensation,
+        _ => null,
+    };
 
-    private bool UndoMayApply(Tuned what) => TunerGate.UndoMayApply(IsSensorZero(what), _engaged, _inTurn, _t - _turnEndedT);
+    private bool UndoMayApply(Tuned what) => TunerGate.UndoMayApply(SensorChange(what) != null, _engaged, _inTurn, _t - _turnEndedT);
 
     // true: nothing else changes now
     private bool CheckTrial()
@@ -595,9 +729,9 @@ public sealed class SteerAutoTuner
             && LostLineRaises.KeepDespiteWorse(beforeCm, afterCm)) v = ChangeVerdict.Same;
         if (v == ChangeVerdict.Worse && _trialBefore != null && !UndoMayApply(_trialOf))
         {
-            // the undo of a sensor zero moves the line under the tractor as the change did: at the next pass change
+            // the undo of a sensor's zero or scale moves the line under the tractor as the change did: at the next pass change
             _heldOf = _trialOf;
-            _heldUndo.Hold(_trialOf.ToString(), _trialOf == Tuned.WasZero, _trialBefore, SteerBaseline.From(_store), Profile, beforeCm, afterCm, takeOvers);
+            _heldUndo.Hold(_trialOf.ToString(), SensorChange(_trialOf) ?? HeldValue.WasZero, _trialBefore, SteerBaseline.From(_store), Profile, beforeCm, afterCm, takeOvers);
             ForgetTrial();
             _status = OperatorText.Say("Learning, changes wait for the next pass");
             return true;
@@ -635,6 +769,12 @@ public sealed class SteerAutoTuner
             bool lookAhead = what == Tuned.LookAhead;
             ResetAll(keepLostLine: !lookAhead, keepLearnGate: true);
             _undoneUntil[what.ToString()] = _t + RetryUndoneS;
+            // both come from the same measurement: the one undone, the other would be tried a minute later
+            if (SensorChange(what) == HeldValue.WasScale)
+                _undoneUntil[nameof(Tuned.CountsPerDegree)] = _undoneUntil[nameof(Tuned.Ackermann)] = _t + RetryUndoneS;
+            // two tuners set the minimum PWM: what the one had to take back the other does not try either
+            if (what is Tuned.MinPwm or Tuned.Motor)
+                _undoneUntil[nameof(Tuned.MinPwm)] = _undoneUntil[nameof(Tuned.Motor)] = _t + RetryUndoneS;
             _lostLineRaises.Undone(lookAhead);
             said = Figures((takeOvers ? OperatorText.Say("Undone, the driver took over more often:") : OperatorText.Say("Undone, it steered worse:")).Then(TuneTexts.Name(what)));
             Changed?.Invoke(said);
@@ -660,6 +800,16 @@ public sealed class SteerAutoTuner
     private readonly TurnsTrial _turnsTrial = new();
     private readonly Dictionary<Tuned, int> _turnsWay = new();
     private int _turnsNext;
+    private readonly MethodUse _mpcUse = new();
+    private SteerMethod? _useOf;
+    private double _deadTimeS;
+
+    /// <summary>Whether the step changes anything while the line is held as lately (the hybrid's LQR holds it there).</summary>
+    private bool HasSay(Tuned what, double now, double next) => what == Tuned.Horizon
+        ? _mpcUse.Matters
+        : (Smart.Method != SteerMethod.Lqr && _mpcUse.Matters)
+            || (Smart.Method != SteerMethod.Mpc && MethodUse.StyleMovesLqr((int)Math.Round(now), (int)Math.Round(next),
+                Smart.FirmHold && Smart.Method == SteerMethod.Hybrid, Math.Round(_deadTimeS, 1)));
 
     private double Get(Tuned what) => what == Tuned.Style ? Smart.Calm : Smart.HorizonS;
     private void Set(Tuned what, double v)
@@ -681,7 +831,7 @@ public sealed class SteerAutoTuner
             {
                 string key = what + (way > 0 ? "+" : "-");
                 double old = Get(what), next = Math.Clamp(old + way * step, min, max);
-                if (RecentlyUndone(key) || Math.Abs(next - old) < 1e-9) continue;
+                if (RecentlyUndone(key) || Math.Abs(next - old) < 1e-9 || !HasSay(what, old, next)) continue;
                 _turnsWay[what] = way;
                 _turnsTrial.Begin();
                 _turns = new Turns(what, key, old, next);
@@ -694,7 +844,7 @@ public sealed class SteerAutoTuner
     private void TurnsPass(PassResult pass)
     {
         if (_turns is not { } turns) return;
-        if (Math.Abs(Get(turns.What) - turns.Now) > 1e-9) { _turns = null; return; }   // changed by hand: the operator's value stays
+        if (Math.Abs(Get(turns.What) - turns.Now) > 1e-9) { DropTurns(); return; }   // changed by hand: the operator's value stays
         double cm = pass.LengthM < TurnsTrial.MinPassM ? double.NaN : TurnsTrial.HeldRmsCm(pass.Track);
         if (double.IsNaN(cm)) return;   // the same value's turn again
         var v = _turnsTrial.Add(cm);
@@ -705,7 +855,7 @@ public sealed class SteerAutoTuner
         }
         bool better = v == TurnsVerdict.Better;
         SetTurns(turns, better ? turns.New : turns.Old);
-        _turns = null;
+        DropTurns();
         if (better) _save();
         else
         {
@@ -717,9 +867,12 @@ public sealed class SteerAutoTuner
             .ThenSay("({old} → {new} cm)", Words("old", TuneTexts.F(_turnsTrial.OldCm, 1)), Words("new", TuneTexts.F(_turnsTrial.NewCm, 1))));
     }
 
+    // (not saved while they take turns, whatever else saves the profile: a tablet losing its power would keep the value being
+    // tried for good. Only the outcome is saved)
     private void SetTurns(Turns turns, double value)
     {
         Set(turns.What, value);
+        Smart.Trial = new SteerTrial(turns.What == Tuned.Style, value, turns.Old);
         turns.Now = value;
         _seen = SeenNow();   // its own change, not one by hand
     }
@@ -727,7 +880,13 @@ public sealed class SteerAutoTuner
     private void EndTurns(bool restore)
     {
         if (_turns is { } turns && restore && Math.Abs(Get(turns.What) - turns.Now) < 1e-9) Set(turns.What, turns.Old);
+        DropTurns();
+    }
+
+    private void DropTurns()
+    {
         _turns = null;
+        Smart.Trial = null;
     }
 
     // ---- values ----
@@ -753,8 +912,18 @@ public sealed class SteerAutoTuner
         string now = SeenNow();
         bool changed = _seen != null && now != _seen;
         _seen = now;
+        int? was = _lastZero;
+        _lastZero = _store.AutoSteer.WasOffset;
         if (!changed) return false;
         EndTurns(true);
+        // the sensor turned or fitted anew: the starting values must not bring its old place's zero back, nor limit the new one
+        if (Baseline is { } start && was is { } old && Math.Abs(_store.AutoSteer.WasOffset - old) > SteerOffset.SensorMovedDeg * Math.Max(1, _store.AutoSteer.CountsPerDegree * _wasScale))
+        {
+            start.WasOffset = _store.AutoSteer.WasOffset;
+            start.LinMiddle = start.LinBig = 1;   // measured on the old place of its arm
+            Smart.TuneBaseline = start.Save();
+            _wasWarned = null;
+        }
         ResetAll();
         ForgetMotorLimits();
         _held.Clear();
@@ -779,6 +948,7 @@ public sealed class SteerAutoTuner
         _was.Reset();
         _geometry.Reset();
         _motor.Reset();
+        _motorFast.Reset();
         _deadZone.Reset();
         if (keepLostLine) _lookAhead.ResetKeepingLostLine();
         else _lookAhead.Reset();
@@ -796,6 +966,8 @@ public sealed class SteerAutoTuner
     private void ForgetMotorLimits()
     {
         _motor.ForgetKpLimit();
+        _deadZone.ForgetDelayLimit();
+        _motorFast.ForgetKpLimit();
         _lostLineRaises.Reset();
     }
 

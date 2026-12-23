@@ -93,13 +93,6 @@ namespace AgOpenWeb.Services.SmartSteering
             return Math.Max(-limit, Math.Min(limit, u));
         }
 
-        /// <summary>The path's steer angle (rad) at a distance ahead (over 3 m, from 1 m on).</summary>
-        public static double PathAngleAt(IList<Vec2> path, double aheadM, double wheelbaseM)
-        {
-            double at = Math.Max(1, aheadM - 1.5);
-            return Math.Atan(wheelbaseM * PathAhead.MeanCurvature(path, at, at + 3));
-        }
-
         // the discrete Riccati equation by iteration (one input: no matrix inverse)
         private double[] Solve(double L, double v, int n)
         {

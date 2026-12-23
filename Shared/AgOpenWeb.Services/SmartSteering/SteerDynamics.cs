@@ -28,6 +28,20 @@ namespace AgOpenWeb.Services.SmartSteering
         private readonly List<Sample> s = new List<Sample>();   // t, asked, actual
         private double lastT = -1e9;
 
+        public const int NewSamples = 50;
+        private int fresh;
+
+        /// <summary>
+        /// Whether enough was driven since the last time this said yes. Standing or driving by hand nothing new comes in, and
+        /// the same last minutes would be taken over and over until they are all that is remembered.
+        /// </summary>
+        public bool TakeNew()
+        {
+            if (fresh < NewSamples) return false;
+            fresh = 0;
+            return true;
+        }
+
         public double DelayS { get; private set; } = double.NaN;
         public double MaxRateDegS { get; private set; } = double.NaN;
         /// <summary>The same turning right and left apart: a steering cylinder is often quicker one way.</summary>
@@ -40,14 +54,30 @@ namespace AgOpenWeb.Services.SmartSteering
         public double RightSeenDegS { get; private set; } = double.NaN;
         public double LeftSeenDegS { get; private set; } = double.NaN;
         public double BacklashDeg { get; private set; } = double.NaN;
+        /// <summary>
+        /// How firmly the wheels go for a small angle still to go (deg/s per degree): the motor is driven by the error, so
+        /// near the angle asked it slows down. NaN: not enough seen.
+        /// </summary>
+        public double AnswerPerS { get; private set; } = double.NaN;
+        public const double AnswerFromDeg = 2, AnswerToDeg = 5;   // above the play and the dead zone, below the motor's limit
         public int Moving { get; private set; }
+
+        /// <summary>
+        /// The delay to plan the steering with (s): the dead time as measured, and a part of the time the wheels take to ease
+        /// onto the angle. The measured one follows the movement and leaves most of that out: on the recordings of Dec 2026
+        /// 0.30-0.37 s, where a motor fitted to them wants 0.3-0.5. Planned 0.15 s too short the tractor weaves twice as wide
+        /// at 12 km/h (simulated), planned 0.1 s too long it hardly matters.
+        /// </summary>
+        public static double PlannedDelayS(double delayS, double answerPerS) =>
+            answerPerS > 0 ? delayS + Math.Min(0.2, 0.25 / answerPerS) : delayS;
         public bool Ready => Moving >= MinMoving && !double.IsNaN(DelayS);
 
         public void Reset()
         {
             s.Clear();
             lastT = -1e9;
-            DelayS = MaxRateDegS = BacklashDeg = MaxRateRightDegS = MaxRateLeftDegS = RightMeasuredDegS = LeftMeasuredDegS = RightSeenDegS = LeftSeenDegS = double.NaN;
+            fresh = 0;
+            DelayS = MaxRateDegS = BacklashDeg = MaxRateRightDegS = MaxRateLeftDegS = RightMeasuredDegS = LeftMeasuredDegS = RightSeenDegS = LeftSeenDegS = AnswerPerS = double.NaN;
             Moving = 0;
         }
 
@@ -57,6 +87,7 @@ namespace AgOpenWeb.Services.SmartSteering
             if (t - lastT < StepS * 0.9) return;
             lastT = t;
             s.Add(new Sample(t, askedDeg, actualDeg));
+            fresh++;
             if (s.Count > Capacity) s.RemoveAt(0);
         }
 
@@ -91,6 +122,13 @@ namespace AgOpenWeb.Services.SmartSteering
                 }
                 errs[k] = cnt > 50 ? sum / cnt : double.MaxValue;
                 if (errs[k] < bestErr) { bestErr = errs[k]; best = k; }
+            }
+            if (bestErr == double.MaxValue)
+            {
+                // the wheels hardly moved for the angles asked (the motor does not start, or is off): that is no dead time of
+                // 0 seconds, which the steering would then be planned with and the vehicle would keep
+                DelayS = double.NaN;
+                return;
             }
             double frac = 0;
             if (best > 0 && best < 12 && errs[best - 1] < double.MaxValue && errs[best + 1] < double.MaxValue)
@@ -130,6 +168,17 @@ namespace AgOpenWeb.Services.SmartSteering
             MaxRateRightDegS = double.IsNaN(RightMeasuredDegS) ? MaxRateDegS : RightMeasuredDegS;
             MaxRateLeftDegS = double.IsNaN(LeftMeasuredDegS) ? MaxRateDegS : LeftMeasuredDegS;
 
+            var answers = new List<double>();
+            for (int i = best + 1; i < n; i++)
+            {
+                if (!Joined(i, best + 1)) continue;
+                double gap = s[i - best][1] - s[i - 1][2];
+                if (Math.Abs(gap) < AnswerFromDeg || Math.Abs(gap) > AnswerToDeg) continue;
+                answers.Add((s[i][2] - s[i - 1][2]) / StepS / gap);
+            }
+            answers.Sort();
+            AnswerPerS = answers.Count >= 30 ? answers[answers.Count / 2] : double.NaN;
+
             // the tenth fastest third of a second (a jump of the signal alone does not make ten)
             var seenRight = new List<double>();
             var seenLeft = new List<double>();
@@ -144,26 +193,39 @@ namespace AgOpenWeb.Services.SmartSteering
             RightSeenDegS = seenRight.Count >= 10 ? seenRight[seenRight.Count - 10] : double.NaN;
             LeftSeenDegS = seenLeft.Count >= 10 ? seenLeft[seenLeft.Count - 10] : double.NaN;
 
-            // the play: the wheels stay behind the asked angle by the same amount in whichever direction it moves;
-            // only slow movements, where the following lag is small
-            // (and only where the wheels themselves move the same way: right after a turn of direction they stand
-            // still while the play is crossed, which may take seconds when the angle changes slowly)
-            double up = 0, down = 0;
-            int nUp = 0, nDown = 0;
-            for (int i = best + 2; i < n; i++)
+            // the play: moving, the wheels stay behind the asked angle by half of it in whichever direction they go - and by
+            // the angle the motor needs to go that fast (a slow motor had 1-2 degrees of play that way). So for each direction
+            // a line of the angle still to go over the wheels' speed, both with one slope: the play is what is left at speed 0.
+            // The shift is the one the lines fit best with (the dead time above holds a part of the motor's own lag)
+            BacklashDeg = double.NaN;
+            double least = double.MaxValue;
+            for (int k = 0; k <= best; k++)
             {
-                if (!Joined(i, best + 2)) continue;
-                double askedThen = s[i - best][1];
-                double rate = (s[i - best][1] - s[i - best - 2][1]) / (2 * StepS);
-                double ar = Math.Abs(rate);
-                if (ar < 0.5 || ar > 4) continue;
-                double wheelsRate = (s[i][2] - s[i - 1][2]) / StepS;
-                if (Math.Sign(wheelsRate) != Math.Sign(rate) || Math.Abs(wheelsRate) < 0.2) continue;
-                double lag = askedThen - s[i][2];
-                if (rate > 0) { up += lag; nUp++; }
-                else { down += lag; nDown++; }
+                double fit = PlayAt(k, n, out double play);
+                if (fit < least) { least = fit; BacklashDeg = play; }
             }
-            BacklashDeg = nUp >= 30 && nDown >= 30 ? Math.Max(0, up / nUp - down / nDown) : double.NaN;
+        }
+
+        // the play as seen with the asked angle k steps earlier, and how badly the lines fit (their mean square miss)
+        private double PlayAt(int k, int n, out double playDeg)
+        {
+            playDeg = double.NaN;
+            double[] cnt = new double[2], sx = new double[2], sy = new double[2];
+            double xx = 0, xy = 0, yy = 0;
+            for (int i = k + 1; i < n - 1; i++)
+            {
+                if (!Joined(i + 1, k + 2)) continue;
+                double speed = (s[i + 1][2] - s[i - 1][2]) / (2 * StepS), toGo = s[i - k][1] - s[i][2];
+                if (Math.Abs(speed) < 0.5 || Math.Abs(speed) > 6) continue;
+                int side = speed > 0 ? 0 : 1;
+                cnt[side]++; sx[side] += speed; sy[side] += toGo;
+                xx += speed * speed; xy += speed * toGo; yy += toGo * toGo;
+            }
+            if (cnt[0] < 30 || cnt[1] < 30) return double.MaxValue;
+            for (int q = 0; q < 2; q++) { xx -= sx[q] * sx[q] / cnt[q]; xy -= sx[q] * sy[q] / cnt[q]; yy -= sy[q] * sy[q] / cnt[q]; }
+            double slope = xx > 1e-6 ? Math.Max(0, xy / xx) : 0;
+            playDeg = Math.Max(0, sy[0] / cnt[0] - sy[1] / cnt[1] - slope * (sx[0] / cnt[0] - sx[1] / cnt[1]));
+            return (yy - 2 * slope * xy + slope * slope * xx) / (cnt[0] + cnt[1]);
         }
 
         /// <summary>The steering is worth a look in the workshop: much play, or a slow answer.</summary>
@@ -183,18 +245,21 @@ namespace AgOpenWeb.Services.SmartSteering
         public const int KeptWeight = 20;            // what the figure kept from before counts for
         public const double SaveChange = 0.1;        // saved when a figure moved by so much of itself
 
-        private readonly List<double> delays = new List<double>(), rights = new List<double>(), lefts = new List<double>();
+        private readonly List<double> delays = new List<double>(), rights = new List<double>(), lefts = new List<double>(), answers = new List<double>();
 
         /// <summary>The figures (s, deg/s, deg/s); NaN: never measured.</summary>
         public double DelayS { get; private set; } = double.NaN;
         public double RightDegS { get; private set; } = double.NaN;
         public double LeftDegS { get; private set; } = double.NaN;
 
+        /// <summary>How firmly the wheels go for a small angle still to go (deg/s per degree); NaN: never measured.</summary>
+        public double AnswerPerS { get; private set; } = double.NaN;
+
         /// <summary>The slower side, or the one side known (NaN: neither).</summary>
         public double SlowerDegS => double.IsNaN(RightDegS) ? LeftDegS : double.IsNaN(LeftDegS) ? RightDegS : Math.Min(RightDegS, LeftDegS);
 
         /// <summary>From the vehicle's settings (0 or less: not measured yet).</summary>
-        public void Load(double delayS, double rightDegS, double leftDegS)
+        public void Load(double delayS, double rightDegS, double leftDegS, double answerPerS = 0)
         {
             double Kept(List<double> all, double v, double max)
             {
@@ -206,6 +271,7 @@ namespace AgOpenWeb.Services.SmartSteering
             DelayS = Kept(delays, delayS, 1.5);
             RightDegS = Kept(rights, rightDegS, 100);
             LeftDegS = Kept(lefts, leftDegS, 100);
+            AnswerPerS = Kept(answers, answerPerS, 50);
         }
 
         public void Take(SteerDynamics gear)
@@ -216,6 +282,7 @@ namespace AgOpenWeb.Services.SmartSteering
             // measured: a figure once too slow would stay for good. Seen faster, it is faster
             RightDegS = Middle(rights, gear.RightMeasuredDegS, gear.RightSeenDegS);
             LeftDegS = Middle(lefts, gear.LeftMeasuredDegS, gear.LeftSeenDegS);
+            AnswerPerS = Middle(answers, gear.AnswerPerS, double.NaN);
         }
 
         private static double Middle(List<double> all, double now, double seen)

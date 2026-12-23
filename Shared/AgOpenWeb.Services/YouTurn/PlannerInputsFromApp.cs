@@ -49,7 +49,7 @@ public static class PlannerInputsFromApp
         double width = config.ActualToolWidth;
         var guidance = config.Guidance;
         return new PlannerInputs(
-            new PlannerField(fence, outer.IsHard, obstacles, workArea),
+            new PlannerField(fence, outer.IsHard || config.Guidance.UTurnToolInside, obstacles, workArea),
             new PlannerTrack(track.Points.ToList(), track.IsClosed, track.NoPassOffset, nudge, track.IsPivot),
             new PlannerRig(RigGeometry.Geometry(config.Vehicle, config.Tool, width), width - config.Tool.Overlap),
             new TurnSettings(guidance.UTurnRadius, guidance.UTurnDistanceFromBoundary, guidance.MaxTurnLength));

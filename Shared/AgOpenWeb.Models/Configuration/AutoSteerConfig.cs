@@ -25,10 +25,10 @@ public class AutoSteerConfig : ObservableObject
     /// has them. The learnt steering offset moves with it. Written on the host loop, read by the GPS cycle; immutable.</summary>
     public SteerZero? ModuleZero => System.Threading.Volatile.Read(ref _moduleZero);
     /// <summary>The steer settings go out to the module as they are now.</summary>
-    public void NoteSentToModule() => System.Threading.Volatile.Write(ref _moduleZero, new SteerZero(WasOffset, CountsPerDegree, false));
+    public void NoteSentToModule() => System.Threading.Volatile.Write(ref _moduleZero, new SteerZero(WasOffset, CountsPerDegree, false, Ackermann));
 
     /// <summary>The settings came with another profile: no change of this vehicle's zero.</summary>
-    public void NoteLoadedWithProfile() => System.Threading.Volatile.Write(ref _moduleZero, new SteerZero(WasOffset, CountsPerDegree, true));
+    public void NoteLoadedWithProfile() => System.Threading.Volatile.Write(ref _moduleZero, new SteerZero(WasOffset, CountsPerDegree, true, Ackermann));
 
     private int _wasOffset = 3;
     /// <summary>
@@ -119,6 +119,25 @@ public class AutoSteerConfig : ObservableObject
         get => _proportionalGain;
         set => SetProperty(ref _proportionalGain, value);
     }
+
+    private int _proportionalGainFast;
+    /// <summary>
+    /// Proportional gain from 12 km/h; up to 8 km/h the plain one, between them a blend (<see cref="SpeedGain"/>).
+    /// Range: 1 - 200, 0: off, one gain for all speeds.
+    /// </summary>
+    public int ProportionalGainFast
+    {
+        get => _proportionalGainFast;
+        set => SetProperty(ref _proportionalGainFast, value);
+    }
+
+    /// <summary>The speed the gain sent to the module is for; not a setting (see SpeedGainSender).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public double GainSpeedKmh { get; set; }
+
+    /// <summary>The gain the steer settings carry now.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int GainToSend => SpeedGain.Kp(ProportionalGain, ProportionalGainFast, GainSpeedKmh);
 
     private int _maxPwm = 180;
     /// <summary>
@@ -548,6 +567,7 @@ public class AutoSteerConfig : ObservableObject
             DeadzoneDelay = DeadzoneDelay,
             AcquireFactor = AcquireFactor,
             ProportionalGain = ProportionalGain,
+            ProportionalGainFast = ProportionalGainFast,
             MaxPwm = MaxPwm,
             MinPwm = MinPwm,
             TurnSensorEnabled = TurnSensorEnabled,
@@ -594,6 +614,7 @@ public class AutoSteerConfig : ObservableObject
         DeadzoneDelay = dto.DeadzoneDelay;
         AcquireFactor = dto.AcquireFactor;
         ProportionalGain = dto.ProportionalGain;
+        ProportionalGainFast = dto.ProportionalGainFast;
         MaxPwm = dto.MaxPwm;
         MinPwm = dto.MinPwm;
         TurnSensorEnabled = dto.TurnSensorEnabled;
@@ -649,6 +670,7 @@ public class AutoSteerConfig : ObservableObject
 
         // Tab 4: Gain / PWM
         ProportionalGain = 50;
+        ProportionalGainFast = 0;
         MaxPwm = 180;
         MinPwm = 25;
 
@@ -709,6 +731,7 @@ public record AutoSteerConfigDto
 
     // Tab 4: Gain / PWM
     public int ProportionalGain { get; init; } = 50;
+    public int ProportionalGainFast { get; init; }
     public int MaxPwm { get; init; } = 180;
     public int MinPwm { get; init; } = 25;
 
@@ -753,4 +776,4 @@ public record AutoSteerConfigDto
 
 /// <summary>The steer angle sensor's zero (counts) and scale as the module has them; <paramref name="WithProfile"/>: they came
 /// with a profile load, not a change of the zero.</summary>
-public sealed record SteerZero(int WasOffset, double CountsPerDegree, bool WithProfile);
+public sealed record SteerZero(int WasOffset, double CountsPerDegree, bool WithProfile, int Ackermann = 100);

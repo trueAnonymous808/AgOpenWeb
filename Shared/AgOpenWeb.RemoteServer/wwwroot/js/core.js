@@ -489,8 +489,9 @@ const transport = RemoteTransport.create({
   onControlState(s) { lastControl = s; updateControlUi(); claimSeatIfFree(); Vt.render(); WebCards.render(); },
   onWebCards(list) { WebCards.setBookmarks(list); },
   onSound(id) { Sounds.play(id); },
+  onRoadNav(route, data) { onRoadNavFrame(route, data); }, // js/road-nav.js
   onPrompt(p) { hostPrompt = p; renderHostPrompt(); },
-  onToast(msg) { showToast(operatorText(msg)); }, // sentences with values: js/operator-text.js
+  onToast(msg) { showToast(hostText(msg)); }, // js/wizard-text.js
   onHardwareMessage(text, seconds, warning) { showHardwareMessage(text, seconds, warning); },
   onDrivePick(fields) { showDrivePick(fields); },
   onVt(m, t) { Vt.message(m, t); },

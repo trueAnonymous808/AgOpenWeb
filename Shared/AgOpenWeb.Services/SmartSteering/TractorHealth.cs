@@ -294,9 +294,10 @@ namespace AgOpenWeb.Services.SmartSteering
         /// <summary>
         /// All checks as they stand. offsetDeg: the learnt offset of the straight ahead (NaN: not learnt); wanderDeg: how
         /// far it went over the last days (NaN: not known); play: as measured (degrees; NaN: not yet); gear: the kept figures of
-        /// the steering gear.
+        /// the steering gear; signalLeftDeg, signalRightDeg: where the sensor's signal ends by its values (NaN: not known).
         /// </summary>
-        public List<HealthItem> Items(double offsetDeg, double wanderDeg, double play, GearMemory gear)
+        public List<HealthItem> Items(double offsetDeg, double wanderDeg, double play, GearMemory gear,
+            double signalLeftDeg = double.NaN, double signalRightDeg = double.NaN)
         {
             var list = new List<HealthItem>();
             HealthItem Add(HealthCheck c, int state, double a, double b, string advice)
@@ -307,7 +308,9 @@ namespace AgOpenWeb.Services.SmartSteering
             }
             bool watched = WatchedS >= MinWatchedS;
 
-            double left = Range.EndDeg(false), right = Range.EndDeg(true);
+            // the end as seen; until then where the signal must end (told at once, not after half a day's turns)
+            double End(double seen, double signal) => double.IsNaN(seen) && signal < RangeLessThanDeg ? signal : seen;
+            double left = End(Range.EndDeg(false), signalLeftDeg), right = End(Range.EndDeg(true), signalRightDeg);
             bool soon = left < RangeLessThanDeg || right < RangeLessThanDeg;   // (NaN compares false)
             Add(HealthCheck.SensorRange, soon ? HealthState.Attention : watched ? HealthState.Ok : HealthState.Learning, left, right,
                 "Turn the sensor on its shaft: straight ahead should be the middle of its range");

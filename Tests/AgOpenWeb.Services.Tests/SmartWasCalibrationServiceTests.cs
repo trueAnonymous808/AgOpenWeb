@@ -259,4 +259,26 @@ public class SmartWasCalibrationServiceTests
         FeedSamples(5, _ => 0.1);
         Assert.That(eventCount, Is.EqualTo(5));
     }
+
+    [Test]
+    public void ZeroMovedByHand_TheReadingsBeforeItAreForgotten()
+    {
+        // they would ask for the same step a second time
+        FeedSamples(MIN_SAMPLES, _ => 2);
+        ConfigurationStore.Instance.AutoSteer.WasOffset -= 200;
+        FeedSamples(1, _ => 0);
+        Assert.That(_service.GetSnapshot().SampleCount, Is.EqualTo(1));
+        Assert.That(_service.GetSnapshot().HasValidCalibration, Is.False);
+    }
+
+    [Test]
+    public void ItsOwnStep_KeepsTheReadings()
+    {
+        FeedSamples(MIN_SAMPLES, _ => 2);
+        ConfigurationStore.Instance.AutoSteer.WasOffset -= 200;
+        _service.ApplyOffsetCorrection(-2);
+        FeedSamples(1, _ => 0);
+        Assert.That(_service.GetSnapshot().SampleCount, Is.EqualTo(MIN_SAMPLES + 1));
+        Assert.That(_service.GetSnapshot().Median, Is.EqualTo(0).Within(1e-9));
+    }
 }

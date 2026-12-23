@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System;
+using AgOpenWeb.Services.SmartSteering.AutoTune;
 
 namespace AgOpenWeb.Services.SmartSteering
 {
@@ -30,6 +31,21 @@ namespace AgOpenWeb.Services.SmartSteering
             return Math.Max(-MaxDeg, Math.Min(MaxDeg, deg));
         }
 
+        /// <summary>Further than this nobody takes the wheels for straight: the sensor itself stands elsewhere than it did.</summary>
+        public const double SensorMovedDeg = 5;
+
+        /// <summary>
+        /// The offset after the zero was set anew by more than <see cref="SensorMovedDeg"/>. An offset that then would stand far
+        /// off says nothing any more (the sensor was turned or fitted anew, or nothing was learnt yet): the new zero counts and
+        /// the rest is learnt from there. Moved with the zero it would stand at its limit, 10 degrees wrong.
+        /// </summary>
+        public static double AfterSensorMoved(double biasDeg, int oldCounts, int newCounts, int cpd, int ackPercent = 100, int scale = 1)
+        {
+            if (cpd <= 0) return biasDeg;
+            double after = -WasZeroMath.ReadingAfter(-biasDeg, oldCounts, newCounts, cpd, ackPercent, scale);
+            return Math.Abs(after) > SensorMovedDeg ? 0 : after;
+        }
+
         /// <summary>Roll within this counts as level ground (degrees).</summary>
         public const double LevelRollDeg = 2;
 
@@ -55,14 +71,21 @@ namespace AgOpenWeb.Services.SmartSteering
 
         /// <summary>
         /// The offset after the sensor zero (wasOffset, counts) changed: the module's reading moves by
-        /// (new - old) / counts per degree at the same wheel position (both firmware branches add wasOffset / cpd),
-        /// so the offset moves the other way and the wheels' real straight ahead stays where it was.
+        /// (new - old) / counts per degree at the same wheel position (both firmware branches add wasOffset / cpd; times
+        /// Ackermann on the left side), so the offset moves the other way and the wheels' real straight ahead stays where it was.
         /// </summary>
-        public static double AfterZeroChange(double biasDeg, int oldCounts, int newCounts, int cpd)
+        public static double AfterZeroChange(double biasDeg, int oldCounts, int newCounts, int cpd, int ackPercent = 100, int scale = 1)
         {
             if (cpd <= 0 || newCounts == oldCounts) return biasDeg;
-            return Clamp(biasDeg - (newCounts - oldCounts) / (double)cpd);
+            return Clamp(-WasZeroMath.ReadingAfter(-biasDeg, oldCounts, newCounts, cpd, ackPercent, scale));
         }
+
+        /// <summary>
+        /// The offset after the sensor's scale (counts per degree, Ackermann) changed: straight ahead the module reads
+        /// -offset, and that reading is scaled with the rest.
+        /// </summary>
+        public static double AfterScaleChange(double biasDeg, double oldCpd, double newCpd, int oldAckPercent, int newAckPercent, int scale) =>
+            Clamp(-WasZeroMath.ReadingAfterScale(-biasDeg, oldCpd, newCpd, oldAckPercent, newAckPercent, scale));
     }
 }
 
@@ -98,6 +121,69 @@ namespace AgOpenWeb.Services.SmartSteering
                 return age <= 1.5 * BackS && Math.Abs(wheelsDeg - history[i].Deg) <= MaxMoveDeg;
             }
             return false;
+        }
+    }
+
+    /// <summary>
+    /// Whether the tractor goes nearly straight, for learning the own offset. Judged by the turning over the last second:
+    /// a heading comes in steps of 0.1 degrees or with noise, and judged by each reading alone a gentle bend had its
+    /// quicker readings left out and the slower ones learnt - a bend of 60 to 200 m radius then taught an offset up to
+    /// 2 degrees wrong, taken along onto the straight. A jump of the heading is still left out, to both sides alike.
+    /// </summary>
+    public sealed class TurnGate
+    {
+        public const double BackS = 1, MinS = 0.45, MaxTurn = 0.03, MaxJump = 0.06;   // s, s, rad/s, rad/s
+
+        private readonly System.Collections.Generic.List<double[]> history = new System.Collections.Generic.List<double[]>();   // time, heading (unwrapped)
+
+        public void Reset() => history.Clear();
+
+        /// <summary>One heading (radians). True: nearly straight; turn is then the turning since the last one (rad/s).</summary>
+        public bool Straight(double t, double headingRad, out double turn)
+        {
+            turn = 0;
+            if (double.IsNaN(headingRad)) { history.Clear(); return false; }
+            if (history.Count > 0)
+            {
+                double[] last = history[history.Count - 1];
+                double dt = t - last[0];
+                if (dt >= 0 && dt <= 0.04) return false;   // the same fix again (the hybrid asks twice)
+                if (dt < 0 || dt >= 0.5) history.Clear();
+                else
+                {
+                    double step = Math.IEEERemainder(headingRad - last[1], 2 * Math.PI);
+                    turn = step / dt;
+                    headingRad = last[1] + step;
+                }
+            }
+            history.Add(new[] { t, headingRad });
+            while (history.Count > 2 && t - history[0][0] > BackS + 0.05) history.RemoveAt(0);
+            double over = t - history[0][0];
+            if (over < MinS) return false;
+            double mean = (headingRad - history[0][1]) / over;
+            return Math.Abs(mean) < MaxTurn && Math.Abs(turn - mean) < MaxJump;
+        }
+    }
+
+    /// <summary>
+    /// How quickly the own offset is learnt. In calm driving slowly: every little steering movement is mistaken for
+    /// offset, and learnt in 5 s it makes the tractor weave (simulated with a slow motor: up to a fifth wider). Where the offset
+    /// needed stays clearly beside the learnt one (a slope begins, the start with an unknown zero): as quickly as before.
+    /// </summary>
+    public sealed class OffsetPace
+    {
+        public const double CalmS = 15, FilterS = 3, OffDeg = 0.3;
+        private double off;
+
+        /// <param name="offDeg">The offset just measured minus the learnt one.</param>
+        public double Tau(double offDeg, double dt, bool quickWindow, bool wide)
+        {
+            double quick = SteerOffset.Tau(quickWindow, wide);
+            off += (offDeg - off) * Math.Min(1, dt / FilterS);
+            if (quickWindow || wide) return quick;
+            // from once to twice the limit it goes over from calm to quick
+            double share = Math.Max(0, Math.Min(1, Math.Abs(off) / OffDeg - 1));
+            return CalmS + (quick - CalmS) * share;
         }
     }
 }

@@ -76,6 +76,35 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
     /// <inheritdoc/>
     public void SetGpsShare(double share) => _gpsShare = share;
 
+    private readonly SmartSteering.WrongForward _wrongForward = new();
+    private bool _mayTurnRound;
+    private long _clockStart;
+    /// <inheritdoc/>
+    public void SetMayTurnRound(bool may) => _mayTurnRound = may;
+    /// <inheritdoc/>
+    public int TurnedRoundCount { get; private set; }
+
+    // "Reversing" at road speed: the front was taken the wrong way round at the start. Everything the heading is
+    // worked out from is turned round; the stored fixes are the antenna's own and stay.
+    private void PutFrontRight(double speedKmh)
+    {
+        long now = Clock.Current.GetTimestamp();
+        if (_clockStart == 0) _clockStart = now;
+        if (!_mayTurnRound || !_isFirstHeadingSet)
+        {
+            _wrongForward.Reset();
+            return;
+        }
+        if (!_wrongForward.Step(Clock.Current.ElapsedSeconds(_clockStart, now), IsReverse, speedKmh)) return;
+        _gpsHeading = Wrap(_gpsHeading + Math.PI);
+        _fixHeading = Wrap(_fixHeading + Math.PI);
+        _imuGpsOffset = Wrap(_imuGpsOffset + Math.PI);
+        IsReverse = _isReverseWithImu = IsChangingDirection = false;
+        _filteredDelta = 0;
+        _reverseDebounce.Reset();
+        TurnedRoundCount++;
+    }
+
     private bool _isFirstHeadingSet;
     private bool _hasHeading;        // a Fix or Dual heading has been output at least once
     private StepFix _startFix;       // where the run towards a first heading began
@@ -209,6 +238,9 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
                 Reset();
             }
         }
+
+        if (con.IsDualGps && hasDualHeading) _wrongForward.Reset();   // two antennas know the front
+        else PutFrontRight(speedKmh);
 
         // The IMU heading this fix, if any (radians).
         double? imu = imuValid ? ToRad(imuHeading) : null;

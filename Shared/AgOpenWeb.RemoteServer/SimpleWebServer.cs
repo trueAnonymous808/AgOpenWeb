@@ -70,7 +70,7 @@ public sealed class SimpleWebServer
     public void MapGetPrefix(string prefix, Func<string, Response> handler) =>
         _prefix.Add((prefix, s => Task.FromResult(handler(s))));
     /// <summary>A POST route taking a raw body (Content-Length) of at most <paramref name="maxBodyBytes"/>;
-    /// a larger one is answered 413 without being read.</summary>
+    /// a larger one is answered 413 without being kept.</summary>
     public void MapPost(string path, int maxBodyBytes, Func<PostRequest, Task<Response>> handler) =>
         _post[path] = (handler, maxBodyBytes);
     public void MapWebSocket(string path, Func<WebSocket, string, CancellationToken, Task> handler)
@@ -139,6 +139,7 @@ public sealed class SimpleWebServer
                     bodyCts.CancelAfter(BodyTimeout);
                     var postResp = await ServePostAsync(stream, req, post.Handler, post.MaxBody, bodyCts.Token).ConfigureAwait(false);
                     var ok = await WriteResponseAsync(stream, postResp, keepAlive: postResp.Status < 400, ct).ConfigureAwait(false);
+                    if (ok && postResp.Status >= 400) await CloseReadAsync(client, stream, ct).ConfigureAwait(false);
                     if (!ok || postResp.Status >= 400) return;
                     continue;
                 }
@@ -146,6 +147,7 @@ public sealed class SimpleWebServer
                 if (req.Method != "GET")
                 {
                     await WriteResponseAsync(stream, Response.MethodNotAllowed, keepAlive: false, ct).ConfigureAwait(false);
+                    await CloseReadAsync(client, stream, ct).ConfigureAwait(false);
                     return;
                 }
 
@@ -165,6 +167,28 @@ public sealed class SimpleWebServer
                 if (!keepAlive) return;
             }
         }
+    }
+
+    /// <summary>
+    /// After a refusal: a socket closed with a body still unread is reset, and the browser then shows a lost connection
+    /// instead of the reason. What still comes is read and thrown away, for a moment and up to a limit.
+    /// </summary>
+    private static async Task CloseReadAsync(TcpClient client, Stream stream, CancellationToken ct)
+    {
+        using var wait = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        wait.CancelAfter(TimeSpan.FromSeconds(2));
+        try
+        {
+            client.Client.Shutdown(SocketShutdown.Send);   // the answer is whole: the browser may close
+            var thrown = new byte[16 * 1024];
+            for (int left = 4 * 1024 * 1024; left > 0;)
+            {
+                int n = await stream.ReadAsync(thrown, wait.Token).ConfigureAwait(false);
+                if (n == 0) return;
+                left -= n;
+            }
+        }
+        catch { /* gone, or still sending: closed as it is */ }
     }
 
     private async Task<Response> RouteAsync(Request req)

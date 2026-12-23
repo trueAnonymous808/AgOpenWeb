@@ -281,6 +281,43 @@ namespace AgOpenWeb.Services.Tests.SmartSteering.AutoTune
             Assert.That(v.Evaluate(t + 1800, out _, out _), Is.EqualTo(ChangeVerdict.Unclear));
         }
 
+        private static SteerDynamics Motor(double dead, double gain, double rate, double play)
+        {
+            var rnd = new Random(5);
+            double G() => Math.Sqrt(-2 * Math.Log(1 - rnd.NextDouble())) * Math.Cos(2 * Math.PI * rnd.NextDouble());
+            var d = new SteerDynamics();
+            var sent = new System.Collections.Generic.List<double>();
+            double gear = 0, wheels = 0, asked = 0, noise = 0;
+            for (int k = 0; k < 1800; k++)
+            {
+                double t = k * 0.1;
+                noise += -noise * 0.1 / 1.5 + G() * 0.9;
+                asked += Math.Max(-rate * 0.12, Math.Min(rate * 0.12, noise + 2 * Math.Sin(t / 3) - asked));
+                sent.Add(asked);
+                d.AddSample(t, asked, wheels + G() * 0.03, true);
+                for (int i = 0; i < 10; i++)
+                {
+                    int j = (int)Math.Floor((t + i * 0.01 - dead) * 10 + 1e-6);
+                    gear += Math.Max(-rate, Math.Min(rate, gain * ((j >= 0 ? sent[j] : 0) - gear))) * 0.01;
+                    wheels = Math.Max(gear - play / 2, Math.Min(gear + play / 2, wheels));
+                }
+            }
+            d.Analyze();
+            return d;
+        }
+
+        [Test]
+        public void ALookAheadTooShortForTheMotorIsRefusedInTheSimulatedTryOut()
+        {
+            // a motor like the one on the recordings: at 12 km/h it holds the line with 2.5 and swings with 2 (simulated with
+            // its easing on). With the delay as measured, without that, the try-out let the 2 through
+            SteerDynamics d = Motor(0.2, 2.5, 20, 0.2);
+            var holds = new SteerSim.Look { Hold = 2.5, Mult = 1, Acquire = 0.9 };
+            var swings = new SteerSim.Look { Hold = 2, Mult = 1, Acquire = 0.9 };
+            Assert.That(SteerSim.NotWorse(holds, swings, 2.8, 12, SteerDynamics.PlannedDelayS(d.DelayS, d.AnswerPerS), d.MaxRateDegS,
+                d.BacklashDeg, 35, out double holdsCm, out double swingsCm), Is.False, holdsCm + " / " + swingsCm);
+        }
+
         [Test]
         public void Sim_ATooShortLookAheadWithDeadTimeIsWorse()
         {

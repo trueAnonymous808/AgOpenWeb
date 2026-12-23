@@ -70,5 +70,38 @@ namespace AgOpenWeb.Services.Tests.SmartSteering.AutoTune
             Assert.That(SteerAutoGuard.MinPwmOk(b, 65), Is.True);
             Assert.That(SteerAutoGuard.MinPwmOk(b, 66), Is.False);
         }
+
+        [Test]
+        public void ScaleStep_NoiseIsLeft_ARealErrorIsNot_AlsoOnASensorOfFewCounts()
+        {
+            Assert.That(SteerAutoGuard.ScaleStepWorth(110, 110), Is.False);
+            Assert.That(SteerAutoGuard.ScaleStepWorth(110, 113), Is.False);
+            Assert.That(SteerAutoGuard.ScaleStepWorth(110, 114), Is.True);
+            Assert.That(SteerAutoGuard.ScaleStepWorth(110, 100), Is.True);
+            Assert.That(SteerAutoGuard.ScaleStepWorth(10, 11), Is.True);   // one count is a tenth there
+        }
+
+        private static SteerBaseline Values(int cpd = 110, int ackermann = 100, int zero = 50, double roll = 1, int kp = 20) => new()
+        {
+            Kp = kp, Cpd = cpd, Ackermann = ackermann, WasOffset = zero, RollZero = roll, AcquireFactor = 1, UTurnComp = 1, FusionWeight = 0.05,
+        };
+
+        private static SteerBaseline? Undo(HeldValue what, SteerBaseline before, SteerBaseline bad, SteerBaseline now)
+        {
+            var u = new HeldZeroUndo();
+            u.Hold("x", what, before, bad, "A", 2, 5, false);
+            return u.Take("A", now);
+        }
+
+        [Test]
+        public void HeldUndo_PutsBackJustWhatWasJudged_WhileItIsStillThere()
+        {
+            var back = Undo(HeldValue.WasScale, Values(), Values(77, 80), Values(77, 80, zero: 70, kp: 33))!;
+            Assert.That(new[] { back.Cpd, back.Ackermann, back.Kp, back.WasOffset }, Is.EqualTo(new[] { 110.0, 100, 33, 70 }));
+            Assert.That(Undo(HeldValue.WasScale, Values(), Values(77, 80), Values(90, 80)), Is.Null, "set by hand since");
+            Assert.That(Undo(HeldValue.WasZero, Values(), Values(zero: 90), Values(zero: 90, kp: 33))!.WasOffset, Is.EqualTo(50));
+            Assert.That(Undo(HeldValue.WasZero, Values(), Values(zero: 90), Values(zero: 91)), Is.Null);
+            Assert.That(Undo(HeldValue.RollZero, Values(), Values(roll: 2), Values(roll: 2))!.RollZero, Is.EqualTo(1));
+        }
     }
 }

@@ -716,8 +716,8 @@ public static class PgnBuilder
         buf[3] = PGN_STEER_SETTINGS;
         buf[4] = 8;  // Data length
 
-        // Proportional gain (1-200, AgOpenGPS's slider)
-        buf[5] = (byte)Math.Clamp(config.ProportionalGain, 1, 200);
+        // Proportional gain (1-200, AgOpenGPS's slider), with a fast one the one for the speed
+        buf[5] = (byte)Math.Clamp(config.GainToSend, 1, 200);
 
         // High PWM (max PWM, 50-255)
         buf[6] = (byte)Math.Clamp(config.MaxPwm, 50, 255);
@@ -966,7 +966,7 @@ public static class PgnBuilder
         // Could be pressure sensor, current sensor, or other diagnostic data
         byte sensorValue = data[5];
 
-        result = new SensorModuleData(sensorValue);
+        result = new SensorModuleData(sensorValue, data[6]);   // (byte 6: the WAS offset's scale)
         return true;
     }
 

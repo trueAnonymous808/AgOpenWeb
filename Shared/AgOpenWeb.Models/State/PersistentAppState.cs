@@ -93,6 +93,16 @@ public class PersistentAppState : ObservableObject
     private double _webCameraPitch;
     public double WebCameraPitch { get => _webCameraPitch; set => SetProperty(ref _webCameraPitch, value); }
 
+    // ---- Road navigation: how far right (+) or left (-) of the mapped line AutoSteer drives, and the map under the route ----
+    private double _routeRoadOffset = 1.75;
+    public double RouteRoadOffset { get => _routeRoadOffset; set => SetProperty(ref _routeRoadOffset, value); }
+
+    private double _routeTrackOffset;
+    public double RouteTrackOffset { get => _routeTrackOffset; set => SetProperty(ref _routeTrackOffset, value); }
+
+    private string _routeMap = "street";
+    public string RouteMap { get => _routeMap; set => SetProperty(ref _routeMap, value); }
+
     private bool _isDayMode = true;
     public bool IsDayMode { get => _isDayMode; set => SetProperty(ref _isDayMode, value); }
 

@@ -69,23 +69,8 @@ namespace AgOpenWeb.Services.AgShare
             foreach (var field in fields)
             {
                 string dir = Path.Combine(fieldsDirectory, field.Name);
-                string agsharePath = Path.Combine(dir, "agshare.txt");
 
-                bool alreadyExists = false;
-                if (File.Exists(agsharePath))
-                {
-                    try
-                    {
-                        var id = (await File.ReadAllTextAsync(agsharePath)).Trim();
-                        alreadyExists = Guid.TryParse(id, out Guid guid) && guid == field.Id;
-                    }
-                    catch
-                    {
-                        //If the ID file is unreadable, treat it as non-existent
-                    }
-                }
-
-                if (alreadyExists && !forceOverwrite)
+                if (HasLocalField(dir, field.Id) && !forceOverwrite)
                 {
                     skipped++;
                 }
@@ -104,6 +89,24 @@ namespace AgOpenWeb.Services.AgShare
             }
 
             return (downloaded, skipped);
+        }
+
+        /// <summary>
+        /// Whether the folder already holds a field: this one, or another of the same name (made here and never
+        /// shared, for instance). Only "force overwrite" may replace that one's boundary, lines and origin.
+        /// </summary>
+        public static bool HasLocalField(string dir, Guid id)
+        {
+            if (File.Exists(Path.Combine(dir, "field.geojson")) || File.Exists(Path.Combine(dir, "Field.txt"))) return true;
+            string agsharePath = Path.Combine(dir, "agshare.txt");
+            try
+            {
+                return File.Exists(agsharePath) && Guid.TryParse(File.ReadAllText(agsharePath).Trim(), out Guid guid) && guid == id;
+            }
+            catch (IOException)
+            {
+                return true;
+            }
         }
     }
 

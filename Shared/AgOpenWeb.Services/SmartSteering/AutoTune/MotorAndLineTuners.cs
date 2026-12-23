@@ -29,6 +29,7 @@ namespace AgOpenWeb.Services.SmartSteering.AutoTune
         public const double SlowS = 0.6;
         public const double StuckDeg = 0.4;        // the wheels standing still this far from a held angle: the motor does not start
         public const double StillDeg = 0.15;       // the reading moved less than this over half a second: standing still
+        public const int MinPwmStep = 5;
         public const double MinKpStep = 0.05;      // a Kp raise smaller than this share is not worth a change
         private const double WindowS = 60;
 
@@ -49,12 +50,20 @@ namespace AgOpenWeb.Services.SmartSteering.AutoTune
         // at any Kp). Kept over Reset (that only drops the samples); forgotten when the values change by hand.
         private int swungAtKp = int.MaxValue;
 
+        // the lowest minimum PWM the motor may go back to: under it it stopped short of the angle (-1: none known). One for
+        // the plain and the fast gain's tuner: it is the same motor
+        private sealed class MinPwmLimit { public int Floor = -1; }
+        private readonly MinPwmLimit minPwmLimit;
+
+        /// <param name="sameMotor">The other tuner of the same motor (the gain above 12 km/h beside the plain one); null: alone.</param>
+        public MotorTune(MotorTune? sameMotor = null) { minPwmLimit = sameMotor?.minPwmLimit ?? new MinPwmLimit(); }
+
         public int Count { get { lock (sync) return samples.Count; } }
 
         public void Reset() { lock (sync) samples.Clear(); }
 
         /// <summary>Another tractor or values changed by hand: the Kp that swung says nothing any more.</summary>
-        public void ForgetKpLimit() { lock (sync) swungAtKp = int.MaxValue; }
+        public void ForgetKpLimit() { lock (sync) { swungAtKp = int.MaxValue; minPwmLimit.Floor = -1; } }
 
         /// <summary>The dead zone in use (degrees): the wheels may stand that far from the angle by design.</summary>
         public double DeadZoneDeg { get; set; }
@@ -241,6 +250,18 @@ namespace AgOpenWeb.Services.SmartSteering.AutoTune
             double loop = LoopGain();
             if (swingPerS > SwingPerS && swingRms > SwingRmsDeg && loop > LoopSwings)
             {
+                // The motor gets Kp x error + minimum PWM. Where the minimum is the bigger part of it, it is the minimum that
+                // throws the wheels past the angle: a motor that turns at once (a speed controlled one as the Keya) hunts
+                // with any Kp, and the Kp went down to its limit without a cure. Not back to where the motor stopped short.
+                lock (sync)
+                {
+                    if (minPwm > kp * swingRms && minPwm > Math.Max(0, minPwmLimit.Floor))
+                    {
+                        newMinPwm = Math.Max(Math.Max(0, minPwmLimit.Floor), minPwm - MinPwmStep);
+                        swungAtKp = int.MaxValue;   // that Kp swung with the bigger minimum
+                        return TuneVerdict.Oscillates;
+                    }
+                }
                 lock (sync) swungAtKp = Math.Min(swungAtKp, kp);
                 newKp = Math.Max(1, (int)Math.Round(kp * 0.85));
                 return TuneVerdict.Oscillates;
@@ -252,7 +273,8 @@ namespace AgOpenWeb.Services.SmartSteering.AutoTune
             bool late = !double.IsNaN(delay) && delay > SlowS;
             if ((shortfall > ShortDeg || stuck > stuckLimit || (late && stuck > stuckLimit * 0.5)) && minPwm < minPwmTop)
             {
-                newMinPwm = Math.Min(minPwmTop, minPwm + 5);
+                newMinPwm = Math.Min(minPwmTop, minPwm + MinPwmStep);
+                lock (sync) minPwmLimit.Floor = Math.Max(minPwmLimit.Floor, newMinPwm);
                 return TuneVerdict.DeadBand;
             }
             if (loop < LoopWeak || (late && !(loop > LoopEnough)))
@@ -279,14 +301,27 @@ namespace AgOpenWeb.Services.SmartSteering.AutoTune
     public sealed class LineSettle
     {
         public const double JumpM = 0.25, OnM = 0.05, MaxWaitM = 30;
+        public const double MovedM = 1;   // the line moved by hand: the first metre still has the old distance in it
 
         private double waited, lastE = double.NaN, lastN, lastOff;
 
         public bool Settled { get; private set; }
 
+        /// <summary>The driver moved the line and the tractor is not on it yet: that distance is no steering error.</summary>
+        public bool Moved { get; private set; }
+
+        /// <summary>The driver moved the line (nudged it, snapped it to the tractor): coming onto it starts again.</summary>
+        public void LineMoved()
+        {
+            Settled = false;
+            Moved = true;
+            waited = 0;
+        }
+
         public void Reset()
         {
             Settled = false;
+            Moved = false;
             waited = 0;
             lastE = double.NaN;
         }
@@ -316,7 +351,11 @@ namespace AgOpenWeb.Services.SmartSteering.AutoTune
             else
             {
                 waited += step;
-                if (off < OnM || waited >= MaxWaitM) Settled = true;
+                if ((off < OnM && (!Moved || waited >= MovedM)) || waited >= MaxWaitM)
+                {
+                    Settled = true;
+                    Moved = false;
+                }
             }
             return Settled;
         }
@@ -787,6 +826,14 @@ namespace AgOpenWeb.Services.SmartSteering.AutoTune
         public const double FlickerPerMin = 30, HuntPerS = 1.5, QuietPerMin = 5;
         private const double WindowS = 60;
 
+        // a delay the zone flickered with, and that zone: the motor hunting later does not bring it back, or the two
+        // could take turns for ever. Kept over a Reset.
+        private int flickeredAt = -1;
+        private double flickeredZone;
+
+        /// <summary>Other steering values, another tractor: every delay may be tried again.</summary>
+        public void ForgetDelayLimit() { lock (sync) flickeredAt = -1; }
+
         private struct Sample { public double T, Set, Act; public bool Zone; }
         private readonly List<Sample> samples = new List<Sample>();
         private readonly object sync = new object();
@@ -870,6 +917,13 @@ namespace AgOpenWeb.Services.SmartSteering.AutoTune
                     gate = quantum * 1.01;
                     stepDeg = quantum;
                 }
+                else
+                {
+                    // the wheels turning are in those steps too: the motor working under the angle looked like 0.15 degrees
+                    // of noise on a sensor of 0.01, and the zone grew to 0.3 for it
+                    double alone = NoiseWithoutMotion();
+                    if (alone < noiseDeg) noiseDeg = alone;
+                }
 
                 // the motor reverses: a real step (beyond the noise) the other way than the last real step
                 int reversals = 0, lastSign = 0;
@@ -884,6 +938,24 @@ namespace AgOpenWeb.Services.SmartSteering.AutoTune
                 }
                 huntsPerS = heldTime > 0 ? reversals / heldTime : 0;
             }
+        }
+
+        // The noise from the fourth differences of five readings in a row: what turns smoothly (up to about 1.5 Hz) all but
+        // falls out of them, while noise that differs from reading to reading grows by the square root of 70. NaN: too few.
+        private double NoiseWithoutMotion()
+        {
+            var d = new List<double>();
+            int back = 0;
+            for (int i = 4; i < samples.Count; i++)
+            {
+                while (back < i && samples[i].T - samples[back + 1].T >= 1) back++;
+                bool held = samples[i].T - samples[back].T >= 0.9 && Math.Abs(samples[i].Set - samples[back].Set) < HeldDeg;
+                if (!held || samples[i].T - samples[i - 4].T > 0.8) continue;
+                d.Add(Math.Abs(samples[i].Act - 4 * samples[i - 1].Act + 6 * samples[i - 2].Act - 4 * samples[i - 3].Act + samples[i - 4].Act));
+            }
+            if (d.Count < 50) return double.NaN;
+            d.Sort();
+            return d[d.Count / 2] / (0.674 * Math.Sqrt(70));
         }
 
         /// <summary>The dead zone (degrees, one decimal) and delay to use; the same values when nothing should change.</summary>
@@ -911,12 +983,23 @@ namespace AgOpenWeb.Services.SmartSteering.AutoTune
                 newZoneDeg = target;
                 return TuneVerdict.ZoneAboveNoise;
             }
+            int tooShort;
+            lock (sync)
+            {
+                if (Math.Abs(zoneDeg - flickeredZone) > 0.05) flickeredAt = -1;
+                if (switches > FlickerPerMin && delay > flickeredAt)
+                {
+                    flickeredAt = delay;
+                    flickeredZone = zoneDeg;
+                }
+                tooShort = flickeredAt;
+            }
             if (switches > FlickerPerMin && delay < delayMax)
             {
                 newDelay = Math.Min(delayMax, delay + 2);
                 return TuneVerdict.ZoneFlickers;
             }
-            if (hunts > HuntPerS && switches < QuietPerMin && delay > delayMin)
+            if (hunts > HuntPerS && switches < QuietPerMin && delay > delayMin && delay - 1 > tooShort)
             {
                 newDelay = Math.Max(delayMin, delay - 1);
                 return TuneVerdict.MotorHunts;

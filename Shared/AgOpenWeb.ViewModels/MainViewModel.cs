@@ -1465,7 +1465,7 @@ public partial class MainViewModel : ObservableObject
     {
         SaveActiveProfilesForExit();
         var field = ActiveField;
-        if (field == null || string.IsNullOrEmpty(field.DirectoryPath)) return;
+        if (field == null || string.IsNullOrEmpty(field.DirectoryPath) || Services.Fields.EasyDriveField.Is(field.DirectoryPath)) return;
         if (_jobService.ActiveJob == null && _coverageMapService.PatchCount > 0)
         {
             var job = _jobService.CreateJob(field.Name, workType: string.Empty, notes: string.Empty);

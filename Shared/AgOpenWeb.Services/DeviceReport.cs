@@ -57,7 +57,7 @@ public static class DeviceReport
         sb.AppendLine();
         sb.AppendLine("Network interfaces (.NET):");
         Part(sb, "Network interfaces", NetworkInterfaces, heading: false);
-        return sb.ToString();
+        return sb.ToString().Replace("\r\n", "\n");   // the same lines whatever system wrote it
     }
 
     private static void Part(StringBuilder sb, string name, Func<string> read, bool heading = true)

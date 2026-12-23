@@ -264,6 +264,32 @@ public class ToolConfig : ObservableObject
         set => SetProperty(ref _isSectionOffWhenOut, value);
     }
 
+    /// <summary>A section partly outside the boundary stays on while at least half of it is inside (AgOpenGPS
+    /// setTool_isSectionHalfIn): no unworked strip along the boundary. It goes before <see cref="IsSectionOffWhenOut"/>;
+    /// obstacles inside the field stay clear all the same.</summary>
+    private bool _isSectionHalfIn;
+    public bool IsSectionHalfIn
+    {
+        get => _isSectionHalfIn;
+        set => SetProperty(ref _isSectionHalfIn, value);
+    }
+
+    /// <summary>A trailed implement kept on the line by steering the tractor beside it: wider in curves, uphill on slopes.</summary>
+    private bool _keepOnLine;
+    public bool KeepOnLine
+    {
+        get => _keepOnLine;
+        set => SetProperty(ref _keepOnLine, value);
+    }
+
+    /// <summary>How far the implement slides downhill, measured by the operator: cm per degree of roll (0: not measured).</summary>
+    private double _slopeSlideCmPerDeg;
+    public double SlopeSlideCmPerDeg
+    {
+        get => _slopeSlideCmPerDeg;
+        set => SetProperty(ref _slopeSlideCmPerDeg, value);
+    }
+
     /// <summary>
     /// When true, sections automatically turn off when in headland zone.
     /// </summary>

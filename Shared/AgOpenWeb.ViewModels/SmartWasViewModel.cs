@@ -209,7 +209,7 @@ public partial class SmartWasViewModel : ObservableObject
         var cpd = autoSteer.CountsPerDegree;
         if (cpd <= 0) return;
 
-        int offsetCounts = (int)Math.Round(snap.RecommendedOffset * cpd);
+        int offsetCounts = (int)Math.Round(snap.RecommendedOffset * cpd * _autoSteerService.LastSensorData.WasOffsetScale);
         autoSteer.WasOffset += offsetCounts;
         _configService.Store.MarkChanged();
 

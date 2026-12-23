@@ -24,6 +24,11 @@ public interface INtripClientService
     event EventHandler<RtcmDataReceivedEventArgs>? RtcmDataReceived;
 
     /// <summary>
+    /// A satellite's orbit (an ephemeris message, the whole RTCM frame) came with the corrections: for the RTK bridge.
+    /// </summary>
+    event Action<byte[]>? EphemerisReceived { add { } remove { } }
+
+    /// <summary>
     /// Event fired when the client switched between the main and the fallback service, or when
     /// the main service can be used again (the operator decides whether to go back).
     /// </summary>

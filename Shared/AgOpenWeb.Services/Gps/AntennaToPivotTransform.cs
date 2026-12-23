@@ -28,7 +28,16 @@ public static class AntennaToPivotTransform
         ref double northing,
         double headingRadians,
         VehicleConfig vehicle,
-        double imuRollDegrees)
+        double imuRollDegrees) => Apply(ref easting, ref northing, headingRadians, vehicle, imuRollDegrees, vehicle.AntennaHeight);
+
+    /// <summary>The same with the height the roll correction uses (the measured one: SmartSteeringConfig.RollGain).</summary>
+    public static void Apply(
+        ref double easting,
+        ref double northing,
+        double headingRadians,
+        VehicleConfig vehicle,
+        double imuRollDegrees,
+        double rollHeight)
     {
         // Fore/aft offset (AntennaPivot): antenna is AHEAD of pivot, so to
         // recover pivot we move BACKWARD from antenna position.
@@ -51,10 +60,10 @@ public static class AntennaToPivotTransform
         // Roll correction: high-mounted antenna shifts laterally when the
         // vehicle tilts. Project antenna height through roll perpendicular
         // to heading. Matches legacy AgOpenGPS formula.
-        if (Math.Abs(imuRollDegrees) > 0.01 && Math.Abs(vehicle.AntennaHeight) > 0.01)
+        if (Math.Abs(imuRollDegrees) > 0.01 && Math.Abs(rollHeight) > 0.01)
         {
             double rollRadians = imuRollDegrees * Math.PI / 180.0;
-            double rollCorrectionDistance = Math.Sin(rollRadians) * -vehicle.AntennaHeight;
+            double rollCorrectionDistance = Math.Sin(rollRadians) * -rollHeight;
 
             easting += Math.Cos(-headingRadians) * rollCorrectionDistance;
             northing += Math.Sin(-headingRadians) * rollCorrectionDistance;

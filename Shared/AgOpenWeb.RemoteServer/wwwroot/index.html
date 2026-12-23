@@ -333,6 +333,20 @@
       <button class="sa-tgl" data-key="display.uTurnButtonVisible"><img class="sa-ic" src="/icons/Con_UTurnMenu.png" alt="">U-Turn</button>
       <button class="sa-tgl" data-key="display.lateralButtonVisible"><img class="sa-ic" src="/icons/ABSnapNudgeMenu.png" alt="">Lateral</button>
     </div>
+    <!-- The right side's buttons and their order (js/right-buttons.js, kept by the browser). -->
+    <div class="cfg-label">Right Side Buttons</div>
+    <div class="sa-hint">Tap one to take it off; tapped again it goes to the bottom. A button that is off still shows while what it switches is on.</div>
+    <div class="sa-grid">
+      <button class="sa-tgl sa-rightbtn" data-btn="contour"><img class="sa-ic" src="/icons/ContourOn.png" alt=""><span class="sa-pos"></span><span>Contour</span></button>
+      <button class="sa-tgl sa-rightbtn" data-btn="cycle"><img class="sa-ic" src="/icons/ABLineCycle.png" alt=""><span class="sa-pos"></span><span>Next track</span></button>
+      <button class="sa-tgl sa-rightbtn" data-btn="cycleback"><img class="sa-ic" src="/icons/ABLineCycleBk.png" alt=""><span class="sa-pos"></span><span>Previous track</span></button>
+      <button class="sa-tgl sa-rightbtn" data-btn="autotrack"><img class="sa-ic" src="/icons/AutoTrack.png" alt=""><span class="sa-pos"></span><span>Auto track</span></button>
+      <button class="sa-tgl sa-rightbtn" data-btn="manual"><img class="sa-ic" src="/icons/ManualOn.png" alt=""><span class="sa-pos"></span><span>Manual</span></button>
+      <button class="sa-tgl sa-rightbtn" data-btn="auto"><img class="sa-ic" src="/icons/SectionMasterOn.png" alt=""><span class="sa-pos"></span><span>Sections</span></button>
+      <button class="sa-tgl sa-rightbtn" data-btn="youturn"><img class="sa-ic" src="/icons/YouTurnYes.png" alt=""><span class="sa-pos"></span><span>U-Turn</span></button>
+      <button class="sa-tgl sa-rightbtn" data-btn="steer"><img class="sa-ic" src="/icons/AutoSteerOn.png" alt=""><span class="sa-pos"></span><span>AutoSteer</span></button>
+      <button class="sa-act" id="sa-rightdefault">Default</button>
+    </div>
     <div class="cfg-label">Alerts &amp; Sounds</div>
     <div class="sa-grid">
       <button class="sa-tgl" data-key="display.autoSteerSound"><img class="sa-ic" src="/icons/ConF_SteerSound.png" alt="">Auto Steer</button>
@@ -589,6 +603,7 @@
             <div class="cfg-label">Section control</div>
             <div class="cfg-grid">
               <label>Off outside boundary</label><button class="cfg-tgl" data-key="tool.isSectionOffWhenOut">Off</button>
+              <label title="A section partly outside the boundary stays on while at least half of it is inside, so no unworked strip is left along the boundary.">On while half inside</label><button class="cfg-tgl" data-key="tool.isSectionHalfIn">Off</button>
               <label>Off in headland</label><button class="cfg-tgl" data-key="tool.isHeadlandSectionControl">Off</button>
               <label>Min coverage (%)</label><input class="cfg-num" data-key="tool.minCoverage" type="number" step="1">
               <label>Slow speed cutoff (<span class="u" data-unit="kmh"></span>)</label><input class="cfg-num" data-unit="kmh" data-key="tool.slowSpeedCutoff" type="number" step="0.1">
@@ -629,6 +644,8 @@
         <div class="vc-diagrow"><img src="/icons/ConU_UturnRadius.png" class="vc-diag" alt=""><div class="vc-fieldcol"><label>Radius (<span class="u" data-unit="m"></span>)</label><input class="cfg-num" data-unit="m" data-key="uturn.radius" type="number" step="0.1"></div></div>
         <div class="vc-diagrow"><img src="/icons/ConU_UturnDistance.png" class="vc-diag" alt=""><div class="vc-fieldcol"><label>Distance from boundary (<span class="u" data-unit="m"></span>)</label><input class="cfg-num" data-unit="m" data-key="uturn.distanceFromBoundary" type="number" min="0" step="0.1"></div></div>
         <div class="vc-diagrow fs-planner"><img src="/icons/ConU_UturnLength.png" class="vc-diag" alt=""><div class="vc-fieldcol"><label>Max Turn Length (<span class="u" data-unit="m"></span>)</label><input class="cfg-num" data-unit="m" data-key="uturn.maxTurnLength" type="number" min="10" step="10"></div></div>
+        <div class="as-card"><div class="as-togcard"><label>Implement inside in turns</label><button class="cfg-tgl" data-key="uturn.toolInside">Off</button></div><div class="as-hint">The turn starts earlier, so the implement does not swing over the boundary</div></div>
+        <div class="as-card"><div class="as-togcard"><label>Show the implement's way</label><button class="cfg-tgl" data-key="uturn.preview">Off</button></div><div class="as-hint">On the map, along the planned turn: red when it leaves the field</div></div>
       </div>
     </div>
     <!-- ===== MACHINE ===== -->
@@ -743,6 +760,9 @@
         <div id="as-gain" class="cfg-body" data-strip="as-left" hidden>
           <div class="as-caphdr">Proportional Gain</div>
           <div class="as-valrow"><span class="as-valbox cfg-ro" data-for="autosteer.proportionalGain" data-fmt="f0">—</span><input class="cfg-slider" data-key="autosteer.proportionalGain" data-fmt="f0" type="range" min="1" max="200" step="1"></div>
+          <div class="as-caphdr">Gain above 12 km/h (0: off)</div>
+          <div class="as-valrow"><span class="as-valbox cfg-ro" data-for="autosteer.proportionalGainFast" data-fmt="f0">—</span><input class="cfg-slider" data-key="autosteer.proportionalGainFast" data-fmt="f0" type="range" min="0" max="200" step="1"></div>
+          <div class="as-hint">Up to 8 km/h the proportional gain steers, from 12 km/h this one, a blend between. Off: one gain at every speed.</div>
           <div class="as-caphdr">Max Limit (high PWM)</div>
           <div class="as-valrow"><span class="as-valbox cfg-ro" data-for="autosteer.maxPwm" data-fmt="f0">—</span><input class="cfg-slider" data-key="autosteer.maxPwm" data-fmt="f0" type="range" min="50" max="255" step="1"></div>
           <div class="as-caphdr">Minimum To Move (low PWM)</div>
@@ -784,10 +804,43 @@
           <div class="as-card" data-show="hybrid"><div class="as-togcard"><label>Firm hold</label><button class="cfg-tgl" data-key="autosteer.firmHold">Off</button></div><div class="as-hint">Holds the line closer, the wheels move more</div></div>
           <div class="as-card" data-show="modelsteer"><div class="as-togcard"><label>Count in lost turning</label><button class="cfg-tgl" data-key="autosteer.turnShare">Off</button></div><div class="as-hint">MPC, LQR, Hybrid: on soft ground the tractor turns less than its wheels</div></div>
           <div class="as-card"><div class="as-togcard"><label>Keep to the middle of the line</label><button class="cfg-tgl" data-key="autosteer.lineCentre">Off</button></div><div class="as-hint">Learns how far the tractor runs beside the line and takes it out</div></div>
+          <div class="as-card" data-show="trailed"><div class="as-togcard"><label>Trailed implement on the line</label><button class="cfg-tgl" data-key="tool.keepOnLine">Off</button></div><div class="as-hint">The tractor runs wider in curves, so the implement does not cut inside</div>
+            <div data-show="keeponline"><div class="as-caphdr">Slide on slopes (cm per degree of roll)</div>
+            <div class="as-valrow"><span class="as-valbox cfg-ro" data-for="tool.slopeSlide" data-fmt="f1">—</span><input class="cfg-slider" data-key="tool.slopeSlide" data-fmt="f1" type="range" min="0" max="30" step="0.5"></div>
+            <div class="as-hint">Measure once on a known slope how far the implement slides downhill: the tractor then runs that much uphill</div></div></div>
           <div class="as-card"><div class="as-togcard"><label>Calm steering</label><button class="cfg-tgl" data-key="autosteer.calmSteering">Off</button></div><div class="as-hint">Smooths small wobbles of the wheels</div></div>
           <div class="as-card"><div class="as-togcard"><label>Play compensation</label><button class="cfg-tgl" data-key="autosteer.playCompensation">Off</button></div><div class="as-hint">Makes up for the measured play of the steering</div></div>
+          <div class="as-card"><div class="as-togcard"><label>Calm on rough ground</label><button class="cfg-tgl" data-key="autosteer.pitMode">Off</button></div><div class="as-hint">After a jolt the steering waits a moment instead of chasing the jump</div>
+            <div data-show="pitmode"><div class="as-caphdr">Turning limit after a jolt (°/s)</div>
+            <div class="as-valrow"><span class="as-valbox cfg-ro" data-for="autosteer.pitRate" data-fmt="f1">—</span><input class="cfg-slider" data-key="autosteer.pitRate" data-fmt="f1" type="range" min="1" max="15" step="0.5"></div>
+            </div></div>
+          <div class="as-card"><div class="as-togcard"><label>Learn the field</label><button class="cfg-tgl" data-key="autosteer.fieldLearning">Off</button></div><div class="as-hint">Steers in advance where the tractor ran off the line before: a slope, a rut</div>
+            <div data-show="fieldlearn"><div class="cfg-grid"><label>Places learnt here</label><span id="as-field-places">—</span></div>
+            <button id="as-field-forget" class="cfg-act cfg-actwide">Forget this field</button></div></div>
+          <div class="as-card"><div class="as-togcard"><label>Steering values per implement</label><button class="cfg-tgl" data-key="autosteer.perTool">Off</button></div><div class="as-hint">Loading another implement brings back the steering values it was last used with</div>
+            <div data-show="pertool"><div class="cfg-grid"><label>Implements kept</label><span id="as-tool-tunes">—</span></div></div></div>
+          <div class="as-card"><div class="as-togcard"><label>Filtered position</label><button class="cfg-tgl" data-key="autosteer.estimator">Off</button></div><div class="as-hint">Position, IMU and steer angle put together: a quieter position once it has learnt</div></div>
+          <div class="as-card"><div class="as-togcard"><label>RTK bridge</label><button class="cfg-tgl" data-key="autosteer.rtkBridge">Off</button></div><div class="as-hint">RTK lost for a moment: the position is carried on by the heading and the speed</div>
+            <div data-show="rtkbridge"><div class="as-caphdr">At most (s)</div>
+            <div class="as-valrow"><span class="as-valbox cfg-ro" data-for="autosteer.bridgeMaxS" data-fmt="f0">—</span><input class="cfg-slider" data-key="autosteer.bridgeMaxS" data-fmt="f0" type="range" min="10" max="600" step="10"></div>
+            <div class="as-caphdr">Until it can be off by (cm)</div>
+            <div class="as-valrow"><span class="as-valbox cfg-ro" data-for="autosteer.bridgeMaxCm" data-fmt="f0">—</span><input class="cfg-slider" data-key="autosteer.bridgeMaxCm" data-fmt="f0" type="range" min="2" max="50" step="1"></div>
+            </div></div>
+          <div class="as-card">
+            <div class="as-cardtitle">Roll compensation and sensor</div>
+            <div class="as-caphdr">Roll in advance (s)</div>
+            <div class="as-valrow"><span class="as-valbox cfg-ro" data-for="autosteer.rollShift" data-fmt="f2">—</span><input class="cfg-slider" data-key="autosteer.rollShift" data-fmt="f2" type="range" min="-0.3" max="0.3" step="0.01"></div>
+            <div class="as-caphdr">Antenna height counted (×)</div>
+            <div class="as-valrow"><span class="as-valbox cfg-ro" data-for="autosteer.rollGain" data-fmt="f2">—</span><input class="cfg-slider" data-key="autosteer.rollGain" data-fmt="f2" type="range" min="0.5" max="1.5" step="0.01"></div>
+            <div class="as-caphdr">Sensor at middle angles (×)</div>
+            <div class="as-valrow"><span class="as-valbox cfg-ro" data-for="autosteer.wasLinMiddle" data-fmt="f2">—</span><input class="cfg-slider" data-key="autosteer.wasLinMiddle" data-fmt="f2" type="range" min="0.85" max="1.18" step="0.01"></div>
+            <div class="as-caphdr">Sensor at big angles (×)</div>
+            <div class="as-valrow"><span class="as-valbox cfg-ro" data-for="autosteer.wasLinBig" data-fmt="f2">—</span><input class="cfg-slider" data-key="autosteer.wasLinBig" data-fmt="f2" type="range" min="0.85" max="1.18" step="0.01"></div>
+            <div class="as-hint">The automatic tuner measures and sets these; 0 and 1 change nothing</div>
+          </div>
           <div class="as-card"><div class="as-togcard"><label>Smooth RTK changes</label><button class="cfg-tgl" data-key="autosteer.fixSmoothing">Off</button></div><div class="as-hint">No jump when the RTK fix is lost or comes back</div></div>
           <div class="as-card"><div class="as-togcard"><label>Heading in turns from the IMU</label><button class="cfg-tgl" data-key="autosteer.imuHeadingLead">Off</button></div><div class="as-hint">One antenna with an IMU: the heading stays right after a turn</div></div>
+          <div class="as-card"><div class="as-togcard"><label>Put the driving direction right</label><button class="cfg-tgl" data-key="autosteer.frontCheck">Off</button></div><div class="as-hint">One antenna: taken the wrong way round at the start, the first quick drive turns it round</div></div>
           <div class="as-card"><div class="as-togcard"><label>Another RTK base</label><button class="cfg-tgl" data-key="autosteer.baseWatch">Off</button></div><div class="as-hint">Tells when the field was last worked with another base</div></div>
           <div class="as-card"><div class="as-togcard"><label>Tractor check</label><button class="cfg-tgl" data-key="autosteer.tractorCheck">Off</button></div><div class="as-hint">Tells when the sensor, the motor or the steering joints look wrong</div></div>
           <div id="as-checks" class="as-card" hidden></div>
@@ -971,7 +1024,7 @@
        detail (headline and advice, the checks, the RTCM messages), the mode, the options and the
        profiles. Back reopens Network IO. -->
   <div id="ntripsettings" class="ln-panel nio-ntset">
-    <div class="ln-hdr"><button class="ln-x" id="nts-back" title="Back">←</button><span class="ln-hdr-title">NTRIP Settings</span><button class="ln-x" id="nts-x" title="Close">✕</button></div>
+    <div class="ln-hdr"><button class="ln-x" id="nts-back" title="Back">←</button><span class="ln-hdr-title">NTRIP Settings</span><button class="ln-x ln-closex" id="nts-x" title="Close">✕</button></div>
     <div class="nio-ntriprow">
       <span class="nio-dot" id="nts-dot"></span>
       <span class="nio-mod" style="font-weight:700">NTRIP</span>
@@ -1012,7 +1065,7 @@
        AgIO / AgOpenGPS "System Data" forms in one card: parsed values, each heading source
        before fusion, and the module's latest raw sentences. Back reopens Network IO. -->
   <div id="systemdata" class="ln-panel nio-sysdata">
-    <div class="ln-hdr"><button class="ln-x" id="sd-back" title="Back">←</button><span class="ln-hdr-title">System Data</span><button class="ln-x" id="sd-x" title="Close">✕</button></div>
+    <div class="ln-hdr"><button class="ln-x" id="sd-back" title="Back">←</button><span class="ln-hdr-title">System Data</span><button class="ln-x ln-closex" id="sd-x" title="Close">✕</button></div>
     <div class="cfg-label">Position</div>
     <div class="sd-grid">
       <div class="sd-row"><span class="sd-k">Latitude</span><span class="sd-v" id="sd-lat" translate="no">—</span></div>
@@ -1057,7 +1110,7 @@
   <!-- NTRIP Profiles — chain sub-panel of Network IO: opening REPLACES the parent (single
        panel visible); Back reopens the parent fly-out, Close → map (Back · Title · Close). -->
   <div id="ntripprofiles" class="ln-panel nio-ntmodal">
-    <div class="ln-hdr"><button class="ln-x" id="nt-back" title="Back">←</button><span class="ln-hdr-title">NTRIP Profiles</span><button class="ln-x" id="nt-x" title="Close">✕</button></div>
+    <div class="ln-hdr"><button class="ln-x" id="nt-back" title="Back">←</button><span class="ln-hdr-title">NTRIP Profiles</span><button class="ln-x ln-closex" id="nt-x" title="Close">✕</button></div>
     <div class="nio-nttoolbar">
       <button id="nt-add" class="nio-tbtn" title="Add New Profile">+</button>
       <button id="nt-edit" class="nio-tbtn" title="Edit Selected Profile">⚙</button>
@@ -1072,7 +1125,7 @@
   <!-- Edit NTRIP Profile — chain sub-panel of the profiles list (replaces it; Back
        reopens the list, Close → map). Client-side buffer; Save sends every field. -->
   <div id="ntripeditor" class="ln-panel nio-ntedit">
-    <div class="ln-hdr"><button class="ln-x" id="nte-back" title="Back">←</button><span class="ln-hdr-title" id="nte-title">Edit NTRIP Profile</span><button class="ln-x" id="nte-x" title="Close">✕</button></div>
+    <div class="ln-hdr"><button class="ln-x" id="nte-back" title="Back">←</button><span class="ln-hdr-title" id="nte-title">Edit NTRIP Profile</span><button class="ln-x ln-closex" id="nte-x" title="Close">✕</button></div>
       <div class="nio-fld"><label>Name</label><input class="cfg-num nio-tx" id="nte-name" placeholder="e.g., Local Base Station"></div>
       <div class="nio-fld"><label>Host</label><input class="cfg-num nio-tx" id="nte-host" placeholder="e.g., rtk2go.com"></div>
       <div class="nio-row2">
@@ -1124,6 +1177,8 @@
       <button class="fo-btn" id="fo-resumelast"><img class="fo-ic" src="/icons/FilePrevious.png">Resume Last Job</button>
       <button class="fo-btn" id="fo-resumejob"><img class="fo-ic" src="/icons/FilePrevious.png">Resume Job</button>
       <button class="fo-btn" id="fo-drivein"><img class="fo-ic" src="/icons/AutoManualIsAuto.png">Drive In</button>
+      <button class="fo-btn" id="fo-easydrive"><img class="fo-ic" src="/icons/SteerDriveOn.png">Easy Drive</button>
+      <button class="fo-btn" id="fo-roadnav"><svg class="fo-ic" viewBox="0 0 48 48" aria-hidden="true"><path fill="#1e88e5" stroke="#fff" stroke-width="2.5" stroke-linejoin="round" d="M38,8 L26,42 L22,26 L6,22 Z"/></svg>Road navigation</button>
       <button class="fo-btn" id="fo-close"><img class="fo-ic" src="/icons/FileClose.png">Close</button>
     </div>
     <div class="cfg-label fs-agshare" style="margin-top:10px">AgShare</div>
@@ -1223,6 +1278,38 @@
     <input class="cfg-num fj-tx" id="kml-name" placeholder="Field name">
     <button class="cfg-act cfg-actwide fj-primary" id="kml-create" style="margin-top:14px">Create Field</button>
   </div>
+  <!-- Easy Drive: guidance at once with a width and a distance; nothing is kept. -->
+  <div id="easydrive" class="ln-panel fo-panel">
+    <div class="ln-hdr"><button class="ln-x" id="ed-back" title="Back">←</button><span class="ln-hdr-title">Easy Drive</span><button class="ln-x ln-closex" title="Close">✕</button></div>
+    <div class="sa-hint">Guidance at once, without making a field. Nothing is saved: lines, coverage and settings are gone when you close it.</div>
+    <div class="cfg-label" style="margin-top:10px">Working width (<span class="u" data-unit="m"></span>)</div>
+    <input class="cfg-num fj-tx" id="ed-width" data-unit="m" type="number" min="0.5" max="100" step="0.1">
+    <div class="cfg-label" style="margin-top:8px">Rear axle to implement (<span class="u" data-unit="m"></span>)</div>
+    <input class="cfg-num fj-tx" id="ed-back-m" data-unit="m" type="number" min="0" max="20" step="0.01">
+    <button class="cfg-act cfg-actwide fj-primary" id="ed-start" style="margin-top:14px">Start</button>
+  </div>
+  <!-- Road navigation (js/road-nav.js): where to go by road while no field is open. -->
+  <div id="roadnav" class="ln-panel fo-panel">
+    <div class="ln-hdr"><button class="ln-x" id="nv-back" title="Back">←</button><span class="ln-hdr-title">Road navigation</span><button class="ln-x ln-closex" title="Close">✕</button></div>
+    <div class="sa-hint" id="nv-closed" hidden>Close the field first: road navigation works without one.</div>
+    <div id="nv-body">
+      <div class="nv-find"><input class="cfg-num fj-tx" id="nv-text" type="text" placeholder="Address, or latitude, longitude" autocomplete="off"><button class="cfg-act" id="nv-find">Search</button></div>
+      <div class="nv-two"><button class="cfg-act" id="nv-fields">Saved field</button><button class="cfg-act" id="nv-point">Point on the map</button></div>
+      <div id="nv-list" class="fj-list" hidden></div>
+      <button class="cfg-act cfg-actwide fj-danger" id="nv-stop">Stop navigation</button>
+      <div class="cfg-label" style="margin-top:12px">Map under the route</div>
+      <div class="ln-seg cfg-seg-full" id="nv-map"><button class="ln-segbtn" data-map="street">Street map</button><button class="ln-segbtn" data-map="satellite">Aerial</button><button class="ln-segbtn" data-map="none">None</button></div>
+      <div class="sa-hint" id="nv-roads"></div>
+      <button class="cfg-act cfg-actwide" id="nv-getmap">Download road map</button>
+      <div class="cfg-label" style="margin-top:12px">AutoSteer on the route (experimental)</div>
+      <div class="rc-row"><span>Allow for this trip</span><button class="rc-tgl" id="nv-steering">Off</button></div>
+      <div class="rc-row"><span>Right of the middle, road (<span class="u" data-unit="m"></span>)</span><input class="cfg-num" id="nv-roadoff" data-unit="m" type="number" min="-5" max="5" step="0.25"></div>
+      <div class="rc-row"><span>Right of the middle, field track (<span class="u" data-unit="m"></span>)</span><input class="cfg-num" id="nv-trackoff" data-unit="m" type="number" min="-5" max="5" step="0.25"></div>
+    </div>
+  </div>
+  <!-- The bar while navigating: the next turn, what is left, AutoSteer on the route. A tap opens the panel. -->
+  <div id="roadbar"><svg id="rb-arrow" viewBox="0 0 48 48" aria-hidden="true"></svg><div><div id="rb-1" translate="no"></div><div id="rb-2" translate="no"></div><div id="rb-3" translate="no"></div></div></div>
+  <div id="map-credit" translate="no"></div>
   <!-- Resume Job — cross-field recent-job picker. -->
   <div id="resumejob" class="ln-panel fo-panel">
     <div class="ln-hdr"><button class="ln-x" id="rj-back" title="Back">←</button><span class="ln-hdr-title">Resume Job</span><button class="ln-x ln-closex" title="Close">✕</button></div>
@@ -1304,6 +1391,7 @@
       <button class="fo-btn" id="tl-wizard"><img class="fo-ic aog-ic" src="/icons/WizardWand.png" alt="">Steer Wizard</button>
       <button class="fo-btn" id="tl-logviewer"><img class="fo-ic aog-ic" src="/icons/ABTracks.png" alt="">Log Viewer</button>
       <button class="fo-btn" id="tl-rollcorr"><img class="fo-ic aog-ic" src="/icons/ConS_SourcesRoll.png" alt="">Roll Correction</button>
+      <button class="fo-btn" id="tl-trackgap"><img class="fo-ic aog-ic" src="/icons/ToolGap.png" alt="">Track gap wizard</button>
     </div>
     <div class="cfg-label" style="margin-top:10px">Diagnostic Charts</div>
     <div class="fo-grid">
@@ -1331,6 +1419,38 @@
       <div class="rc-row"><span>Zero Roll</span><button class="fo-btn rc-zerobtn" id="rc-zero">Zero Roll</button></div>
       <div class="rc-row"><span>Roll Zero Offset</span><span id="rc-offset" class="rc-ro">—</span></div>
     </div>
+  </div>
+  <!-- Track gap wizard (js/track-gap.js): a line driven both ways, the gap measured, the antenna's
+       side offset set. No scrim: the operator drives meanwhile. -->
+  <div id="trackgap" class="ln-panel fm-panel">
+    <div class="ln-hdr"><button class="ln-x" id="tg-back" title="Back">←</button><span class="ln-hdr-title">Track gap wizard</span><button class="ln-x ln-closex" title="Close">✕</button></div>
+    <div class="cfg-label" id="tg-title"></div>
+    <svg id="tg-pic" viewBox="0 0 300 150" aria-hidden="true">
+      <defs><g id="tg-tractor">
+        <path fill="#282c34" d="M-20,4 h9 v20 h-9z M11,4 h9 v20 h-9z M-16,-24 h6 v12 h-6z M10,-24 h6 v12 h-6z"/>
+        <path fill="#c62828" d="M-9,-28 h18 v32 h-18z M-2,22 h4 v10 h-4z"/>
+        <rect x="-11" y="2" width="22" height="20" fill="#80cbc4"/><circle cy="34" r="4" fill="#ffa000"/>
+      </g></defs>
+      <rect width="300" height="150" rx="6" fill="#4caf50" opacity="0.3"/>
+      <path stroke="#1e88e5" stroke-width="2.5" stroke-dasharray="8 5" d="M150,5 V145"/>
+      <text x="158" y="142" fill="currentColor" font-size="13">A</text><text x="158" y="17" fill="currentColor" font-size="13">B</text>
+      <g data-step="0"><use href="#tg-tractor" transform="translate(150,90) rotate(0)"/><path stroke="currentColor" stroke-width="2.5" fill="none" d="M200,120 V50 m-5,8 l5,-8 l5,8"/></g>
+      <g data-step="1"><use href="#tg-tractor" transform="translate(150,50) rotate(0)"/><path stroke="#e53935" stroke-width="3" d="M144,78 l12,12 M144,90 l12,-12"/><path stroke="currentColor" stroke-width="2.5" fill="none" d="M200,130 V60 m-5,8 l5,-8 l5,8"/><text x="210" y="98" fill="currentColor" font-size="13">30 m+</text></g>
+      <g data-step="2"><path stroke="#e53935" stroke-width="3" d="M150,69 l12,12 M150,81 l12,-12"/><use href="#tg-tractor" transform="translate(144,109) rotate(180)"/><path stroke="currentColor" stroke-width="2.5" fill="none" d="M200,20 V90 m-5,-8 l5,8 l5,-8"/></g>
+      <g data-step="3"><path stroke="#e53935" stroke-width="3" d="M166,69 l12,12 M166,81 l12,-12"/><use href="#tg-tractor" transform="translate(136,109) rotate(180)"/><path stroke="#ffa000" stroke-width="2.5" d="M140,75 H166"/></g>
+    </svg>
+    <div class="sa-hint" id="tg-text"></div>
+    <div id="tg-live"></div>
+    <div id="tg-measure" hidden>
+      <div class="cfg-label">Gap to the mark (<span class="u" data-unit="cm"></span>)</div>
+      <input class="cfg-num fj-tx" id="tg-gap" data-unit="cm" type="number" min="0" max="100" step="0.1" inputmode="decimal">
+      <div class="ln-seg" style="margin-top:8px">
+        <button class="cfg-act" id="tg-left">Mark on my left</button>
+        <button class="cfg-act" id="tg-right">Mark on my right</button>
+      </div>
+      <div id="tg-preview"></div>
+    </div>
+    <div class="tg-foot"><button class="cfg-act" id="tg-prev">Back</button><button class="cfg-act fj-primary" id="tg-next">Next</button></div>
   </div>
   <!-- Diagnostic chart cards (floating overlays, drawn by renderCharts each frame).
        Each can be open independently; map stays interactive. Drag by the header. -->
@@ -2075,10 +2195,12 @@
   <script src="/transport.js"></script>
   <script src="/i18n.js"></script>
   <script src="/js/operator-text.js"></script>
+  <script src="/js/wizard-text.js"></script>
   <script src="/js/core.js"></script>
   <script src="/js/alerts.js"></script>
   <script src="/js/skia-setup.js"></script>
   <script src="/js/look.js"></script>
+  <script src="/js/right-buttons.js"></script>
   <script src="/js/map-input.js"></script>
   <script src="/js/sim-bar.js"></script>
   <script src="/js/dialogs.js"></script>
@@ -2098,6 +2220,8 @@
   <script src="/js/projection.js"></script>
   <script src="/js/overlays.js"></script>
   <script src="/js/hud-tools.js"></script>
+  <script src="/js/track-gap.js"></script>
+  <script src="/js/road-nav.js"></script>
   <script src="/js/card-pane.js"></script>
   <script src="/js/vt.js"></script>
   <script src="/js/web-cards.js"></script>

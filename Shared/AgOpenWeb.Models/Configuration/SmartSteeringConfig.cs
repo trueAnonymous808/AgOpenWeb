@@ -28,7 +28,7 @@ public enum SteerMethod
 /// Immutable: a change is another object.
 /// </summary>
 public sealed record SteerLearnt(double OffsetDeg = 0, double GearDelayS = 0, double GearRightDegS = 0, double GearLeftDegS = 0,
-    double CentreM = 0, string TurnShare = "");
+    double CentreM = 0, string TurnShare = "", double GearAnswerPerS = 0);
 
 /// <summary>One line of the tractor check (texts as <see cref="OperatorText.Wire"/>); <paramref name="State"/>: 0 still learning,
 /// 1 good, 2 worth a look, 3 wrong.</summary>
@@ -91,6 +91,14 @@ public class SmartSteeringConfig : ObservableObject
     /// <summary>The steering values tuned by themselves while working, a small step at a time.</summary>
     public bool AutoTune { get => _autoTune; set => SetProperty(ref _autoTune, value); }
 
+    private SteerTrial? _trial;
+    /// <summary>A value the tuner is only trying out (null: none); whatever saves the profile meanwhile writes the kept one.</summary>
+    public SteerTrial? Trial { get => Volatile.Read(ref _trial); set => Volatile.Write(ref _trial, value); }
+
+    /// <summary>The steering style and the look ahead as they belong in the file. Set by hand over a tried value: as set.</summary>
+    public int CalmToSave => Trial is { IsStyle: true } t && Math.Abs(Calm - t.Tried) < 1e-9 ? (int)Math.Round(t.Kept) : Calm;
+    public double HorizonToSave => Trial is { IsStyle: false } t && Math.Abs(HorizonS - t.Tried) < 1e-9 ? t.Kept : HorizonS;
+
     private string _tuneBaseline = string.Empty;
     /// <summary>The steering values from when <see cref="AutoTune"/> was switched on, as its service wrote them: the centre of its limits.</summary>
     public string TuneBaseline { get => _tuneBaseline; set => SetProperty(ref _tuneBaseline, value ?? string.Empty); }
@@ -118,6 +126,68 @@ public class SmartSteeringConfig : ObservableObject
     private bool _baseWatch;
     /// <summary>A message when the field is worked with another RTK base than the last time.</summary>
     public bool BaseWatch { get => _baseWatch; set => SetProperty(ref _baseWatch, value); }
+
+    private bool _frontCheck;
+    /// <summary>A front taken the wrong way round at the start is put right by the first quick drive (one antenna).</summary>
+    public bool FrontCheck { get => _frontCheck; set => SetProperty(ref _frontCheck, value); }
+
+    private static double In(double v, double min, double max, double otherwise) => double.IsFinite(v) ? Math.Clamp(v, min, max) : otherwise;
+
+    private bool _pitMode;
+    /// <summary>For a moment after a rock the roll compensation did not take out, the angle changes only slowly.</summary>
+    public bool PitMode { get => _pitMode; set => SetProperty(ref _pitMode, value); }
+
+    public const double DefaultPitRateDegS = 4;
+    private double _pitRateDegS = DefaultPitRateDegS;
+    /// <summary>How fast the angle may change after such a rock (degrees a second).</summary>
+    public double PitRateDegS { get => _pitRateDegS; set => SetProperty(ref _pitRateDegS, In(value, 1, 15, DefaultPitRateDegS)); }
+
+    private double _rollShiftS;
+    /// <summary>The roll compensation's timing (s): + the roll reading arrives late. 0: as it comes.</summary>
+    public double RollShiftS { get => _rollShiftS; set => SetProperty(ref _rollShiftS, In(value, -0.3, 0.3, 0)); }
+
+    private double _rollGain = 1;
+    /// <summary>The antenna height that really cancels the swing, as a factor of the one set. 1: the one set.</summary>
+    public double RollGain { get => _rollGain; set => SetProperty(ref _rollGain, In(value, 0.5, 1.5, 1)); }
+
+    private double _wasLinMiddle = 1, _wasLinBig = 1;
+    /// <summary>The steer angle sensor's linearity: real over read at 12-20 degrees, and from 20 (1: linear).</summary>
+    public double WasLinMiddle { get => _wasLinMiddle; set => SetProperty(ref _wasLinMiddle, In(value, 0.85, 1.18, 1)); }
+    public double WasLinBig { get => _wasLinBig; set => SetProperty(ref _wasLinBig, In(value, 0.85, 1.18, 1)); }
+
+    private bool _fieldLearning;
+    /// <summary>Where the tractor ran off the line before is steered against in advance on the next pass.</summary>
+    public bool FieldLearning { get => _fieldLearning; set => SetProperty(ref _fieldLearning, value); }
+
+    private int _fieldPlaces;
+    /// <summary>The places learnt on the open field, for the panel; not kept here.</summary>
+    public int FieldForgetCount => Volatile.Read(ref _fieldForget);
+    private int _fieldForget;
+    /// <summary>The operator asked to forget what was learnt on the open field (the host loop's keeper does it).</summary>
+    public void ForgetField() => Interlocked.Increment(ref _fieldForget);
+    public int FieldPlaces { get => Volatile.Read(ref _fieldPlaces); set => Volatile.Write(ref _fieldPlaces, value); }
+
+    private bool _perTool;
+    /// <summary>The steering values are kept for each implement and come back with it.</summary>
+    public bool PerTool { get => _perTool; set => SetProperty(ref _perTool, value); }
+
+    private string _toolTunes = string.Empty;
+    /// <summary>This vehicle's steering values for each implement (ToolTunes' own text).</summary>
+    public string ToolTunes { get => _toolTunes; set => SetProperty(ref _toolTunes, value ?? string.Empty); }
+
+    private bool _estimator;
+    /// <summary>The guidance steers from a position worked out from everything known: GPS, IMU, wheel angle and speed.</summary>
+    public bool Estimator { get => _estimator; set => SetProperty(ref _estimator, value); }
+
+    private bool _rtkBridge;
+    /// <summary>A lost RTK fix is carried on for a while by the speed and the heading.</summary>
+    public bool RtkBridge { get => _rtkBridge; set => SetProperty(ref _rtkBridge, value); }
+
+    public const double DefaultBridgeMaxS = 120, DefaultBridgeMaxCm = 10;
+    private double _bridgeMaxS = DefaultBridgeMaxS, _bridgeMaxCm = DefaultBridgeMaxCm;
+    /// <summary>The longest bridge (s), and the estimated error it ends at (cm).</summary>
+    public double BridgeMaxS { get => _bridgeMaxS; set => SetProperty(ref _bridgeMaxS, In(value, 10, 600, DefaultBridgeMaxS)); }
+    public double BridgeMaxCm { get => _bridgeMaxCm; set => SetProperty(ref _bridgeMaxCm, In(value, 2, 50, DefaultBridgeMaxCm)); }
 
     private string _zeroHistory = string.Empty;
     /// <summary>Where the steer angle sensor stood straight ahead, day by day (the tractor check's own text).</summary>
@@ -158,12 +228,22 @@ public class SmartSteeringConfig : ObservableObject
     /// <summary>The switches and values back to the defaults (all off); what was learnt stays.</summary>
     public void ResetSettings()
     {
+        Trial = null;
         Method = SteerMethod.PurePursuit;
         Calm = DefaultCalm;
         HorizonS = DefaultHorizonS;
         AdaptiveLookAhead = CalmSteering = PlayCompensation = FixSmoothing = false;
-        AutoTune = LineCentre = TurnShare = FirmHold = ImuHeadingLead = TractorCheck = BaseWatch = false;
+        AutoTune = LineCentre = TurnShare = FirmHold = ImuHeadingLead = TractorCheck = BaseWatch = FrontCheck = false;
+        PitMode = FieldLearning = PerTool = Estimator = RtkBridge = false;
+        PitRateDegS = DefaultPitRateDegS;
+        RollShiftS = 0;
+        RollGain = WasLinMiddle = WasLinBig = 1;
+        BridgeMaxS = DefaultBridgeMaxS;
+        BridgeMaxCm = DefaultBridgeMaxCm;
         ZeroHistory = string.Empty;
         TuneBaseline = string.Empty;
     }
 }
+
+/// <summary>The steering style (or the look ahead) as tried out now, and the value to go back to.</summary>
+public sealed record SteerTrial(bool IsStyle, double Tried, double Kept);

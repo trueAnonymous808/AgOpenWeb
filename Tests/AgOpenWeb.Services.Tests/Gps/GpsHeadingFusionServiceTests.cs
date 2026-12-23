@@ -46,6 +46,46 @@ public class GpsHeadingFusionServiceTests
         return h;
     }
 
+    /// <summary>The first move was backwards and not seen: driving off then looks like reversing, until it is quick.</summary>
+    [TestCase(true, true)]
+    [TestCase(false, true)]
+    [TestCase(true, false)]
+    public void AFrontTakenTheWrongWayRound_IsPutRight(bool imu, bool allowed)
+    {
+        var clock = new TestClock();
+        Clock.Set(clock);
+        try
+        {
+            _service.SetMayTurnRound(allowed);
+            double n = 0, h = 0;
+            void Go(double step, int fixes)
+            {
+                for (int i = 0; i < fixes; i++)
+                {
+                    clock.AdvanceSeconds(0.1);
+                    n += step;
+                    h = _service.FuseHeading(0, 0, imu, Math.Abs(step) * 10, 0, n, false);
+                }
+            }
+            Go(-0.1, 20);   // out of the shed backwards, the front north: taken for driving south
+            Assert.That(h, Is.EqualTo(180).Within(1));
+            Go(0.5, 30);    // off to the field: reads as reversing
+            Assert.That(_service.IsReverse, Is.True);
+            Go(0.5, 60);
+            Assert.That(_service.TurnedRoundCount, Is.EqualTo(allowed ? 1 : 0));
+            Assert.That(_service.IsReverse, Is.EqualTo(!allowed));
+            Assert.That(Math.Abs(Math.IEEERemainder(h - (allowed ? 0 : 180), 360)), Is.LessThan(1));
+            if (!allowed) return;
+            Go(-0.3, 40);   // and real reversing is seen again
+            Assert.That(_service.IsReverse, Is.True);
+            Assert.That(Math.Abs(Math.IEEERemainder(h, 360)), Is.LessThan(1));
+        }
+        finally
+        {
+            Clock.Reset();
+        }
+    }
+
     /// <summary>After a U-turn the heading is right at once: the antenna's own swing is not taken for the course.</summary>
     [Test]
     public void InATurn_TheAntennasSwingComesOffTheCourse()

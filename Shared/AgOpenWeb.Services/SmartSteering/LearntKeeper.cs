@@ -48,6 +48,7 @@ public sealed class LearntKeeper
     /// <summary>Writes the figures if they changed since the last time (called by the timer).</summary>
     public void Keep()
     {
+        if (_store.ProfilesHeld) return; // Easy Drive: nothing of it is kept
         var learnt = _store.SmartSteering.Learnt;
         string path = _store.ActiveVehicleProfilePath, zeros = _store.SmartSteering.ZeroHistory;
         if (string.IsNullOrEmpty(path) || (learnt.Equals(_saved) && zeros == _savedZeros && path == _savedPath)) return;

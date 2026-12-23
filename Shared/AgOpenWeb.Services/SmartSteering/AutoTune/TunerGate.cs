@@ -25,12 +25,12 @@ namespace AgOpenWeb.Services.SmartSteering.AutoTune
         }
 
         /// <summary>
-        /// When an undo may be made: an undo of a sensor zero (Smart WAS, roll zero) moves the line under the tractor
-        /// as much as the change did, so it waits for the pass change as a change does; any other undo goes at once.
+        /// When an undo may be made: an undo of a sensor's zero or scale (Smart WAS, roll zero, counts per degree, Ackermann)
+        /// moves the line or the wheel angle's reading under the tractor as much as the change did, so it waits for the pass change as a change does; any other undo goes at once.
         /// </summary>
-        public static bool UndoMayApply(bool sensorZero, bool autosteerOn, bool inUTurn, double secondsSinceUTurnEnded)
+        public static bool UndoMayApply(bool sensor, bool autosteerOn, bool inUTurn, double secondsSinceUTurnEnded)
         {
-            return !sensorZero || MayApply(autosteerOn, inUTurn, secondsSinceUTurnEnded);
+            return !sensor || MayApply(autosteerOn, inUTurn, secondsSinceUTurnEnded);
         }
 
         /// <summary>
@@ -44,19 +44,21 @@ namespace AgOpenWeb.Services.SmartSteering.AutoTune
         }
     }
 
+    /// <summary>What a held undo puts back.</summary>
+    public enum HeldValue { WasZero, RollZero, WasScale, WasLinearity, RollCompensation }
+
     /// <summary>
-    /// A sensor zero (Smart WAS, roll zero) judged worse whose undo waits for the pass change. It outlives its trial: when
+    /// A sensor zero (Smart WAS, roll zero) or scale judged worse whose undo waits for the pass change. It outlives its trial: when
     /// the trial is cleared (fully automatic off, new starting values, another implement, the A/B comparison) the old zero
-    /// still goes back. Only the zero goes back, only into the vehicle profile it was judged on, and only while the zero
+    /// still goes back. Only what was changed goes back, only into the vehicle profile it was judged on, and only while it
     /// is still the one judged worse (one set by hand or restored since stays).
     /// </summary>
     public sealed class HeldZeroUndo
     {
         private SteerBaseline before;
-        private bool wasZero;
+        private SteerBaseline bad;
+        private HeldValue what;
         private string profile;
-        private int badWas;
-        private double badRoll;
 
         public bool Held => before != null;
         public string Name { get; private set; }
@@ -65,18 +67,17 @@ namespace AgOpenWeb.Services.SmartSteering.AutoTune
         public bool TakeOvers { get; private set; }
 
         /// <param name="name">the change's name</param>
-        /// <param name="isWasZero">true: the WAS zero changed; false: the roll zero</param>
+        /// <param name="value">what was changed</param>
         /// <param name="valuesBefore">the values before the change</param>
         /// <param name="valuesNow">the values now (with the zero judged worse)</param>
         /// <param name="vehicleProfile">the vehicle profile loaded now</param>
-        public void Hold(string name, bool isWasZero, SteerBaseline valuesBefore, SteerBaseline valuesNow, string vehicleProfile,
+        public void Hold(string name, HeldValue value, SteerBaseline valuesBefore, SteerBaseline valuesNow, string vehicleProfile,
             double beforeCm, double afterCm, bool takeOvers)
         {
             before = valuesBefore;
-            wasZero = isWasZero;
+            what = value;
             profile = vehicleProfile ?? "";
-            badWas = valuesNow.WasOffset;
-            badRoll = valuesNow.RollZero;
+            bad = SteerBaseline.Load(valuesNow.Save());
             Name = name;
             BeforeCm = beforeCm;
             AfterCm = afterCm;
@@ -107,21 +108,39 @@ namespace AgOpenWeb.Services.SmartSteering.AutoTune
         private SteerBaseline Undone(string vehicleProfileNow, SteerBaseline now)
         {
             SteerBaseline b = before;
-            if (b == null || now == null || (vehicleProfileNow ?? "") != profile) return null;
+            if (b == null || bad == null || now == null || (vehicleProfileNow ?? "") != profile) return null;
             SteerBaseline undo = SteerBaseline.Load(now.Save());
             if (undo == null) return null;
-            if (wasZero)
+            switch (what)
             {
-                if (now.WasOffset != badWas) return null;
-                undo.WasOffset = b.WasOffset;
-            }
-            else
-            {
-                if (double.IsNaN(b.RollZero) || !(Math.Abs(now.RollZero - badRoll) < 1e-9)) return null;
-                undo.RollZero = b.RollZero;
+                case HeldValue.WasZero:
+                    if (now.WasOffset != bad.WasOffset) return null;
+                    undo.WasOffset = b.WasOffset;
+                    break;
+                case HeldValue.WasScale:
+                    if (Math.Abs(now.Cpd - bad.Cpd) > 1e-9 || now.Ackermann != bad.Ackermann) return null;
+                    undo.Cpd = b.Cpd;
+                    undo.Ackermann = b.Ackermann;
+                    break;
+                case HeldValue.WasLinearity:
+                    if (!Same(now.LinMiddle, bad.LinMiddle) || !Same(now.LinBig, bad.LinBig)) return null;
+                    undo.LinMiddle = b.LinMiddle;
+                    undo.LinBig = b.LinBig;
+                    break;
+                case HeldValue.RollCompensation:
+                    if (!Same(now.RollShift, bad.RollShift) || !Same(now.RollGain, bad.RollGain)) return null;
+                    undo.RollShift = b.RollShift;
+                    undo.RollGain = b.RollGain;
+                    break;
+                default:
+                    if (double.IsNaN(b.RollZero) || !(Math.Abs(now.RollZero - bad.RollZero) < 1e-9)) return null;
+                    undo.RollZero = b.RollZero;
+                    break;
             }
             return undo;
         }
+
+        private static bool Same(double a, double b) => Math.Abs(a - b) < 1e-9;
 
         public void Drop() => before = null;
     }

@@ -10,6 +10,9 @@ come from:
   * index.html — text and title / placeholder / aria-label attributes, outside
     <script>, <style> and translate="no" elements;
   * js/*.js — tr('…') calls, and text inside HTML that the script builds (">text<");
+  * the host's notices and questions (ReportFailure, ShowErrorDialog and what is handed to them) — the same way
+  * the steer wizard's steps (Wizards/**/*.cs) — every sentence they show, a figure in it as {0}
+    (js/wizard-text.js matches them again);
   * Shared/**/*.cs — what the host tells the operator in words the page translates:
     the literal templates of OperatorText.Say("…") and .ThenSay("…").
 
@@ -121,6 +124,150 @@ def host_strings():
     return found
 
 
+WIZARDS = ROOT / "Shared/AgOpenWeb.ViewModels/Wizards"
+# The end of a sentence; not after a figure ("1. Point the wheels"). As WZ_SENTENCE in js/wizard-text.js.
+SENTENCE = re.compile(r"(?<=[^\d\s}][.!?…])\s+")
+
+
+def cs_literal(src, i):
+    """The C# string literal whose opening quote is at src[i], a value in it as {}, the strings
+    inside its values, and where it ends."""
+    interpolated = i > 0 and src[i - 1] == "$"
+    out, inner, i = "", [], i + 1
+    while src[i] != '"':
+        if src[i] == "\\":
+            out += {"n": "\n", "t": "\t"}.get(src[i + 1], src[i + 1])
+            i += 2
+        elif interpolated and src[i] == "{" and src[i + 1] != "{":
+            depth, i = 1, i + 1
+            while depth:
+                if src[i] == '"':
+                    text, more, i = cs_literal(src, i)
+                    inner += [text] + more
+                    continue
+                depth += {"{": 1, "}": -1}.get(src[i], 0)
+                i += 1
+            out += "{}"
+        else:
+            out += src[i]
+            i += 1
+    return out, inner, i + 1
+
+
+def sentences(text):
+    """A host text's sentences, the values in them as {0}, {1}…"""
+    text = re.sub(r"\{\d:[^{}]*\}", "{}", text)   # string.Format's {0:0.0}
+    for line in text.split("\n"):
+        for s in SENTENCE.split(re.sub(r"^\{\} (?=[A-Z])", "", line)):   # a whole sentence joined on before it
+            n = iter(range(10))
+            s = norm(re.sub(r"\{\}", lambda m: "{%d}" % next(n), s))
+            if translatable(re.sub(r"\{\d\}", "", s)):
+                yield s
+
+
+def cs_texts(src, open_ends=False):
+    """Every string literal of a C# source ("a" + "b" is one text), with the strings inside its values.
+    open_ends: a value joined on before or after it ("Failed: " + why) is a {} too."""
+    i = 0
+    while (i := src.find('"', i)) >= 0:
+        before = open_ends and re.search(r"[\w)\]]\s*\+\s*\$?$", src[max(0, i - 40):i])
+        text, inner, i = cs_literal(src, i)
+        while m := re.match(r"\s*\+\s*\$?(?=\")", src[i:]):
+            more, more_inner, i = cs_literal(src, i + m.end())
+            text, inner = text + more, inner + more_inner
+        if before:
+            text = "{}" + text
+        if open_ends and re.match(r"\s*\+\s*[\w(]", src[i:]):
+            text += "{}"
+        yield text, inner
+
+
+def cs_code(cs):
+    """A C# source without its comments, log lines and exceptions."""
+    src = re.sub(r"^\s*//.*$|\s// .*$", "", cs.read_text(encoding="utf-8-sig"), flags=re.M)
+    src = re.sub(r"^.*(?:Log\w*\(|Exception\().*$", "", src, flags=re.M)
+    return src.replace("'\"'", "' '")
+
+
+# What the host tells the operator in plain English (a toast, a question): the texts in these calls…
+NOTICE_CALLS = re.compile(r"\b(?:ReportFailure|ShowErrorDialog|ShowConfirmationDialog|ShowToast|SteeringSettingChanged"
+                          r"|StopAutoSteerForSettings|StopAutoSteerForPlayback|StopGuidanceOnActiveTrack)\(")
+# …and the reasons and refusals worked out elsewhere and handed to them: the texts of these files that match.
+NOTICE_FILES = {
+    "AgOpenWeb.Models/FieldNames.cs": r" ",
+    "AgOpenWeb.Models/Configuration/VehicleToolLimits.cs": r"^[^.]*$|\s",   # its settings' names too, not their keys
+    "AgOpenWeb.Services/AutoSteer/AutoSteerService.cs": r"trip point|runaway",
+    "AgOpenWeb.Services/DataQuality/FixRateSensor.cs": r"^(?:Set the|at the|only)",
+    "AgOpenWeb.Services/DataQuality/FixTimeSensor.cs": r"^(?:Use one|in order again)|the same position",
+    "AgOpenWeb.Services/DataQuality/RefusedSentenceSensor.cs": r"^Check the|again$|not used$",
+    "AgOpenWeb.Services/DataQuality/StreamQualityMonitor.cs": r"^(?:Check the|arriving)",
+    "AgOpenWeb.Services/Gps/GpsSentenceMonitor.cs": r"^GPS (?:position|sentences)",   # the sensors' names
+    "AgOpenWeb.Services/UdpCommunicationService.cs": r" data \(PGN",
+    "AgOpenWeb.Services/Ntrip/NtripFailover.cs": r"service|RTK",
+    "AgOpenWeb.Services/Pipeline/Cycle/AutoSteerRules.cs": r"^AutoSteer",
+    "AgOpenWeb.Services/Pipeline/GpsPipelineService.cs": r"^AutoSteer disengaged|^the dual antenna",
+    "AgOpenWeb.Services/Profile/ProfilePicker.cs": r"^(?:There is|The |Implement set)",
+    "AgOpenWeb.Services/YouTurn/YouTurnStateMachine.cs": r"^(?!Manual).*turn |^(?:No |Field|Enable|Invalid)",
+    "AgOpenWeb.Services/YouTurn/YouTurnPathingService.cs": r"^No U-turn",
+    "AgOpenWeb.RemoteWiring/RemoteServerWiring.Helpers.cs": r"^(?:A combine|Implement set)",
+    "AgOpenWeb.ViewModels/EasyDriveSession.cs": r"Easy Drive\b.* ",
+    "AgOpenWeb.ViewModels/MainViewModel.Commands.Wizards.cs": r"turned off at|^(?:stopped answering|lost its|was gone|the steer wizard$)",
+    "AgOpenWeb.ViewModels/MainViewModel.Guidance.cs": r"^the dual antenna",
+    "AgOpenWeb.ViewModels/MainViewModel.Ntrip.cs": r"^NTRIP now uses",
+    "AgOpenWeb.ViewModels/MainViewModel.SettingsRecovery.cs": r"damaged on disk|no usable backup|good backup|backup saved|start fresh|^•",
+    "AgOpenWeb.ViewModels/MainViewModel.Simulator.cs": r"^(?:Simulator not|Simulator off|simulator turned|the simulator)",
+}
+
+
+def call_args(src, i):
+    """The arguments of the call whose "(" is just before src[i]."""
+    start, depth = i, 1
+    while depth:
+        if src[i] == '"':
+            i = cs_literal(src, i)[2]
+            continue
+        depth += {"(": 1, ")": -1}.get(src[i], 0)
+        i += 1
+    return src[start:i - 1]
+
+
+def notice_sentences():
+    """The host's notices and questions, sentence by sentence."""
+    found = set()
+
+    def add_all(src, which=""):
+        for text, inner in cs_texts(src, open_ends=True):
+            for t in [text] + inner:
+                if re.search(which, t):
+                    found.update(sentences(t))
+
+    for cs in sorted((ROOT / "Shared").rglob("*.cs")):
+        path = cs.as_posix()
+        if "/bin/" in path or "/obj/" in path:
+            continue
+        src = cs_code(cs)
+        for f, which in NOTICE_FILES.items():
+            if path.endswith("Shared/" + f):
+                add_all(src, which)
+        for m in NOTICE_CALLS.finditer(src):
+            if re.search(r"\b(?:void|bool)\s+$", src[:m.start()]):
+                continue   # the method itself
+            add_all(call_args(src, m.end()))
+    return found
+
+
+def wizard_sentences():
+    """What the wizard's steps show, sentence by sentence."""
+    found = set()
+    for cs in sorted(set(WIZARDS.rglob("*.cs")) - {WIZARDS / "WizardViewModel.cs"}):
+        for text, inner in cs_texts(cs_code(cs)):
+            if " " in text.strip():
+                found.update(sentences(text))
+            for s in inner:
+                found.update(sentences(s))
+    return found
+
+
 def client_scripts():
     """The client's own scripts."""
     return sorted((WWW / "js").glob("*.js"))
@@ -132,7 +279,7 @@ def collect():
     strings = set(html.found)
     for script in client_scripts():
         strings |= js_strings(script.read_text(encoding="utf-8"))
-    strings |= host_strings()
+    strings |= host_strings() | wizard_sentences() | notice_sentences()
     return {s: s for s in sorted(strings, key=lambda s: (s.lower(), s))}
 
 

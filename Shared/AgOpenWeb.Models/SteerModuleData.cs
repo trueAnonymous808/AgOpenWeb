@@ -48,8 +48,13 @@ public readonly record struct SteerModuleData(
 /// Contains pressure/current sensor readings if hardware supports it.
 /// </summary>
 /// <param name="SensorValue">Raw sensor value (0-255), interpretation depends on hardware config</param>
-public readonly record struct SensorModuleData(byte SensorValue)
+/// <param name="WasScale">How many times finer than the counts per degree the module takes the steer angle sensor's
+/// offset: 10 from the CANBUS firmware for Fendt, 0 from every other board.</param>
+public readonly record struct SensorModuleData(byte SensorValue, byte WasScale = 0)
 {
+    /// <summary><see cref="WasScale"/> as a factor: 1 from a board that says nothing.</summary>
+    public int WasOffsetScale => WasScale < 2 ? 1 : System.Math.Min(100, (int)WasScale);
+
     /// <summary>
     /// Empty/invalid data instance.
     /// </summary>

@@ -127,11 +127,12 @@ public class BoundaryRecordingService : IBoundaryRecordingService
     /// <inheritdoc/>
     public void CancelRecording()
     {
+        var thrown = _recordedPoints.ToArray();
         _recordedPoints.Clear();
         _lastPoint = null;
         _state = BoundaryRecordingState.Idle;
 
-        OnStateChanged();
+        OnStateChanged(thrown);
     }
 
     /// <inheritdoc/>
@@ -194,6 +195,16 @@ public class BoundaryRecordingService : IBoundaryRecordingService
     }
 
     /// <inheritdoc/>
+    public void Prepend(IReadOnlyList<BoundaryPoint> points)
+    {
+        if (_state == BoundaryRecordingState.Idle || points.Count == 0) return;
+        _recordedPoints.InsertRange(0, points);
+        _lastPoint = _recordedPoints[^1];
+
+        OnStateChanged();
+    }
+
+    /// <inheritdoc/>
     public void ClearPoints()
     {
         _recordedPoints.Clear();
@@ -224,12 +235,13 @@ public class BoundaryRecordingService : IBoundaryRecordingService
         return Math.Abs(area) / 2.0 / 10000.0;
     }
 
-    private void OnStateChanged()
+    private void OnStateChanged(IReadOnlyList<BoundaryPoint>? cancelled = null)
     {
         StateChanged?.Invoke(this, new BoundaryRecordingStateChangedEventArgs(
             _state,
             _recordedPoints.Count,
-            AreaHectares
+            AreaHectares,
+            cancelled
         ));
     }
 

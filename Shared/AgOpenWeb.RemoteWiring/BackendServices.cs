@@ -50,6 +50,8 @@ public static class BackendServices
         services.AddSingleton<IUiTimerFactory>(sp => sp.GetRequiredService<HostLoopDispatcher>());
 
         services.AddSingleton<MainViewModel>(); // one per backend: it subscribes to the singletons it shows
+        services.AddSingleton<EasyDriveSession>();
+        services.AddSingleton<BoundaryDraftKeeper>(); // the boundary being driven, kept through a power cut
         services.AddTransient<ConfigurationViewModel>();
 
         // One watcher for network changes and the local network's interfaces are the
@@ -173,6 +175,14 @@ public static class BackendServices
         services.AddSingleton<IGpsPipelineService, GpsPipelineService>();
         // What the smart steering learnt, kept in the vehicle profile once a minute (host loop).
         services.AddSingleton<AgOpenWeb.Services.SmartSteering.LearntKeeper>();
+        // What it learnt on a field, and the RTK bridge's exams, in files of their own (host loop).
+        services.AddSingleton<AgOpenWeb.Services.SmartSteering.SteerMemoryKeeper>();
+        // The way to a field by road, no field open (host loop).
+        services.AddSingleton(sp =>
+        {
+            var state = sp.GetRequiredService<AgOpenWeb.Models.State.ApplicationState>();
+            return ActivatorUtilities.CreateInstance<AgOpenWeb.Services.Navigation.RoadNavigationService>(sp, state.Vehicle, state.Field);
+        });
         // The automatic steering tuner, and the tractor check with the other watches (host loop).
         services.AddSingleton<AgOpenWeb.Services.SmartSteering.AutoTune.SteerAutoTuneService>();
         services.AddSingleton<AgOpenWeb.Services.SmartSteering.WorkWatchService>();

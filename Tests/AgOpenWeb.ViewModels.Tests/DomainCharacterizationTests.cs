@@ -193,7 +193,7 @@ public class DomainCharacterizationTests
         string files = Files();
         _record.Add("== " + what);
         foreach (var k in VmStateReader.Differences(_last, now).OrderBy(k => k, StringComparer.Ordinal))
-            _record.Add("  " + k + " = " + (now.TryGetValue(k, out var v) ? v.Replace(_root, "<root>").Replace(_name, "<field>") : "(gone)"));
+            _record.Add("  " + k + " = " + (now.TryGetValue(k, out var v) ? v.Replace(_root, "<root>").Replace(_name, "<field>").Replace(@"<root>\", "<root>/") : "(gone)"));
         if (files != _lastFiles) _record.Add("  files: " + files);
         _last = now;
         _lastFiles = files;
@@ -209,7 +209,7 @@ public class DomainCharacterizationTests
             // The ISO-XML export is written in the background when the field closes, so it may be
             // missing, half written or whole when read here; its content has tests of its own.
             if (Path.GetRelativePath(_dir, f).StartsWith("zISOXML", StringComparison.Ordinal)) continue;
-            string text = File.ReadAllText(f);
+            string text = File.ReadAllText(f).Replace("\r\n", "\n");   // written with the system's line ends
             text = Regex.Replace(text, @"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", "id");
             // A time zone's + is written + in JSON (UTC on the CI runner).
             text = Regex.Replace(text, @"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|(\+|\\u002B|-)\d{2}:\d{2})?", "time");
@@ -224,7 +224,7 @@ public class DomainCharacterizationTests
             {
                 int h = 17;
                 foreach (char c in text) h = h * 31 + c;
-                parts.Add(Path.GetRelativePath(_dir, f) + "#" + h.ToString("x8", CultureInfo.InvariantCulture));
+                parts.Add(Path.GetRelativePath(_dir, f).Replace('\\', '/') + "#" + h.ToString("x8", CultureInfo.InvariantCulture));
             }
         }
         return string.Join(" ", parts);

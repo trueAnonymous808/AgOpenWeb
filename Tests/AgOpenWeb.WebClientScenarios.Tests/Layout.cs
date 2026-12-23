@@ -93,7 +93,14 @@ public static class Layout
         }
         return { on: true, hit: false, by };
       };
+      // A greyed-out control (pointer-events: none) lets the point through to what is under it:
+      // it is looked for as if it took taps, or it would count as covered.
       const reach = el => {
+        const own = el.style.pointerEvents;
+        if (getComputedStyle(el).pointerEvents === 'none') el.style.pointerEvents = 'auto';
+        try { return reachOf(el); } finally { el.style.pointerEvents = own; }
+      };
+      const reachOf = el => {
         let a = at(el);
         if (a.on && a.hit) return 'on screen';
         const sc = scroller(el);

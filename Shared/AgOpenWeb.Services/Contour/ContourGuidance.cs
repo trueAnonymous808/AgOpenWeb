@@ -462,34 +462,10 @@ public sealed class ContourGuidance
 
             double u = (((pivot.Easting - Line[a].Easting) * dx) + ((pivot.Northing - Line[a].Northing) * dy))
                 / ((dx * dx) + (dy * dy));
-            var start = new Vec3(Line[a].Easting + u * dx, Line[a].Northing + u * dy, 0);
+            var start = new Vec2(Line[a].Easting + u * dx, Line[a].Northing + u * dy);
 
-            // Walk along the line to the look-ahead goal point.
-            bool forward = isReverse ? !sameWay : sameWay;
-            int step = forward ? 1 : -1;
-            double distSoFar = 0;
-            bool reached = false;
-            for (int i = forward ? b : a; i < ptCount && i >= 0; i += step)
-            {
-                double tempDist = Math.Sqrt(Sq(start.Easting - Line[i].Easting) + Sq(start.Northing - Line[i].Northing));
-                if (tempDist + distSoFar > p.GoalPointDistance)
-                {
-                    double j = (p.GoalPointDistance - distSoFar) / tempDist;
-                    goal = new Vec2((1 - j) * start.Easting + j * Line[i].Easting,
-                                    (1 - j) * start.Northing + j * Line[i].Northing);
-                    reached = true;
-                    break;
-                }
-                distSoFar += tempDist;
-                start = Line[i];
-            }
-            // The line ends within the look-ahead: aim at its end. Left at (0,0) the goal was the
-            // field's origin, and AutoSteer swung towards it (AgOpenGPS keeps the last cycle's goal).
-            if (!reached)
-            {
-                var end = forward ? Line[ptCount - 1] : Line[0];
-                goal = new Vec2(end.Easting, end.Northing);
-            }
+            // Along the line to the look-ahead goal point; past the line's end straight on.
+            goal = PathGoal.Find(Line, a, b, start, isReverse ? !sameWay : sameWay, p.GoalPointDistance);
 
             double goalDistSq = Sq(goal.Northing - pivot.Northing) + Sq(goal.Easting - pivot.Easting);
             if (goalDistSq < 0.01) { _lastXte = xte; return null; }

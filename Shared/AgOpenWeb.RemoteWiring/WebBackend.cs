@@ -2,6 +2,7 @@
 // Copyright (C) 2024-2026 AgOpenWeb Contributors
 // SPDX-License-Identifier: Apache-2.0
 
+using AgOpenWeb.Services.Gps.Tdcp;
 using System;
 using System.Threading.Tasks;
 using AgOpenWeb.Models.Configuration;
@@ -131,7 +132,15 @@ public sealed class WebBackend
         // history (rolling buffers of a few hundred points).
         sp.GetRequiredService<IChartDataService>().Start();
         sp.GetRequiredService<RenderPose>().Start(); // the map's pose between fixes, as the view model's start began
+        sp.GetService<BoundaryDraftKeeper>()?.Start();
         sp.GetService<AgOpenWeb.Services.SmartSteering.LearntKeeper>()?.Start(); // (none in a test rig) the learnt steering figures, once a minute
+        if (sp.GetService<AgOpenWeb.Services.SmartSteering.SteerMemoryKeeper>() is { } memory)
+        {
+            memory.OpenField = () => vm.State.Field.ActiveField is { } open ? (open.DirectoryPath, vm.State.Field.LocalPlane) : (null, null);
+            memory.Start();
+        }
+        FeedRawGnss(sp);
+        sp.GetService<AgOpenWeb.Services.Navigation.RoadNavigationService>()?.Start();
         if (sp.GetService<AgOpenWeb.Services.SmartSteering.AutoTune.SteerAutoTuneService>() is { } tuner)
         {
             tuner.WizardOpen = () => vm.IsSteerWizardOpen;
@@ -148,6 +157,23 @@ public sealed class WebBackend
         vm.Start(sp.GetRequiredService<IUdpCommunicationService>().StartAsync());
     }
 
+    // The receiver's raw data for the RTK bridge (it comes over the network beside the sentences), and the satellites' orbits
+    // out of the correction stream for a receiver that does not send them. Read only while the bridge is switched on.
+    private static void FeedRawGnss(IServiceProvider sp)
+    {
+        if (sp.GetRequiredService<IGpsPipelineService>().Memory is not { } memory) return;
+        var smart = sp.GetRequiredService<AgOpenWeb.Models.Configuration.ConfigurationStore>().SmartSteering;
+        sp.GetRequiredService<IUdpCommunicationService>().RawGnssReceived += frame =>
+        {
+            if (smart.RtkBridge) memory.Tdcp.Feed(frame);
+        };
+        if (sp.GetService<INtripClientService>() is { } ntrip)
+            ntrip.EphemerisReceived += frame =>
+            {
+                if (smart.RtkBridge) memory.Tdcp.Feed(Rtcm3Frames.Tagged(Rtcm3Frames.TagCorrections, frame));
+            };
+    }
+
     /// <summary>
     /// The backend's stop, when its web server stops: the reverse of <see cref="StartServices"/>.
     /// The view model's background loops end first (the module checks), then chart collection, the control loop
@@ -160,6 +186,9 @@ public sealed class WebBackend
         vm.StopBackgroundLoops();
         sp.GetService<AgOpenWeb.Services.SmartSteering.WorkWatchService>()?.Stop();
         sp.GetService<AgOpenWeb.Services.SmartSteering.AutoTune.SteerAutoTuneService>()?.Stop();
+        sp.GetService<AgOpenWeb.Services.Navigation.RoadNavigationService>()?.Stop();
+        sp.GetService<BoundaryDraftKeeper>()?.Stop();
+        sp.GetService<AgOpenWeb.Services.SmartSteering.SteerMemoryKeeper>()?.Stop();
         sp.GetService<AgOpenWeb.Services.SmartSteering.LearntKeeper>()?.Stop();
         sp.GetRequiredService<IChartDataService>().Stop();
         sp.GetService<ISteerMachineLoopService>()?.Stop();

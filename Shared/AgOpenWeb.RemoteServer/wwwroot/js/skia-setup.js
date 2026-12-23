@@ -175,7 +175,7 @@ function buildSkPaints() {
     // and an orange frame round the map.
     boundaryOut: mk('rgb(242,64,64)', 6), outFrame: mk('rgb(255,168,84)', 8),
     track: mk('#ffd24a', 4), reference: mk('rgb(180,100,255)', 5, [9, 7]),
-    guidance: mk('rgb(252,86,186)', 5), guidanceOutline: mk('rgb(0,0,0)', 15), uturn: mk('rgb(77,242,77)', 5), next: mk('rgb(0,200,200)', 4),
+    guidance: mk('rgb(252,86,186)', 5), guidanceOutline: mk('rgb(0,0,0)', 15), uturn: mk('rgb(77,242,77)', 5), turnTool: mk('rgb(140,215,140)', 2), turnToolOut: mk('rgb(242,77,64)', 3), next: mk('rgb(0,200,200)', 4),
     // Extra guidelines (adjacent passes) — green(51,153,50,153)
     // over a black shadow, both 0.3 m. Widths set per frame in updateLineWidths.
     extraGuide: mk('rgba(51,153,50,0.6)', 1), extraGuideShadow: mk('rgba(0,0,0,0.5)', 1),
@@ -192,6 +192,7 @@ function buildSkPaints() {
     // grey (shadowAreaGray), with clear edges, so it reads over the aerial image.
     toolBand: fill('rgba(220,220,220,0.3)'), toolBandEdge: mk('rgba(240,240,240,0.75)', 1.5),
     // Saved recorded paths / contour strips — AgOpenGPS's pale-yellow lines (#110).
+    roadRoute: mk('rgba(30,136,229,0.95)', 9),   // the road route (js/road-nav.js)
     recPath: mk('rgb(250,235,117)', 2), contourStrip: mk('rgb(250,235,107)', 2),
   };
   // Section footprint bars: one stroke paint per ColorCode (butt cap so adjacent

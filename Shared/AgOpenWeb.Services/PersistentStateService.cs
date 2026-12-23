@@ -123,6 +123,9 @@ public class PersistentStateService : IPersistentStateService
         State.CameraMode = s.CameraMode;
         State.WebCameraZoom = s.WebCameraZoom;
         State.WebCameraPitch = s.WebCameraPitch;
+        State.RouteRoadOffset = s.RouteRoadOffset;
+        State.RouteTrackOffset = s.RouteTrackOffset;
+        State.RouteMap = s.RouteMap;
         State.IsDayMode = s.IsDayMode;
         State.Is2DMode = s.Is2DMode;
         State.IsNorthUp = s.IsNorthUp;

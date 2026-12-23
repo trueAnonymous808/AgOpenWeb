@@ -23,14 +23,14 @@ function renderHostPrompt() {
   const p = hostPrompt;
   if (!p || !p.kind) { HP.root.classList.remove('open'); hpShownSeq = -1; return; }
   const isError = p.kind === 2;
-  HP.title.textContent = p.title || (isError ? tr('Error') : tr('Confirm'));
-  HP.msg.textContent = p.message || '';
+  HP.title.textContent = hostText(p.title || '') || (isError ? tr('Error') : tr('Confirm'));
+  HP.msg.textContent = hostText(p.message || '');
   HP.check.hidden = isError || !p.checkboxLabel;
-  HP.checkLabel.textContent = p.checkboxLabel || '';
+  HP.checkLabel.textContent = hostText(p.checkboxLabel || '');
   if (hpShownSeq !== p.seq) HP.checkbox.checked = !!p.checkboxChecked; // keep the operator's tick on re-render
   HP.cancel.hidden = isError;
-  HP.ok.textContent = p.confirmLabel || (isError ? tr('OK') : tr('Yes'));
-  HP.cancel.textContent = p.cancelLabel || tr('No');
+  HP.ok.textContent = hostText(p.confirmLabel || '') || (isError ? tr('OK') : tr('Yes'));
+  HP.cancel.textContent = hostText(p.cancelLabel || '') || tr('No');
   HP.ok.disabled = HP.cancel.disabled = !iHoldControl;
   HP.wait.hidden = iHoldControl;
   HP.wait.textContent = lastControl.held

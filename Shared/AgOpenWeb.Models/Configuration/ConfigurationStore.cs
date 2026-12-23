@@ -93,6 +93,10 @@ public class ConfigurationStore : ObservableObject
         set => SetProperty(ref _hasUnsavedChanges, value);
     }
 
+    /// <summary>The vehicle and implement profiles are not written: what is set now lasts only as long
+    /// as an Easy Drive. Loading a profile by hand lifts it.</summary>
+    public bool ProfilesHeld { get; set; }
+
     // Unit settings
     private bool _isMetric = true;
     public bool IsMetric

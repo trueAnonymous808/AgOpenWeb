@@ -158,12 +158,15 @@ public class ConfigurationService(
         // can record it for the startup recovery prompt after the load.
         var probe = ProbeProfiles(vehicleName, toolName);
         Store.ProfileMigrationNote = null;
+        bool held = Store.ProfilesHeld;
+        Store.ProfilesHeld = false; // what is in the store now is the profiles' own again
 
         // profileService.Load transparently recovers from the .bak
         // last-known-good copy when the primary v2 file is damaged.
         if (!profileService.Load(vehicleName, Store))
         {
             LastRecovery = probe.NeedsPrompt ? probe : null;
+            Store.ProfilesHeld = held;
             return false;
         }
 
@@ -180,6 +183,7 @@ public class ConfigurationService(
         if (double.IsNaN(Store.Vehicle.ThreePointHitchLength)) Store.Vehicle.ThreePointHitchLength = Store.Vehicle.HitchLength;
 
         LoadAutoSteerConfig(vehicleName);
+        bool toolsValues = SmartSteering.ToolTunes.AfterLoad(Store, toolName);
 
         // IsMetric source-of-truth lives in AppSettings. A legacy profile
         // may have written into Store.IsMetric above; either it's a fresh
@@ -201,7 +205,7 @@ public class ConfigurationService(
         }
         // A tool converted to the hitch on the vehicle (format 3, HitchMigration) is saved at once
         // with its vehicle: a tool saved later without the vehicle's new hitch would move.
-        else if (Store.ProfileMigrationNote != null)
+        else if (Store.ProfileMigrationNote != null || toolsValues)
         {
             SaveProfiles(vehicleName, toolName);
         }
@@ -220,6 +224,7 @@ public class ConfigurationService(
 
     public void SaveProfiles(string vehicleName, string toolName)
     {
+        if (Store.ProfilesHeld) return; // Easy Drive: nothing of it is kept
         profileService.Save(vehicleName, Store);
         toolProfileService.Save(toolName, Store);
         SaveAutoSteerConfig(vehicleName);

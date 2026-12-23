@@ -54,6 +54,9 @@ public sealed class MapBroadcaster : IAsyncDisposable
     // host projects it (like the wizard). Read every tick, re-sent on a fingerprint change.
     public Func<RecordedPathDto?>? RecordedPathProvider { get; set; }
     private long _lastRecPathFp = long.MinValue;
+    // Road navigation: its state and its route as JSON, read every tick, each re-sent on change.
+    public Func<(string State, string Route)>? RoadNavProvider { get; set; }
+    private string _lastNavState = "", _lastNavRoute = "";
     // Host-driven pending confirm/error dialog (#109). Read every tick, re-sent on change.
     public Func<PromptDto?>? PromptProvider { get; set; }
 
@@ -116,6 +119,11 @@ public sealed class MapBroadcaster : IAsyncDisposable
             WireCodec.EncodeControlState(_authority.Snapshot()),
             WireCodec.EncodePrompt(PromptProvider?.Invoke() ?? PromptDto.None),
         };
+        if (RoadNavProvider?.Invoke() is { } nav)
+        {
+            frames.Add(WireCodec.EncodeRoadNav(true, nav.Route));
+            frames.Add(WireCodec.EncodeRoadNav(false, nav.State));
+        }
         if (VtSeedProvider?.Invoke() is { } vt)
             frames.AddRange(vt);
         if (ViewPrefsProvider?.Invoke() is { } vp)
@@ -339,6 +347,14 @@ public sealed class MapBroadcaster : IAsyncDisposable
         {
             _lastPrompt = prompt;
             await _ws.BroadcastAsync(WireCodec.EncodePrompt(prompt), ct).ConfigureAwait(false);
+        }
+
+        if (RoadNavProvider?.Invoke() is { } nav)
+        {
+            if (nav.Route != _lastNavRoute)
+                await _ws.BroadcastAsync(WireCodec.EncodeRoadNav(true, _lastNavRoute = nav.Route), ct).ConfigureAwait(false);
+            if (nav.State != _lastNavState)
+                await _ws.BroadcastAsync(WireCodec.EncodeRoadNav(false, _lastNavState = nav.State), ct).ConfigureAwait(false);
         }
 
         // Virtual terminal (VT card): pictures before the screens that use them, in order.

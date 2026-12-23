@@ -139,6 +139,8 @@ document.getElementById('as-modeswitch').addEventListener('pointerdown', e => {
 });
 // What the steering learnt forgotten, to be learnt again (another tractor, a repaired steering).
 document.getElementById('as-learnt-forget').addEventListener('pointerdown', e => { e.stopPropagation(); cfgSend('autosteer.smartForget', '1'); });
+// What was learnt on the open field forgotten.
+document.getElementById('as-field-forget').addEventListener('pointerdown', e => { e.stopPropagation(); cfgSend('autosteer.fieldForget', '1'); });
 // Satellite-dialog launchers — defined by their own sub-phases (Smart-WAS / Wizard).
 document.getElementById('as-smartwas').addEventListener('pointerdown', e => { e.stopPropagation(); if (typeof openSmartWas === 'function') openSmartWas(); });
 document.getElementById('as-wizard').addEventListener('pointerdown', e => { e.stopPropagation(); if (typeof openSteerWizard === 'function') openSteerWizard(); });
@@ -198,6 +200,8 @@ function populateAutoSteer(force) {
   asSetText('as-learnt-offset', a.learntOffset ? a.learntOffset.toFixed(1) + '°' : '—');
   asSetText('as-learnt-dead', a.learntDeadTime ? a.learntDeadTime.toFixed(2) + ' s' : '—');
   asSetText('as-learnt-rate', a.learntTurnRate ? a.learntTurnRate.toFixed(0) + '°/s' : '—');
+  asSetText('as-field-places', a.fieldPlaces ? String(a.fieldPlaces) : '—');
+  asSetText('as-tool-tunes', a.toolTunes ? String(a.toolTunes) : '—');
   const modeIc = document.getElementById('as-modetab-ic');
   if (modeIc) modeIc.src = a.steerMethod === 0 && a.adaptiveLookAhead ? '/icons/ModeAdaptive.png' : methodIcon;
   const msw = document.getElementById('as-modeswitch');
@@ -211,6 +215,12 @@ function populateAutoSteer(force) {
   show('adaptivepp', a.steerMethod === 0);
   show('hybrid', a.steerMethod === 4);
   show('autotune', a.autoTune);
+  show('pitmode', a.pitMode);
+  show('fieldlearn', a.fieldLearning);
+  show('pertool', a.perTool);
+  show('rtkbridge', a.rtkBridge);
+  show('trailed', config.tool.type === 2 || config.tool.type === 3);
+  show('keeponline', config.tool.keepOnLine);
   show('turnsensor', a.turnSensorEnabled);
   show('pressuresensor', a.pressureSensorEnabled);
   show('currentsensor', a.currentSensorEnabled);

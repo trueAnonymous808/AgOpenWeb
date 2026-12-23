@@ -40,6 +40,7 @@ Boundary frame's last byte). Test: `BoundaryRecorderPageTests`.
 | `js/core.js` | The map canvas and its area, the model the transport feeds (`scene`, `tick`, `config`, `statusBar`…), units, render and camera state, the transport wiring, the tool width |
 | `js/alerts.js` | Host prompts and failure notices, alert sounds |
 | `js/operator-text.js` | A host message of sentences with values (`OperatorText`): each sentence translated, a length in the operator's units |
+| `js/wizard-text.js` | The steer wizard's texts and the profile summaries from the host, translated sentence by sentence, line by line |
 | `js/skia-setup.js` | Map theme, UI scale, the placement of the corner pad, panels and HUD, the Skia paints |
 | `js/map-input.js` | Camera controls (pan, zoom, tilt), map-tap capture, simulator drive keys, configured hotkeys |
 | `js/sim-bar.js` | The simulator bar |
@@ -59,6 +60,9 @@ Boundary frame's last byte). Test: `BoundaryRecorderPageTests`.
 | `js/control.js` | Control authority (operator / observer, #397) and the right nav's actions |
 | `js/projection.js` | The screen matrix, `w2s` / `s2w` |
 | `js/overlays.js` | The per-frame DOM overlays: light bar text, HUDs, status bar, GPS and field cards, the bars' state, U-turn indicator |
+| `js/right-buttons.js` | Which buttons the right side has and in what order, kept by the browser |
+| `js/road-nav.js` | Road navigation: the panel, the bar with the next turn, the route and the street or aerial map under it |
+| `js/track-gap.js` | The track gap wizard: a line driven both ways, the measured gap taken out with the antenna offset |
 | `js/hud-tools.js` | Lower-right cluster, the clock, charts, the tool panels (roll correction, offset fix, import tracks, recorded path, boundary recording), card dragging |
 | `js/card-pane.js` | The card pane (split layout, #456) and its drawer: Closed / Split / Full, the guidance strip |
 | `js/vt.js` | The VT painter and VT cards |
