@@ -57,6 +57,8 @@ internal static class AgShareRemote
         }
     }
 
+    private static string? OpenField(ApplicationState s) => s.Field.ActiveField?.Name;
+
     private static void Set(ApplicationState s, string status, bool busy) =>
         Ui?.Post(() => { s.AgShare.Status = status; s.AgShare.Busy = busy; });
 
@@ -93,14 +95,14 @@ internal static class AgShareRemote
     {
         if (!Guid.TryParse(id, out var gid)) return;
         Set(s, "Downloading…", true);
-        try { var (ok, msg) = await new AgShareDownloaderService(new AgShareClient(url, key)).DownloadAndSaveAsync(gid, root); Set(s, ok ? "Downloaded" : "Failed: " + msg, false); }
+        try { var (ok, msg) = await new AgShareDownloaderService(new AgShareClient(url, key)).DownloadAndSaveAsync(gid, root, OpenField(s)); Set(s, ok ? "Downloaded" : "Failed: " + msg, false); }
         catch (Exception ex) { Set(s, "Error: " + ex.Message, false); }
     }
 
     private static async Task DownloadAllAsync(ApplicationState s, string url, string key, string root, bool force)
     {
         Set(s, "Downloading all…", true);
-        try { var (d, sk) = await new AgShareDownloaderService(new AgShareClient(url, key)).DownloadAllAsync(root, force, null); Set(s, $"Downloaded {d}, skipped {sk}", false); }
+        try { var (d, sk) = await new AgShareDownloaderService(new AgShareClient(url, key)).DownloadAllAsync(root, force, null, OpenField(s)); Set(s, $"Downloaded {d}, skipped {sk}", false); }
         catch (Exception ex) { Set(s, "Error: " + ex.Message, false); }
     }
 

@@ -37,7 +37,7 @@ internal sealed class SmartSteeringStep
     public const double SimWheelbaseM = 2.0;
     /// <summary>The simulator takes the angle on its next tick.</summary>
     public const double SimDeadTimeS = 0.1;
-    public const double DefaultDeadTimeS = 0.2, DefaultRateDegS = 25;
+    public const double DefaultDeadTimeS = 0.5, DefaultRateDegS = 25;
     /// <summary>Planned with while the turning speed was never measured: too slow only comes on gently, too fast shoots over the line.</summary>
     public const double UnknownRateDegS = 10;
     /// <summary>The model steers from this speed on (km/h).</summary>
@@ -59,6 +59,8 @@ internal sealed class SmartSteeringStep
     private readonly GearMemory _gearKept = new();
     private readonly LineCentre _centre = new();
     private readonly TurnShare _turnShare = new();
+    private readonly BendTrim _bendTrim = new();
+    private double _bendExtraDeg, _bendTrimT = -1e9, _imuHeadingDeg = double.NaN;
     private readonly WheelSteady _wheelSteady = new();
     private readonly OffsetPace _offsetPace = new();
     private readonly TurnGate _turnGate = new();
@@ -193,6 +195,7 @@ internal sealed class SmartSteeringStep
         _gear.Reset();
         _centre.Load(_simulator ? 0 : learnt.CentreM);
         _turnShare.Load(_simulator ? "" : learnt.TurnShare);
+        _bendTrim.Reset();
         _shareCpd = 0;
         _shareMiddle = _shareBig = 0;
     }
@@ -262,11 +265,25 @@ internal sealed class SmartSteeringStep
 
     // an angle of the wheels (straight ahead at minus the offset) as the turning it makes, on the same scale; and back
     private double WheelsToModel(double wheelsDeg, double v) =>
-        ShareUsed ? _turnShare.Turning(wheelsDeg + _offsetDeg, v * 3.6) - _offsetDeg : wheelsDeg;
+        ShareUsed ? _turnShare.Turning(wheelsDeg + _offsetDeg, v * 3.6) - _offsetDeg - _bendExtraDeg : wheelsDeg;
     // the wheels' speed (degrees a second) as the speed the turning changes with
     private double RateToModel(double rateDegS, double v) => ShareUsed ? rateDegS * _turnShare.RateShare(v * 3.6) : rateDegS;
     private double ModelToWheels(double modelDeg, double v, double maxDeg) =>
-        ShareUsed ? Math.Clamp(_turnShare.WheelsFor(modelDeg + _offsetDeg, v * 3.6) - _offsetDeg, -maxDeg, maxDeg) : modelDeg;
+        ShareUsed ? Math.Clamp(_turnShare.WheelsFor(modelDeg + _offsetDeg + _bendExtraDeg, v * 3.6) - _offsetDeg, -maxDeg, maxDeg) : modelDeg;
+
+    // Once a fix, before the model works out its angle. In a bend: what the tractor turns less there than reckoned with, on
+    // top of the bend's own angle (BendTrim). wheels: as they stand, the side-hill part out.
+    private void StepBend(double v, double wheelbase, double wheels)
+    {
+        double dt = _t - _bendTrimT;
+        _bendTrimT = _t;
+        _curve.Step(_t, v, _path);
+        if (!ShareUsed) { _bendExtraDeg = 0; return; }
+        _bendTrim.Learn(_t, _turnShare.Turning(wheels + _offsetDeg, v * 3.6), _imuHeadingDeg, v, wheelbase, v * 3.6 > 3 && _moduleHere && _goodData);
+        double want = Math.Atan(wheelbase * _curve.At(_path, v * (DeadTimeS + WheelLagS))) * 180 / Math.PI;
+        double now = _bendTrim.ExtraDeg(want);
+        _bendExtraDeg = dt > 1 ? now : _bendExtraDeg + (now - _bendExtraDeg) * Math.Min(1, dt / 0.3);
+    }
 
     /// <summary>One fix, whoever steers: how the tractor leans (degrees; NaN: not measured).</summary>
     public void Lean(double rollDeg) => _sway.Lean(_t, rollDeg);
@@ -274,6 +291,7 @@ internal sealed class SmartSteeringStep
     /// <summary>One fix, whoever steers: how much the tractor turned at the wheels' angle, by the IMU (degrees; NaN: none).</summary>
     public void LearnTurning(double imuHeadingDeg, double speedMs, bool isReverse, double roll)
     {
+        _imuHeadingDeg = imuHeadingDeg;
         if (_simulator) return;
         // (as the module has them: a scale being set in the settings counts once it is sent)
         int cpd = (int)Math.Round(_zero?.CountsPerDegree ?? _store.AutoSteer.CountsPerDegree), ackermann = _zero?.Ackermann ?? _store.AutoSteer.Ackermann;
@@ -429,6 +447,7 @@ internal sealed class SmartSteeringStep
         {
             double wheels = _wheels - sideHill;
             Learn(pivot.Heading, v, wheelbase, wheels, roll);
+            StepBend(v, wheelbase, wheels);
 
             double pe = _path[1].Easting - _path[0].Easting, pn = _path[1].Northing - _path[0].Northing;
             double len = Math.Sqrt(pe * pe + pn * pn);
@@ -504,7 +523,7 @@ internal sealed class SmartSteeringStep
             RateDegS = RateToModel(PlanRateDegS(double.NaN), v),
             RateRightDegS = RateToModel(PlanRateDegS(_gearKept.RightDegS), v),
             RateLeftDegS = RateToModel(PlanRateDegS(_gearKept.LeftDegS), v),
-            AnswerPerS = _simulator ? 0 : MpcSteering.PlanAnswer(_gearKept.AnswerPerS),
+            AnswerPerS = _simulator ? 0 : MpcSteering.EntryAnswer(_gearKept.AnswerPerS, off, headingOff),
             BiasDeg = _offsetDeg,
             LastDeg = WheelsToModel(fresh ? wheels : _lastDeg, v),
             Pending = _pending,
@@ -529,7 +548,6 @@ internal sealed class SmartSteeringStep
         for (int i = 0; i < n; i++)
             _chain[i] = (WheelsToModel(AskedAt(_t - (i + 1) * LqrStepS + 1e-6, wheels + sideHill) - sideHill, v) + _offsetDeg) * Math.PI / 180;
         // the path's angle where each of them acts, and where the one asked now will
-        _curve.Step(_t, v, _path);
         double lag = WheelLagS;
         for (int i = 0; i <= n; i++) _feedForward[i] = Math.Atan(wheelbase * _curve.At(_path, v * ((n - i) * LqrStepS + lag)));
         _lqr.WeightSteer = LqrSteering.StyleWeight(Config.Calm, Config.Method == SteerMethod.Hybrid, Math.Round(DeadTimeS, 1));

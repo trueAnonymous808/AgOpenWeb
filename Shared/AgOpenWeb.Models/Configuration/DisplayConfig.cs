@@ -158,6 +158,14 @@ public class DisplayConfig : ObservableObject
         set => SetProperty(ref _fieldTextureMoveable, value);
     }
 
+    private bool _realisticWork = true;
+    /// <summary>Worked ground is drawn as the work looks (furrows, rows, wheel tracks); off: an even patch of colour.</summary>
+    public bool RealisticWork
+    {
+        get => _realisticWork;
+        set => SetProperty(ref _realisticWork, value);
+    }
+
     private bool _extraGuidelines;
     public bool ExtraGuidelines
     {

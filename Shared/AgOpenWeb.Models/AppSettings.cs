@@ -26,6 +26,7 @@ namespace AgOpenWeb.Models
         public bool AutoTrack { get; set; } = false; // AgOpenGPS default (see DisplayConfig)
         public bool FieldTextureVisible { get; set; } = true;
         public bool FieldTextureMoveable { get; set; } = true;
+        public bool RealisticWork { get; set; } = true;
         /// <summary>One-shot latch (#110): Texture Moves used to do nothing while the saved
         /// value defaulted to false; it now does something, so saved values are reset to
         /// true (the texture keeps scrolling, as before) once.</summary>
@@ -180,6 +181,18 @@ namespace AgOpenWeb.Models
 
         // Hotkey bindings (empty = use defaults)
         public Dictionary<string, string> HotkeyBindings { get; set; } = new();
+
+        // ISOBUS: AOG-TaskController, a program of its own started from the ISOBUS window
+        // (TaskControllerProcess): its CAN adapter, the channel (from 1), and whether it was left running
+        public string IsobusAdapter { get; set; } = "";
+        public int IsobusChannel { get; set; } = 1;
+        public bool IsobusRuns { get; set; } = false;
+
+        /// <summary>AgIO's serial ports (SerialLinks): the receiver, modules and radio on a cable. Replaced whole on a change,
+        /// never edited in place.</summary>
+        public List<SerialLinkSetting> SerialLinks { get; set; } = new();
+        /// <summary>The channel of the correction radio, in MHz.</summary>
+        public string RadioFrequency { get; set; } = "439.000";
 
         /// <summary>
         /// Validate and clamp all settings to valid ranges.

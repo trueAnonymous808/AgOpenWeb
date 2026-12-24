@@ -208,7 +208,9 @@ public sealed class NtripSession
                 {
                     return _correctionsSeen()
                         ? new NtripOutcome(NtripCategory.StreamLost, $"No corrections for {Since(_lastData).TotalSeconds.ToString("0", CultureInfo.InvariantCulture)} s.")
-                        : new NtripOutcome(NtripCategory.NoCorrections, "Connected, but nothing is coming in. Some casters need your position: check that the GPS position is available.");
+                        : new NtripOutcome(NtripCategory.NoCorrections, _config.MountPoint.Length == 0
+                            ? "Connected, but nothing is coming in. An NTRIP caster needs a mount point: choose one."
+                            : "Connected, but nothing is coming in. Some casters need your position: check that the GPS position is available.");
                 }
             }
         }

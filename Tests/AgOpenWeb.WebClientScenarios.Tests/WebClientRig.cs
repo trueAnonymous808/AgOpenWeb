@@ -143,6 +143,8 @@ public sealed class WebClientRig : IAsyncDisposable
             sp.GetRequiredService<IPersistentStateService>(),
             sp.GetService<INtripClientService>(),
             port: FreePort());
+        WebBackend.WireAgIo(sp, server, vm);
+        sp.GetRequiredService<AgOpenWeb.Services.Serial.SerialLinks>().Start();
         await hostLoop.InvokeAsync(() =>
             RemoteServerWiring.Wire(server, vm, sp, configService, new NoImagery()));
         await hostLoop.InvokeAsync(() => sp.GetRequiredService<AgOpenWeb.Services.Navigation.RoadNavigationService>().Start());
@@ -194,6 +196,13 @@ public sealed class WebClientRig : IAsyncDisposable
         return port;
     }
 
+    private sealed class QuietPort : AgOpenWeb.Services.Serial.IHostSerialPort
+    {
+        public int Read(byte[] buffer) { Thread.Sleep(100); return 0; }
+        public void Write(byte[] data) { }
+        public void Dispose() { }
+    }
+
     /// <summary>The Desktop head's registrations (Platforms/AgOpenWeb.Desktop/DependencyInjection),
     /// minus what needs that head: battery reader (null one) and the ISOBUS VT stack (absent, as
     /// on a head without it). The network interfaces are none (<see cref="NoNetworkInterfaces"/>),
@@ -204,6 +213,13 @@ public sealed class WebClientRig : IAsyncDisposable
         services.AddSingleton<ApplicationState>();
         services.AddSingleton(_ => AgOpenWeb.Models.Configuration.ConfigurationStore.Instance);
         services.AddSingleton(_ => PersistentAppState.Instance);
+        services.AddSingleton<AgOpenWeb.Services.Configurator.ModuleConfigurator>();
+        services.AddSingleton<AgOpenWeb.Services.Isobus.TaskControllerProcess>();
+        services.AddSingleton<AgOpenWeb.Services.Network.UdpMonitor>();
+        services.AddSingleton<AgOpenWeb.Services.Serial.SerialLinks>();
+        // Two serial ports nobody has anything on: never the computer's own.
+        services.AddSingleton(new AgOpenWeb.Services.Configurator.HostSerialPorts(() => ["COM3", "COM7"], _ => false, (_, _) => new QuietPort()));
+        services.AddSingleton<AgIoRemote>();
         services.AddSingleton<MainViewModel>(); // one per backend: it subscribes to the singletons it shows
         services.AddTransient<ConfigurationViewModel>();
         services.AddSingleton<ILocalNetworkInfoProvider, NoNetworkInterfaces>();

@@ -3,6 +3,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System;
+using System.IO;
+using System.Linq;
+using System.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using AgOpenWeb.Services;
@@ -55,12 +58,33 @@ public static class ServiceCollectionExtensions
         if (AgOpenWeb.Models.FeatureSwitches.VirtualTerminal)
             services.AddSingleton<IVirtualTerminalService, AgOpenWeb.VirtualTerminal.VirtualTerminalService>();
 
+        // The serial ports: a Teensy on USB in the module configurator, and a receiver, modules or radio on a cable (SerialLinks)
+        services.AddSingleton(new AgOpenWeb.Services.Configurator.HostSerialPorts(
+            () => System.IO.Ports.SerialPort.GetPortNames().Distinct().OrderBy(p => p, StringComparer.Ordinal).ToArray(), RebootTeensy,
+            (port, baud) => new AgOpenWeb.Desktop.Services.DesktopSerialPort(port, baud)));
+
         // Battery service — per-platform reader (Windows P/Invoke, macOS pmset,
         // Linux /sys/class/power_supply). Reports Unavailable on machines with
         // no battery so the strip icon hides itself.
         services.AddSingleton<IBatteryService, AgOpenWeb.Desktop.Services.DesktopBatteryService>();
 
         return services;
+    }
+
+    // A Teensy running a sketch with USB serial restarts into its bootloader when its port is opened at 134 baud.
+    private static bool RebootTeensy(string port)
+    {
+        try
+        {
+            using var p = new System.IO.Ports.SerialPort(port, 134);
+            p.Open();
+            Thread.Sleep(100);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or PlatformNotSupportedException)
+        {
+            return false;
+        }
     }
 
     /// <summary>

@@ -50,6 +50,15 @@ public class ConnectionState : ObservableObject
     /// <summary>No position sentences for a couple of seconds (module or simulator):
     /// autosteer and the sections have been switched off, and the client shows the
     /// warning until data flows again.</summary>
+    private bool _isReceiverLost;
+    /// <summary>The GPS is lost and it was a receiver that went silent, not the simulator turned off:
+    /// what the operator is warned of.</summary>
+    public bool IsReceiverLost
+    {
+        get => _isReceiverLost;
+        set => SetProperty(ref _isReceiverLost, value);
+    }
+
     private bool _isGpsLost;
     public bool IsGpsLost
     {

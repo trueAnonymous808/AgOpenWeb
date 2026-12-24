@@ -172,6 +172,7 @@ public class ForwardMemoryTests
             Assert.That(File.Exists(file), Is.False, "not while driving");
             Fix();
             keeper.Look();
+            keeper.Written();
             var kept = ForwardMemory.Load(file).Left;
             Assert.That(kept, Is.EqualTo(_memory.Forward!.Left));
             Assert.That(kept!.HeadingDeg, Is.EqualTo(0).Within(1).Or.EqualTo(360).Within(1));

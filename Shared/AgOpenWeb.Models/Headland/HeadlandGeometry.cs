@@ -107,7 +107,9 @@ public static class HeadlandGeometry
     public static List<Vec3> BuildOffsetLineWithExtensions(Models.Headland.HeadlandSegment seg)
     {
         var line = new List<Vec3>();
-        if (seg.StartExtension > 0 && seg.OffsetPoints.Count >= 2)
+        if (seg.StartToBoundary && seg.BoundaryPoints.Count >= 2 && seg.OffsetPoints.Count >= 2)
+            line.Add(BackToBoundary(seg.OffsetPoints[0], seg.BoundaryPoints[0], seg.BoundaryPoints[1]));
+        else if (seg.StartExtension > 0 && seg.OffsetPoints.Count >= 2)
         {
             var s0 = seg.OffsetPoints[0]; var s1 = seg.OffsetPoints[1];
             double sdx = s0.Easting - s1.Easting, sdy = s0.Northing - s1.Northing;
@@ -116,7 +118,9 @@ public static class HeadlandGeometry
                 line.Add(new Vec3(s0.Easting + sdx / slen * seg.StartExtension, s0.Northing + sdy / slen * seg.StartExtension, s0.Heading));
         }
         line.AddRange(seg.OffsetPoints);
-        if (seg.EndExtension > 0 && seg.OffsetPoints.Count >= 2)
+        if (seg.EndToBoundary && seg.BoundaryPoints.Count >= 2 && seg.OffsetPoints.Count >= 2)
+            line.Add(BackToBoundary(seg.OffsetPoints[^1], seg.BoundaryPoints[^1], seg.BoundaryPoints[^2]));
+        else if (seg.EndExtension > 0 && seg.OffsetPoints.Count >= 2)
         {
             var e0 = seg.OffsetPoints[^2]; var e1 = seg.OffsetPoints[^1];
             double edx = e1.Easting - e0.Easting, edy = e1.Northing - e0.Northing;
@@ -125,6 +129,17 @@ public static class HeadlandGeometry
                 line.Add(new Vec3(e1.Easting + edx / elen * seg.EndExtension, e1.Northing + edy / elen * seg.EndExtension, e1.Heading));
         }
         return line;
+    }
+
+    // From the end of an offset line over the boundary at its corner: a hand's breadth beside the corner, on the edge the line
+    // belongs to, so it crosses that edge and does not run along the next one.
+    private static Vec3 BackToBoundary(Vec3 from, Vec3 corner, Vec3 along)
+    {
+        double ae = along.Easting - corner.Easting, an = along.Northing - corner.Northing;
+        double al = System.Math.Max(1e-6, System.Math.Sqrt(ae * ae + an * an)), aside = System.Math.Min(0.3, al / 2);
+        double te = corner.Easting + ae / al * aside, tn = corner.Northing + an / al * aside;
+        double oe = te - from.Easting, on = tn - from.Northing, ol = System.Math.Max(1e-6, System.Math.Sqrt(oe * oe + on * on));
+        return new Vec3(te + oe / ol * 0.5, tn + on / ol * 0.5, from.Heading);
     }
 
     /// <summary>Intersect two infinite lines. Returns false if parallel.</summary>

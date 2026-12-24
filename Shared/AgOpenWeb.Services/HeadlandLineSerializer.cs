@@ -33,13 +33,20 @@ namespace AgOpenWeb.Services
             {
                 reader.ReadLine(); // optional header "$HeadLines"
 
-                while (!reader.EndOfStream)
+                try
                 {
-                    var hp = LoadPath(reader);
-                    if (hp != null && hp.TrackPoints.Count > 3)
+                    while (!reader.EndOfStream)
                     {
-                        result.Tracks.Add(hp);
+                        var hp = LoadPath(reader);
+                        if (hp != null && hp.TrackPoints.Count > 3)
+                        {
+                            result.Tracks.Add(hp);
+                        }
                     }
+                }
+                catch (Exception ex) when (DamagedFile.IsDamage(ex))
+                {
+                    DamagedFile.KeepCopy(path); // the import deletes the file; the lines before the damage are used
                 }
             }
 

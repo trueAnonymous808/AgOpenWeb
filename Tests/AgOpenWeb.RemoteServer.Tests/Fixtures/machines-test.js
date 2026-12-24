@@ -6,7 +6,7 @@ let CK = { M44: { multiply: mul, translated: t => { const m = id(); m[3] = t[0];
   Paint: class { setAntiAlias() {} setColor() {} setShader() {} }, Shader: { MakeLinearGradient: () => ({ delete() {} }) }, TileMode: {}, LTRBRect: (...r) => r,
   Path: { MakeFromCmds: c => (shadows.push(c), { delete() {} }) }, MakeVertices: (_, xy, t, rgb) => { if (broken) throw new Error('broken'); mesh = [xy, rgb]; return { delete() {} }; } };
 let vw = 1280, vh = 800, pxPerM = 20, camE = 5, camN = 7, pitch = 1.1, mapIsDay = true, perspM = null, perspMInv = null, mesh, shadows = [], calls = [], broken = false;
-let profiles = null; const tr = t => t, I18n = { text: t => t, language: 'en' }, document = { querySelectorAll: () => [] }, transport = { send() {} }, cfgGet = () => '';
+let profiles = null; const tr = t => t, I18n = { text: t => t, language: 'en' }, document = { querySelectorAll: () => [] }, transport = { send() {} }, addEventListener = () => {}, cfgGet = () => '';
 let config, tick, scene, pose, toolAt, SKP = { sectionFill: Array(6).fill({ getColor: () => new Float32Array([0, 1, 0, 1]) }) };
 let buildScreenMatrix = () => {
   const d = vh / (2 * Math.tan(0.35) * pxPerM), f = 1 / Math.tan(0.35), c = Math.cos(-pitch), s = Math.sin(-pitch);

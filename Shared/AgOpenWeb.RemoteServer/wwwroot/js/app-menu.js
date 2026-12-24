@@ -25,6 +25,9 @@ document.getElementById('fm-help').addEventListener('pointerdown', e => { e.stop
 document.getElementById('fm-about').addEventListener('pointerdown', e => { e.stopPropagation(); lnOpen('about', 'ln-filemenu', renderAbout); });
 document.getElementById('fm-bugreport').addEventListener('pointerdown', e => { e.stopPropagation(); lnOpen('bugreport', 'ln-filemenu', renderBugReport); });
 
+// (the host names its folders in English: marked here for the translation)
+[tr('Settings'), tr('Fields'), tr('Vehicle profiles'), tr('NTRIP Profiles'), tr('Recordings of the drives')];
+
 // App Settings: units (status) + device toggles (config.display) + app directories (appInfo).
 function renderAppSettings() {
   const metric = isMetric();
@@ -36,7 +39,7 @@ function renderAppSettings() {
   for (const dir of (appInfo ? appInfo.directories : [])) {
     const row = document.createElement('div'); row.className = 'as-dir';
     row.innerHTML = '<div class="as-dirname"></div><div class="as-dirpath"></div>';
-    row.querySelector('.as-dirname').textContent = dir.exists ? dir.name : tr('{name} (missing)', { name: dir.name });
+    row.querySelector('.as-dirname').textContent = dir.exists ? I18n.text(dir.name) : tr('{name} (missing)', { name: I18n.text(dir.name) });
     row.querySelector('.as-dirpath').textContent = dir.path;
     dl.appendChild(row);
   }

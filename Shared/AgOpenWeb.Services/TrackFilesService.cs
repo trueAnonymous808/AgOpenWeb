@@ -81,6 +81,8 @@ namespace AgOpenWeb.Services
                 // half tool width) under a $TwolTracks header (AgOpenGPS a7bf2cbeb, c34526efc).
                 bool isTwolTrackFile = header.Trim() == "$TwolTracks";
 
+                try
+                {
                 while (!reader.EndOfStream)
                 {
                     // --- Name ---
@@ -180,6 +182,11 @@ namespace AgOpenWeb.Services
                     }
 
                     result.Add(track);
+                }
+                }
+                catch (Exception ex) when (DamagedFile.IsDamage(ex))
+                {
+                    DamagedFile.KeepCopy(path); // the import deletes the file; the tracks before the damage are used
                 }
             }
 

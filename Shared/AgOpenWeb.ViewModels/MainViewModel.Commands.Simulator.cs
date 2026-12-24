@@ -75,13 +75,13 @@ public partial class MainViewModel
         SimulatorSpeedDownCommand = new RelayCommand(() =>
         {
             SimulatorSpeedKph -= 0.5;
-            StatusMessage = $"Speed: {SimulatorSpeedKph:F1} kph";
+            StatusMessage = $"Speed: {SimulatorSpeedKph:F1} km/h";
         });
 
         SimulatorSpeedUpCommand = new RelayCommand(() =>
         {
             SimulatorSpeedKph += 0.5;
-            StatusMessage = $"Speed: {SimulatorSpeedKph:F1} kph";
+            StatusMessage = $"Speed: {SimulatorSpeedKph:F1} km/h";
         });
     }
 }

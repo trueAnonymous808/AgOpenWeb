@@ -64,6 +64,7 @@ internal sealed class NtripConnection : IDisposable
     public static async Task<NtripConnection> OpenAsync(NtripConfiguration config, NtripVersion first,
         Func<string?> gga, NtripTimeouts timeouts, CancellationToken ct, bool sourcetable = false)
     {
+        if (config.MountPoint.Length == 0 && !sourcetable) first = NtripVersion.V1;   // plain TCP: the position goes after the opening
         NtripConnection conn = await AttemptAsync(config, first, first == NtripVersion.V2 ? gga() : null, timeouts, ct, sourcetable).ConfigureAwait(false);
         if (first == NtripVersion.V2 && conn.Outcome.Ntrip2NotUnderstood)
         {
@@ -124,6 +125,11 @@ internal sealed class NtripConnection : IDisposable
 
         _stream = new NetworkStream(_socket, ownsSocket: true);
         Reader = new TimedReader(_stream);
+        if (c.MountPoint.Length == 0 && !_wantsSourcetable)
+        {
+            Outcome = new NtripOutcome(NtripCategory.Accepted, "");   // no NTRIP: the corrections simply come
+            return;
+        }
         await WriteAsync(NtripRequest.Build(c, Version, gga), ct).ConfigureAwait(false);
 
         // The header can arrive over several reads.

@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using AgOpenWeb.Models.Base;
 using AgOpenWeb.Models.Headland;
+using AgOpenWeb.Services.Headland;
 using Microsoft.Extensions.Logging;
 
 namespace AgOpenWeb.ViewModels;
@@ -139,6 +140,27 @@ public partial class MainViewModel
         _sessionData.Headland.Remember();
         _sessionData.Headland.Add(segment);
         SelectedHeadlandSegment = segment;
+        BuildHeadlandFromSegments();
+    }
+
+    /// <summary>A headland only at the field ends, across the active line, for the U-turns (<see cref="HeadlandFieldEnds"/>).</summary>
+    public void RemoteCreateHeadlandFieldEnds(double offset)
+    {
+        var boundary = State.Field.CurrentBoundary?.OuterBoundary;
+        if (boundary?.Points == null || boundary.Points.Count < 3) { ReportFailure("No boundary available"); return; }
+        if (!IsHeadlandOffsetANumber(offset)) return;
+        if (offset <= 0) { ReportFailure("Headland distance must be more than 0 m"); return; }
+        if (SelectedTrack?.Points is not { Count: >= 2 } line)
+        {
+            ReportFailure("Choose the guidance line first: the field ends are the edges across it");
+            return;
+        }
+        double heading = Math.Atan2(line[^1].Easting - line[0].Easting, line[^1].Northing - line[0].Northing);
+        var ends = HeadlandFieldEnds.Segments(boundary, heading, offset, HeadlandSegments.Count + 1);
+        if (ends.Count == 0) { ReportFailure("No field end found across this line"); return; }
+        _sessionData.Headland.Remember();
+        foreach (var end in ends) _sessionData.Headland.Add(end);
+        SelectedHeadlandSegment = ends[^1];
         BuildHeadlandFromSegments();
     }
 

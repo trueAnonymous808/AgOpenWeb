@@ -145,7 +145,7 @@ let iHoldControl = false;
 const UNIT_DEFS = {
   m:   { metric: 'm',    imp: 'ft',  toImp: v => v * 3.280839895, fromImp: v => v / 3.280839895, dec: 2, impStep: 0.01 },
   cm:  { metric: 'cm',   imp: 'in',  toImp: v => v / 2.54,        fromImp: v => v * 2.54,        dec: 1, impStep: 0.1 },
-  kmh: { metric: 'kph', imp: 'mph', toImp: v => v * 0.621371192, fromImp: v => v / 0.621371192, dec: 1, impStep: 0.1 },
+  kmh: { metric: 'km/h', imp: 'mph', toImp: v => v * 0.621371192, fromImp: v => v / 0.621371192, dec: 1, impStep: 0.1 },
   km:  { metric: 'km',   imp: 'mi',  toImp: v => v * 0.621371192, fromImp: v => v / 0.621371192, dec: 2, impStep: 0.01 },
   ha:  { metric: 'ha',   imp: 'ac',  toImp: v => v * 2.471053815, fromImp: v => v / 2.471053815, dec: 2, impStep: 0.01 },
 };
@@ -419,6 +419,7 @@ const transport = RemoteTransport.create({
         if (cov.covPaint) cov.covPaint.delete();
       }
       cov = null; covCells = 0; coverageEdges = null;
+      GroundLook.reset();
       return;
     }
     // Grid GROWTH at the same cell size (host bounds-expansion, reset=false): the added ground is
@@ -439,6 +440,7 @@ const transport = RemoteTransport.create({
     }
     cov = makeCovGrid(init);
     covCells = 0;
+    GroundLook.reset();
   },
   onCoverageCells(msg) {
     if (!cov || !msg.cells) return;
@@ -450,6 +452,7 @@ const transport = RemoteTransport.create({
     // ~5 km/h, visible above). arrival + RENDER_DELAY matches the host-timeline pose
     // playback exactly (same socket/latency), so the front now tracks the tool at any speed.
     cov.pending.push({ cells: msg.cells, t: performance.now() });
+    if (tick) GroundLook.painted(msg.cells, tick.tool);
   },
   onCoverageEdge(polylines) { coverageEdges = polylines; }, // crisp worked-area perimeter (~2 Hz)
   onStatusBar(s) { statusBar = s; syncUnits(); if (typeof applySimBarVisible === 'function') applySimBarVisible(); syncUnsavedCov(); syncDualHeadingWarning(s); syncGpsLost(s); syncRtkLost(s); },

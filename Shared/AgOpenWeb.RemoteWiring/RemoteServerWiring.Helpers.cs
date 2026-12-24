@@ -52,6 +52,7 @@ public static partial class RemoteServerWiring
         {
             case "autosteer.autoTune": tuner?.SetOn(val == "1"); return true;
             case "autosteer.tuneRestore": tuner?.Restore(); return true;
+            case "autosteer.compare": tuner?.SetComparison(val == "1", val == "2"); return true;   // 0 ends it, 2 with the best method
             case "autosteer.tuneBaseline": tuner?.TakeBaseline(); return true;
             default: return false;
         }
@@ -72,6 +73,8 @@ public static partial class RemoteServerWiring
         bool wasFront = tool.IsToolFrontFixed;
 
         ApplyConfigSet(store, cfg, key, val);
+        if (key is "tool.zones" or "tool.zoneEnd" or "tool.numSections" or "tool.isSectionsNotZones" && !tool.IsSectionsNotZones)
+            tool.OrderZones(store.NumSections);
 
         if (AgOpenWeb.Models.Configuration.VehicleToolLimits.ApplySectionTiming(key, store) is { } timing)
             return timing;
@@ -248,6 +251,7 @@ public static partial class RemoteServerWiring
             // --- Screen & Alerts (ConfigStore.Display). Device settings → persist now. ---
             case "display.gridVisible": disp.GridVisible = B(); cfg.SaveAppSettings(); return;
             case "display.fieldTextureVisible": disp.FieldTextureVisible = B(); cfg.SaveAppSettings(); return;
+            case "display.realisticWork": disp.RealisticWork = B(); cfg.SaveAppSettings(); return;
             case "display.fieldTextureMoveable": disp.FieldTextureMoveable = B(); cfg.SaveAppSettings(); return;
             case "display.svennArrowVisible": disp.SvennArrowVisible = B(); cfg.SaveAppSettings(); return;
             case "display.headlandDistanceVisible": disp.HeadlandDistanceVisible = B(); cfg.SaveAppSettings(); return;
@@ -507,7 +511,7 @@ public static partial class RemoteServerWiring
                 CancelMountpoints();
                 state.Connections.NtripMountpoints = AgOpenWeb.Models.Ntrip.NtripMountpointList.None;
                 return;
-            case "ntrip.save": // id \t name \t host \t port \t mount \t user \t pass \t auto \t default \t assoc(csv) [\t fallback: present \t host \t port \t mount \t user \t pass \t auto \t after]
+            case "ntrip.save": // id \t name \t host \t port \t mount \t user \t pass \t auto \t default \t assoc(csv) [\t fallback: present \t host \t port \t mount \t user \t pass \t auto \t after \t fixed position: present \t lat \t lon]
             {
                 var f = arg.Split('\t');
                 if (f.Length < 9) return;
@@ -534,12 +538,14 @@ public static partial class RemoteServerWiring
                 // The fallback block comes after the associated fields; without it an edit keeps the profile's fallback.
                 if (existing != null) { profile.Id = existing.Id; profile.FilePath = existing.FilePath; }
                 profile.Fallback = AgOpenWeb.Services.NtripProfileFields.FallbackFrom(f, 10, existing?.Fallback, AgOpenWeb.RemoteServer.Secrets.Mask);
+                profile.FixedPosition = AgOpenWeb.Services.NtripProfileFields.FixedFrom(f, 18, existing?.FixedPosition);
                 // Copy the old caster settings before saving (the save may update the stored
                 // profile in place), to tell whether the connected one changed.
                 var before = existing == null ? null : new AgOpenWeb.Models.Ntrip.NtripProfile
                 {
                     Name = existing.Name, CasterHost = existing.CasterHost, CasterPort = existing.CasterPort,
                     MountPoint = existing.MountPoint, Username = existing.Username, Password = existing.Password,
+                    FixedPosition = existing.FixedPosition,
                     Fallback = existing.Fallback?.Clone(),   // a copy: the editor will change the fallback in place
                 };
                 // The first profile is the default one, so it has something to connect with.

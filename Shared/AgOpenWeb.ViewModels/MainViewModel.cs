@@ -1259,9 +1259,9 @@ public partial class MainViewModel : ObservableObject
             double hectaresPerHour = squareMetersPerHour / 10000.0;
 
             if (ConfigStore.IsMetric)
-                return $"{hectaresPerHour:F1} ha/hr";
+                return $"{hectaresPerHour:F1} ha/h";
             else
-                return $"{hectaresPerHour * 2.47105:F1} ac/hr";
+                return $"{hectaresPerHour * 2.47105:F1} ac/h";
         }
     }
 

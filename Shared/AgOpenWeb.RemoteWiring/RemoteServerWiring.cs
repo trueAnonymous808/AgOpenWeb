@@ -398,6 +398,9 @@ public static partial class RemoteServerWiring
                                     if (FiniteNumber(arg, out var hwb)) // offset inward.
                                         vm.RemoteCreateHeadlandWholeBoundary(hwb);
                                     return;
+                                case "headland.fieldEnds": // arg = depth (m), at the edges across the active line
+                                    if (FiniteNumber(arg, out var hfe)) vm.RemoteCreateHeadlandFieldEnds(hfe);
+                                    return;
                                 case "headland.setOffset": // arg = "index,offset" (m).
                                 {
                                     var so = arg.Split(',');

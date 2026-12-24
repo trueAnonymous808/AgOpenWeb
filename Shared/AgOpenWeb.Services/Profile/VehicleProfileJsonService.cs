@@ -132,7 +132,7 @@ public static class VehicleProfileJsonService
             StanleyHeadingErrorGain = store.Guidance.StanleyHeadingErrorGain,
             StanleyIntegralGainAB = store.Guidance.StanleyIntegralGainAB,
             PurePursuitIntegralGain = store.Guidance.PurePursuitIntegralGain,
-            IsPurePursuit = store.Guidance.IsPurePursuit,
+            IsPurePursuit = store.SmartSteering.PurePursuitToSave(store.Guidance.IsPurePursuit),
             UTurnCompensation = store.Guidance.UTurnCompensation,
             MinLookAheadDistance = store.Guidance.MinLookAheadDistance,
             StanleyIntegralDistanceAwayTriggerAB = store.Guidance.StanleyIntegralDistanceAwayTriggerAB,
@@ -283,10 +283,10 @@ public static class VehicleProfileJsonService
         var learnt = s.Learnt;
         return new SmartSteeringDto
         {
-            Method = (int)s.Method,
+            Method = (int)s.MethodToSave,
             Calm = s.CalmToSave,
             HorizonS = s.HorizonToSave,
-            AdaptiveLookAhead = s.AdaptiveLookAhead,
+            AdaptiveLookAhead = s.AdaptiveToSave,
             OffsetDeg = learnt.OffsetDeg,
             GearDelayS = learnt.GearDelayS,
             GearRightDegS = learnt.GearRightDegS,
@@ -315,6 +315,7 @@ public static class VehicleProfileJsonService
     {
         s.Method = (SteerMethod)(dto?.Method ?? 0);
         s.Trial = null;   // (another profile's value)
+        s.MethodTrial = null;
         s.Calm = dto?.Calm ?? SmartSteeringConfig.DefaultCalm;
         s.HorizonS = dto?.HorizonS ?? SmartSteeringConfig.DefaultHorizonS;
         s.AdaptiveLookAhead = dto?.AdaptiveLookAhead ?? false;

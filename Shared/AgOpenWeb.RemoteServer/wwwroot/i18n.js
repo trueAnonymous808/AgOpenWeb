@@ -147,6 +147,7 @@ const I18n = (() => {
     observe(false);
     walk(document.body);
     observe(dict !== null); // English needs no watching
+    dispatchEvent(new Event('languagechange-app')); // what is written once by script writes itself again
   }
 
   // Start in the last language used here, so the page doesn't flash English while the

@@ -334,6 +334,7 @@ public class CodePathContinuityTests
         "appsettings_error.txt", "configuration_error.txt", "field_error.txt", "job_error.txt",
         "logs_error.txt", "save_error.txt", "screenshot_error.txt", "state_error.txt",
         "turn_path_error.txt", "gps_data_log_error.txt",
+        "-index.txt", // which firmware files AgIO's module configurator has downloaded (FirmwareCatalog), in FirmwareCache/ beside Fields/: no field's data
         // AgOpenGPS formats, imported once and deleted
         "Field.txt", "Boundary.txt", "Sections.txt", "RecPath.txt", "Elevation.txt", "Contour.txt",
         "TramLines.txt", "TrackLines.txt", "Headlines.txt", "Headland.txt", "Flags.txt",

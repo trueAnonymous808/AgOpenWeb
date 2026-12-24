@@ -10,7 +10,11 @@
 
 /* What is on: AgOpenGPS's pale green tiles; the pictures are made for a white ground. */
 body.look-aog { --tile: rgb(250,252,255); --tile-text: rgb(10,10,20); --on: rgb(144,238,144); --on-line: rgb(40,120,60);
-  --val: rgb(240,248,255); --val-text: rgb(10,10,20); }
+  --on-text: rgb(10,10,20); --val: rgb(240,248,255); --val-text: rgb(10,10,20);
+  --name: rgb(224,255,255); --warm: rgb(255,248,225); --alert: rgb(255,228,225); --alert-text: rgb(90,10,10); }
+/* By night nothing pale: dark tiles, dark boxes. What is on has a bright edge. */
+:root:not([data-theme="day"]) body.look-aog { --tile: rgb(44,48,58); --tile-text: rgb(238,240,245); --on: rgb(20,78,54); --on-line: rgb(74,222,128); --on-text: #fff;
+  --val: rgb(20,22,29); --val-text: rgb(245,246,250); --name: rgb(16,32,40); --warm: rgb(64,46,16); --alert: rgb(78,18,18); --alert-text: rgb(255,226,222); }
 
 /* ---- Menus ---- */
 .look-aog :is(#settingsmenu) { width: 330px; }
@@ -42,7 +46,6 @@ body.look-aog { --tile: rgb(250,252,255); --tile-text: rgb(10,10,20); --on: rgb(
 .aog-navbtn[hidden] { display: none; }
 .aog-navbtn:hover { background: var(--btn-hover); }
 .aog-navbtn.sub.active, .aog-navbtn.top.active:not(:has(+ .sub)) { background: var(--on); border-color: var(--on-line); }
-:root:not([data-theme="day"]) .aog-navbtn:not(.sub.active, .top.active:not(:has(+ .sub))) img { filter: invert(1) hue-rotate(180deg) brightness(1.3); }
 .look-aog :is(#vehiclecfg, #toolcfg) > .cfg-body, .look-aog #screenalerts > .sa-body { grid-column: 2; grid-row: 2; min-width: 0; overflow-y: auto; padding: 16px 18px; }
 .look-aog .aog-cfgfoot { display: flex !important; grid-column: 1 / -1; grid-row: 3; align-items: center; gap: 34px; min-height: 66px; box-sizing: border-box;
   padding: 6px 96px 6px 14px; background: var(--side); border-top: 1px solid var(--btn-line); color: var(--text); font-size: 15px; }
@@ -72,7 +75,7 @@ body.look-aog { --tile: rgb(250,252,255); --tile-text: rgb(10,10,20); --on: rgb(
 .look-aog :is(#vehiclecfg, #toolcfg) :is(.cfg-sel, .cfg-isel) { height: 44px; font-size: 15px; }
 .look-aog :is(#vehiclecfg, #toolcfg, #autosteercfg) .cfg-tgl { min-width: 96px; height: 50px; font-size: 16px; }
 .look-aog :is(#vehiclecfg, #toolcfg, #autosteercfg, #fromexisting) .cfg-tgl.active, .look-aog :is(#vehiclecfg, #toolcfg, #screenalerts, #autosteercfg) :is(.cfg-typebtn, .cfg-act, .sa-tgl, .sa-opt, .sa-scale).active,
-.look-aog #vehiclecfg .vc-typecard.active { background: var(--on); border-color: var(--on-line); color: rgb(10,10,20); }
+.look-aog #vehiclecfg .vc-typecard.active { background: var(--on); border-color: var(--on-line); color: var(--on-text); }
 body.look-aog .aog-pic { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; flex: 0 0 auto; width: 104px; min-width: 0; height: auto; min-height: 80px; padding: 5px;
   background: var(--tile); color: var(--tile-text); border: 1px solid var(--btn-line); border-radius: 3px; }
 .look-aog .aog-pic::before { content: ""; width: 100%; height: 66px; flex: none; background: var(--pic) center / contain no-repeat; }
@@ -108,7 +111,7 @@ body.look-aog .aog-pic { display: flex; flex-direction: column; align-items: cen
 /* Tool: hitch, timing, offset, pivot, sections, switches. */
 .look-aog #tcs-hitch .vc-diag { max-width: 640px; height: 320px; }
 .look-aog #tcs-hitch .cfg-sel { width: 260px; }
-.look-aog #toolcfg #tcs-timing .cfg-diaggrid { grid-template-columns: repeat(3, 1fr); padding-top: 20px; }
+.look-aog #toolcfg #tcs-timing .cfg-diaggrid { grid-template-columns: repeat(3, 1fr); align-items: start; padding-top: 20px; }
 .look-aog #toolcfg #tcs-timing .vc-diag { height: 330px; max-width: 260px; }
 .look-aog #tcs-offset:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding-top: 30px; }
 .look-aog #toolcfg #tcs-offset .vc-diagrow { padding: 14px 6px; border: 1px solid var(--btn-line); border-radius: 3px; }
@@ -142,8 +145,8 @@ body.look-aog .aog-pic { display: flex; flex-direction: column; align-items: cen
 .look-aog .tc-pingrid select { height: 40px; font-size: 15px; }
 .look-aog #tc-resetpins { height: 48px; font-size: 15px; }
 .look-aog #tc-tram:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; align-items: start; padding-top: 30px; }
-.look-aog #tc-tram .aog-pic { width: 210px; height: 170px; }
-.look-aog #tc-tram .aog-pic::before { height: 156px; }
+.look-aog #toolcfg #tc-tram .cfg-tgl.aog-pic { width: 210px; height: 170px; }
+.look-aog #toolcfg #tc-tram .aog-pic::before { height: 156px; }
 .look-aog #tc-tram > .cfg-grid { justify-content: center; }
 .look-aog #toolcfg #tc-tram .vc-diag { height: 130px; background: var(--tile); }
 /* GPS, roll. */
@@ -180,7 +183,7 @@ body.look-aog .aog-pic { display: flex; flex-direction: column; align-items: cen
 .look-aog #autosteercfg .as-tabrow { grid-row: 2; grid-column: 1; gap: 3px; margin: 0; padding: 6px 6px 0; }
 .look-aog #autosteercfg .as-tabrow .cfg-tab { flex: 1 1 0; width: auto; height: 54px; border-radius: 3px; background: var(--tile); }
 .look-aog #autosteercfg .as-tabrow .cfg-tab.active { background: var(--on); border-color: var(--on-line); }
-.look-aog #autosteercfg .as-tabrow .cfg-tab img { background: transparent !important; width: 44px; height: 42px; filter: none !important; }
+.look-aog #autosteercfg .as-tabrow .cfg-tab img { background: transparent !important; width: 44px; height: 42px; }
 .look-aog #autosteercfg .as-content > .cfg-body { grid-row: 3; grid-column: 1; overflow-y: auto; padding: 14px 14px 8px; }
 .look-aog #autosteercfg .as-statusbar { grid-row: 4; grid-column: 1; padding: 6px 12px; border-bottom: 1px solid var(--btn-line); }
 .look-aog #autosteercfg .as-stat b { font: 700 18px system-ui, sans-serif; }
@@ -193,6 +196,7 @@ body.look-aog .aog-pic { display: flex; flex-direction: column; align-items: cen
 .look-aog #autosteercfg .as-fd-row .cfg-act { flex: 1; height: 64px; padding: 4px; font-size: 0; background: var(--tile) center / 48px 48px no-repeat; }
 .look-aog #autosteercfg .as-fd-row .cfg-act:nth-child(1) { background-image: url(/icons/ArrowLeft.png); }
 .look-aog #autosteercfg .as-fd-row .cfg-act:nth-child(2) { background-image: url(/icons/SteerZero.png); }
+:root:not([data-theme="day"]) .look-aog :is(#autosteercfg .as-fd-row .cfg-act:nth-child(2), #offsetfix #of-z) { background-image: url(/icons/SteerZeroNight.svg); }
 .look-aog #autosteercfg .as-fd-row .cfg-act:nth-child(3) { background-image: url(/icons/ArrowRight.png); }
 .look-aog #autosteercfg .as-angbox { grid-column: 1 / -1; display: flex; flex-direction: row-reverse; align-items: center; justify-content: center; gap: 12px; margin: 0; padding: 2px; border: 0; background: transparent; }
 .look-aog #autosteercfg .as-angbox .big { font: 700 20px system-ui, sans-serif; }
@@ -208,7 +212,7 @@ body.look-aog .aog-pic { display: flex; flex-direction: column; align-items: cen
 .look-aog #as-wizard img { content: url(/icons/WizardWand.png); }
 .look-aog #as-sendsave img { content: url(/icons/ToolAcceptChange.png); }
 .look-aog #as-apply img { content: url(/icons/OK64.png); }
-.look-aog #autosteercfg .as-confirm { grid-column: 2; grid-row: 4; align-self: end; z-index: 1; margin: 0 12px 6px !important; background: rgb(255,228,225); color: rgb(90,10,10); }
+.look-aog #autosteercfg .as-confirm { grid-column: 2; grid-row: 4; align-self: end; z-index: 1; margin: 0 12px 6px !important; background: var(--alert); color: var(--alert-text); }
 /* Sliders: a plain number, AgOpenGPS's square thumb. */
 .look-aog #autosteercfg .as-valbox { min-width: 66px; width: 66px; box-sizing: border-box; padding: 6px 2px; background: transparent; border: 0; font: 600 20px system-ui, sans-serif; }
 .look-aog #autosteercfg input.as-valbox { background: var(--val); color: var(--val-text); }
@@ -245,7 +249,7 @@ body.look-aog .aog-pic { display: flex; flex-direction: column; align-items: cen
 .look-aog .hub-cbtn[data-act="delete"] { background-image: url(/icons/Trash.png) !important; }
 .look-aog .hub-cbtn[data-act="rename"] { order: 2; background-image: url(/icons/FileEditName.png) !important; }
 .look-aog .hub-cbtn[data-act="reset"] { order: 3; background-image: url(/icons/Reset_Default.png) !important; }
-.look-aog .hub-name { height: 42px; font-size: 16px; border-radius: 2px; background: rgb(224,255,255); color: rgb(10,10,20); }
+.look-aog .hub-name { height: 42px; font-size: 16px; border-radius: 2px; background: var(--name); color: var(--val-text); }
 .look-aog .hub-prev { border-radius: 2px; }
 .look-aog .hub-config { height: 48px; font-size: 15px; display: flex; align-items: center; justify-content: center; gap: 10px; }
 .look-aog .hub-config::before { content: ""; width: 34px; height: 34px; background: url(/icons/Settings48.png) center / contain no-repeat; }
@@ -269,8 +273,7 @@ body.look-aog .aog-pic { display: flex; flex-direction: column; align-items: cen
 .look-aog #fo-existing { order: 5; } .look-aog #fo-fields { order: 6; } .look-aog #fo-new { order: 7; } .look-aog #fo-resumelast { order: 8; }
 .look-aog #fo-agdownload { order: 9; } .look-aog #fo-agupload { order: 10; } .look-aog #fo-easydrive { order: 11; } .look-aog #fo-resumejob { order: 12; }
 .look-aog #fo-roadnav { order: 13; } .look-aog #fo-agapi { order: 14; } .look-aog #fieldops .stk-open { order: 15; }
-.look-aog #fieldops #fo-easydrive { background: rgb(255,248,225); color: rgb(10,10,20); border-color: rgb(235,170,70); }
-:root:not([data-theme="day"]) .look-aog #fieldops .fo-btn img[src*="ISOXML"] { background: var(--tile); border-radius: 3px; }
+.look-aog #fieldops #fo-easydrive { background: var(--warm); color: var(--tile-text); border-color: rgb(235,170,70); }
 
 /* Lists of fields (FormFieldExisting): large rows with lines between them. */
 .look-aog #fieldsandjobs { width: min(1000px, calc(100 * var(--vw) - 2 * var(--bar-w) - 48px)); max-width: none; }
@@ -284,7 +287,7 @@ body.look-aog .aog-pic { display: flex; flex-direction: column; align-items: cen
 .look-aog .fj-btnrow .cfg-act { min-height: 48px; }
 /* A new field's name (FormFieldDir): pale blue, the date and the time added by a tap. */
 .look-aog .nf-panel { width: 440px; }
-.look-aog :is(#nf-name, #fe-name, #iso-name, #kml-name, #fj-taskname) { height: 48px; font-size: 19px; background: rgb(224,255,255); color: rgb(10,10,20); }
+.look-aog :is(#nf-name, #fe-name, #iso-name, #kml-name, #fj-taskname) { height: 48px; font-size: 19px; background: var(--name); color: var(--val-text); }
 .look-aog .aog-stamps { display: flex !important; gap: 10px; margin: 10px 0; }
 .aog-stamp { width: 74px; height: 62px; padding: 4px; border: 1px solid var(--btn-line); border-radius: 3px; background: var(--tile); cursor: pointer; }
 .aog-stamp img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
@@ -332,7 +335,13 @@ body.look-aog .aog-pic { display: flex; flex-direction: column; align-items: cen
 .look-aog #hotkeys { width: 480px; }
 .look-aog .hk-label { font-size: 15px; color: var(--text); }
 .look-aog .hk-key { min-width: 84px; height: 42px; font-size: 18px; border-radius: 2px; border-color: var(--btn-line); }
-.look-aog #networkio { width: 430px; }
+.look-aog #networkio { width: 460px; }
+/* AgIO's own window: each module's picture on green while it is heard, on red while it should be and is not. */
+.look-aog #networkio .nio-modgrid { grid-template-columns: auto auto 1fr auto auto; }
+.look-aog #networkio .nio-modgrid .nio-dot { display: none; }
+.look-aog #networkio .nio-pic { box-sizing: border-box; padding: 5px 0; text-align: center; width: 74px; height: 52px; border-radius: 4px; background: var(--tile); }
+.look-aog #networkio .nio-pic img { width: 42px; height: 42px; }
+.look-aog .nio-tiles .fo-btn { min-height: 92px; } .look-aog .nio-tiles .fo-ic { width: 50px; height: 50px; }
 .look-aog #networkio .nio-mod { font-size: 16px; }
 .look-aog #networkio .nio-ip { font: 700 16px system-ui, sans-serif; }
 .look-aog #networkio .nio-dot { width: 18px; height: 18px; }
@@ -345,7 +354,7 @@ body.look-aog .aog-pic { display: flex; flex-direction: column; align-items: cen
 .look-aog .rf-panel { border: 6px solid rgb(70,130,200); }
 .look-aog #refnudge { border-color: rgb(250,128,114); }
 .look-aog .rf-panel .rf-btn { background: var(--tile); }
-.look-aog .rf-panel .rf-glyph { color: rgb(20,40,60); }
+.look-aog .rf-panel .rf-glyph { color: var(--tile-text); }
 /* The GPS and field data (FormGPSData, FormFieldData): light letters on black. */
 .look-aog :is(#sb-gpscard, #sb-fieldcard) { background: rgb(12,12,16); color: rgb(245,245,245); border-color: rgb(90,94,106); --text: rgb(245,245,245); --text-2: rgb(230,230,235); --text-muted: rgb(176,180,192); --text-dim: rgb(160,164,176); --ov: 255,255,255; }
 :root[data-theme="day"] .look-aog :is(#sb-gpscard, #sb-fieldcard) .gc-ll { color: rgb(255,205,90); }
@@ -366,3 +375,18 @@ body.look-aog .aog-pic { display: flex; flex-direction: column; align-items: cen
 .look-aog.aog-narrow #autosteercfg.expanded .as-right > .as-confirm { grid-row: 8; }
 .look-aog.aog-narrow #autosteercfg.expanded .as-right > .as-actions { grid-row: 9; }
 .look-aog.aog-narrow #autosteercfg.expanded #as-wizard { grid-column: 1; grid-row: 10; }
+
+/* ---- Night: AgOpenGPS's drawings ---- */
+/* They are made for a pale ground (black lines, white paper): turned over here, the colours stay. */
+:root:not([data-theme="day"]) #ln-autosteer .ln-angles { color: #fff; }
+:root:not([data-theme="day"]) .look-aog :is(.vc-diag, .vc-diag-wide, .as-togcard img, .as-valrow img.as-dia) { background: var(--tile); }
+:root:not([data-theme="day"]) .look-aog :is(.aog-pic, .cfg-typebtn, .sa-tgl, .sa-opt, .vc-typecard, .cfg-tab, .aog-navbtn).active { box-shadow: inset 0 0 0 1px var(--on-line); }
+:root:not([data-theme="day"]) .look-aog #toast { background: rgb(34,24,24); color: #fff; }
+:root:not([data-theme="day"]) .look-aog #osk button:not([data-k="CLR"]) { --key: rgb(44,48,58); color: #fff; border-color: rgb(84,90,104); }
+:root:not([data-theme="day"]) .look-aog #osk button:active { background: rgb(66,82,140); }
+/* A list's chosen row in the look's own colour, not the browser's. */
+.look-aog .hub-list option:checked { background: var(--on) linear-gradient(0deg, var(--on) 0 100%); color: var(--text) !important; -webkit-text-fill-color: var(--text); }
+/* All the groups of the configuration window stay in sight: the open group's pages stand two and two. */
+.look-aog .aog-cfgnav { flex-flow: row wrap; align-content: flex-start; }
+.look-aog .aog-navbtn.top { width: 100%; height: 48px; }
+.look-aog .aog-navbtn.sub { width: 40px; height: 42px; margin: 0; }

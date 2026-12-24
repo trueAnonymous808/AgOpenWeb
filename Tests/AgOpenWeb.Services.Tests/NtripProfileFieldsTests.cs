@@ -88,4 +88,16 @@ public class NtripProfileFieldsTests
         Assert.That(fallback.AutoSwitch, Is.False);
         Assert.That(fallback.IsComplete, Is.False, "no mount point: not enough to connect");
     }
+
+    [Test]
+    public void AFixedPosition_IsReadWithAPoint_AndAPlaceThatIsNoneCountsAsNone()
+    {
+        var old = new NtripFixedPosition(1, 2);
+        string[] With(params string[] block) => [.. Enumerable.Repeat("", 18), .. block];
+        Assert.That(NtripProfileFields.FixedFrom(With(), 18, old), Is.SameAs(old), "an older page does not send it");
+        Assert.That(NtripProfileFields.FixedFrom(With("1", "10.5", "-20.25"), 18, old), Is.EqualTo(new NtripFixedPosition(10.5, -20.25)));
+        Assert.That(NtripProfileFields.FixedFrom(With("0", "10.5", "20"), 18, old), Is.Null);
+        Assert.That(NtripProfileFields.FixedFrom(With("1", "", ""), 18, old), Is.Null);
+        Assert.That(NtripProfileFields.FixedFrom(With("1", "95", "20"), 18, old), Is.Null);
+    }
 }

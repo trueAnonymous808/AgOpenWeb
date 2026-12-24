@@ -719,6 +719,7 @@ function vehicleSk(canvas, p) {
 function drawGroundTextureSk(canvas) {
   const disp = config && config.display;
   if (!disp || !disp.fieldTextureVisible) return;
+  if (typeof GroundLook !== 'undefined' && GroundLook.ground(canvas)) return; // the field as it looks (js/ground-look.js)
   if (mapIsDay ? !groundReadyDay : !groundReadyNight) return;
   let skGround = mapIsDay ? skGroundDay : skGroundNight;
   if (!skGround) {

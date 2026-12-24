@@ -29,3 +29,37 @@ const Look = (() => {
   apply();
   return { get name() { return look; } };
 })();
+
+// The bars', the text's and the bare field's colours, by day and by night. This browser's own choice too; only what was
+// changed is kept, so a colour left alone follows the look.
+const ScreenColours = (() => {
+  const KEY = 'screen.colours';
+  // (the bars and the text as the look's own style sheets have them, for the pickers)
+  const USUAL = { day: { frame: '#dde4f0', field: MAP_CLEAR.day, text: '#0a0e18' }, night: { frame: '#08080a', field: MAP_CLEAR.night, text: '#f2f3f6' } };
+  // (on the bars round the map only: the windows keep the theme's own letters on its own ground)
+  const bars = document.querySelectorAll('#statusbar, #leftnav, #rightnav, #bottomnav .bn-bar');
+  const inputs = [...document.querySelectorAll('.sa-colours [data-col]')];
+  let own = {};
+  try { own = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) {}
+  for (const k of Object.keys(own)) if (!/^#[0-9a-f]{6}$/i.test(own[k])) delete own[k];
+  function apply() {
+    const now = mapIsDay ? 'day' : 'night';
+    for (const [name, vars] of [['frame', ['--frame', '--float-bg']], ['text', ['--text', '--text-2', '--text-muted']]])
+      for (const v of vars) {
+        const c = own[now + '.' + name];
+        for (const b of bars) if (c) b.style.setProperty(v, c); else b.style.removeProperty(v);
+      }
+    for (const i of inputs) {
+      const [when, name] = i.dataset.col.split('.');
+      if (document.activeElement !== i) i.value = own[i.dataset.col] || USUAL[when][name];
+    }
+  }
+  function keep() {
+    try { localStorage.setItem(KEY, JSON.stringify(own)); } catch (_) {}
+    apply();
+  }
+  for (const i of inputs) i.addEventListener('input', () => { own[i.dataset.col] = i.value; keep(); });
+  document.getElementById('sa-colreset').addEventListener('click', e => { e.stopPropagation(); own = {}; keep(); });
+  apply();
+  return { apply, field: () => { const k = mapIsDay ? 'day' : 'night'; return own[k + '.field'] || MAP_CLEAR[k]; } };
+})();

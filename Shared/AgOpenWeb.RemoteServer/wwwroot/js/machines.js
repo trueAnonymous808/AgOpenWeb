@@ -13,6 +13,7 @@
 // It takes the place of the flat drawing's functions (js/projection.js, js/map-draw.js, js/map-layers.js); on any error the
 // flat drawing goes on. The make and the kind of implement are the profiles' (vehicle.look, tool.look), or read from their
 // names. The makes are shapes and colours only: nobody's sign.
+let implementKind = () => 'general';   // what the implement does (js/ground-look.js)
 const Machines = (() => {
   const FROM = 0.15, LOWER = 0.09, STEEPER = 70 / 65;       // radians of tilt; part of the height; 65° looks as 70°
   const LIGHT = [-0.42, -0.36, 0.83], SHADE = [0.5, 0.43];  // where the light comes from; where a shadow falls, for each metre of height
@@ -270,15 +271,23 @@ const Machines = (() => {
     plough: /plou?gh?\b|plow|\beke|pflug|charrue|p[lł]ug|arado|aratro/, disc: /\bdis[ck]|t[aá]rcs|scheiben|disque|talerz/, cultivator: /cultiv|kultiv|grubber|chisel|g?ruber|lazit/, mower: /mow|kasza|m[aä]h|fauch|kosiark/, header: /header|v[aá]g[oó]asztal|schneidwerk/ };
   const named = (words, name) => Object.keys(words).find(k => words[k].test(String(name || '').toLowerCase().replace(/_/g, ' ')));
   let looks = ['aog', 'general'], auto = looks, menuKey = '';
+  // What is being done: the kind of tool, or for a tool of no said kind what the job is called ("Spraying").
+  let ofJob = ['', 'general'];
+  function kind() {
+    const job = statusBar && statusBar.jobName || '';
+    if (job !== ofJob[0]) ofJob = [job, named(TOOLS, job) || 'general'];
+    return looks[1] === 'general' ? ofJob[1] : looks[1];
+  }
   function choose() {
     if (!config || !config.vehicle || !config.tool) return;
     const { vehicle: v, tool: t } = config;
     auto = [named(WORDS, profiles && profiles.activeVehicle || v.name) || 'aog', named(TOOLS, profiles && profiles.activeTool) || (v.type === 1 && !t.type ? 'header' : 'general')];
     looks = [Object.hasOwn(MAKES, v.look) ? v.look : auto[0], KINDS.includes(t.look) ? t.look : auto[1]];
-    const key = JSON.stringify([v.look, t.look, auto, I18n.language]);
+    const key = JSON.stringify([v.look, t.look, auto, I18n.language, I18n.text('General')]);
     if (key !== menuKey) { menuKey = key; menu(); }
   }
   // The choice stands under the pictures of the views, where 3D is switched on. It is saved with the profile at once.
+  addEventListener('languagechange-app', () => { menuKey = ''; choose(); });
   const NAMES = { aog: 'AgOpenGPS', case: 'Case IH', challenger: 'Challenger', claas: 'Claas', deutz: 'Deutz-Fahr', fendt: 'Fendt', holder: 'Holder', jcb: 'JCB', johndeere: 'John Deere',
     kubota: 'Kubota', massey: 'Massey Ferguson', newholland: 'New Holland', same: 'Same', steyr: 'Steyr', ursus: 'Ursus', valtra: 'Valtra' };
   const SORTS = { general: tr('General'), seeder: tr('Seed drill'), planter: tr('Row crop planter'), sprayer: tr('Sprayer'), plough: tr('Plough'), cultivator: tr('Cultivator'),
@@ -417,5 +426,6 @@ const Machines = (() => {
   svennArrowSk = (canvas, p) => { if (!shown()) flat[3](canvas, p); };
   toolFootprintSk = canvas => { if (shown()) flat[3](canvas, renderPose()); else flat[1](canvas); };
   vehicleSk = (canvas, p) => { if (!shown() || !tried(canvas, () => machine(canvas, p))) flat[2](canvas, p); };
+  implementKind = kind;
   return { choose };
 })();

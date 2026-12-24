@@ -149,7 +149,7 @@ function updateLightbarText() {
   else {
     // Once per tick (AgOpenGPS: once per GPS fix), not per frame.
     if (tick !== lbAvgTick) { lbAvgTick = tick; lbAvgM = Math.min(lbAvgM * 0.98 + Math.abs(xte) * 0.02, 0.15); }
-    lbAvg.textContent = fmtUnit(lbAvgM * 100, 'cm', 1);
+    lbAvg.textContent = 'Ø ' + fmtUnit(lbAvgM * 100, 'cm', 1);
     lbAvg.style.display = lbAvgM < 0.15 ? 'inline' : 'none';
   }
   lbEl.style.display = 'block';
@@ -161,7 +161,7 @@ function updateLightbarText() {
   if (key !== lbProbeKey) {
     lbProbeKey = key;
     lbProbeCore.textContent = '▶ ' + fmtUnit(888, 'cm', 0);
-    lbProbeAvg.textContent = fmtUnit(14.9, 'cm', 1);
+    lbProbeAvg.textContent = 'Ø ' + fmtUnit(14.9, 'cm', 1);
     lbProbeHalfW = zoomRect(lbProbeCore).width / 2 + 10 * hudK + zoomRect(lbProbeAvg).width;
   }
   const liveHalfW = zoomRect(lbCore).width / 2 + (lbAvg.style.display === 'none' ? 0 : 10 * hudK + zoomRect(lbAvg).width);
@@ -297,7 +297,7 @@ function moduleAggColor(s) {
 }
 // Area/rate formatting — matches MainViewModel.FormatArea / WorkRateDisplay.
 function fmtArea(m2) { return fmtUnit(m2 * 0.0001, 'ha'); }
-function fmtRate(haPerHr) { return haPerHr == null ? '—' : fmtUnit(haPerHr, 'ha', 1) + '/hr'; }
+function fmtRate(haPerHr) { return haPerHr == null ? '—' : fmtUnit(haPerHr, 'ha', 1) + '/h'; }
 // Work rate from speed (m/s) × tool width; null without a tool width (#398).
 function workRateHa(speedMs) { const tw = toolWidthM(); return tw > 0 ? speedMs * 3600 * tw / 10000 : null; }
 // Active track heading (deg, 0 = north) from its first two Scene points.
@@ -397,7 +397,8 @@ SB.fixBtn.addEventListener('pointerdown', e => {
   if (show) document.getElementById('sb-fieldcard').style.display = 'none'; // one card at a time
   if (show) SB.modPop.style.display = 'none';
 });
-addEventListener('pointerdown', () => {
+// The small windows of the bars: a tap elsewhere closes them, and so does a menu that opens.
+function closePopups() {
   if (SB.modPop) SB.modPop.style.display = 'none';
   if (SB.gpsCard) SB.gpsCard.style.display = 'none';
   document.getElementById('sb-fieldcard').style.display = 'none';
@@ -410,7 +411,8 @@ addEventListener('pointerdown', () => {
   document.getElementById('bn-abmenu')?.classList.remove('menuopen');
   // Left-nav panels now close via the transparent #ln-scrim (which consumes the tap),
   // not this global handler — so a panel dismiss no longer also pans the map.
-});
+}
+addEventListener('pointerdown', closePopups);
 
 // Field data card (#321), after AgOpenGPS FormFieldData: tap the rotating field line under
 // the fix readout. Total / Remaining / Time left / Actual remaining need a boundary.

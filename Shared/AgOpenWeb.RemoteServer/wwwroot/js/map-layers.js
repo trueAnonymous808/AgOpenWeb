@@ -127,6 +127,8 @@ function drawSatelliteSk(canvas) {
 // Fallback-path throttle (2D canvas → full re-upload): cap the expensive whole-texture
 // rebuild at ~4 Hz. The GPU render-target path below has no such cost.
 const COV_REBUILD_MS = 250;
+// The time a frame gives to painting new cells: a whole field sent at once stopped a slow tablet's picture otherwise.
+const COV_DRAIN_MS = 8;
 // Build a fresh coverage grid for a CoverageInit. Primary: a persistent GPU render target (new
 // cells drawn straight onto it, snapshotted via texture copy-on-write — no whole-texture
 // re-upload). Fallback: an offscreen 2D canvas + throttled re-upload if the target can't be made.
@@ -226,16 +228,20 @@ function drawCoverageSk(canvas) {
     // texture COW — cheap). No whole-texture upload, so no regular per-rebuild stutter.
     if (cov.pending.length && cov.pending[0].t <= cutoff) {
       const sk = cov.surface.getCanvas(), paint = cov.covPaint, H = cov.height;
-      let lastRgb = -1, drained = 0, budget = COV_DRAIN_BUDGET;
+      let lastRgb = -1, drained = 0, budget = COV_DRAIN_BUDGET, until = 0;
+      const stopAt = performance.now() + COV_DRAIN_MS;
       for (const batch of cov.pending) {
         if (batch.t > cutoff) break;
         const c = batch.cells;
         let i = batch.off || 0; // resume a batch we ran out of budget on last frame
         for (; i + 2 < c.length && budget > 0; i += 3) {
+          if (++until % 256 === 0 && performance.now() > stopAt) { budget = 0; break; }   // the rest with the next frames
           const x = c[i], y = c[i + 1], v = c[i + 2] >>> 0; // (a<<24)|(r<<16)|(g<<8)|b
+          let run = 1;             // cells side by side in one colour are one rectangle
+          while (i + 5 < c.length && c[i + 3] === x + run && c[i + 4] === y && c[i + 5] >>> 0 === v) { run++; i += 3; }
           if (v !== lastRgb) { paint.setColor(CK.Color((v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF, ((v >>> 24) & 0xFF) / 255)); lastRgb = v; covEdgeRgb = v & 0xFFFFFF; }
-          sk.drawRect(CK.XYWHRect(x, H - 1 - y, 1, 1), paint); // flip: high northing at top
-          covCells++; budget--;
+          sk.drawRect(CK.XYWHRect(x, H - 1 - y, run, 1), paint); // flip: high northing at top
+          covCells += run; budget -= run;
         }
         if (i + 2 < c.length) { batch.off = i; break; } // budget hit mid-batch; finish next frame
         drained++;
@@ -285,6 +291,7 @@ function drawCoverageSk(canvas) {
     }
   }
   if (!cov.skImg) return;
+  if (typeof GroundLook !== 'undefined' && GroundLook.coverage(canvas)) return; // the work as it looks (js/ground-look.js)
   const cs = cov.cellSize;
   const minE = cov.originE, minN = cov.originN;
   const maxE = cov.originE + cov.width * cs, maxN = cov.originN + cov.height * cs;
@@ -307,6 +314,7 @@ function drawCoverageSk(canvas) {
 // 25 Nov 2026).
 function drawCoverageEdgeSk(canvas) {
   if (EDGE_OFF || !coverageEdges || !coverageEdges.length) return;
+  if (typeof GroundLook !== 'undefined' && GroundLook.on()) return; // the work's own edge is sharp there
   const p = SKP.covEdge || (SKP.covEdge = (() => {
     const q = new CK.Paint(); q.setStyle(CK.PaintStyle.Stroke); q.setAntiAlias(true);
     q.setStrokeCap(CK.StrokeCap.Butt); q.setStrokeJoin(CK.StrokeJoin.Round); return q;

@@ -149,21 +149,24 @@ namespace AgOpenWeb.Services.SmartSteering
         public double WeightMove = 3e-5;       // per deg² of change in the angle asked for (1° ≈ 0.5 cm off the line)
 
         /// <summary>The longest look ahead when coming onto the line (s).</summary>
-        public const double MaxEntryHorizonS = 7;
+        public const double MaxEntryHorizonS = 12;
 
         /// <summary>
         /// How far ahead to plan (s) from here. Coming onto the line, the wheels go far round and must be back in time: a
         /// steering of 8 degrees a second needs nearly four seconds from 30 degrees, and with three seconds planned it was
         /// seen too late - the tractor shot over the line, or went round in a circle. So the plan covers the dead time and
         /// that way back while off the line or turned away from it; on the line the driver's own setting (two angles
-        /// cannot follow a curve much further).
+        /// cannot follow a curve much further). The way back alone was not enough: steered at 5-8 degrees a second and
+        /// turned 40 degrees away, it went from lock to lock over the line and never came to rest.
         /// </summary>
         public static double EntryHorizonS(double settingS, double deadTimeS, double rateDegS, double offLineM, double headingOffRad)
         {
-            double need = 3 + Math.Max(0, deadTimeS) + 30 / Math.Max(5, rateDegS);
+            double need = 3 + Math.Max(0, deadTimeS) + WayBackTimes * 30 / Math.Max(5, rateDegS);
             double share = EntryShare(offLineM, headingOffRad);
             return Math.Max(settingS, settingS + (Math.Min(MaxEntryHorizonS, need) - settingS) * share);
         }
+
+        private const double WayBackTimes = 1.6;   // the wheels' way back from full lock, and room to straighten up after it
 
         // how much it is coming onto the line rather than holding it (0: on the line, 1: a metre off, or 12 degrees turned away)
         private static double EntryShare(double offLineM, double headingOffRad)
@@ -190,6 +193,17 @@ namespace AgOpenWeb.Services.SmartSteering
         /// </summary>
         public static double PlanAnswer(double measuredPerS) =>
             double.IsNaN(measuredPerS) || measuredPerS <= 0 || measuredPerS > 2.6 ? 0 : Math.Max(1.5, measuredPerS * 1.3);
+
+        /// <summary>
+        /// PlanAnswer here: as measured while coming onto the line, firmer the closer to it, full speed on it. The measured
+        /// dead time has about half of the way the wheels lag behind in it already; reckoned with twice, a softly answering
+        /// steering was asked for ever more on an even bend, back and forth (40 degrees a second at 12 km/h).
+        /// </summary>
+        public static double EntryAnswer(double measuredPerS, double offLineM, double headingOffRad)
+        {
+            double plan = PlanAnswer(measuredPerS), share = EntryShare(offLineM, headingOffRad);
+            return share < 0.01 ? 0 : plan / share;
+        }
 
         /// <summary>A coarser search (about a third of the work), for a slow computer.</summary>
         public bool Quick;

@@ -325,8 +325,7 @@ public record StatusDto(
     NtripRtcmDto? NtripRtcm = null,
     // System Data card (Network IO → GPS): what the status frame doesn't already carry.
     SystemDataDto? SystemData = null,
-    // No position sentences for a couple of seconds: the host has switched autosteer and
-    // the sections off, and the client shows the warning over the map until data is back.
+    // No position sentences for a couple of seconds: the host has switched autosteer and the sections off.
     bool GpsLost = false,
     // ISOBUS task controller (#312); null while none is heard.
     IsobusDto? Isobus = null,
@@ -342,7 +341,9 @@ public record StatusDto(
     // the first judgement.
     IReadOnlyList<DataStreamDto>? DataQuality = null,
     // The RTK fix is lost now (RtkGuard); null while it is there or was never seen.
-    AgOpenWeb.Models.State.RtkLost? RtkLost = null);
+    AgOpenWeb.Models.State.RtkLost? RtkLost = null,
+    // GpsLost, and it was a receiver that went silent (not the simulator turned off): the client warns.
+    bool ReceiverLost = false);
 
 /// <summary>One data quality sensor's judgement (<c>DataReading</c>, <c>DataQualityMonitor</c>).</summary>
 /// <param name="Name">"GPS positions", "GPS position times", "Steer module data (PGN 253)", ...</param>
@@ -468,13 +469,15 @@ public record AutoSteerConfigDto(
     bool AutoTune, string TuneStatus, string TuneLog, string TuneHeld, string TractorChecks,
     int ProportionalGainFast,
     double RollShift, double RollGain, double WasLinMiddle, double WasLinBig,
-    bool FieldLearning, int FieldPlaces, bool PerTool, int ToolTunes, bool RtkBridge, double BridgeMaxS, double BridgeMaxCm);
+    bool FieldLearning, int FieldPlaces, bool PerTool, int ToolTunes, bool RtkBridge, double BridgeMaxS, double BridgeMaxCm,
+    // The passes and the A/B comparison (SteerCompareReport), a line each.
+    bool Comparing, string CompareNow, string CompareBest, string CompareMethods, string ComparePasses);
 
 /// <summary>Screen &amp; Alerts panel (ConfigStore.Display): display toggles, on-screen
 /// buttons, alert sounds, plus the App-Settings device flags (keyboard / start
 /// fullscreen / elevation log). ResolutionLabel mirrors DisplayResolutionLabel.</summary>
 public record DisplayConfigDto(
-    bool GridVisible, bool FieldTextureVisible, bool FieldTextureMoveable, bool SvennArrowVisible,
+    bool GridVisible, bool FieldTextureVisible, bool FieldTextureMoveable, bool RealisticWork, bool SvennArrowVisible,
     bool HeadlandDistanceVisible, bool LineSmoothEnabled, bool AutoDayNight, bool HardwareMessagesEnabled,
     bool ExtraGuidelines, int ExtraGuidelinesCount, string ResolutionLabel,
     bool UTurnButtonVisible, bool LateralButtonVisible,
@@ -623,7 +626,8 @@ public record NtripProfileDto(
     string Id, string Name, string CasterHost, int CasterPort, string MountPoint,
     string Username, string Password, bool AutoConnectOnFieldLoad, bool IsDefault,
     IReadOnlyList<string> AssociatedFields,
-    NtripFallbackDto? Fallback = null);
+    NtripFallbackDto? Fallback = null,
+    double FixedLatitude = double.NaN, double FixedLongitude = double.NaN);   // told to the caster; NaN: the receiver's own
 
 /// <summary>A profile's fallback service. Like the profile's own, its password goes out only as <see cref="Secrets.Mask"/>.</summary>
 public record NtripFallbackDto(

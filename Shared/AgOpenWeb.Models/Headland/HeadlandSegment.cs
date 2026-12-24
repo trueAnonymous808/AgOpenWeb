@@ -93,6 +93,11 @@ public class HeadlandSegment : INotifyPropertyChanged
         set { if (_endExtension != value) { _endExtension = value; OnPropertyChanged(); } }
     }
 
+    /// <summary>This end of the line goes back to its boundary point instead of on along the edge: beside it the field goes on
+    /// (a corner turned inwards), so there is no side to reach.</summary>
+    public bool StartToBoundary { get; set; }
+    public bool EndToBoundary { get; set; }
+
     /// <summary>
     /// Whether this segment intersects the headland at both ends, forming a loop.
     /// Set by BuildHeadlandFromSegments. False = doesn't affect headland, shown as red.

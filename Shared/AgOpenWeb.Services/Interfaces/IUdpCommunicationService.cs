@@ -86,6 +86,22 @@ public interface IUdpCommunicationService
     /// <summary>Send to the task controller's own address, port 8888, while it is heard.</summary>
     void SendToTaskController(byte[] data) { }
 
+    /// <summary>Every datagram sent to the modules and where to, for the UDP monitor.</summary>
+    event Action<byte[], System.Net.IPEndPoint>? PacketSent { add { } remove { } }
+
+    /// <summary>Each message for the modules once, whether the network is there or not: for those on a serial port. The array is
+    /// the sender's own, used again after the call.</summary>
+    event Action<byte[]>? SentToModules { add { } remove { } }
+
+    /// <summary>What came in on a serial port (one whole message, sentence or binary frame), taken as if a datagram had brought it.</summary>
+    void TakeFromSerial(byte[] data, System.Net.IPEndPoint from) { }
+
+    /// <summary>
+    /// One datagram to another port of a module (the configurator: receiver commands 2233/2234, firmware update 2235);
+    /// with no address, to every module on the subnet. False when there is no network.
+    /// </summary>
+    bool SendToModulePort(byte[] data, int port, System.Net.IPAddress? module) => false;
+
     /// <summary>
     /// Send hello/ping packet to check module connections
     /// PGN 200 (0xC8) - communication check

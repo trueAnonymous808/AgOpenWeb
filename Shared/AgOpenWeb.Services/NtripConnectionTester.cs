@@ -20,7 +20,6 @@ public static class NtripConnectionTester
         string username, string password)
     {
         if (string.IsNullOrWhiteSpace(host)) return "Error: Caster host is required";
-        if (string.IsNullOrWhiteSpace(mountPoint)) return "Error: Mount point is required";
 
         try
         {
@@ -31,7 +30,7 @@ public static class NtripConnectionTester
             };
             using var connection = await NtripConnection.OpenAsync(config, NtripVersion.V2, () => null, new NtripTimeouts(), default);
             return connection.Outcome.IsAccepted
-                ? "Success: Connected to caster and mount point"
+                ? config.MountPoint.Length == 0 ? "Success: Connected (plain TCP, no mount point)" : "Success: Connected to caster and mount point"
                 : "Error: " + connection.Outcome.Message;
         }
         catch (Exception ex)

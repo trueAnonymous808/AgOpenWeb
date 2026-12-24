@@ -236,7 +236,7 @@ window.RemoteTransport = {
             systemData.incompleteEpochs = i32();
           }
           // GPS data lost (append-only): the host's debounced flag.
-          const gpsLost = !!u8();
+          const gpsFlags = u8(), gpsLost = !!(gpsFlags & 1), receiverLost = !!(gpsFlags & 2);
           // ISOBUS task controller (append-only, #312); null while none is heard.
           // reported = the implement's own section states, one boolean per section.
           let isobus = null;
@@ -285,7 +285,7 @@ window.RemoteTransport = {
             gpsIp, moduleSubnet, hostIps, ntripConnected, ntripStatus, ntripBytes, ntripDestination, ntripUnicast, rtcmBroadcast, ntripEnabled, ntripTestStatus,
             simPanelVisible, driftEasting, driftNorthing, unsavedCoveragePrompt,
             devOverlay, gpsToPgnLatencyMs, gpsSentence, dualHeadingMissing, ntripRtcm, systemData,
-            gpsLost, isobus, fieldData, sendCorrectedPosition, scanReplySubnet, ntripSession, dataQuality, rtkLost,
+            gpsLost, receiverLost, isobus, fieldData, sendCorrectedPosition, scanReplySubnet, ntripSession, dataQuality, rtkLost,
           });
           break;
         }
@@ -298,7 +298,8 @@ window.RemoteTransport = {
             for (let j = 0; j < ac; j++) associatedFields[j] = str();
             let fallback = null;
             if (u8()) fallback = { host: str(), port: i32(), mount: str(), username: str(), password: str(), autoSwitch: !!u8(), after: i32() };
-            profiles[k] = { id, name, casterHost, casterPort, mountPoint, username, password, autoConnect, isDefault, associatedFields, fallback };
+            const fixedLat = f64(), fixedLon = f64();   // NaN: none
+            profiles[k] = { id, name, casterHost, casterPort, mountPoint, username, password, autoConnect, isDefault, associatedFields, fallback, fixedLat, fixedLon };
           }
           const af = i32(); const availableFields = new Array(af);
           for (let k = 0; k < af; k++) availableFields[k] = str();
@@ -421,7 +422,7 @@ window.RemoteTransport = {
             user1: i32(), user2: i32(), user3: i32(), user4: i32(), pinAssignments: rdI32(),
           };
           const display = {
-            gridVisible: !!u8(), fieldTextureVisible: !!u8(), fieldTextureMoveable: !!u8(), svennArrowVisible: !!u8(),
+            gridVisible: !!u8(), fieldTextureVisible: !!u8(), fieldTextureMoveable: !!u8(), realisticWork: !!u8(), svennArrowVisible: !!u8(),
             headlandDistanceVisible: !!u8(), lineSmoothEnabled: !!u8(), autoDayNight: !!u8(), hardwareMessagesEnabled: !!u8(),
             extraGuidelines: !!u8(), extraGuidelinesCount: i32(), resolutionLabel: str(),
             uTurnButtonVisible: !!u8(), lateralButtonVisible: !!u8(),
@@ -453,6 +454,7 @@ window.RemoteTransport = {
             rollShift: f64(), rollGain: f64(), wasLinMiddle: f64(), wasLinBig: f64(),
             fieldLearning: !!u8(), fieldPlaces: i32(), perTool: !!u8(), toolTunes: i32(),
             rtkBridge: !!u8(), bridgeMaxS: f64(), bridgeMaxCm: f64(),
+            comparing: !!u8(), compareNow: str(), compareBest: str(), compareMethods: str(), comparePasses: str(),
           };
           handlers.onConfig && handlers.onConfig({ vehicle, gps, roll, tool, uturn, tram, machine, display, autosteer });
           break;

@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace AgOpenWeb.Services.Kml;
 
@@ -53,16 +54,10 @@ public static class KmlBoundaryFile
         // QGIS export) writes a whole polygon on one line, outer ring and holes together,
         // and reading only the first block of each line kept the outer ring and lost
         // every hole.
-        const string Open = "<coordinates>", Close = "</coordinates>";
-        string text = reader.ReadToEnd();
-        int at = 0;
-        while ((at = text.IndexOf(Open, at, StringComparison.Ordinal)) != -1)
+        // Some programs write a name space prefix (<kml:coordinates>).
+        foreach (Match match in Regex.Matches(reader.ReadToEnd(), @"<(?:\w+:)?coordinates\s*>([^<]*)</", RegexOptions.IgnoreCase))
         {
-            int start = at + Open.Length;
-            int end = text.IndexOf(Close, start, StringComparison.Ordinal);
-            if (end == -1) break;
-            at = end + Close.Length;
-            string coordinates = text.Substring(start, end - start);
+            string coordinates = match.Groups[1].Value;
 
             // Parse coordinate pairs: format is "lon,lat,alt lon,lat,alt ..."
             char[] delimiterChars = { ' ', '\t', '\r', '\n' };
@@ -79,7 +74,8 @@ public static class KmlBoundaryFile
                     string[] parts = item.Split(',');
                     if (parts.Length >= 2 &&
                         double.TryParse(parts[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double lon) &&
-                        double.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double lat))
+                        double.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double lat) &&
+                        lon is >= -180 and <= 180 && lat is >= -90 and <= 90)
                     {
                         polygonPoints.Add((lat, lon));
                         sumLat += lat;

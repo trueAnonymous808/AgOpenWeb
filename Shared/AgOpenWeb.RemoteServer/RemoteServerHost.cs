@@ -462,7 +462,11 @@ public sealed class RemoteServerHost
         {
             if (file.Contains('/') || file.Contains('\\') || file.Contains(".."))
                 return SimpleWebServer.Response.NotFound;
-            var mime = file.EndsWith(".gif", StringComparison.OrdinalIgnoreCase) ? "image/gif" : "image/png";
+            // A redrawn icon stands beside the old picture under the same name and is sent in its place, whoever asks for it.
+            if (file.EndsWith(".png", StringComparison.OrdinalIgnoreCase) || file.EndsWith(".gif", StringComparison.OrdinalIgnoreCase))
+                try { return SimpleWebServer.Response.Bytes(ReadAssetBytes("icons." + file[..^4] + ".svg"), "image/svg+xml"); }
+                catch (FileNotFoundException) { }
+            var mime = file.EndsWith(".gif", StringComparison.OrdinalIgnoreCase) ? "image/gif" : file.EndsWith(".svg", StringComparison.OrdinalIgnoreCase) ? "image/svg+xml" : "image/png";
             try { return SimpleWebServer.Response.Bytes(ReadAssetBytes("icons." + file), mime); }
             catch (FileNotFoundException) { return SimpleWebServer.Response.NotFound; }
         });
@@ -546,9 +550,30 @@ public sealed class RemoteServerHost
         server.MapPost("/stick/list", 0, req => StickReply(req, authority, () => StickList(Stick(), req)));
         server.MapPost("/stick/copy", 1 << 20, req => StickReply(req, authority, () => StickCopy(Stick(), req)));
 
+        // AgIO's windows: module configurator, ISOBUS task controller, UDP monitor (js/agio.js)
+        server.MapPost("/agio", 4096, req => AgIoReply(req, authority));
+
         await server.StartAsync().ConfigureAwait(false);
         _broadcaster.Start(BroadcastLoop);
         _server = server;
+    }
+
+    /// <summary>What to do with a request of AgIO's windows (its name and argument); null: refused.</summary>
+    public Func<string, string, object?>? AgIoHandler { get; set; }
+    /// <summary>Whether it only looks, so any screen may ask it.</summary>
+    public Func<string, bool>? AgIoOnlyLooks { get; set; }
+
+    private async Task<SimpleWebServer.Response> AgIoReply(SimpleWebServer.PostRequest req, ControlAuthority authority)
+    {
+        string what = req.Query.GetValueOrDefault("what") ?? "";
+        bool holds = req.Query.TryGetValue("client", out var id) && Guid.TryParse(id, out var client) && authority.HoldsFresh(client);
+        if (!holds && AgIoOnlyLooks?.Invoke(what) != true) return new SimpleWebServer.Response(403, "text/plain", "view only"u8.ToArray());
+        string arg = System.Text.Encoding.UTF8.GetString(req.Body);
+        // off this thread: stopping the task controller waits for it
+        var reply = AgIoHandler is { } handler ? await Task.Run(() => handler(what, arg)).ConfigureAwait(false) : null;
+        return reply is null
+            ? new SimpleWebServer.Response(409, "text/plain", "not now"u8.ToArray())
+            : SimpleWebServer.Response.Text(System.Text.Json.JsonSerializer.Serialize(reply, _camel), "application/json", new[] { ("Cache-Control", "no-store") });
     }
 
     private static readonly SemaphoreSlim _stickBusy = new(1, 1);

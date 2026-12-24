@@ -466,6 +466,24 @@ public class ToolConfig : ObservableObject
         OnPropertyChanged(nameof(ZoneRanges));
     }
 
+    /// <summary>
+    /// Every zone ends after the one before it and the last one with the last section, as
+    /// AgOpenGPS's zone page keeps them: a section in no zone had no button and never switched.
+    /// </summary>
+    public void OrderZones(int sections)
+    {
+        int zones = Math.Min(Math.Clamp(_zones, 0, 8), sections);
+        bool changed = false;
+        for (int i = 1; i <= zones; i++)
+        {
+            int most = sections - (zones - i);
+            int end = i == zones ? sections : Math.Clamp(_zoneRanges[i], _zoneRanges[i - 1] + 1, most);
+            changed |= end != _zoneRanges[i];
+            _zoneRanges[i] = end;
+        }
+        if (changed) OnPropertyChanged(nameof(ZoneRanges));
+    }
+
     // Switch configuration
     private bool _isWorkSwitchEnabled;
     public bool IsWorkSwitchEnabled

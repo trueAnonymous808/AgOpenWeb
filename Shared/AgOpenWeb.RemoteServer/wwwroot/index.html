@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="/css/tool-panels.css">
   <link rel="stylesheet" href="/css/look-agopengps.css">
   <link rel="stylesheet" href="/css/look-agopengps-windows.css">
+  <link rel="stylesheet" href="/css/icons-night.css">
 </head>
 <body class="fs-no-vt fs-no-webcards fs-no-agshare fs-no-planner"><!-- features switched off (FeatureSwitches): cleared by the Hello frame (onHello) for those the host runs -->
   <!-- Contents, top to bottom (each panel's look is in css/, its code in js/):
@@ -316,15 +317,16 @@
       <button class="sa-tgl" data-key="display.gridVisible"><img class="sa-ic" src="/icons/ConD_Grid.png" alt="">Grid</button>
       <button class="sa-tgl" data-key="display.fieldTextureVisible"><img class="sa-ic" src="/icons/ConD_FloorTexture.png" alt="">Field Texture</button>
       <button class="sa-tgl" data-key="display.fieldTextureMoveable"><img class="sa-ic" src="/icons/ConD_FloorTexture.png" alt="">Texture Moves</button>
+      <button class="sa-tgl" data-key="display.realisticWork"><img class="sa-ic" src="/icons/Con_ImplementMenu.png" alt="">Realistic Work</button>
       <button class="sa-tgl" data-key="display.svennArrowVisible"><img class="sa-ic" src="/icons/ConD_SvennArrow.png" alt="">Svenn Arrow</button>
       <button class="sa-tgl" data-key="display.headlandDistanceVisible"><img class="sa-ic" src="/icons/ConD_HeadlandDistance.png" alt="">Next Boundary Dist</button>
-      <button class="sa-tgl" data-key="display.lineSmoothEnabled">Smoothing</button>
+      <button class="sa-tgl" data-key="display.lineSmoothEnabled"><img class="sa-ic" src="/icons/ABSmooth.png" alt="">Smoothing</button>
       <button class="sa-tgl" data-key="display.autoDayNight"><img class="sa-ic" src="/icons/ConD_AutoDayNight.png" alt="">Auto Day/Night</button>
-      <button class="sa-tgl" data-key="display.hardwareMessagesEnabled">AiO Board Msgs</button>
-      <button class="sa-act" data-cmd="display.toggleTheme">Day/Night Theme</button>
+      <button class="sa-tgl" data-key="display.hardwareMessagesEnabled"><img class="sa-ic" src="/icons/Con_ModulesMenu.png" alt="">AiO Board Msgs</button>
+      <button class="sa-act" data-cmd="display.toggleTheme"><img class="sa-ic" src="/icons/WindowNightMode.png" alt="">Day/Night Theme</button>
       <button class="sa-tgl" data-key="display.extraGuidelines"><img class="sa-ic" src="/icons/ConD_ExtraGuides.png" alt="">Extra Guides</button>
-      <input id="sa-extracount" class="cfg-num" type="number" step="1" min="1" max="50" title="Extra guide count">
-      <button class="sa-act sa-newrow" data-cmd="display.cycleResolution">Quality: <span id="sa-quality">—</span></button>
+      <label class="sa-count"><span>Extra guide count</span><input id="sa-extracount" class="cfg-num" type="number" step="1" min="1" max="50"></label>
+      <button class="sa-act sa-newrow" data-cmd="display.cycleResolution"><img class="sa-ic" src="/icons/Con_Display.png" alt=""><span>Quality: <span id="sa-quality">—</span></span></button>
       <button class="sa-tgl" id="sa-imagery"><img class="sa-ic" src="/icons/BoundaryByMap.png" alt="">Aerial Imagery</button>
     </div>
     <div class="machine-look"></div>
@@ -343,6 +345,15 @@
     <div class="sa-grid sa-uiscale">
       <button class="sa-scale sa-look" data-look="aog" title="Laid out as AgOpenGPS">AgOpenGPS</button>
       <button class="sa-scale sa-look" data-look="aow" title="AgOpenWeb's own layout">AgOpenWeb</button>
+    </div>
+    <!-- AgOpenGPS's Colors window (ScreenColours in js/look.js, kept by the browser). -->
+    <div class="cfg-label">Colours</div>
+    <div class="sa-colours">
+      <span></span><span>Day</span><span>Night</span>
+      <span>Bars</span><input type="color" data-col="day.frame"><input type="color" data-col="night.frame">
+      <span>Field, with its texture off</span><input type="color" data-col="day.field"><input type="color" data-col="night.field">
+      <span>Text</span><input type="color" data-col="day.text"><input type="color" data-col="night.text">
+      <button id="sa-colreset" class="sa-scale">Reset colours</button>
     </div>
     <div class="cfg-label">UI Size</div>
     <div class="sa-grid sa-uiscale">
@@ -879,6 +890,16 @@
             <div class="as-valrow"><span class="as-valbox cfg-ro" data-for="autosteer.wasLinBig" data-fmt="f2">—</span><input class="cfg-slider" data-key="autosteer.wasLinBig" data-fmt="f2" type="range" min="0.85" max="1.18" step="0.01"></div>
             <div class="as-hint">The automatic tuner measures and sets these; 0 and 1 change nothing</div>
           </div>
+          <div class="as-card" id="as-compare">
+            <div class="as-cardtitle">A/B comparison</div>
+            <div class="as-hint">The steering method changes after every pass: Pure Pursuit, adaptive, MPC, LQR, hybrid. Automatic tuning waits meanwhile.</div>
+            <button id="as-ab-run" class="cfg-act cfg-actwide">Start</button>
+            <button id="as-ab-best" class="cfg-act cfg-actwide">Keep the best</button>
+            <div id="as-ab-state" class="as-tunestatus"></div>
+            <div id="as-ab-methods" class="as-tunelist" hidden></div>
+            <div id="as-ab-passes" class="as-tunelist" hidden></div>
+          </div>
+          <div id="as-setup" class="as-card" hidden></div>
           <div id="as-checks" class="as-card" hidden></div>
           <div class="as-card">
             <div class="as-cardtitle">Learnt by itself</div>
@@ -1009,18 +1030,28 @@
        (present checkbox + status dot + IP), Scan, global subnet change (PGN 201),
        host IPs, and the NTRIP status + Profiles launcher. -->
   <div id="networkio" class="ln-panel nio-panel">
-    <div class="ln-hdr"><span class="ln-hdr-title">Network IO</span><button class="ln-x ln-closex" title="Close">✕</button></div>
+    <div class="ln-hdr"><span class="ln-hdr-title">AgIO</span><button class="ln-x ln-closex" title="Close">✕</button></div>
     <div class="cfg-label">Modules</div>
     <div class="nio-modgrid">
       <input type="checkbox" class="nio-chk" id="nio-gps-cfg" data-key="conn.gpsConfigured" title="GPS module should be present">
-      <span class="nio-dot" id="nio-gps-dot"></span><span class="nio-mod">GPS</span><span class="nio-ip" id="nio-gps-ip">—</span>
+      <span class="nio-pic aog-only"><img src="/icons/AgIoGps.svg" alt=""></span><span class="nio-dot" id="nio-gps-dot"></span><span class="nio-mod">GPS</span><span class="nio-ip" id="nio-gps-ip">—</span>
       <button class="nio-more" id="nio-gps-more" title="System Data">›</button>
       <input type="checkbox" class="nio-chk" id="nio-as-cfg" data-key="conn.autoSteerConfigured" title="AutoSteer module should be present">
-      <span class="nio-dot" id="nio-as-dot"></span><span class="nio-mod">AutoSteer</span><span class="nio-ip" id="nio-as-ip">—</span><span></span>
+      <span class="nio-pic aog-only"><img src="/icons/ConS_ModulesSteer.svg" alt=""></span><span class="nio-dot" id="nio-as-dot"></span><span class="nio-mod">AutoSteer</span><span class="nio-ip" id="nio-as-ip">—</span><span></span>
       <input type="checkbox" class="nio-chk" id="nio-ma-cfg" data-key="conn.machineConfigured" title="Machine module should be present">
-      <span class="nio-dot" id="nio-ma-dot"></span><span class="nio-mod">Machine</span><span class="nio-ip" id="nio-ma-ip">—</span><span></span>
+      <span class="nio-pic aog-only"><img src="/icons/ConS_ModulesMachine.svg" alt=""></span><span class="nio-dot" id="nio-ma-dot"></span><span class="nio-mod">Machine</span><span class="nio-ip" id="nio-ma-ip">—</span><span></span>
       <input type="checkbox" class="nio-chk" id="nio-imu-cfg" data-key="conn.imuConfigured" title="IMU module should be present">
-      <span class="nio-dot" id="nio-imu-dot"></span><span class="nio-mod">IMU</span><span class="nio-ip" id="nio-imu-ip">—</span><span></span>
+      <span class="nio-pic aog-only"><img src="/icons/AgIoImu.svg" alt=""></span><span class="nio-dot" id="nio-imu-dot"></span><span class="nio-mod">IMU</span><span class="nio-ip" id="nio-imu-ip">—</span><span></span>
+    </div>
+    <!-- AgIO's other windows (js/agio.js) -->
+    <div class="nio-tiles">
+      <button id="nio-cfg" class="fo-btn"><img class="fo-ic" src="/icons/AgIoConfigurator.svg" alt="">Module configurator</button>
+      <button id="nio-iso" class="fo-btn"><img class="fo-ic" src="/icons/IsobusSectionControlOn.svg" alt="">ISOBUS</button>
+      <button id="nio-ntrip" class="fo-btn"><img class="fo-ic" src="/icons/AgIoNtrip.svg" alt="">NTRIP</button>
+      <button id="nio-gpsdata" class="fo-btn"><img class="fo-ic" src="/icons/GPSQuality.svg" alt="">GPS data</button>
+      <button id="nio-com" class="fo-btn"><img class="fo-ic" src="/icons/AgIoCom.svg" alt="">COM ports</button>
+      <button id="nio-udp" class="fo-btn"><img class="fo-ic" src="/icons/AgIoUdp.svg" alt="">UDP monitor</button>
+      <button id="nio-log" class="fo-btn"><img class="fo-ic" src="/icons/AgIoLog.svg" alt="">Log Viewer</button>
     </div>
     <button id="nio-scan" class="cfg-act cfg-actwide">Scan for Modules</button>
     <div class="cfg-label" style="margin-top:14px">Subnet</div>
@@ -1055,6 +1086,88 @@
       <button id="nio-ntset" class="cfg-act">NTRIP Settings</button>
       <button id="nio-svc-switch" class="cfg-act rn-gated" hidden></button>
     </div>
+  </div>
+  <!-- AgIO's module configurator (js/agio.js): the Teensy's firmware over the network or USB, and the receivers' setup. -->
+  <div id="agiocfg" class="ln-panel agio-win">
+    <div class="ln-hdr"><button class="ln-x agio-back" title="Back">←</button><span class="ln-hdr-title">Module configurator</span><button class="ln-x ln-closex" title="Close">✕</button></div>
+    <div class="cfg-tabs cfg-subtabs">
+      <button class="cfg-tab active" data-page="ac-fwpage">Teensy firmware</button>
+      <button class="cfg-tab" data-page="ac-rxpage">GNSS receiver</button>
+    </div>
+    <div id="ac-fwpage">
+      <div class="ac-cols">
+        <div id="ac-list" class="agio-list" translate="no"></div>
+        <div class="ac-side">
+          <button id="ac-refresh" class="cfg-act cfg-actwide ac-do">Download / update list</button>
+          <div class="cfg-label">Over the network (no USB)</div>
+          <button id="ac-net" class="cfg-act cfg-actwide ac-do ac-go">Write over the network</button>
+          <div id="ac-usbbox">
+            <div class="cfg-label">Over USB, on this computer</div>
+            <div class="ac-row"><select id="ac-com" class="cfg-sel" translate="no" title="Serial port of the Teensy"></select><button id="ac-boot" class="cfg-act ac-do">Start bootloader</button></div>
+            <button id="ac-usbgo" class="cfg-act cfg-actwide ac-do ac-go">Write over USB</button>
+          </div>
+          <button id="ac-stop" class="cfg-act cfg-actwide">Stop</button>
+        </div>
+      </div>
+      <div class="sa-hint"><span class="ac-ours">★</span> AgOpenGPS firmware with network update · <span class="ac-orig">■</span> <span>original Config-O-Matic firmware</span></div>
+    </div>
+    <div id="ac-rxpage" hidden>
+      <div class="ac-row" id="ac-port"><button class="cfg-act ac-do" data-v="1">Position receiver</button><button class="cfg-act ac-do" data-v="2">Heading receiver</button></div>
+      <div class="ac-row"><button id="ac-detect" class="cfg-act ac-do">Detect</button><b id="ac-receiver" translate="no">?</b></div>
+      <div class="cfg-label">Setting to send</div>
+      <div class="ac-row"><select id="ac-preset" class="cfg-sel" translate="no"></select><button id="ac-send" class="cfg-act ac-do ac-go">Send</button></div>
+      <button id="ac-save" class="cfg-act cfg-actwide ac-do">Save in the receiver</button>
+      <div class="cfg-label">Command by hand (text, or bytes as B5 62 …)</div>
+      <div class="ac-row"><input id="ac-cmd" type="text" maxlength="400" autocomplete="off" spellcheck="false"><button id="ac-cmdgo" class="cfg-act ac-do">Send</button></div>
+    </div>
+    <div class="ac-prog"><div id="ac-bar"></div><span id="ac-status"></span></div>
+    <div class="nio-warn" id="ac-keep" hidden>Do not switch the module off while it is written.</div>
+    <div id="ac-log" class="agio-log" translate="no"></div>
+  </div>
+  <!-- AgIO's ISOBUS window: AOG-TaskController, a program of its own on the host. -->
+  <div id="agioiso" class="ln-panel agio-win">
+    <div class="ln-hdr"><button class="ln-x agio-back" title="Back">←</button><span class="ln-hdr-title">ISOBUS</span><button class="ln-x ln-closex" title="Close">✕</button></div>
+    <div id="ai-get"><div class="sa-hint" id="ai-get-text"></div><a href="https://github.com/GwnDaan/AOG-TaskController" target="_blank" rel="noopener" translate="no">https://github.com/GwnDaan/AOG-TaskController</a></div>
+    <div id="ai-use">
+      <div class="ac-row">
+        <label>CAN bus adapter<select id="ai-adapter" class="cfg-sel" translate="no"></select></label>
+        <label>Channel<select id="ai-channel" class="cfg-sel" translate="no"></select></label>
+        <button id="ai-start" class="cfg-act ac-go">Start</button><button id="ai-stop" class="cfg-act">Stop</button>
+      </div>
+      <div class="nio-ntriprow"><span class="nio-dot" id="ai-dot"></span><span class="nio-mod" id="ai-state"></span></div>
+      <div class="sa-hint">Left running, it starts again with the program.</div>
+      <div id="ai-log" class="agio-log tall" translate="no"></div>
+    </div>
+  </div>
+  <!-- AgIO's serial ports: the receiver, modules and radio on a cable, and the serial monitor. -->
+  <div id="agiocom" class="ln-panel agio-win">
+    <div class="ln-hdr"><button class="ln-x agio-back" title="Back">←</button><span class="ln-hdr-title">COM ports</span><button class="ln-x ln-closex" title="Close">✕</button></div>
+    <div class="nio-warn" id="am-none" hidden>There are no serial ports for the program on this device.</div>
+    <div class="cfg-tabs cfg-subtabs">
+      <button class="cfg-tab active" data-page="am-ports">Ports</button>
+      <button class="cfg-tab" data-page="am-mon">Serial monitor</button>
+    </div>
+    <div id="am-ports">
+      <div id="am-rows"></div>
+      <div class="ac-row"><span class="nio-mod">Radio channel (MHz)</span><input id="am-freq" type="text" inputmode="decimal" maxlength="10" autocomplete="off"><button id="am-freqset" class="cfg-act">Set</button></div>
+      <div class="nio-warn" id="am-idle" hidden>The radio's corrections are not used while NTRIP is connected.</div>
+      <div class="sa-hint">Only for what is on a cable: modules on the network need nothing here. A port that is on is opened again by itself after it was unplugged.</div>
+    </div>
+    <div id="am-mon" hidden>
+      <div class="ac-row"><select id="am-mport" class="cfg-sel" translate="no" title="Port"></select><select id="am-mbaud" class="cfg-sel" translate="no" title="Baud rate"></select><button id="am-mon-on" class="cfg-act">Log on</button><button id="am-clear" class="cfg-act">Clear</button></div>
+      <div class="nio-warn" id="am-merror" translate="no" hidden></div>
+      <div id="am-log" class="agio-log tall" translate="no"></div>
+    </div>
+  </div>
+  <!-- AgIO's UDP monitor: a line for each packet to and from the modules. -->
+  <div id="agioudp" class="ln-panel agio-win">
+    <div class="ln-hdr"><button class="ln-x agio-back" title="Back">←</button><span class="ln-hdr-title">UDP monitor</span><button class="ln-x ln-closex" title="Close">✕</button></div>
+    <div class="ac-row">
+      <button id="au-on" class="cfg-act active">Log on</button><button id="au-nmea" class="cfg-act">GPS sentences</button>
+      <button id="au-guide" class="cfg-act">PGN guide</button><button id="au-save" class="cfg-act">Save</button><button id="au-clear" class="cfg-act">Clear</button>
+    </div>
+    <div class="sa-hint">Seconds, address and port, &lt; received or &gt; sent, PGN</div>
+    <div class="au-both"><div id="au-log" class="agio-log tall" translate="no"></div><div id="au-pgns" hidden><div><b>254</b><span>Steer Data</span></div><div><b>253</b><span>From AutoSteer Module</span></div><div><b>252</b><span>Steer Settings</span></div><div><b>251</b><span>Steer Config</span></div><div><b>250</b><span>From AutoSteer Sensors</span></div><div><b>239</b><span>Machine Data</span></div><div><b>238</b><span>Machine Config</span></div><div><b>237</b><span>From Machine Module</span></div><div><b>236</b><span>Pin Config</span></div><div><b>235</b><span>Section Dimensions</span></div><div><b>234</b><span>Switch Module</span></div><div><b>229</b><span>64 Section On Off</span></div><div><b>203</b><span>Subnet Scan Reply</span></div><div><b>202</b><span>Scan Request</span></div><div><b>201</b><span>Set Subnet</span></div><div><b>200</b><span>Hello Sent To All</span></div><div><b>126</b><span>Hello Steer Reply</span></div><div><b>123</b><span>Hello Machine Reply</span></div><div><b>121</b><span>Hello IMU Reply</span></div><div><b>120</b><span>Hello GPS Reply</span></div><div><b>177</b><span>Firmware update reply</span></div><div><b>176</b><span>Receiver reply</span></div></div></div>
   </div>
   <!-- NTRIP Settings — chain sub-panel of Network IO, opened from its NTRIP line: the connection in
        detail (headline and advice, the checks, the RTCM messages), the mode, the options and the
@@ -1169,6 +1282,7 @@
         <div class="nio-fld"><label>Mount</label><input class="cfg-num nio-tx" id="nte-mount" placeholder="NEAR-RTCM3" translate="no"></div>
       </div>
       <button id="nte-find" class="cfg-act cfg-actwide nio-find">Find mount points</button>
+      <div class="sa-hint">With no mount point the corrections are read as a plain TCP stream.</div>
       <div class="nio-row2">
         <div class="nio-fld"><label>User</label><input class="cfg-num nio-tx" id="nte-user" placeholder="(optional)"></div>
         <div class="nio-fld"><label>Pass</label><input class="cfg-num nio-tx" id="nte-pass" type="password" placeholder="(optional)"></div>
@@ -1176,6 +1290,14 @@
       <div class="nio-testrow">
         <button id="nte-test" class="sw-b sw-grey" style="flex:none;padding:8px 16px">Test Connection</button>
         <span id="nte-teststatus" class="sa-hint"></span>
+      </div>
+      <label class="nio-cklbl"><input type="checkbox" id="nte-fixed"> Tell the caster a fixed position instead of the receiver's</label>
+      <div id="nte-fixedbox" hidden>
+        <div class="nio-row2">
+          <div class="nio-fld"><label>Latitude</label><input class="cfg-num nio-tx" id="nte-lat" type="number" step="any" min="-90" max="90"></div>
+          <div class="nio-fld"><label>Longitude</label><input class="cfg-num nio-tx" id="nte-lon" type="number" step="any" min="-180" max="180"></div>
+        </div>
+        <button id="nte-here" class="cfg-act cfg-actwide">Where the tractor is now</button>
       </div>
       <div class="cfg-label" style="margin-top:12px">Fallback service (optional)</div>
       <div class="sa-hint">Used when the main service fails. Only with "One profile + fallback". Leave the host empty for none.</div>
@@ -1612,7 +1734,9 @@
       <div class="fb-sublbl">From Boundary</div>
       <div class="fb-addrow">
         <button class="fb-addbtn" data-fbhl="whole"><span class="fb-bigtxt">◯</span><span>Whole Boundary</span></button>
+        <button class="fb-addbtn" data-fbhl="ends"><span class="fb-bigtxt">⊟</span><span>Field Ends</span></button>
       </div>
+      <div class="fb-sublbl">Field Ends — only the edges across the active line, for the U-turns; the sides are worked as usual</div>
     </div>
     <!-- Tram tab (stage 3): system list + per-system editor -->
     <div class="fb-pane" data-fbpane="tram" hidden>
@@ -1672,8 +1796,8 @@
       <button class="of-btn of-ns" id="of-s" data-cmd="offset.south">S</button>
     </div>
     <div class="of-manual">
-      <div class="of-fld"><label>N / S (<span class="u" data-unit="m"></span>)</label><input id="of-ns-in" class="of-input" data-unit="m" type="number" step="0.001"></div>
-      <div class="of-fld"><label>E / W (<span class="u" data-unit="m"></span>)</label><input id="of-ew-in" class="of-input" data-unit="m" type="number" step="0.001"></div>
+      <div class="of-fld"><label><span>North / South</span> (<span class="u" data-unit="m"></span>)</label><input id="of-ns-in" class="of-input" data-unit="m" type="number" step="0.001"></div>
+      <div class="of-fld"><label><span>East / West</span> (<span class="u" data-unit="m"></span>)</label><input id="of-ew-in" class="of-input" data-unit="m" type="number" step="0.001"></div>
     </div>
     <div class="of-hint">1 cm per click</div>
   </div>
@@ -1874,7 +1998,7 @@
       <div class="sw-row"><span class="k">Offset</span><span class="v" id="sw-offset"></span></div>
       <div class="sw-row"><span class="k">Confidence</span><span class="v" id="sw-confidence">0%</span></div>
     </div>
-    <div class="sw-info">Drive at &gt;2 kph with autosteer engaged. Keep the cross-track error within ±0.5 m. Click Apply once confidence reaches 40%+.</div>
+    <div class="sw-info">Drive at &gt;2 km/h with autosteer engaged. Keep the cross-track error within ±0.5 m. Click Apply once confidence reaches 40%+.</div>
     <div class="sw-btns">
       <button id="sw-reset" class="sw-b sw-grey rn-gated" data-cmd="smartwas.reset">Reset</button>
       <button id="sw-start" class="sw-b sw-green rn-gated" data-cmd="smartwas.start">Start</button>
@@ -1963,9 +2087,9 @@
       <span id="sim-steerval" class="sim-val">0.0°</span>
       <button id="sim-steerreset" class="sim-btn" data-cmd="sim.steerReset" title="Reset steering to 0">&gt;0&lt;</button>
       <span class="sim-sep"></span>
-      <button id="sim-speeddown" class="sim-btn" data-cmd="sim.speedDown" title="Slower (−0.5 kph)">▼</button>
-      <span id="sim-speedval" class="sim-speed" translate="no">0.0 kph</span>
-      <button id="sim-speedup" class="sim-btn" data-cmd="sim.speedUp" title="Faster (+0.5 kph)">▲</button>
+      <button id="sim-speeddown" class="sim-btn" data-cmd="sim.speedDown" title="Slower (−0.5 km/h)">▼</button>
+      <span id="sim-speedval" class="sim-speed" translate="no">0.0 km/h</span>
+      <button id="sim-speedup" class="sim-btn" data-cmd="sim.speedUp" title="Faster (+0.5 km/h)">▲</button>
       <button id="sim-stop" class="sim-btn sim-stopbtn" data-cmd="sim.stop" title="Stop">Stop</button>
       <button id="sim-10x" class="sim-toggle" data-cmd="sim.toggle10x" title="10× speed multiplier">10x</button>
       <span class="sim-sep"></span>
@@ -2071,7 +2195,7 @@
   <!-- The link to the host is down: what the screen shows is out of date (the quiet-link
        watchdog in transport.js, or the socket closed). -->
   <div id="linklost"><div class="gl-title">No connection to AgOpenWeb</div><div class="gl-body">This screen is out of date. Reconnecting…<br>If it had control, AutoSteer and the sections were turned off.</div></div>
-  <div id="gpslost"><div class="gl-title">GPS data lost</div><div class="gl-body">Reconnect the GPS module, or start the simulator.<br>Autosteer and sections are off.</div></div>
+  <div id="gpslost"><div class="gl-title">GPS data lost</div><div class="gl-body">The receiver sends nothing: check its cable. Autosteer and sections are off.</div></div>
   <div id="rtklost"><div class="rl-title"><span class="rl-what"></span> · <span class="rl-fix"></span> · <span class="rl-time" translate="no"></span></div><div class="rl-why"></div></div>
   <div id="hwmsg"></div>
   <div id="osk" hidden></div>
@@ -2274,7 +2398,9 @@
   <script src="/js/web-cards.js"></script>
   <script src="/js/map-draw.js"></script>
   <script src="/js/map-layers.js"></script>
+  <script src="/js/ground-look.js"></script>
   <script src="/js/stick.js"></script>
+  <script src="/js/agio.js"></script>
   <script src="/js/machines.js"></script>
   <script src="/js/frame.js"></script>
 </body>

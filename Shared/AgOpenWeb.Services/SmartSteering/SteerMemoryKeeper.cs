@@ -15,7 +15,8 @@ namespace AgOpenWeb.Services.SmartSteering;
 /// Keeps <see cref="SteerMemory"/> in files: what the steering learnt on a field with the field, the RTK bridge's exams with
 /// the vehicle profile. Loaded when a field or a profile is opened, saved every two minutes and when it is left. Easy Drive
 /// keeps nothing.
-/// <para><b>Thread.</b> The host loop.</para>
+/// <para><b>Thread.</b> The host loop; only the files are written off it, one after the other. Writing waits for the disk,
+/// on a busy memory card for seconds, and the position goes through the loop: it stood still that long.</para>
 /// </summary>
 public sealed class SteerMemoryKeeper
 {
@@ -30,6 +31,7 @@ public sealed class SteerMemoryKeeper
     private readonly IUiTimer _timer;
     private string _fieldFile = "", _examsFile = "", _forwardFile = "";
     private int _ticks, _forgotten;
+    private Task _writing = Task.CompletedTask;
 
     public SteerMemoryKeeper(ConfigurationStore store, IGpsPipelineService pipeline, IUiTimerFactory timers, ILogger<SteerMemoryKeeper> logger)
     {
@@ -56,7 +58,11 @@ public sealed class SteerMemoryKeeper
     {
         _timer.Stop();
         Save();
+        Written();
     }
+
+    /// <summary>Waits for the files asked for so far, before one is read again or the program ends.</summary>
+    internal void Written() => _writing.Wait(TimeSpan.FromSeconds(10));
 
     /// <summary>Called by the timer: another field, another profile, two minutes gone.</summary>
     public void Look()
@@ -72,7 +78,7 @@ public sealed class SteerMemoryKeeper
             _ticks = SaveEveryTicks;
         }
         smart.FieldPlaces = _memory.Field?.Learning.Count ?? 0;
-        if (_memory.Forward is { Dirty: true }) SaveForward();   // the tractor stopped: the key may be turned any moment
+        if (_writing.IsCompleted && _memory.Forward is { Dirty: true }) SaveForward();   // the tractor stopped: the key may be turned any moment
         if (++_ticks < SaveEveryTicks) return;
         _ticks = 0;
         Save();
@@ -91,6 +97,7 @@ public sealed class SteerMemoryKeeper
             _memory.Field = null;
             return;
         }
+        Written();
         var learning = new FieldLearning();
         Try(() => learning.Load(file), "read", file);
         _memory.Field = new FieldMemory(learning, plane!);
@@ -102,6 +109,7 @@ public sealed class SteerMemoryKeeper
         if (file == _examsFile && _memory!.Forward != null) return;
         SaveExams();
         SaveForward();
+        Written();
         _examsFile = file;
         Try(() => _memory!.Exams.Load(file), "read", file);
         _forwardFile = profile.Length == 0 ? "" : Path.ChangeExtension(profile, null) + ForwardSuffix;
@@ -120,21 +128,26 @@ public sealed class SteerMemoryKeeper
     private void SaveField()
     {
         // (a field deleted or moved meanwhile is not made again)
-        if (_memory?.Field is { } f && f.Learning.Dirty && _fieldFile.Length > 0 && Directory.Exists(Path.GetDirectoryName(_fieldFile)))
-            Try(() => f.Learning.Save(_fieldFile), "saved", _fieldFile);
+        string file = _fieldFile;
+        if (_memory?.Field is { } f && f.Learning.Dirty && file.Length > 0)
+            Write(() => { if (Directory.Exists(Path.GetDirectoryName(file))) f.Learning.Save(file); }, file);
     }
 
     private void SaveExams()
     {
-        if (_memory is { } m && m.Exams.Dirty && _examsFile.Length > 0 && !_store.ProfilesHeld)
-            Try(() => m.Exams.Save(_examsFile), "saved", _examsFile);
+        string file = _examsFile;
+        if (_memory is { } m && m.Exams.Dirty && file.Length > 0 && !_store.ProfilesHeld) Write(() => m.Exams.Save(file), file);
     }
 
     private void SaveForward()
     {
-        if (_memory?.Forward is { } f && _forwardFile.Length > 0 && !_store.ProfilesHeld && Directory.Exists(Path.GetDirectoryName(_forwardFile)))
-            Try(() => f.Save(_forwardFile), "saved", _forwardFile);
+        string file = _forwardFile;
+        if (_memory?.Forward is { } f && file.Length > 0 && !_store.ProfilesHeld)
+            Write(() => { if (Directory.Exists(Path.GetDirectoryName(file))) f.Save(file); }, file);
     }
+
+    private void Write(Action what, string file) =>
+        _writing = _writing.ContinueWith(_ => Try(what, "saved", file), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
 
     private void Try(Action what, string word, string file)
     {

@@ -94,6 +94,8 @@ public sealed class FieldHeadland
         BoundaryIndex = s.BoundaryIndex,
         StartExtension = s.StartExtension,
         EndExtension = s.EndExtension,
+        StartToBoundary = s.StartToBoundary,
+        EndToBoundary = s.EndToBoundary,
         IsEffective = s.IsEffective,
     };
 

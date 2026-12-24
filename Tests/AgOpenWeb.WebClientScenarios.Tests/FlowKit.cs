@@ -428,7 +428,7 @@ public sealed class FlowOp : IAsyncDisposable
         // Standing, the heading is the IMU's plus the IMU-to-GPS offset, and a jump keeps that
         // offset: one learned in a turn stays until travel gives a first heading again and snaps
         // it (GpsHeadingFusionService.TryStartHeading). So the tractor drives off a little, wheels
-        // straight, as the app tells the operator to ("Drive forward above 1.5 kph"), and is put back.
+        // straight, as the app tells the operator to ("Drive forward above 1.5 km/h"), and is put back.
         S.Step(F($"placed facing {headingDeg:0.0}°, but the tractor's heading is {p.HeadingDeg:0.0}°: drive off straight, then place it again"));
         await DriveAsync(1.5, 4);
         await StopAsync();

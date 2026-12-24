@@ -168,6 +168,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
         _isPointCovered = coverageMapService.IsPointCovered;
         _autoSteerService = autoSteerService;
         _guidance = new GuidanceStep(configStore, trackGuidanceService, youTurnGuidanceService, autoSteerService, logger);
+        youTurnStateMachine.WheelRateDegS = () => _guidance.Smart.TurnRateDegS;
         // The search planner is given only when it is switched on (BackendServices registers it then).
         _uTurnStep = new UTurnStep(youTurnStateMachine, audioService, configStore, _isPointCovered, logger,
             turnPlanner is null ? null : new UTurnPlannerLink(turnPlanner, configStore, _isPointCovered));

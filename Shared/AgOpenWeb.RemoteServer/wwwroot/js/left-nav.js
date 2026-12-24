@@ -11,7 +11,7 @@
 // to ConfigurationStore). Grows one entry per sub-phase.
 // Navigation: top-level buttons open a panel; sub-panels (vehicle/tool config) are
 // reached from the hub and carry a Back button. One panel open at a time.
-const LN_NAV_PANELS = ['viewmenu', 'settingsmenu', 'screenalerts', 'tools', 'rollcorr', 'trackgap', 'fieldtools', 'fieldbuilder', 'offsetfix', 'importtracks', 'recpath', 'boundarymenu', 'boundaryplayer', 'kmlboundary', 'vehtoolhub', 'stick', 'vehiclecfg', 'toolcfg', 'autosteercfg', 'networkio', 'ntripsettings', 'systemdata', 'ntripprofiles', 'ntripeditor', 'smartwas', 'fieldops', 'fieldsandjobs', 'newfield', 'fromexisting', 'isoimport', 'kmlimport', 'easydrive', 'roadnav', 'resumejob', 'agsettings', 'agupload', 'agdownload', 'filemenu', 'appsettings', 'language', 'viewsettings', 'logviewer', 'hotkeys', 'help', 'about', 'bugreport'];
+const LN_NAV_PANELS = ['viewmenu', 'settingsmenu', 'screenalerts', 'tools', 'rollcorr', 'trackgap', 'fieldtools', 'fieldbuilder', 'offsetfix', 'importtracks', 'recpath', 'boundarymenu', 'boundaryplayer', 'kmlboundary', 'vehtoolhub', 'stick', 'vehiclecfg', 'toolcfg', 'autosteercfg', 'networkio', 'agiocfg', 'agioiso', 'agioudp', 'agiocom', 'ntripsettings', 'systemdata', 'ntripprofiles', 'ntripeditor', 'smartwas', 'fieldops', 'fieldsandjobs', 'newfield', 'fromexisting', 'isoimport', 'kmlimport', 'easydrive', 'roadnav', 'resumejob', 'agsettings', 'agupload', 'agdownload', 'filemenu', 'appsettings', 'language', 'viewsettings', 'logviewer', 'hotkeys', 'help', 'about', 'bugreport'];
 // Watch-the-tractor panels opt OUT of the light-dismiss scrim — the map must stay
 // interactive (pan/zoom to follow the tractor while capturing). They close only via
 // the header (Back / ✕).
@@ -50,6 +50,7 @@ function lnOpen(panelId, navBtnId, onOpen) {
   // Opening a menu leaves an AB line being drawn on the map, like Esc (#399).
   if (abFlow === 'straight' || abFlow === 'curve') abCancel();
   lnCloseAll();
+  closePopups();
   document.getElementById(panelId).classList.add('open');
   if (!NO_SCRIM.has(panelId)) lnScrim.classList.add('open'); // transparent light-dismiss
   if (navBtnId) document.getElementById(navBtnId).classList.add('active');
@@ -112,7 +113,8 @@ document.getElementById('tl-logviewer').addEventListener('pointerdown', e => {
 });
 document.getElementById('lv-back').addEventListener('pointerdown', e => {
   e.stopPropagation();
-  if (logViewerParent === 'tools') lnOpen('tools', 'ln-tools', renderToolsPanel);
+  if (logViewerParent === 'networkio') lnOpen('networkio', 'ln-network', renderNetworkIo);
+  else if (logViewerParent === 'tools') lnOpen('tools', 'ln-tools', renderToolsPanel);
   else lnOpen('filemenu', 'ln-filemenu');
 });
 // Roll Correction → the wizard's roll-cal piece as a standalone chain panel.
@@ -129,7 +131,10 @@ document.getElementById('rc-zero').addEventListener('pointerdown', e => {
   e.stopPropagation(); transport.send('roll.zeroCalibrate');
 });
 for (const b of document.querySelectorAll('.tl-chartbtn'))
-  b.addEventListener('pointerdown', e => { e.stopPropagation(); toggleChart(b.dataset.chart); });
+  b.addEventListener('pointerdown', e => {
+    e.stopPropagation(); toggleChart(b.dataset.chart);
+    if (chartOpen[b.dataset.chart]) lnCloseAll(); // the chart opens where the menu is
+  });
 for (const b of document.querySelectorAll('.chart-x'))
   b.addEventListener('pointerdown', e => { e.stopPropagation(); setChartOpen(b.dataset.chart, false); });
 // Field Tools fly-out.

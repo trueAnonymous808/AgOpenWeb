@@ -332,7 +332,7 @@ public partial class MainViewModel
             // enough to hug the speed arrows while fitting a 3-digit speed.
             double speed = _isSimulatorSpeed10x ? _simulatorSpeedKph * 10 : _simulatorSpeedKph;
             if (ConfigStore.IsMetric)
-                return $"{speed:F1} kph";
+                return $"{speed:F1} km/h";
             else
                 return $"{speed * 0.621371:F1} mph";
         }

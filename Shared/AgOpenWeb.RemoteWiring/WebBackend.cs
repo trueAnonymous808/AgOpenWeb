@@ -81,12 +81,25 @@ public sealed class WebBackend
             sp.GetRequiredService<IPersistentStateService>(),
             sp.GetService<INtripClientService>()).ConfigureAwait(false);
 
+        WireAgIo(sp, server, vm);
+        sp.GetRequiredService<AgOpenWeb.Services.Isobus.TaskControllerProcess>().StartIfLeftOn();
+        sp.GetRequiredService<AgOpenWeb.Services.Serial.SerialLinks>().Start();
+
         // Wire on the host loop so the command handler runs serialized with the render-pull /
         // status timers, exactly as the Avalonia UI thread did in the old windowed build.
         sp.GetRequiredService<IUiDispatcher>().Post(() =>
             RemoteServerWiring.Wire(server, vm, sp, configService, imageryCapture));
 
         return new WebBackend { Server = server, ViewModel = vm };
+    }
+
+    /// <summary>AgIO's windows on the page (js/agio.js): who answers them, and when nothing may be written to a module.</summary>
+    public static void WireAgIo(IServiceProvider sp, AgOpenWeb.RemoteServer.RemoteServerHost server, MainViewModel vm)
+    {
+        sp.GetRequiredService<AgOpenWeb.Services.Configurator.ModuleConfigurator>().Working =
+            () => vm.State.Operation.IsAutoSteerEngaged || (vm.State.Connections.IsGpsDataOk && vm.State.Vehicle.Speed > 0.5);
+        server.AgIoOnlyLooks = AgIoRemote.OnlyLooks;
+        server.AgIoHandler = sp.GetRequiredService<AgIoRemote>().Handle;
     }
 
     /// <summary>
@@ -147,6 +160,7 @@ public sealed class WebBackend
             tuner.Changed += vm.ReportFailure;
             tuner.Start();
         }
+        sp.GetService<AgOpenWeb.Services.Logging.DriveRecorder>()?.Start();
         if (sp.GetService<AgOpenWeb.Services.SmartSteering.WorkWatchService>() is { } watch)
         {
             watch.Recording = () => vm.IsRecordingCurve || vm.State.BoundaryRec.IsRecording;
@@ -193,6 +207,7 @@ public sealed class WebBackend
         sp.GetRequiredService<IChartDataService>().Stop();
         sp.GetService<ISteerMachineLoopService>()?.Stop();
         sp.GetRequiredService<IGpsPipelineService>().Stop();
+        sp.GetService<AgOpenWeb.Services.Logging.DriveRecorder>()?.Dispose();
         sp.GetRequiredService<IAutoSteerService>().Stop();
         sp.GetRequiredService<IBatteryService>().Stop();
     }

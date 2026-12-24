@@ -1,0 +1,66 @@
+// AgOpenWeb
+// Copyright (C) 2026 AgOpenWeb Contributors
+// SPDX-License-Identifier: Apache-2.0
+
+using System;
+using System.Globalization;
+using AgOpenWeb.Services.Configurator;
+using AgOpenWeb.Services.Isobus;
+using AgOpenWeb.Services.Network;
+using AgOpenWeb.Services.Serial;
+
+namespace AgOpenWeb.RemoteWiring;
+
+/// <summary>
+/// AgIO's windows for the page (js/agio.js, over POST /agio): the module configurator, the ISOBUS task controller, the
+/// UDP monitor, the serial ports and their monitor. Looking is for every screen; doing something only for the one that holds control.
+/// </summary>
+public sealed class AgIoRemote
+{
+    private readonly ModuleConfigurator _configurator;
+    private readonly TaskControllerProcess _isobus;
+    private readonly UdpMonitor _monitor;
+    private readonly SerialLinks _serial;
+
+    public AgIoRemote(ModuleConfigurator configurator, TaskControllerProcess isobus, UdpMonitor monitor, SerialLinks serial)
+    {
+        _configurator = configurator;
+        _isobus = isobus;
+        _monitor = monitor;
+        _serial = serial;
+    }
+
+    /// <summary>What the page may ask without control.</summary>
+    public static bool OnlyLooks(string what) => what is "cfg.look" or "iso.look" or "udp.look" or "com.look";
+
+    /// <summary>The reply, or null when there is no such thing to do (or it cannot be done now).</summary>
+    public object? Handle(string what, string arg)
+    {
+        int number = int.TryParse(arg.Split('|')[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) ? n : 0;
+        switch (what)
+        {
+            case "cfg.look": return _configurator.Look(number);
+            case "cfg.stop": _configurator.Stop(); return true;
+            case "cfg.reply": _configurator.Reply(arg == "1"); return true;
+            case "iso.look": return _isobus.Look(number);
+            case "iso.start": _isobus.Start(); return true;
+            case "iso.stop": _isobus.Stop(); return true;
+            case "iso.choose":
+                string[] p = arg.Split('|', 2);
+                _isobus.Choose(p[0], p.Length > 1 && int.TryParse(p[1], NumberStyles.None, CultureInfo.InvariantCulture, out int c) ? c : 1);
+                return true;
+            case "udp.look": return _monitor.Look(number, arg.EndsWith("|nmea", StringComparison.Ordinal));
+            case "com.look": return _serial.Look();
+            case "com.set":   // use|port|baud|on
+                string[] s = arg.Split('|');
+                return s.Length == 4 && int.TryParse(s[2], NumberStyles.None, CultureInfo.InvariantCulture, out int baud)
+                    && _serial.Set(s[0], s[1], baud, s[3] == "1");
+            case "com.channel": return _serial.SetFrequency(arg);
+            case "com.watch":   // from|port|baud: opens the port, so it is not for looking only
+                string[] m = arg.Split('|');
+                return m.Length == 3 && int.TryParse(m[2], NumberStyles.None, CultureInfo.InvariantCulture, out int speed) ? _serial.Watch(number, m[1], speed) : null;
+            default:
+                return what.StartsWith("cfg.", StringComparison.Ordinal) && _configurator.Start(what[4..], arg) ? true : null;
+        }
+    }
+}

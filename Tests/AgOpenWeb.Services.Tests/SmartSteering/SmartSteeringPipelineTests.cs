@@ -273,12 +273,15 @@ public class SmartSteeringPipelineTests
         Assert.That(run.WorstAfter(32), Is.LessThan(0.04));
     }
 
+    // this steering's dead time, as a vehicle that has worked knows it (planned with 0.5 s until then)
+    private static void Measured(ConfigurationStore s) => s.SmartSteering.Learnt = s.SmartSteering.Learnt with { GearDelayS = 0.2 };
+
     [Test]
     public void The_adaptive_look_ahead_follows_a_bend_better()
     {
         var start = new Vec3(0, -55, 0);
         var pp = Drive(_ => { }, Bend(), start, 60, offLine: OffBend);
-        var run = Drive(s => s.SmartSteering.AdaptiveLookAhead = true, Bend(), start, 60, offLine: OffBend);
+        var run = Drive(s => { s.SmartSteering.AdaptiveLookAhead = true; Measured(s); }, Bend(), start, 60, offLine: OffBend);
         TestContext.Out.WriteLine($"adaptive {run.WorstAfter(5):F3} m, Pure Pursuit {pp.WorstAfter(5):F3} m");
         Assert.That(run.EverModel, Is.False);
         Assert.That(run.WorstAfter(5), Is.LessThan(pp.WorstAfter(5)));
@@ -468,7 +471,7 @@ public class SmartSteeringPipelineTests
     public void Rocking_on_rough_ground_hardly_moves_the_wheels(SteerMethod method)
     {
         var there = new LocalPlane(_origin, new SharedFieldProperties());
-        var run = Drive(s => s.SmartSteering.Method = method, North(), new Vec3(0, -300, 0), 60, fix: (d, t) =>
+        var run = Drive(s => { s.SmartSteering.Method = method; Measured(s); }, North(), new Vec3(0, -300, 0), 60, fix: (d, t) =>
         {
             var at = there.ConvertWgs84ToGeoCoord(new Wgs84(d.CurrentPosition.Latitude, d.CurrentPosition.Longitude));
             var moved = there.ConvertGeoCoordToWgs84(new GeoCoord(at.Northing, at.Easting + 0.03 * Math.Sin(2 * Math.PI * 1.3 * t)));

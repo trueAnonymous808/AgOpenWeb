@@ -144,13 +144,13 @@ namespace AgOpenWeb.Services.PathPlanning
         private void CalculateDubinsPathsLengths()
         {
             //RSR ****RSR and LSL is only working if the circles don't have the same position
-            if (startRightCircle.Easting != goalRightCircle.Easting && startRightCircle.Northing != goalRightCircle.Northing)
+            if (startRightCircle.Easting != goalRightCircle.Easting || startRightCircle.Northing != goalRightCircle.Northing)
             {
                 Get_RSR_Length();
             }
 
             //LSL
-            if (startLeftCircle.Easting != goalLeftCircle.Easting && startLeftCircle.Northing != goalLeftCircle.Northing)
+            if (startLeftCircle.Easting != goalLeftCircle.Easting || startLeftCircle.Northing != goalLeftCircle.Northing)
             {
                 Get_LSL_Length();
             }

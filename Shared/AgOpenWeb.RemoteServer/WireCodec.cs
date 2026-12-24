@@ -329,6 +329,8 @@ public static class WireCodec
                 w.Write((byte)(fb.AutoSwitch ? 1 : 0));
                 w.Write(fb.SwitchAfterFailures);
             }
+            w.Write(e.FixedLatitude);       // f64, NaN: none
+            w.Write(e.FixedLongitude);
         }
         w.Write(p.AvailableFields.Count);
         foreach (var f in p.AvailableFields) WriteStr(w, f);
@@ -458,7 +460,7 @@ public static class WireCodec
         // Screen & Alerts (Display) tab.
         var d = c.Display;
         void DB(bool b) => w.Write((byte)(b ? 1 : 0));
-        DB(d.GridVisible); DB(d.FieldTextureVisible); DB(d.FieldTextureMoveable); DB(d.SvennArrowVisible);
+        DB(d.GridVisible); DB(d.FieldTextureVisible); DB(d.FieldTextureMoveable); DB(d.RealisticWork); DB(d.SvennArrowVisible);
         DB(d.HeadlandDistanceVisible); DB(d.LineSmoothEnabled); DB(d.AutoDayNight); DB(d.HardwareMessagesEnabled);
         DB(d.ExtraGuidelines);
         w.Write(d.ExtraGuidelinesCount); // i32
@@ -507,6 +509,7 @@ public static class WireCodec
         w.Write(a.RollShift); w.Write(a.RollGain); w.Write(a.WasLinMiddle); w.Write(a.WasLinBig);
         DB(a.FieldLearning); w.Write(a.FieldPlaces); DB(a.PerTool); w.Write(a.ToolTunes);
         DB(a.RtkBridge); w.Write(a.BridgeMaxS); w.Write(a.BridgeMaxCm);
+        DB(a.Comparing); WriteStr(w, a.CompareNow); WriteStr(w, a.CompareBest); WriteStr(w, a.CompareMethods); WriteStr(w, a.ComparePasses);
         return ms.ToArray();
     }
 
@@ -856,7 +859,7 @@ public static class WireCodec
             w.Write((int)Math.Min(sd.IncompleteEpochs, int.MaxValue));
         }
         // GPS data lost (append-only): the host's debounced flag, so client and host agree.
-        w.Write((byte)(s.GpsLost ? 1 : 0));
+        w.Write((byte)((s.GpsLost ? 1 : 0) | (s.ReceiverLost ? 2 : 0)));
         // ISOBUS task controller (append-only, #312): [u8 present] then u8 section control,
         // u8 sections, u8 clients, u32 reported low, u32 reported high.
         var iso = s.Isobus;

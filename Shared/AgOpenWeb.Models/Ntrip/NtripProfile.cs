@@ -7,6 +7,9 @@ using System.Collections.Generic;
 
 namespace AgOpenWeb.Models.Ntrip;
 
+/// <summary>A place on the map in degrees.</summary>
+public sealed record NtripFixedPosition(double Latitude, double Longitude);
+
 /// <summary>
 /// NTRIP profile containing caster settings and field associations.
 /// Profiles are stored as JSON files in Documents/AgOpenWeb/NtripProfiles/.
@@ -34,7 +37,7 @@ public class NtripProfile
     public int CasterPort { get; set; } = 2101;
 
     /// <summary>
-    /// NTRIP mount point
+    /// NTRIP mount point; empty: a plain TCP stream of corrections, with no request sent (AgIO's "TCP only")
     /// </summary>
     public string MountPoint { get; set; } = string.Empty;
 
@@ -53,6 +56,11 @@ public class NtripProfile
     /// Used in the "main + fallback" mode only.
     /// </summary>
     public NtripFallback? Fallback { get; set; }
+
+    /// <summary>
+    /// The position told to the caster in place of the receiver's own (AgIO's fixed position); null: the receiver's.
+    /// </summary>
+    public NtripFixedPosition? FixedPosition { get; set; }
 
     /// <summary>
     /// List of field directory names associated with this profile.

@@ -177,6 +177,34 @@ public class RemoteSwitchDecisionTests
     }
 
     [Test]
+    public void Zones_InAuto_AreSwitchedOnByHandToo()
+    {
+        _store.Tool.IsSectionsNotZones = false;
+        _store.Tool.Zones = 2;
+        _store.Tool.SetZoneEndSection(1, 2);
+        _store.Tool.SetZoneEndSection(2, 4);
+
+        Check(Switches(main: 1), masterAuto: false);   // every section to Auto
+        var d = Check(Switches(onLo: 0b01), masterAuto: true);
+
+        Assert.That(d.Sections, Is.EqualTo(new[] {
+            SectionButtonState.On, SectionButtonState.On, SectionButtonState.Auto, SectionButtonState.Auto }));
+    }
+
+    [Test]
+    public void Zones_EndOneAfterTheOther_AndTheLastWithTheLastSection()
+    {
+        _store.Tool.Zones = 3;
+        _store.Tool.SetZoneEndSection(1, 6);
+        _store.Tool.SetZoneEndSection(2, 2);
+        _store.Tool.SetZoneEndSection(3, 0);
+
+        _store.Tool.OrderZones(8);
+
+        Assert.That(_store.Tool.ZoneRanges[..4], Is.EqualTo(new[] { 0, 6, 7, 8 }));
+    }
+
+    [Test]
     public void Zones_OffReleased_WithMasterAuto_ZoneBackToAuto()
     {
         _store.Tool.IsSectionsNotZones = false;

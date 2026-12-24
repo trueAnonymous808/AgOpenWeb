@@ -18,17 +18,44 @@ namespace AgOpenWeb.Services.AgShare
     /// </summary>
     public class AgShareDownloaderService(AgShareClient agShareClient)
     {
+        /// <summary>A cloud field's name as a folder's: without the characters a folder cannot have, never out of the fields folder.</summary>
+        public static string FolderName(string? name)
+        {
+            string safe = string.Concat((name ?? "").Split(BadInNames)).Trim().TrimEnd('.', ' ');
+            return safe.Length > 0 ? safe : "AgShare";
+        }
+        // (Windows' own list on every system: a field copied to a stick must open there too)
+        private static readonly char[] BadInNames = "<>:\"/\\|?*".Concat(Enumerable.Range(0, 32).Select(i => (char)i)).ToArray();
+
+        /// <summary>The folder for a downloaded field: the one that has it already, else a new one. Another field of the same
+        /// name is never written over.</summary>
+        public static string FolderFor(string fieldsDirectory, string? name, Guid id)
+        {
+            string dir = Path.Combine(fieldsDirectory, FolderName(name));
+            for (int n = 2; HasLocalField(dir, Guid.Empty) && !IsField(dir, id); n++)
+                dir = Path.Combine(fieldsDirectory, FolderName(name) + " (" + n + ")");
+            return dir;
+        }
+
+        private static bool IsField(string dir, Guid id)
+        {
+            string path = Path.Combine(dir, "agshare.txt");
+            return File.Exists(path) && Guid.TryParse(File.ReadAllText(path).Trim(), out Guid here) && here == id;
+        }
+
         /// <summary>
-        /// Downloads a field and saves it to disk
+        /// Downloads a field and saves it to disk. Not over the field that is open: closing it would write the old one back.
         /// </summary>
-        public async Task<(bool success, string message)> DownloadAndSaveAsync(Guid fieldId, string fieldsDirectory)
+        public async Task<(bool success, string message)> DownloadAndSaveAsync(Guid fieldId, string fieldsDirectory, string? openField = null)
         {
             try
             {
                 string json = await agShareClient.DownloadFieldAsync(fieldId);
                 var dto = JsonConvert.DeserializeObject<AgShareFieldDto>(json);
                 var model = AgShareFieldParser.Parse(dto!);
-                string fieldDir = Path.Combine(fieldsDirectory, model.Name);
+                string fieldDir = FolderFor(fieldsDirectory, model.Name, fieldId);
+                if (string.Equals(Path.GetFileName(fieldDir), openField, StringComparison.OrdinalIgnoreCase))
+                    return (false, "Close the field first");
                 await FieldFileWriter.WriteAllFilesAsync(model, fieldDir);
                 return (true, "Download successful");
             }
@@ -61,16 +88,17 @@ namespace AgOpenWeb.Services.AgShare
         public async Task<(int Downloaded, int Skipped)> DownloadAllAsync(
             string fieldsDirectory,
             bool forceOverwrite = false,
-            IProgress<int>? progress = null)
+            IProgress<int>? progress = null,
+            string? openField = null)
         {
             var fields = await GetOwnFieldsAsync();
             int skipped = 0, downloaded = 0;
 
             foreach (var field in fields)
             {
-                string dir = Path.Combine(fieldsDirectory, field.Name);
+                string dir = Path.Combine(fieldsDirectory, FolderName(field.Name));
 
-                if (HasLocalField(dir, field.Id) && !forceOverwrite)
+                if ((HasLocalField(dir, field.Id) && !forceOverwrite) || string.Equals(Path.GetFileName(dir), openField, StringComparison.OrdinalIgnoreCase))
                 {
                     skipped++;
                 }

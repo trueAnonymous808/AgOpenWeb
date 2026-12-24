@@ -71,8 +71,14 @@ namespace AgOpenWeb.Services.IsoXml
                 {
                     if (node.SelectSingleNode("LSG[@A='1']") is XmlNode lsg)
                     {
-                        boundaries.Add(ParseBoundaryFromLSG(lsg, localPlane));
+                        var outer = ParseBoundaryFromLSG(lsg, localPlane);
+                        if (outer.FenceLine.Count < 3) continue; // an outline without its points
+                        boundaries.Add(outer);
                         outerBuilt = true;
+
+                        // The holes in the field itself (a pond, a wood) are boundaries inside it.
+                        foreach (XmlNode hole in node.SelectNodes("LSG[@A='2']"))
+                            boundaries.Add(ParseBoundaryFromLSG(hole, localPlane));
                     }
                 }
                 else if (type == "3" || type == "4" || type == "6")
@@ -125,6 +131,7 @@ namespace AgOpenWeb.Services.IsoXml
                             }
                         }
 
+                        if (list.Count < 3) continue;
                         CalculateHeadings(list);
                         return list;
                     }
@@ -184,6 +191,7 @@ namespace AgOpenWeb.Services.IsoXml
             string name = gpn.Attributes["B"]?.Value ?? node.Attributes["B"]?.Value ?? "Unnamed";
 
             if (lineType == "1") return ParseABLine(lsg, name, localPlane);
+            else if (lineType == "2") return ParseAPlusLine(gpn, lsg, name, localPlane);
             else if (lineType == "3") return ParseCurveLine(lsg, name, localPlane);
 
             return null;
@@ -201,14 +209,35 @@ namespace AgOpenWeb.Services.IsoXml
             return null;
         }
 
+        // Parse A+ line (one point and a heading in degrees) into IsoXmlTrack
+        private static IsoXmlTrack ParseAPlusLine(XmlNode gpn, XmlNode lsg, string name, LocalPlane localPlane)
+        {
+            if (!TryParseGeoCoord(lsg.SelectSingleNode("PNT"), localPlane, out GeoCoord a) ||
+                !double.TryParse(gpn.Attributes["G"]?.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double degrees)) return null;
+
+            double heading = degrees * Math.PI / 180 % (Math.PI * 2);
+            if (heading < 0) heading += Math.PI * 2;
+            return new IsoXmlTrack
+            {
+                Heading = heading,
+                Mode = IsoXmlTrackMode.AB,
+                PtA = new Vec2(a.Easting, a.Northing),
+                PtB = new Vec2(a.Easting + Math.Sin(heading) * 100, a.Northing + Math.Cos(heading) * 100),
+                Name = name.Trim()
+            };
+        }
+
         // Parse AB line into IsoXmlTrack
         private static IsoXmlTrack ParseABLine(XmlNode lsg, string name, LocalPlane localPlane)
         {
             var points = lsg.SelectNodes("PNT");
             if (points.Count < 2) return null;
 
-            var ptA = ParseVec2(points[0], localPlane);
-            var ptB = ParseVec2(points[1], localPlane);
+            // A point that cannot be read used to put the line's end at latitude and longitude 0.
+            if (!TryParseGeoCoord(points[0], localPlane, out GeoCoord a) || !TryParseGeoCoord(points[1], localPlane, out GeoCoord b)) return null;
+            var ptA = new Vec2(a.Easting, a.Northing);
+            var ptB = new Vec2(b.Easting, b.Northing);
+            if (Math.Abs(ptA.Easting - ptB.Easting) + Math.Abs(ptA.Northing - ptB.Northing) < 0.1) return null; // no direction in it
 
             double heading = Math.Atan2(ptB.Easting - ptA.Easting, ptB.Northing - ptA.Northing);
             if (heading < 0) heading += Math.PI * 2;
@@ -233,9 +262,9 @@ namespace AgOpenWeb.Services.IsoXml
             var desList = new List<Vec3>();
             foreach (XmlNode pnt in points)
             {
-                var geo = ParseGeoCoord(pnt, localPlane);
-                desList.Add(new Vec3(geo.Easting, geo.Northing, 0));
+                if (TryParseGeoCoord(pnt, localPlane, out GeoCoord geo)) desList.Add(new Vec3(geo.Easting, geo.Northing, 0));
             }
+            if (desList.Count <= 2) return null;
 
             // Keep originals for ptA/ptB
             var originalFirst = desList[0];
@@ -298,19 +327,13 @@ namespace AgOpenWeb.Services.IsoXml
             }
         }
 
-        private static Vec2 ParseVec2(XmlNode pnt, LocalPlane localPlane)
+        private static bool TryParseGeoCoord(XmlNode pnt, LocalPlane localPlane, out GeoCoord geo)
         {
-            double.TryParse(pnt.Attributes["C"]?.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double lat);
-            double.TryParse(pnt.Attributes["D"]?.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double lon);
-            GeoCoord geo = localPlane.ConvertWgs84ToGeoCoord(new Wgs84(lat, lon));
-            return new Vec2(geo.Easting, geo.Northing);
-        }
-
-        private static GeoCoord ParseGeoCoord(XmlNode pnt, LocalPlane localPlane)
-        {
-            double.TryParse(pnt.Attributes["C"]?.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double lat);
-            double.TryParse(pnt.Attributes["D"]?.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double lon);
-            return localPlane.ConvertWgs84ToGeoCoord(new Wgs84(lat, lon));
+            geo = default;
+            if (!double.TryParse(pnt?.Attributes["C"]?.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double lat) ||
+                !double.TryParse(pnt.Attributes["D"]?.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double lon)) return false;
+            geo = localPlane.ConvertWgs84ToGeoCoord(new Wgs84(lat, lon));
+            return true;
         }
 
         // The 100 m extension of each end, along the end segment. (The AgOpenGPS.Core copy this

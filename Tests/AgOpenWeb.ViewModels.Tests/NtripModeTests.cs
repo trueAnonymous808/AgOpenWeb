@@ -470,4 +470,18 @@ public class NtripModeTests
         Assert.That(vm.State.Connections.NtripUsingFallback, Is.True);
         Assert.That(vm.State.Connections.NtripMainIsBack, Is.True);
     }
+
+    [Test]
+    public void AProfilesFixedPosition_GoesToTheCaster()
+    {
+        var profile = Profile("default.caster");
+        profile.FixedPosition = new NtripFixedPosition(10.5, 20.25);
+        var (b, _) = Running(perField: true, profile);
+
+        ConfigurationStore.Instance.Connections.NtripProfilePerField = false;
+
+        Assert.That(WaitFor(() => b.NtripService.ReceivedCalls().Any(c => c.GetMethodInfo().Name == nameof(INtripClientService.ConnectAsync))), Is.True);
+        NtripConfiguration config = LastConnect(b);
+        Assert.That((config.UseManualPosition, config.ManualLatitude, config.ManualLongitude), Is.EqualTo((true, 10.5, 20.25)));
+    }
 }

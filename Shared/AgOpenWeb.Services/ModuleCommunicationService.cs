@@ -334,7 +334,7 @@ namespace AgOpenWeb.Services
                 int end = Math.Min(ranges[z + 1], state.Length);
                 if (end <= start) continue;
 
-                if (Bit(ss[SW_ON_GR0], z) && state[end - 1] != SectionButtonState.Auto)
+                if (Bit(ss[SW_ON_GR0], z))
                     Array.Fill(state, SectionButtonState.On, start, end - start);
                 if (masterAuto && Bit(offBefore, z) && !Bit(ss[SW_OFF_GR0], z) && state[end - 1] == SectionButtonState.Off)
                     Array.Fill(state, SectionButtonState.Auto, start, end - start);

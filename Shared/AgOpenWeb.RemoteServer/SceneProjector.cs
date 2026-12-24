@@ -530,7 +530,8 @@ public sealed class SceneProjector : System.IDisposable
             c.ScanReplySubnet ?? "",
             BuildNtripSession(cfg.NtripProfilePerField, c),
             DataQualityProvider?.Invoke(),
-            gpsLost ? null : c.RtkLost);
+            gpsLost ? null : c.RtkLost,
+            c.IsReceiverLost);
     }
 
     // The NTRIP session for the Network IO card, read live for every status frame.
@@ -565,7 +566,8 @@ public sealed class SceneProjector : System.IDisposable
                 p.Id, p.Name, p.CasterHost, p.CasterPort, p.MountPoint,
                 p.Username, Secrets.Masked(p.Password), p.AutoConnectOnFieldLoad, p.IsDefault,
                 p.AssociatedFields.ToList(),
-                p.Fallback is { } f ? new NtripFallbackDto(f.CasterHost, f.CasterPort, f.MountPoint, f.Username, Secrets.Masked(f.Password), f.AutoSwitch, f.SwitchAfterFailures) : null))
+                p.Fallback is { } f ? new NtripFallbackDto(f.CasterHost, f.CasterPort, f.MountPoint, f.Username, Secrets.Masked(f.Password), f.AutoSwitch, f.SwitchAfterFailures) : null,
+                p.FixedPosition?.Latitude ?? double.NaN, p.FixedPosition?.Longitude ?? double.NaN))
             .ToList();
         return new NtripProfilesDto(profiles, _ntripProfiles.GetAvailableFields().ToList());
     }
@@ -608,6 +610,7 @@ public sealed class SceneProjector : System.IDisposable
             h = h * 31 + (p.MountPoint?.GetHashCode() ?? 0);
             h = h * 31 + (p.Username?.GetHashCode() ?? 0);
             h = h * 31 + (p.IsDefault ? 1 : 0) + (p.AutoConnectOnFieldLoad ? 2 : 0);
+            h = h * 31 + (p.FixedPosition?.GetHashCode() ?? 0);
             if (p.Fallback is { } fb)
             {
                 h = h * 31 + (fb.CasterHost?.GetHashCode() ?? 0);
@@ -790,8 +793,9 @@ public sealed class SceneProjector : System.IDisposable
         {
             DirInfo("Settings", System.IO.Path.GetDirectoryName(_settings.GetSettingsFilePath()) ?? ""),
             DirInfo("Fields", _settings.Settings.FieldsDirectory ?? ""),
-            DirInfo("Vehicle Profiles", _vehicleProfiles.VehiclesDirectory ?? ""),
+            DirInfo("Vehicle profiles", _vehicleProfiles.VehiclesDirectory ?? ""),
             DirInfo("NTRIP Profiles", _ntripProfiles.ProfilesDirectory ?? ""),
+            DirInfo("Recordings of the drives", System.IO.Path.Combine(AgOpenWeb.Services.AppDataRoot.Documents, "Recordings")),
         };
 
         var hotkeys = _config.Hotkeys.Bindings
@@ -909,6 +913,7 @@ public sealed class SceneProjector : System.IDisposable
         var g = _config.Guidance;
         var s = _config.SmartSteering;
         var learnt = s.Learnt;
+        var compare = s.CompareReport;
         return new AutoSteerConfigDto(
             g.GoalPointLookAheadHold, g.PurePursuitIntegralGain, g.IsStanley,
             g.StanleyDistanceErrorGain, g.StanleyHeadingErrorGain,
@@ -934,7 +939,8 @@ public sealed class SceneProjector : System.IDisposable
             a.ProportionalGainFast,
             s.RollShiftS, s.RollGain, s.WasLinMiddle, s.WasLinBig,
             s.FieldLearning, s.FieldPlaces, s.PerTool, AgOpenWeb.Services.SmartSteering.ToolTunes.Count(s.ToolTunes),
-            s.RtkBridge, s.BridgeMaxS, s.BridgeMaxCm);
+            s.RtkBridge, s.BridgeMaxS, s.BridgeMaxCm,
+            compare.Running, compare.Now, compare.Best, string.Join('\n', compare.Methods), string.Join('\n', compare.Passes));
     }
 
     /// <summary>The steering method as the AutoSteer panel numbers it (AgOpenGPS's order).</summary>
@@ -947,7 +953,7 @@ public sealed class SceneProjector : System.IDisposable
         var rm = d.DisplayResolutionMultiplier;
         string res = AgOpenWeb.Models.Configuration.DisplayConfig.QualityLabel(rm);
         return new DisplayConfigDto(
-            d.GridVisible, d.FieldTextureVisible, d.FieldTextureMoveable, d.SvennArrowVisible,
+            d.GridVisible, d.FieldTextureVisible, d.FieldTextureMoveable, d.RealisticWork, d.SvennArrowVisible,
             d.HeadlandDistanceVisible, d.LineSmoothEnabled, d.AutoDayNight, d.HardwareMessagesEnabled,
             d.ExtraGuidelines, d.ExtraGuidelinesCount, res,
             d.UTurnButtonVisible, d.LateralButtonVisible,
@@ -1032,7 +1038,7 @@ public sealed class SceneProjector : System.IDisposable
             | (dp.UTurnButtonVisible ? 512 : 0) | (dp.LateralButtonVisible ? 1024 : 0) | (dp.AutoSteerSound ? 2048 : 0)
             | (dp.UTurnSound ? 4096 : 0) | (dp.HydraulicSound ? 8192 : 0) | (dp.SectionsSound ? 16384 : 0)
             | (dp.KeyboardEnabled ? 32768 : 0) | (dp.StartFullscreen ? 65536 : 0) | (dp.ElevationLogEnabled ? 131072 : 0)
-            | (dp.ImageryVisible ? 262144 : 0);
+            | (dp.ImageryVisible ? 262144 : 0) | (dp.RealisticWork ? 524288 : 0);
         h = h * 31 + db;
         h = h * 31 + dp.ExtraGuidelinesCount * 7 + dp.DisplayResolutionMultiplier.GetHashCode();
         h = h * 31 + dp.UiScale;
@@ -1067,6 +1073,7 @@ public sealed class SceneProjector : System.IDisposable
         // (both are swapped for a new object when something in them changed)
         h = h * 31 + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(sm.TuneReport);
         h = h * 31 + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(sm.TractorChecks);
+        h = h * 31 + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(sm.CompareReport);
         return h;
     }
 

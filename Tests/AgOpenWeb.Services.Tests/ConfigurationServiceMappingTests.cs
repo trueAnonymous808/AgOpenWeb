@@ -69,6 +69,7 @@ public class ConfigurationServiceMappingTests
         d.ElevationLogEnabled = true;
         d.FieldTextureVisible = false;
         d.FieldTextureMoveable = true;
+        d.RealisticWork = false;
         d.ExtraGuidelines = true;
         d.LineSmoothEnabled = false;
         d.DirectionMarkersVisible = true;
@@ -107,6 +108,7 @@ public class ConfigurationServiceMappingTests
             Assert.That(r.ElevationLogEnabled, Is.True);
             Assert.That(r.FieldTextureVisible, Is.False);
             Assert.That(r.FieldTextureMoveable, Is.True);
+            Assert.That(r.RealisticWork, Is.False);
             Assert.That(r.ExtraGuidelines, Is.True);
             Assert.That(r.LineSmoothEnabled, Is.False);
             Assert.That(r.DirectionMarkersVisible, Is.True);

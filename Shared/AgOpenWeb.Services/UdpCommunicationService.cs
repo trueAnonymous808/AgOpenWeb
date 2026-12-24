@@ -277,8 +277,20 @@ public class UdpCommunicationService : IUdpCommunicationService, IDisposable
 
     internal IReadOnlyList<IPEndPoint> DiscoveryEndpoints => _discoveryEndpoints;
 
+    /// <inheritdoc />
+    public event Action<byte[]>? SentToModules;
+
+    /// <inheritdoc />
+    public void TakeFromSerial(byte[] data, IPEndPoint from)
+    {
+        if (data.Length == 0) return;
+        if (data[0] is Gps.Tdcp.Rtcm3Frames.Preamble or Gps.Tdcp.Rtcm3Frames.UbxSync1) RawGnssReceived?.Invoke(data);
+        else ProcessReceivedData(data, from);
+    }
+
     public void SendToModules(byte[] data)
     {
+        SentToModules?.Invoke(data);
         if (!IsConnected || _udpSocket == null) return;
 
         // PERF-05 #6 (UDP TX). Cycle = one SendToModules invocation that
@@ -361,8 +373,12 @@ public class UdpCommunicationService : IUdpCommunicationService, IDisposable
     internal static SocketAddress Address(IPEndPoint endpoint) =>
         Addresses.TryGetValue(endpoint, out var a) ? a : Addresses.GetValue(endpoint, static ep => ep.Serialize());
 
+    /// <inheritdoc />
+    public event Action<byte[], IPEndPoint>? PacketSent;
+
     private void SendPacket(byte[] data, IPEndPoint endpoint)
     {
+        PacketSent?.Invoke(data, endpoint);
         try
         {
             // Synchronous SendTo is zero-alloc; the legacy BeginSendTo APM
@@ -379,6 +395,28 @@ public class UdpCommunicationService : IUdpCommunicationService, IDisposable
             _udpSocket!.SendTo(data, SocketFlags.None, Address(endpoint));
         }
         catch { }
+    }
+
+    /// <inheritdoc />
+    public bool SendToModulePort(byte[] data, int port, IPAddress? module)
+    {
+        var socket = _udpSocket;
+        if (!IsConnected || socket == null || data.Length == 0) return false;
+        var locked = _lockedEndpoint;
+        var to = module != null ? new[] { module } : locked != null ? new[] { locked.Address } : _discoveryEndpoints.Select(e => e.Address).Distinct().ToArray();
+        bool sent = false;
+        foreach (var address in to)
+        {
+            try
+            {
+                var endpoint = new IPEndPoint(address, port);
+                socket.SendTo(data, endpoint);
+                sent = true;
+                PacketSent?.Invoke(data, endpoint);
+            }
+            catch (Exception ex) when (ex is SocketException or ObjectDisposedException) { }   // that network is gone
+        }
+        return sent;
     }
 
     public void SendHelloPacket()

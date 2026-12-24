@@ -15,13 +15,39 @@ public class GpsLostTests
 {
     private static readonly DateTime T0 = new(2026, 10, 8, 12, 0, 0, DateTimeKind.Utc);
 
+    /// <summary>The status loop looks every 100 ms.</summary>
+    internal static void Silent(MainViewModel vm, DateTime from, int ms)
+    {
+        for (int t = 0; t <= ms; t += 100) vm.UpdateGpsLost(false, from.AddMilliseconds(t));
+    }
+
+    // The operator, 2026-12-24: the program hitched for a moment, then "GPS lost" and the steering off.
+    [Test]
+    public void AProgramThatStoodStill_IsNoLostSignal()
+    {
+        var vm = new MainViewModelBuilder().Build();
+        vm.IsSimulatorEnabled = false;
+        vm.IsAutoSteerEngaged = true;
+
+        Silent(vm, T0, 300);
+        Silent(vm, T0.AddSeconds(4), 500);        // nothing ran in between, then the next sentence is waited for
+        vm.UpdateGpsLost(true, T0.AddSeconds(4.6));
+
+        Assert.That(vm.State.Connections.IsGpsLost, Is.False);
+        Assert.That(vm.IsAutoSteerEngaged, Is.True);
+
+        Silent(vm, T0.AddSeconds(4.7), 300);
+        Silent(vm, T0.AddSeconds(9), MainViewModel.GpsLostAfterMs);   // and a receiver that stays silent is lost
+        Assert.That(vm.State.Connections.IsGpsLost, Is.True);
+    }
+
     [Test]
     public void ADroppedPacket_DoesNotRaiseTheFlag()
     {
         var vm = new MainViewModelBuilder().Build();
+        vm.IsSimulatorEnabled = false;
 
-        vm.UpdateGpsLost(false, T0);
-        vm.UpdateGpsLost(false, T0.AddMilliseconds(MainViewModel.GpsLostAfterMs - 100));
+        Silent(vm, T0, MainViewModel.GpsLostAfterMs - 100);
         vm.UpdateGpsLost(true, T0.AddMilliseconds(MainViewModel.GpsLostAfterMs + 100)); // the gap is reset by data
 
         Assert.That(vm.State.Connections.IsGpsLost, Is.False);
@@ -32,11 +58,11 @@ public class GpsLostTests
     {
         var b = new MainViewModelBuilder();
         var vm = b.Build();
+        vm.IsSimulatorEnabled = false;
         vm.IsAutoSteerEngaged = true;
         vm.IsSectionMasterOn = true;
 
-        vm.UpdateGpsLost(false, T0);
-        vm.UpdateGpsLost(false, T0.AddMilliseconds(MainViewModel.GpsLostAfterMs));
+        Silent(vm, T0, MainViewModel.GpsLostAfterMs);
 
         Assert.Multiple(() =>
         {
@@ -53,9 +79,9 @@ public class GpsLostTests
     {
         var b = new MainViewModelBuilder();
         var vm = b.Build();
+        vm.IsSimulatorEnabled = false;
         vm.IsAutoSteerEngaged = true;
-        vm.UpdateGpsLost(false, T0);
-        vm.UpdateGpsLost(false, T0.AddSeconds(5));
+        Silent(vm, T0, 5000);
         Assume.That(vm.State.Connections.IsGpsLost, Is.True);
 
         vm.UpdateGpsLost(true, T0.AddSeconds(6));
@@ -70,6 +96,7 @@ public class GpsLostTests
     {
         var b = new MainViewModelBuilder();
         var vm = b.Build();
+        vm.IsSimulatorEnabled = false;
         vm.IsSectionMasterOn = true;
 
         for (int s = 0; s < 10; s++) vm.UpdateGpsLost(false, T0.AddSeconds(s));
@@ -83,14 +110,14 @@ public class GpsLostTests
     {
         var b = new MainViewModelBuilder();
         var vm = b.Build();
+        vm.IsSimulatorEnabled = false;
         var states = new[] { new SectionControlState { Index = 0 }, new SectionControlState { Index = 1 } };
         states[1].ButtonState = SectionButtonState.On;
         states[1].IsOn = true;
         b.SectionControlService.SectionStates.Returns(states);
         Assume.That(vm.IsSectionMasterOn || vm.IsManualSectionMode, Is.False);
 
-        vm.UpdateGpsLost(false, T0);
-        vm.UpdateGpsLost(false, T0.AddMilliseconds(MainViewModel.GpsLostAfterMs));
+        Silent(vm, T0, MainViewModel.GpsLostAfterMs);
 
         b.SectionControlService.Received(1).SetAllSections(SectionButtonState.Off);
     }
@@ -100,11 +127,43 @@ public class GpsLostTests
     {
         var b = new MainViewModelBuilder();
         var vm = b.Build();
+        vm.IsSimulatorEnabled = false;
         b.SectionControlService.SectionStates.Returns(new[] { new SectionControlState { Index = 0 } });
 
-        vm.UpdateGpsLost(false, T0);
-        vm.UpdateGpsLost(false, T0.AddMilliseconds(MainViewModel.GpsLostAfterMs));
+        Silent(vm, T0, MainViewModel.GpsLostAfterMs);
 
         b.SectionControlService.DidNotReceive().SetAllSections(Arg.Any<SectionButtonState>());
+    }
+
+    // The operator, 2026-12-24: "GPS lost, autosteer off" stood over the map in the simulator.
+    [Test]
+    public void OnTheSimulator_NothingIsLost()
+    {
+        var vm = new MainViewModelBuilder().Build();
+        vm.IsSimulatorEnabled = true;
+        vm.IsAutoSteerEngaged = true;
+
+        for (int s = 0; s < 10; s++) vm.UpdateGpsLost(false, T0.AddSeconds(s));
+
+        Assert.That(vm.State.Connections.IsGpsLost, Is.False);
+        Assert.That(vm.IsAutoSteerEngaged, Is.True);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void OnlyAReceiverThatWentSilent_IsWarnedOf(bool receiver)
+    {
+        var b = new MainViewModelBuilder();
+        var vm = b.Build();
+        vm.IsSimulatorEnabled = !receiver;
+        b.GpsService.IsGpsLive.Returns(receiver);
+        vm.UpdateGpsLost(true, T0);
+        vm.IsSimulatorEnabled = false;
+        b.GpsService.IsGpsLive.Returns(false);
+
+        Silent(vm, T0.AddSeconds(1), 4000);
+
+        Assert.That(vm.State.Connections.IsGpsLost, Is.True);
+        Assert.That(vm.State.Connections.IsReceiverLost, Is.EqualTo(receiver));
     }
 }

@@ -53,6 +53,7 @@ public class SteerMemoryTests
 
         open = (b, Plane());   // another field: the first is saved, the second knows nothing
         keeper.Look();
+        keeper.Written();
         Assert.That(File.Exists(Path.Combine(a, SteerMemoryKeeper.FieldFileName)), Is.True);
         Assert.That(store.SmartSteering.FieldPlaces, Is.Zero);
         open = (a, Plane());
@@ -62,6 +63,7 @@ public class SteerMemoryTests
         store.SmartSteering.ForgetField();
         keeper.Look();
         Assert.That(memory.Field!.Learning.Count, Is.Zero);
+        keeper.Written();
         Assert.That(File.ReadAllLines(Path.Combine(a, SteerMemoryKeeper.FieldFileName)).Length, Is.EqualTo(1));
         open = (null, null);
         keeper.Look();

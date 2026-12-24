@@ -142,9 +142,9 @@ namespace AgOpenWeb.Services.Tests.SmartSteering.AutoTune
         public void EntryHorizon_IsLongOnlyOffTheLine_AndForASlowSteering()
         {
             Assert.That(MpcSteering.EntryHorizonS(3, 0.5, 8, 0.1, 0.02), Is.EqualTo(3), "on the line: the setting");
-            Assert.That(MpcSteering.EntryHorizonS(3, 0.5, 8, 2, 0), Is.EqualTo(MpcSteering.MaxEntryHorizonS));
-            Assert.That(MpcSteering.EntryHorizonS(3, 0.1, 40, 2, 0), Is.EqualTo(3.85).Within(0.01), "a quick steering needs little more");
-            Assert.That(MpcSteering.EntryHorizonS(3, 0.5, 8, 0, 0.5), Is.EqualTo(MpcSteering.MaxEntryHorizonS), "turned away from it");
+            Assert.That(MpcSteering.EntryHorizonS(3, 0.5, 5, 2, 0), Is.EqualTo(MpcSteering.MaxEntryHorizonS));
+            Assert.That(MpcSteering.EntryHorizonS(3, 0.1, 40, 2, 0), Is.EqualTo(4.3).Within(0.01), "a quick steering needs little more");
+            Assert.That(MpcSteering.EntryHorizonS(3, 0.5, 5, 0, 0.5), Is.EqualTo(MpcSteering.MaxEntryHorizonS), "turned away from it");
             Assert.That(MpcSteering.EntryHorizonS(5, 0, 60, 2, 0), Is.GreaterThanOrEqualTo(5), "never shorter than the setting");
         }
 

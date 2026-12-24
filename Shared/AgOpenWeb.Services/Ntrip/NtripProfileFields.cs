@@ -11,6 +11,19 @@ namespace AgOpenWeb.Services;
 public static class NtripProfileFields
 {
     /// <summary>
+    /// The fixed position from the command's fields, which start at <paramref name="first"/>: present ("1" or "0"), latitude,
+    /// longitude. With no such block the profile keeps <paramref name="existing"/>; a place that is none counts as none.
+    /// </summary>
+    public static NtripFixedPosition? FixedFrom(string[] fields, int first, NtripFixedPosition? existing)
+    {
+        if (fields.Length <= first) return existing;
+        if (fields[first] != "1" || fields.Length <= first + 2) return null;
+        return double.TryParse(fields[first + 1], NumberStyles.Float, CultureInfo.InvariantCulture, out double lat) && Math.Abs(lat) <= 90
+            && double.TryParse(fields[first + 2], NumberStyles.Float, CultureInfo.InvariantCulture, out double lon) && Math.Abs(lon) <= 180
+            && (lat != 0 || lon != 0) ? new NtripFixedPosition(lat, lon) : null;
+    }
+
+    /// <summary>
     /// The fallback from the command's fields, which start at <paramref name="first"/>:
     /// present ("1" or "0"), host, port, mount point, user, password, auto-switch ("1" or "0"), failed attempts.
     /// With no such block the profile keeps <paramref name="existing"/>; "0" removes the fallback. The editor

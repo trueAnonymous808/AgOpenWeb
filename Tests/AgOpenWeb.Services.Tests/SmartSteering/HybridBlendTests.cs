@@ -27,10 +27,10 @@ namespace AgOpenWeb.Services.Tests.SmartSteering
         {
             var b = new HybridBlend();
             double t = 0, share = 0;
-            for (; t < 0.6; t += 0.1) share = b.Update(t, 1 / 20.0, 0.02, 0.5);
+            for (; t < 0.6; t += 0.1) share = b.Update(t, 1 / 15.0, 0.02, 0.5);
             Assert.That(share, Is.EqualTo(1).Within(1e-9), "MPC within half a second");
             // on a gentle stretch, but not yet calm enough: MPC keeps it (the band between)
-            for (double end = t + 2; t < end; t += 0.1) share = b.Update(t, 1 / 80.0, 0.02, 0.5);
+            for (double end = t + 2; t < end; t += 0.1) share = b.Update(t, 1 / 25.0, 0.02, 0.5);
             Assert.That(share, Is.EqualTo(1).Within(1e-9));
             // straight and on the line again: back to LQR over a couple of seconds, without a jump
             double before = share;

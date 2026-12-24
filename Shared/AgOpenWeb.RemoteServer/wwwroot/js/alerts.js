@@ -77,9 +77,9 @@ function syncDualHeadingWarning(s) {
   if (toastMsg === DUAL_HEADING_MISSING_MSG) { clearTimeout(toastTimer); t.classList.remove('show'); }
 }
 // GPS data lost: the host's debounced flag (it has already switched autosteer and the
-// sections off); the panel clears as soon as data flows again, module or simulator.
+// sections off); the line clears as soon as data flows again, module or simulator.
 function syncGpsLost(s) {
-  document.getElementById('gpslost').classList.toggle('show', !!s.gpsLost);
+  document.getElementById('gpslost').classList.toggle('show', !!s.receiverLost);
 }
 // The RTK fix is lost: a bar at the top for as long as it lasts, with what there is instead, for how long, and why.
 // While the RTK bridge carries the position on, the bar is calm and shows how far off it may be.

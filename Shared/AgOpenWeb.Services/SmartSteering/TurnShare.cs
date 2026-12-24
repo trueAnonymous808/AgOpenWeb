@@ -24,7 +24,9 @@ namespace AgOpenWeb.Services.SmartSteering
         public const double SlowKmh = 5, FastKmh = 9;
         public const double TauS = 20;              // seconds of turning a cell averages over
         public const double Strength = 0.75;        // made up for so far only: too much would swing, a little less never does
-        public const double MinShare = 0.5, MaxShare = 1.2;
+        // (a sensor that reads too little one way: the wheels turn the tractor half as much again as they read. Cut off at 1.2
+        // the rest was not known, and coming onto the line from that side it swung on)
+        public const double MinShare = 0.5, MaxShare = 1.6, MaxSeen = 2;
         public const double MinDeg = 2.5, MaxDeg = 60, SteadyDeg = 4;
         private const double WindowS = 0.8, LagS = 0.2;   // the tractor turns this much after the wheels
         private const int Knots = 6, Cells = Knots * 4;   // by side, speed (slow, fast) and angle
@@ -125,7 +127,7 @@ namespace AgOpenWeb.Services.SmartSteering
             if (Math.Abs(wheels) < MinDeg || hi - lo > SteadyDeg || Math.Abs(wheels) > MaxDeg) return;
             double perS = (headingDeg - from[2]) * Math.PI / 180 / (t - from[0]);
             double real = Math.Atan(perS * wheelbaseM / speed) * 180 / Math.PI;
-            double ratio = Math.Max(0, Math.Min(1.5, real / wheels));
+            double ratio = Math.Max(0, Math.Min(MaxSeen, real / wheels));
 
             var cell = new int[4];
             var weight = new double[4];

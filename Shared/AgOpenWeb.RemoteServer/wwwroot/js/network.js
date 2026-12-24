@@ -41,7 +41,9 @@ function renderNetworkIo() {
   const setMod = (cfgId, dotId, ipId, configured, ok, ip) => {
     const cb = document.getElementById(cfgId);
     if (document.activeElement !== cb) cb.checked = !!configured;
-    document.getElementById(dotId).style.background = nioDotColor(configured, ok);
+    const dot = document.getElementById(dotId);
+    dot.style.background = nioDotColor(configured, ok);
+    dot.previousElementSibling.style.background = configured ? nioDotColor(configured, ok) : ''; // AgIO's coloured picture
     document.getElementById(ipId).textContent = ip || '—';
   };
   setMod('nio-gps-cfg', 'nio-gps-dot', 'nio-gps-ip', s.gpsConf, s.gpsOk, s.gpsIp);
@@ -516,6 +518,11 @@ function openNtripEditor(p) {
   document.getElementById('nte-pass').value = p ? p.password : '';
   document.getElementById('nte-auto').checked = p ? !!p.autoConnect : true;
   document.getElementById('nte-default').checked = p ? !!p.isDefault : false;
+  const fixed = !!p && Number.isFinite(p.fixedLat);
+  document.getElementById('nte-fixed').checked = fixed;
+  document.getElementById('nte-lat').value = fixed ? p.fixedLat : '';
+  document.getElementById('nte-lon').value = fixed ? p.fixedLon : '';
+  showNteFixed();
   const fb = p && p.fallback;
   document.getElementById('nte-fb-host').value = fb ? fb.host : '';
   document.getElementById('nte-fb-port').value = fb ? fb.port : 2101;
@@ -549,6 +556,18 @@ function renderNteFields() {
     box.appendChild(lbl);
   }
 }
+// A fixed position for the caster (AgIO's): the boxes show once it is ticked, filled with where the tractor is.
+function showNteFixed() { document.getElementById('nte-fixedbox').hidden = !document.getElementById('nte-fixed').checked; }
+function nteHere() {
+  if (!statusBar || !(statusBar.lat || statusBar.lon)) return;
+  document.getElementById('nte-lat').value = statusBar.lat.toFixed(7);
+  document.getElementById('nte-lon').value = statusBar.lon.toFixed(7);
+}
+document.getElementById('nte-fixed').addEventListener('change', () => {
+  showNteFixed();
+  if (document.getElementById('nte-fixed').checked && !document.getElementById('nte-lat').value) nteHere();
+});
+document.getElementById('nte-here').addEventListener('pointerdown', e => { e.stopPropagation(); nteHere(); });
 // Find mount points — the host reads the caster's source table and sends it nearest first; a tap fills the
 // Mount field of the main service or the fallback.
 let _ntmFor = '';
@@ -616,7 +635,6 @@ document.getElementById('nte-test').addEventListener('pointerdown', e => {
   const user = document.getElementById('nte-user').value, pass = document.getElementById('nte-pass').value;
   const st = document.getElementById('nte-teststatus');
   if (!host) { st.textContent = tr('Error: Caster host is required'); return; }
-  if (!mount) { st.textContent = tr('Error: Mount point is required'); return; }
   _nteTestActive = true;
   _nteTestWhich = '';
   for (const id of ['nte-teststatus', 'nte-fb-teststatus']) document.getElementById(id).textContent = '';
@@ -662,6 +680,9 @@ document.getElementById('nte-save').addEventListener('pointerdown', e => {
     document.getElementById('nte-fb-pass').value,
     document.getElementById('nte-fb-auto').checked ? '1' : '0',
     document.getElementById('nte-fb-after').value || '2',
+    document.getElementById('nte-fixed').checked ? '1' : '0',
+    document.getElementById('nte-lat').value,
+    document.getElementById('nte-lon').value,
   ];
   transport.send('ntrip.save|' + fields.join('\t'));
   openNtripProfiles(); // back to the list

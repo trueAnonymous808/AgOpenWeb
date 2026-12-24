@@ -67,6 +67,12 @@ public static class BackendServices
         // Other services
         services.AddSingleton<IFieldService, FieldService>();
         services.AddSingleton<INtripClientService, NtripClientService>();
+        // AgIO's windows (AgIoRemote)
+        services.AddSingleton<AgOpenWeb.Services.Configurator.ModuleConfigurator>();
+        services.AddSingleton<AgOpenWeb.Services.Isobus.TaskControllerProcess>();
+        services.AddSingleton<AgOpenWeb.Services.Network.UdpMonitor>();
+        services.AddSingleton<AgOpenWeb.Services.Serial.SerialLinks>();
+        services.AddSingleton<AgIoRemote>();
         services.AddSingleton<ISettingsService, SettingsService>();
         services.AddSingleton<IPersistentStateService, PersistentStateService>();
 
@@ -185,6 +191,7 @@ public static class BackendServices
         });
         // The automatic steering tuner, and the tractor check with the other watches (host loop).
         services.AddSingleton<AgOpenWeb.Services.SmartSteering.AutoTune.SteerAutoTuneService>();
+        services.AddSingleton<AgOpenWeb.Services.Logging.DriveRecorder>();
         services.AddSingleton<AgOpenWeb.Services.SmartSteering.WorkWatchService>();
 
         // No native map control in the web build — the browser/CanvasKit client renders the map.

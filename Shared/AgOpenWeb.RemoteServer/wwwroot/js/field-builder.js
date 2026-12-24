@@ -123,7 +123,7 @@ function renderFbHeadland() {
     row.className = 'fb-hlrow' + (s.effective ? '' : ' noeffect') + (i === fbHlSel ? ' sel' : '');
     row.innerHTML = '<span class="fb-dot"></span><span class="fb-hlname"></span><span class="fb-hlmeta"></span>';
     row.querySelector('.fb-hlname').textContent = s.name;
-    row.querySelector('.fb-hlmeta').textContent = s.type + ' · ' + fmtUnit(+s.offset, 'm', 1);
+    row.querySelector('.fb-hlmeta').textContent = I18n.text(s.type) + ' · ' + fmtUnit(+s.offset, 'm', 1);
     row.addEventListener('pointerdown', ev => { ev.stopPropagation(); fbHlSel = i; renderFbHeadland(); });
     list.appendChild(row);
   });
@@ -177,6 +177,7 @@ for (const b of document.querySelectorAll('#fb-addhl .fb-addbtn'))
     const m = b.dataset.fbhl;
     showFbTab('headland');
     if (m === 'whole') transport.send('headland.wholeBoundary|' + offset);
+    else if (m === 'ends') transport.send('headland.fieldEnds|' + offset);
     else startHeadlandDraw(m, offset);   // 'line' | 'curve' — map-tap two boundary points
   });
 document.getElementById('fb-hl-delete').addEventListener('pointerdown', e => {

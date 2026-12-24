@@ -28,11 +28,20 @@ public interface INtripClientService
     /// </summary>
     event Action<byte[]>? EphemerisReceived { add { } remove { } }
 
+    /// <summary>The corrections as they go to the receiver, for one on a serial port.</summary>
+    event Action<byte[]>? CorrectionsForwarded { add { } remove { } }
+
     /// <summary>
     /// Event fired when the client switched between the main and the fallback service, or when
     /// the main service can be used again (the operator decides whether to go back).
     /// </summary>
     event EventHandler<NtripNoticeEventArgs>? Notice;
+
+    /// <summary>
+    /// Keeps a receiver command, sent to the same port of the module, out of the middle of a correction frame. Null for a
+    /// client that sends no corrections.
+    /// </summary>
+    Configurator.CorrectionCommandGate? CommandGate => null;
 
     /// <summary>
     /// The service the corrections come from: the main one, or the fallback after a switch.

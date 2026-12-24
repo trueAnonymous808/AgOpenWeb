@@ -115,8 +115,7 @@ public class AutoSteerOffReasonTests
         Engage();
         var t0 = new DateTime(2026, 10, 27, 12, 0, 0, DateTimeKind.Utc);
 
-        _vm.UpdateGpsLost(false, t0);
-        _vm.UpdateGpsLost(false, t0.AddMilliseconds(MainViewModel.GpsLostAfterMs));
+        GpsLostTests.Silent(_vm, t0, MainViewModel.GpsLostAfterMs);
 
         Assert.That(OffLines(), Is.EqualTo(new[] { "[AutoSteer] Off: GPS data lost" }));
     }

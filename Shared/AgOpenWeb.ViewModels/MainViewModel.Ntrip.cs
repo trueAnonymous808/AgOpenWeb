@@ -112,7 +112,9 @@ public partial class MainViewModel
                 FallbackPositionProvider = () => State.Field.OriginLatitude != 0 || State.Field.OriginLongitude != 0
                     ? (State.Field.OriginLatitude, State.Field.OriginLongitude)
                     : null,
-                UseManualPosition = false,
+                UseManualPosition = FixedForCaster is not null,
+                ManualLatitude = FixedForCaster?.Latitude ?? 0,
+                ManualLongitude = FixedForCaster?.Longitude ?? 0,
                 // Only for the main service it was made for: a caster typed in by hand has none.
                 Fallback = _ntripFallbackFor is { } key && key.Host == NtripCasterAddress && key.Port == NtripCasterPort && key.Mount == NtripMountPoint
                     ? _ntripFallback : null,
@@ -351,10 +353,16 @@ public partial class MainViewModel
     }
 
     private string _ntripProfileName = "";
+    private Models.Ntrip.NtripFixedPosition? _ntripFixed;
+
+    /// <summary>The profile's fixed position; a caster typed in by hand has none.</summary>
+    private Models.Ntrip.NtripFixedPosition? FixedForCaster =>
+        _ntripFallbackFor is { } k && k.Host == NtripCasterAddress && k.Port == NtripCasterPort && k.Mount == NtripMountPoint ? _ntripFixed : null;
 
     private void UseFallbackOf(Models.Ntrip.NtripProfile profile)
     {
         _ntripProfileName = profile.Name;
+        _ntripFixed = profile.FixedPosition;
         _ntripFallback = FallbackFor(profile);
         _ntripFallbackFor = (profile.CasterHost, profile.CasterPort, profile.MountPoint);
     }
@@ -391,7 +399,7 @@ public partial class MainViewModel
             if (!wasThisOne) return;
             bool changed = before.CasterHost != after.CasterHost || before.CasterPort != after.CasterPort
                 || before.MountPoint != after.MountPoint || before.Username != after.Username
-                || before.Password != after.Password || !SameFallback(before.Fallback, after.Fallback);
+                || before.Password != after.Password || before.FixedPosition != after.FixedPosition || !SameFallback(before.Fallback, after.Fallback);
             if (!changed) return;
 
             await _ntripService.DisconnectAsync();

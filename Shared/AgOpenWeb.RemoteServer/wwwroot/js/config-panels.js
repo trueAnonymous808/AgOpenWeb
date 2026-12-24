@@ -149,6 +149,30 @@ document.getElementById('as-wizard').addEventListener('pointerdown', e => { e.st
 document.getElementById('as-tune-restore').addEventListener('pointerdown', e => { e.stopPropagation(); cfgSend('autosteer.tuneRestore', '1'); });
 document.getElementById('as-tune-baseline').addEventListener('pointerdown', e => { e.stopPropagation(); cfgSend('autosteer.tuneBaseline', '1'); });
 
+// The A/B comparison: the steering methods taking turns pass by pass, and every pass's distance off the line.
+document.getElementById('as-ab-run').addEventListener('pointerdown', e => {
+  e.stopPropagation();
+  if (config && config.autosteer && !e.currentTarget.disabled) cfgSend('autosteer.compare', config.autosteer.comparing ? '0' : '1');
+});
+document.getElementById('as-ab-best').addEventListener('pointerdown', e => { e.stopPropagation(); if (!e.currentTarget.disabled) cfgSend('autosteer.compare', '2'); });
+const AB_NAMES = { 'Pure Pursuit': tr('Pure Pursuit'), 'Adaptive': tr('Adaptive'), 'Stanley': tr('Stanley'), 'Hybrid': tr('Hybrid') };
+function renderComparison(a) {
+  const T = I18n.text, name = m => T(AB_NAMES[m] || m), lines = s => s ? s.split('\n').map(l => l.split('\t')) : [];
+  const sim = !!(statusBar && statusBar.simEnabled);
+  const run = document.getElementById('as-ab-run'), best = document.getElementById('as-ab-best');
+  run.textContent = T(a.comparing ? tr('Stop (back as before)') : tr('Start'));
+  run.disabled = sim && !a.comparing;
+  best.hidden = !a.comparing;
+  best.disabled = !a.compareBest;
+  asSetText('as-ab-state', a.comparing
+    ? T(tr('Running')) + ': ' + name(a.compareNow) + ' – ' + (a.compareBest ? T(tr('best so far')) + ': ' + name(a.compareBest) : T(tr('two passes each first')))
+    : sim ? T(tr('Paused in the simulator')) : a.compareMethods ? '' : T(tr('No pass yet (at least 30 m with autosteer on a line)')));
+  asFillLines('as-ab-methods', T(a.comparing ? tr('Passes compared') : tr('All passes since the start')), lines(a.compareMethods).map(([m, rms, n, len]) =>
+    [name(m) + ': ' + rms + ' cm, ' + T(tr('{n} passes', { n })) + ', ' + len + ' m']));
+  asFillLines('as-ab-passes', T(tr('Last passes')), lines(a.comparePasses).map(([when, m, rms, max, len]) =>
+    [when + '  ' + name(m) + ': ' + rms + ' cm, ' + T(tr('max {n} cm', { n: max })) + ', ' + len + ' m']));
+}
+
 // The tuner's state, what its limits hold back and its log (newest first); the tractor check's lines. Text only, never HTML.
 function asFillLines(id, title, lines) {
   const box = document.getElementById(id);
@@ -167,7 +191,37 @@ function asFillLines(id, title, lines) {
     box.append(row);
   }
 }
+// The setup status (AgOpenGPS's Status page): what the kit has and has learnt, and what is still missing.
+const SETUP_MARK = ['…', '✓', '!', '✕'];
+function renderSetupStatus() {
+  if (!config || !config.autosteer || !statusBar) return;
+  const a = config.autosteer, s = statusBar, T = I18n.text, rows = [];
+  const add = (state, name, detail) => rows.push([state, T(name), detail]);
+  const sim = s.simEnabled, LEARN = 0, OK = 1, LOOK = 2, BAD = 3;
+  if (sim) add(OK, tr('Steer module'), T(tr('simulator')));
+  else add(s.autoSteerOk ? OK : BAD, tr('Steer module'), T(s.autoSteerOk ? tr('answers') : tr('not answering')));
+  if (sim) add(OK, 'RTK', T(tr('simulator')));
+  else if (s.gpsOk && s.fixQuality === 4) add(s.age <= 5 ? OK : LOOK, 'RTK', T(s.age <= 5 ? tr('fix') : tr('corrections old')) + ', ' + s.age.toFixed(1) + ' s');
+  else add(s.gpsOk && s.fixQuality === 5 ? LOOK : BAD, 'RTK', T(s.gpsOk && s.fixQuality === 5 ? tr('float') : tr('no RTK')));
+  add(sim || s.imuOk ? OK : LEARN, 'IMU', T(sim ? tr('simulator') : s.imuOk ? tr('answers') : tr('none (optional)')));
+  if (a.learntOffset) add(Math.abs(a.learntOffset) < 0.3 ? OK : LOOK, tr('Steer angle sensor zero'), T(tr('off by')) + ' ' + a.learntOffset.toFixed(2) + '°');
+  else add(LEARN, tr('Steer angle sensor zero'), T(tr('learning')));
+  if (a.learntDeadTime) add(OK, tr('Steering gear'), T(tr('dead time')) + ' ' + a.learntDeadTime.toFixed(2) + ' s');
+  else add(LEARN, tr('Steering gear'), T(tr('learning')));
+  const checks = a.tractorChecks ? a.tractorChecks.split('\n').map(l => l.split('\t')) : [];
+  if (!sim && checks.length) {
+    const worst = checks.reduce((x, y) => +y[0] > +x[0] ? y : x);
+    add(+worst[0] >= LOOK ? +worst[0] : checks.some(c => c[0] === '0') ? LEARN : OK, tr('Tractor check'),
+      +worst[0] >= LOOK ? operatorText(worst[1]) + ': ' + operatorText(worst[2]) : T(checks.some(c => c[0] === '0') ? tr('learning') : tr('ready')));
+  }
+  add(a.autoTune ? OK : LOOK, tr('Automatic tuning'), a.autoTune ? (a.tuneStatus ? operatorText(a.tuneStatus) : T(tr('On'))) : T(tr('Off')));
+  asFillLines('as-setup', T(tr('Setup status')) + ': ' + T(tr('{n} of {m} ready', { n: rows.filter(r => r[0] === OK).length, m: rows.length })),
+    rows.map(([state, name, detail]) => [SETUP_MARK[state] + ' ' + name + ': ' + detail, 'st' + state]));
+}
+setInterval(() => { if (!document.getElementById('as-smart').hidden && asPanel.classList.contains('open')) renderSetupStatus(); }, 1000);
 function renderSmartReports(a) {
+  renderSetupStatus();
+  renderComparison(a);
   const split = s => s ? s.split('\n') : [];
   asSetText('as-tune-status', a.tuneStatus ? operatorText(a.tuneStatus) : '');
   asFillLines('as-tune-held', tr('Waiting or at the limit'), split(a.tuneHeld).map(t => [operatorText(t)]));
@@ -177,7 +231,7 @@ function renderSmartReports(a) {
   }));
   asFillLines('as-checks', tr('Tractor check'), split(a.tractorChecks).map(l => {
     const [state, name, detail, advice] = l.split('\t');
-    const mark = ['…', '✓', '!', '✕'][+state] || '';
+    const mark = SETUP_MARK[+state] || '';
     return [mark + ' ' + operatorText(name) + ': ' + operatorText(detail) + (advice ? '. ' + operatorText(advice) : ''), 'st' + state];
   }));
 }

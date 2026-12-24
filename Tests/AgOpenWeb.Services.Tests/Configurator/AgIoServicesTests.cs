@@ -1,0 +1,149 @@
+// AgOpenWeb
+// Copyright (C) 2026 AgOpenWeb Contributors
+// SPDX-License-Identifier: Apache-2.0
+
+using System.Net;
+using System.Text;
+using AgOpenWeb.Models;
+using AgOpenWeb.Services.Configurator;
+using AgOpenWeb.Services.Interfaces;
+using AgOpenWeb.Services.Isobus;
+using AgOpenWeb.Services.Network;
+using NSubstitute;
+
+namespace AgOpenWeb.Services.Tests.Configurator;
+
+/// <summary>What stands behind AgIO's windows on the page: the module configurator's jobs, the ISOBUS program and the UDP monitor.</summary>
+[TestFixture]
+public class AgIoServicesTests
+{
+    private static readonly IPEndPoint Module = new(IPAddress.Parse("192.168.5.126"), 5126);
+
+    private static async Task<ModuleConfigurator.State> Done(ModuleConfigurator c)
+    {
+        for (int i = 0; i < 400; i++)
+        {
+            var s = c.Look(0);
+            if (s.Job.Length == 0) return s;
+            await Task.Delay(25);
+        }
+        throw new TimeoutException("the job did not end");
+    }
+
+    private static byte[] Reply(int port, byte[] body)
+    {
+        var d = new byte[7 + body.Length];
+        d[0] = 0x80; d[1] = 0x81; d[2] = 0x78; d[3] = 0xB0; d[4] = (byte)(1 + body.Length); d[5] = (byte)port;
+        body.CopyTo(d, 6);
+        return d;
+    }
+
+    // A module that hands each command to a UM982, which repeats it with "OK".
+    private static IUdpCommunicationService WithUm982(List<string> sent)
+    {
+        var udp = Substitute.For<IUdpCommunicationService>();
+        udp.SendToModulePort(Arg.Any<byte[]>(), Arg.Any<int>(), Arg.Any<IPAddress?>()).Returns(call =>
+        {
+            string cmd = Encoding.ASCII.GetString(call.Arg<byte[]>()).Trim();
+            int port = call.Arg<int>() == 2234 ? 2 : 1;
+            sent.Add(port + " " + cmd);
+            _ = Task.Run(() => udp.DataReceived += Raise.EventWith(udp, new UdpDataReceivedEventArgs
+            {
+                Data = Reply(port, Encoding.ASCII.GetBytes("$command," + cmd + ",response: OK*00\r\n")), PGN = 0xB0, RemoteEndPoint = Module,
+            }));
+            return true;
+        });
+        return udp;
+    }
+
+    [Test]
+    public async Task A_command_goes_to_the_chosen_receiver_and_its_answer_is_logged()
+    {
+        var sent = new List<string>();
+        using var c = new ModuleConfigurator(WithUm982(sent));
+        c.Start("port", "2");
+        await Done(c);
+        Assert.That(c.Start("command", "UNLOG"), Is.True);
+        var s = await Done(c);
+
+        Assert.That(s.Port, Is.EqualTo(2));
+        Assert.That(sent, Is.EqualTo(new[] { "2 UNLOG" }));
+        Assert.That(s.Log.Last(), Does.EndWith("> UNLOG  OK"));
+        Assert.That(c.Look(s.Next).Log, Is.Empty, "only what is new");
+    }
+
+    [Test]
+    public async Task The_baud_rate_to_the_module_is_never_sent()
+    {
+        var sent = new List<string>();
+        using var c = new ModuleConfigurator(WithUm982(sent));
+        c.Start("command", "CONFIG COM1 115200");
+        await Done(c);
+        Assert.That(sent, Is.Empty);
+    }
+
+    [Test]
+    public async Task Nothing_is_written_while_the_tractor_works()
+    {
+        var sent = new List<string>();
+        using var c = new ModuleConfigurator(WithUm982(sent)) { Working = () => true };
+        foreach (string job in new[] { "command", "save", "preset", "net", "usb" })
+        {
+            c.Start(job, job == "preset" ? "UM982: TDCP raw data on" : "0");
+            await Done(c);
+        }
+        Assert.That(sent, Is.Empty);
+        Assert.That(c.Look(0).Log.Count(l => l.Contains("Not now")), Is.EqualTo(5));
+    }
+
+    [Test]
+    public async Task One_job_at_a_time_and_a_silent_module_says_so()
+    {
+        var udp = Substitute.For<IUdpCommunicationService>();
+        udp.SendToModulePort(Arg.Any<byte[]>(), Arg.Any<int>(), Arg.Any<IPAddress?>()).Returns(true);
+        using var c = new ModuleConfigurator(udp);
+        Assert.That(c.Start("detect", ""), Is.True);
+        Assert.That(c.Start("save", ""), Is.False);
+        Assert.That(c.Start("no such job", ""), Is.False);
+        var s = await Done(c);
+        Assert.That(s.Receiver, Is.Empty);
+        Assert.That(s.Log.Last(), Does.Contain("No answer"));
+    }
+
+    [Test]
+    public void The_isobus_choice_is_kept_within_what_the_adapter_has()
+    {
+        var settings = Substitute.For<ISettingsService>();
+        settings.Settings.Returns(new AppSettings());
+        using var iso = new TaskControllerProcess(settings, null, () => null);
+        iso.Choose("InnoMaker-USB2CAN", 9);
+        Assert.That((iso.Look(0).Adapter, iso.Look(0).Channel), Is.EqualTo(("InnoMaker-USB2CAN", 2)));
+        iso.Choose("something else", 1);
+        Assert.That(iso.Look(0).Adapter, Is.EqualTo("InnoMaker-USB2CAN"));
+
+        iso.Start();
+        var s = iso.Look(0);
+        Assert.That((s.Installed, s.Running), Is.EqualTo((false, false)));
+        if (s.Supported) Assert.That(s.Log.Single(), Does.Contain("not installed"));
+        Assert.That(settings.Settings.IsobusRuns, Is.False, "what never ran is not started with the program");
+    }
+
+    [Test]
+    public void The_monitor_listens_only_while_it_is_looked_at()
+    {
+        var udp = Substitute.For<IUdpCommunicationService>();
+        using var m = new UdpMonitor(udp);
+        void Heard(byte pgn, string text = "") => udp.DataReceived += Raise.EventWith(udp, new UdpDataReceivedEventArgs { PGN = pgn, Data = Encoding.ASCII.GetBytes(text), RemoteEndPoint = Module });
+        Heard(253);
+        Assert.That(m.Look(0, false).Log, Is.Empty);
+        Heard(253);
+        Heard(0, "$GNGGA,1");
+        udp.PacketSent += Raise.Event<Action<byte[], IPEndPoint>>(new byte[] { 0x80, 0x81, 0x7F, 254, 0 }, Module);
+        var s = m.Look(0, true);
+        Assert.That(s.Log.Count, Is.EqualTo(2));
+        Assert.That(s.Log[0], Does.EndWith("192.168.5.126:5126  <  253"));
+        Assert.That(s.Log[1], Does.EndWith("192.168.5.126:5126  >  254"));
+        Heard(0, "$GNGGA,2");
+        Assert.That(m.Look(s.Next, true).Log.Single(), Does.EndWith("$GNGGA,2"));
+    }
+}

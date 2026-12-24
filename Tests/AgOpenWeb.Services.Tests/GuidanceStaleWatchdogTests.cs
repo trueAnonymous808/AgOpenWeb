@@ -56,6 +56,22 @@ public class GuidanceStaleWatchdogTests
         return sent[7];
     }
 
+    // On the simulator no motor turns: a program that hitched for a second switched the steering off there.
+    [Test]
+    public void On_the_simulator_a_hitch_leaves_the_steering_on()
+    {
+        _svc.SetSimulatorHoldsSteering(true);
+        _svc.Engage();
+        _svc.UpdateGuidanceResults(5.0, 0.1);
+
+        Assert.That(_svc.CheckGuidanceFreshness(After(TimeSpan.FromSeconds(3))), Is.False);
+        Assert.That(_svc.IsEngaged, Is.True);
+        Assert.That(_lostEvents, Is.Zero);
+
+        _svc.SetSimulatorHoldsSteering(false);
+        Assert.That(_svc.CheckGuidanceFreshness(After(TimeSpan.FromSeconds(3))), Is.True, "a module that is steered is stopped");
+    }
+
     [Test]
     public void Engaged_without_guidance_updates_stops_steering_once()
     {

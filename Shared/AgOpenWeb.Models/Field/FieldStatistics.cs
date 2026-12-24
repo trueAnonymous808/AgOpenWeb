@@ -121,7 +121,7 @@ namespace AgOpenWeb.Models
         {
             if (avgSpeed > 2)
             {
-                double hours = (AreaBoundaryOuterLessInner - WorkedAreaTotal) * MetersToHectares
+                double hours = Math.Max(0, AreaBoundaryOuterLessInner - WorkedAreaTotal) * MetersToHectares
                     / (toolWidth * avgSpeed * 0.1);
                 return TimeSpan.FromHours(hours);
             }

@@ -167,6 +167,7 @@ function applyTheme(isDay) {
   mapIsDay = !!isDay;
   document.documentElement.setAttribute('data-theme', mapIsDay ? 'day' : 'night');
   applyMapTheme();
+  if (typeof ScreenColours !== 'undefined') ScreenColours.apply();
 }
 function buildSkPaints() {
   const mk = (color, w, dash) => {

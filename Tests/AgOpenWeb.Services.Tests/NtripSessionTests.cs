@@ -379,4 +379,30 @@ public class NtripSessionTests
 
         Assert.That(message, Does.StartWith("Cannot connect:"));
     }
+
+    [Test]
+    public async Task WithoutAMountPoint_TheStreamIsReadAsItComes_AndNothingButThePositionIsSent()
+    {
+        var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        listener.Start();
+        var config = new NtripConfiguration
+        {
+            CasterAddress = "127.0.0.1", CasterPort = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port, MountPoint = "", GgaIntervalSeconds = 10,
+        };
+        int got = 0;
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var session = new NtripSession(config, d => Interlocked.Add(ref got, d.Length), () => Volatile.Read(ref got) > 0, () => "$GPGGA,x");
+        Task run = session.RunAsync(stop.Token);
+        using var server = await listener.AcceptTcpClientAsync(stop.Token);
+        await server.GetStream().WriteAsync(Rtcm, stop.Token);
+        while (session.Status.State != NtripState.Streaming) await Task.Delay(10, stop.Token);
+        var said = new byte[200];
+        int n = await server.GetStream().ReadAsync(said, stop.Token);
+
+        Assert.That(got, Is.EqualTo(Rtcm.Length));
+        Assert.That(System.Text.Encoding.ASCII.GetString(said, 0, n), Is.EqualTo("$GPGGA,x\r\n"));
+        stop.Cancel();
+        await run;
+        listener.Stop();
+    }
 }

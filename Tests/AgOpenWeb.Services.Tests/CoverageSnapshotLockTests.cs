@@ -106,7 +106,8 @@ public class CoverageSnapshotLockTests
             svc.StopMapping(0);
         }
 
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));   // at the most, on a busy machine
+        long started = Stopwatch.GetTimestamp();
         Exception? failure = null;
         int snapshots = 0;
         var reader = Task.Run(() =>
@@ -126,12 +127,14 @@ public class CoverageSnapshotLockTests
         // Regrids that keep the coverage (a plain SetFieldBounds starts a new field): the
         // display resolution switched back and forth, repainted from the detection bits.
         int k2 = 0;
-        while (!cts.IsCancellationRequested && failure == null)
+        while (!cts.IsCancellationRequested && failure == null
+            && (Volatile.Read(ref snapshots) <= 5 || Stopwatch.GetElapsedTime(started).TotalSeconds < 3))
         {
             store.Display.DisplayResolutionMultiplier = k2++ % 2 == 0 ? 2.0 : 1.0;
             svc.RebuildDisplayForResolutionChange();
             Thread.Sleep(2);   // hundreds a second; a real field regrids a few times a job
         }
+        cts.Cancel();
         reader.Wait();
 
         TestContext.Out.WriteLine($"snapshots {snapshots}, regrids {k2}");

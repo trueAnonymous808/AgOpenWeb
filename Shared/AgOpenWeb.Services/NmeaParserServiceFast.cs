@@ -475,6 +475,7 @@ public class NmeaParserServiceFast
         {
             Utf8Parser.TryParse(fixField, out state.FixQuality, out _);
         }
+        if (!double.IsFinite(state.Latitude + state.Longitude)) { state.Latitude = 0; state.Longitude = 0; state.FixQuality = 0; }
 
         // Satellites (field 7)
         var satsField = GetField(data, commas, FIELD_SATS);
@@ -666,9 +667,9 @@ public class NmeaParserServiceFast
         if (fieldCount < 10) return false;
         m.Kind = EpochMembers.Position;
         m.UtcCentiseconds = ParseUtc(GetField(data, commas, 1));
-        DecodePositionFields(data, commas, 2, ref m);
+        bool place = DecodePositionFields(data, commas, 2, ref m);
         var fix = GetField(data, commas, 6);
-        if (fix.Length > 0) Utf8Parser.TryParse(fix, out m.FixQuality, out _);
+        if (place && fix.Length > 0) Utf8Parser.TryParse(fix, out m.FixQuality, out _);
         var sats = GetField(data, commas, 7);
         if (sats.Length > 0) Utf8Parser.TryParse(sats, out m.Satellites, out _);
         var hdop = GetField(data, commas, 8);
@@ -694,9 +695,9 @@ public class NmeaParserServiceFast
         m.Kind = EpochMembers.Position;
         m.IsGns = true;
         m.UtcCentiseconds = ParseUtc(GetField(data, commas, 1));
-        DecodePositionFields(data, commas, 2, ref m);
+        bool place = DecodePositionFields(data, commas, 2, ref m);
         m.FixQuality = 0;
-        foreach (byte mode in GetField(data, commas, 6))
+        foreach (byte mode in place ? GetField(data, commas, 6) : default)
         {
             int q = mode switch { (byte)'R' => 4, (byte)'F' => 5, (byte)'D' => 2, (byte)'P' => 2, (byte)'A' => 1, (byte)'E' => 6, _ => 0 };
             if (Rank(q) > Rank(m.FixQuality)) m.FixQuality = q;
@@ -719,7 +720,7 @@ public class NmeaParserServiceFast
     private static int Rank(int fix) => fix switch { 4 => 5, 5 => 4, 2 => 3, 6 => 2, 1 => 1, _ => 0 };
 
     /// <summary>lat, N/S, lon, E/W at <paramref name="first"/> (ddmm.mmmm → signed degrees).</summary>
-    private static void DecodePositionFields(ReadOnlySpan<byte> data, Span<int> commas, int first, ref EpochMemberData m)
+    private static bool DecodePositionFields(ReadOnlySpan<byte> data, Span<int> commas, int first, ref EpochMemberData m)
     {
         var lat = GetField(data, commas, first);
         var ns = GetField(data, commas, first + 1);
@@ -729,6 +730,10 @@ public class NmeaParserServiceFast
         if (ns.Length > 0 && ns[0] == 'S') m.Latitude = -m.Latitude;
         m.Longitude = lon.Length > 0 ? ParseLatLon(lon) : 0;
         if (ew.Length > 0 && ew[0] == 'W') m.Longitude = -m.Longitude;
+        // An angle that is none: the epoch has no position (0, 0 is what a receiver without one gives).
+        if (double.IsFinite(m.Latitude + m.Longitude)) return true;
+        m.Latitude = m.Longitude = 0;
+        return false;
     }
 
     /// <summary>VTG: track true, T, track magnetic, M, speed knots, N, speed km/h, K[, mode]. Speed from km/h, else knots.</summary>
@@ -955,7 +960,10 @@ public class NmeaParserServiceFast
             }
         }
 
-        if (decimalPos < 2) return 0;
+        // The digits of a sentence that was cut or mixed with another make no place on earth: no position.
+        if (decimalPos < 2 || decimalPos > 5) return double.NaN;
+        for (int i = 0; i < decimalPos; i++)
+            if (field[i] < '0' || field[i] > '9') return double.NaN;
 
         // Degrees are everything before (decimalPos - 2)
         int degreeEnd = decimalPos - 2;
@@ -971,6 +979,7 @@ public class NmeaParserServiceFast
         double minutes = 0;
         if (Utf8Parser.TryParse(field.Slice(degreeEnd), out minutes, out _))
         {
+            if (degrees > 180 || minutes >= 60) return double.NaN;
             return degrees + (minutes / 60.0);
         }
 

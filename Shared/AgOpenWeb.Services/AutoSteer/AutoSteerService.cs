@@ -648,11 +648,12 @@ public class AutoSteerService : IAutoSteerService
     /// → disengage here (so the very next PGN 254 carries status 0 and the motor stops, even
     /// if the UI thread is the thing that's stuck) and raise <see cref="GuidanceLost"/> once.
     /// Steering stays off until the operator re-engages. Free Drive has no guidance and is
-    /// exempt. Exposed for tests with an explicit clock.
+    /// exempt; so is the simulator while it moves no motor: a program that hitched for a second
+    /// is no danger there, and it switched the steering off. Exposed for tests with an explicit clock.
     /// </summary>
     internal bool CheckGuidanceFreshness(long nowTicks)
     {
-        if (!_isEngaged || _state.IsInFreeDriveMode) return false;
+        if (!_isEngaged || _state.IsInFreeDriveMode || _state.SimulatorHoldsSteering) return false;
         long last = Volatile.Read(ref _lastGuidanceTicks);
         if (Stopwatch.GetElapsedTime(last, nowTicks) <= GuidanceStaleLimit) return false;
 

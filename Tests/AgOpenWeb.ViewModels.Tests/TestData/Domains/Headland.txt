@@ -230,12 +230,14 @@
   vm.HeadlandSegments[0].BoundaryPoints = count 18 #bc908e92
   vm.HeadlandSegments[0].BoundaryStartIndex = 0
   vm.HeadlandSegments[0].EndExtension = 50
+  vm.HeadlandSegments[0].EndToBoundary = False
   vm.HeadlandSegments[0].IsEffective = True
   vm.HeadlandSegments[0].IsSelected = False
   vm.HeadlandSegments[0].Name = Boundary 1
   vm.HeadlandSegments[0].Offset = 12
   vm.HeadlandSegments[0].OffsetPoints = count 8 #dcf13269
   vm.HeadlandSegments[0].StartExtension = 50
+  vm.HeadlandSegments[0].StartToBoundary = False
   vm.HeadlandSegments[0].Type = Boundary
   vm.HeadlandStatusText = 3.10 ha (1 lines)
   vm.IsHeadlandOn = True
@@ -244,7 +246,7 @@
   vm.State.Field.HeadlandLine = count 9 #06cef1e8
   vm.State.FieldTools.IsHeadlandOn = True
   vm.StatusMessage = Headland modified (1 cuts, 9 points)
-  files: HeadlandSegments.json#1c0b142a field.geojson#be56de1d
+  files: HeadlandSegments.json#d3796495 field.geojson#be56de1d
 == its offset to 20 m
   vm.CurrentHeadlandLine = count 9 #6077c072
   vm.CurrentHeadlandLineForPreview = count 9 #6077c072
@@ -252,10 +254,10 @@
   vm.HeadlandSegments[0].OffsetPoints = count 8 #3b6ac16b
   vm.HeadlandStatusText = 2.56 ha (1 lines)
   vm.State.Field.HeadlandLine = count 9 #6077c072
-  files: HeadlandSegments.json#e07e4aab field.geojson#b4e790d5
+  files: HeadlandSegments.json#4cb27156 field.geojson#b4e790d5
 == rename it
   vm.HeadlandSegments[0].Name = Outer ring
-  files: HeadlandSegments.json#cdf5f925 field.geojson#b4e790d5
+  files: HeadlandSegments.json#af383350 field.geojson#b4e790d5
 == a whole-boundary piece is not point-edited
 == a line piece along the south edge
   vm.HeadlandSegments = count 2 #b13c2351
@@ -264,16 +266,18 @@
   vm.HeadlandSegments[1].BoundaryPoints = count 2 #45988729
   vm.HeadlandSegments[1].BoundaryStartIndex = 0
   vm.HeadlandSegments[1].EndExtension = 282.843
+  vm.HeadlandSegments[1].EndToBoundary = False
   vm.HeadlandSegments[1].IsEffective = False
   vm.HeadlandSegments[1].IsSelected = False
   vm.HeadlandSegments[1].Name = Line 2
   vm.HeadlandSegments[1].Offset = 15
   vm.HeadlandSegments[1].OffsetPoints = count 2 #805db889
   vm.HeadlandSegments[1].StartExtension = 282.843
+  vm.HeadlandSegments[1].StartToBoundary = False
   vm.HeadlandSegments[1].Type = Line
   vm.HeadlandStatusText = 2.56 ha (2 lines)
   vm.SelectedHeadlandSegment = same as vm.HeadlandSegments[1]
-  files: HeadlandSegments.json#aa1d9825 field.geojson#b4e790d5
+  files: HeadlandSegments.json#316a3d05 field.geojson#b4e790d5
 == a curve piece along the east edge
   vm.HeadlandSegments = count 3 #c58ae557
   vm.HeadlandSegments[2].BoundaryEndIndex = 9
@@ -281,28 +285,30 @@
   vm.HeadlandSegments[2].BoundaryPoints = count 5 #89143234
   vm.HeadlandSegments[2].BoundaryStartIndex = 5
   vm.HeadlandSegments[2].EndExtension = 282.843
+  vm.HeadlandSegments[2].EndToBoundary = False
   vm.HeadlandSegments[2].IsEffective = False
   vm.HeadlandSegments[2].IsSelected = False
   vm.HeadlandSegments[2].Name = Curve 3
   vm.HeadlandSegments[2].Offset = 10
   vm.HeadlandSegments[2].OffsetPoints = count 5 #02307249
   vm.HeadlandSegments[2].StartExtension = 282.843
+  vm.HeadlandSegments[2].StartToBoundary = False
   vm.HeadlandSegments[2].Type = Curve
   vm.HeadlandStatusText = 2.56 ha (3 lines)
   vm.SelectedHeadlandSegment = same as vm.HeadlandSegments[2]
-  files: HeadlandSegments.json#ff8c081c field.geojson#b4e790d5
+  files: HeadlandSegments.json#7735d0e7 field.geojson#b4e790d5
 == re-point the line piece
   vm.HeadlandSegments[1].BoundaryEndIndex = 2
   vm.HeadlandSegments[1].BoundaryPoints = count 2 #dfb6ff2c
   vm.HeadlandSegments[1].OffsetPoints = count 2 #85f12f18
   vm.SelectedHeadlandSegment = same as vm.HeadlandSegments[1]
-  files: HeadlandSegments.json#b03346ab field.geojson#b4e790d5
+  files: HeadlandSegments.json#c01e1eb6 field.geojson#b4e790d5
 == re-point the curve piece
   vm.HeadlandSegments[2].BoundaryEndIndex = 7
   vm.HeadlandSegments[2].BoundaryPoints = count 3 #8f5a9c1c
   vm.HeadlandSegments[2].OffsetPoints = count 3 #5ba7332b
   vm.SelectedHeadlandSegment = same as vm.HeadlandSegments[2]
-  files: HeadlandSegments.json#6f0ffebd field.geojson#b4e790d5
+  files: HeadlandSegments.json#ac37ef08 field.geojson#b4e790d5
 == headland on and off
   vm.StatusMessage = Headland ON
 == close the field
@@ -325,36 +331,42 @@
   vm.HeadlandSegments[0].BoundaryPoints = (gone)
   vm.HeadlandSegments[0].BoundaryStartIndex = (gone)
   vm.HeadlandSegments[0].EndExtension = (gone)
+  vm.HeadlandSegments[0].EndToBoundary = (gone)
   vm.HeadlandSegments[0].IsEffective = (gone)
   vm.HeadlandSegments[0].IsSelected = (gone)
   vm.HeadlandSegments[0].Name = (gone)
   vm.HeadlandSegments[0].Offset = (gone)
   vm.HeadlandSegments[0].OffsetPoints = (gone)
   vm.HeadlandSegments[0].StartExtension = (gone)
+  vm.HeadlandSegments[0].StartToBoundary = (gone)
   vm.HeadlandSegments[0].Type = (gone)
   vm.HeadlandSegments[1].BoundaryEndIndex = (gone)
   vm.HeadlandSegments[1].BoundaryIndex = (gone)
   vm.HeadlandSegments[1].BoundaryPoints = (gone)
   vm.HeadlandSegments[1].BoundaryStartIndex = (gone)
   vm.HeadlandSegments[1].EndExtension = (gone)
+  vm.HeadlandSegments[1].EndToBoundary = (gone)
   vm.HeadlandSegments[1].IsEffective = (gone)
   vm.HeadlandSegments[1].IsSelected = (gone)
   vm.HeadlandSegments[1].Name = (gone)
   vm.HeadlandSegments[1].Offset = (gone)
   vm.HeadlandSegments[1].OffsetPoints = (gone)
   vm.HeadlandSegments[1].StartExtension = (gone)
+  vm.HeadlandSegments[1].StartToBoundary = (gone)
   vm.HeadlandSegments[1].Type = (gone)
   vm.HeadlandSegments[2].BoundaryEndIndex = (gone)
   vm.HeadlandSegments[2].BoundaryIndex = (gone)
   vm.HeadlandSegments[2].BoundaryPoints = (gone)
   vm.HeadlandSegments[2].BoundaryStartIndex = (gone)
   vm.HeadlandSegments[2].EndExtension = (gone)
+  vm.HeadlandSegments[2].EndToBoundary = (gone)
   vm.HeadlandSegments[2].IsEffective = (gone)
   vm.HeadlandSegments[2].IsSelected = (gone)
   vm.HeadlandSegments[2].Name = (gone)
   vm.HeadlandSegments[2].Offset = (gone)
   vm.HeadlandSegments[2].OffsetPoints = (gone)
   vm.HeadlandSegments[2].StartExtension = (gone)
+  vm.HeadlandSegments[2].StartToBoundary = (gone)
   vm.HeadlandSegments[2].Type = (gone)
   vm.HeadlandStatusText = No headland lines
   vm.IsFieldOpen = False
@@ -561,7 +573,7 @@
   vm.State.UI.BusyMessage = Saving field...
   vm.StatusMessage = Headland OFF
   vm.StatusStripRotatingLine = No field
-  files: HeadlandSegments.json#6f0ffebd TramConfig.json#cc8c5326 field.geojson#48e53fe4
+  files: HeadlandSegments.json#ac37ef08 TramConfig.json#cc8c5326 field.geojson#48e53fe4
 == open it again
   vm.ActiveField = same as vm.State.Field.ActiveField
   vm.ActiveFieldName = <field>
@@ -581,36 +593,42 @@
   vm.HeadlandSegments[0].BoundaryPoints = count 18 #bc908e92
   vm.HeadlandSegments[0].BoundaryStartIndex = 0
   vm.HeadlandSegments[0].EndExtension = 50
+  vm.HeadlandSegments[0].EndToBoundary = False
   vm.HeadlandSegments[0].IsEffective = True
   vm.HeadlandSegments[0].IsSelected = False
   vm.HeadlandSegments[0].Name = Outer ring
   vm.HeadlandSegments[0].Offset = 20
   vm.HeadlandSegments[0].OffsetPoints = count 8 #3b6ac16b
   vm.HeadlandSegments[0].StartExtension = 50
+  vm.HeadlandSegments[0].StartToBoundary = False
   vm.HeadlandSegments[0].Type = Boundary
   vm.HeadlandSegments[1].BoundaryEndIndex = 2
   vm.HeadlandSegments[1].BoundaryIndex = 0
   vm.HeadlandSegments[1].BoundaryPoints = count 2 #dfb6ff2c
   vm.HeadlandSegments[1].BoundaryStartIndex = 0
   vm.HeadlandSegments[1].EndExtension = 282.843
+  vm.HeadlandSegments[1].EndToBoundary = False
   vm.HeadlandSegments[1].IsEffective = False
   vm.HeadlandSegments[1].IsSelected = False
   vm.HeadlandSegments[1].Name = Line 2
   vm.HeadlandSegments[1].Offset = 15
   vm.HeadlandSegments[1].OffsetPoints = count 2 #85f12f18
   vm.HeadlandSegments[1].StartExtension = 282.843
+  vm.HeadlandSegments[1].StartToBoundary = False
   vm.HeadlandSegments[1].Type = Line
   vm.HeadlandSegments[2].BoundaryEndIndex = 7
   vm.HeadlandSegments[2].BoundaryIndex = 0
   vm.HeadlandSegments[2].BoundaryPoints = count 3 #8f5a9c1c
   vm.HeadlandSegments[2].BoundaryStartIndex = 5
   vm.HeadlandSegments[2].EndExtension = 282.843
+  vm.HeadlandSegments[2].EndToBoundary = False
   vm.HeadlandSegments[2].IsEffective = False
   vm.HeadlandSegments[2].IsSelected = False
   vm.HeadlandSegments[2].Name = Curve 3
   vm.HeadlandSegments[2].Offset = 10
   vm.HeadlandSegments[2].OffsetPoints = count 3 #5ba7332b
   vm.HeadlandSegments[2].StartExtension = 282.843
+  vm.HeadlandSegments[2].StartToBoundary = False
   vm.HeadlandSegments[2].Type = Curve
   vm.HeadlandStatusText = 2.56 ha (3 lines)
   vm.IsFieldOpen = True
@@ -817,7 +835,7 @@
   vm.State.UI.BusyMessage = Loading coverage...
   vm.StatusMessage = Opened field: <field>
   vm.StatusStripRotatingLine = Field: <field>
-  files: HeadlandSegments.json#6f0ffebd TramConfig.json#cc8c5326 field.geojson#c5217a0e
+  files: HeadlandSegments.json#ac37ef08 TramConfig.json#cc8c5326 field.geojson#c5217a0e
 == whole boundary at 8 m
   vm.CanUndoHeadland = True
   vm.CurrentHeadlandLine = count 11 #c83c94de
@@ -830,18 +848,20 @@
   vm.HeadlandSegments[3].BoundaryPoints = count 18 #bc908e92
   vm.HeadlandSegments[3].BoundaryStartIndex = 0
   vm.HeadlandSegments[3].EndExtension = 50
+  vm.HeadlandSegments[3].EndToBoundary = False
   vm.HeadlandSegments[3].IsEffective = True
   vm.HeadlandSegments[3].IsSelected = False
   vm.HeadlandSegments[3].Name = Boundary 4
   vm.HeadlandSegments[3].Offset = 8
   vm.HeadlandSegments[3].OffsetPoints = count 8 #25ab0c8d
   vm.HeadlandSegments[3].StartExtension = 50
+  vm.HeadlandSegments[3].StartToBoundary = False
   vm.HeadlandSegments[3].Type = Boundary
   vm.HeadlandStatusText = 3.22 ha (4 lines)
   vm.SelectedHeadlandSegment = same as vm.HeadlandSegments[3]
   vm.State.Field.HeadlandLine = count 11 #c83c94de
   vm.StatusMessage = Headland modified (4 cuts, 11 points)
-  files: HeadlandSegments.json#61ce1394 TramConfig.json#cc8c5326 field.geojson#4e8ab71f
+  files: HeadlandSegments.json#fb02348a TramConfig.json#cc8c5326 field.geojson#4e8ab71f
 == delete the first
   vm.HeadlandSegments = count 3 #c58ae557
   vm.HeadlandSegments[0].BoundaryEndIndex = 2
@@ -873,17 +893,19 @@
   vm.HeadlandSegments[3].BoundaryPoints = (gone)
   vm.HeadlandSegments[3].BoundaryStartIndex = (gone)
   vm.HeadlandSegments[3].EndExtension = (gone)
+  vm.HeadlandSegments[3].EndToBoundary = (gone)
   vm.HeadlandSegments[3].IsEffective = (gone)
   vm.HeadlandSegments[3].IsSelected = (gone)
   vm.HeadlandSegments[3].Name = (gone)
   vm.HeadlandSegments[3].Offset = (gone)
   vm.HeadlandSegments[3].OffsetPoints = (gone)
   vm.HeadlandSegments[3].StartExtension = (gone)
+  vm.HeadlandSegments[3].StartToBoundary = (gone)
   vm.HeadlandSegments[3].Type = (gone)
   vm.HeadlandStatusText = 3.22 ha (3 lines)
   vm.SelectedHeadlandSegment = same as vm.HeadlandSegments[2]
   vm.StatusMessage = Headland modified (3 cuts, 11 points)
-  files: HeadlandSegments.json#162abfa4 TramConfig.json#cc8c5326 field.geojson#4e8ab71f
+  files: HeadlandSegments.json#a34ad765 TramConfig.json#cc8c5326 field.geojson#4e8ab71f
 == delete all
   vm.CurrentHeadlandLine = null
   vm.CurrentHeadlandLineForPreview = null
@@ -894,36 +916,42 @@
   vm.HeadlandSegments[0].BoundaryPoints = (gone)
   vm.HeadlandSegments[0].BoundaryStartIndex = (gone)
   vm.HeadlandSegments[0].EndExtension = (gone)
+  vm.HeadlandSegments[0].EndToBoundary = (gone)
   vm.HeadlandSegments[0].IsEffective = (gone)
   vm.HeadlandSegments[0].IsSelected = (gone)
   vm.HeadlandSegments[0].Name = (gone)
   vm.HeadlandSegments[0].Offset = (gone)
   vm.HeadlandSegments[0].OffsetPoints = (gone)
   vm.HeadlandSegments[0].StartExtension = (gone)
+  vm.HeadlandSegments[0].StartToBoundary = (gone)
   vm.HeadlandSegments[0].Type = (gone)
   vm.HeadlandSegments[1].BoundaryEndIndex = (gone)
   vm.HeadlandSegments[1].BoundaryIndex = (gone)
   vm.HeadlandSegments[1].BoundaryPoints = (gone)
   vm.HeadlandSegments[1].BoundaryStartIndex = (gone)
   vm.HeadlandSegments[1].EndExtension = (gone)
+  vm.HeadlandSegments[1].EndToBoundary = (gone)
   vm.HeadlandSegments[1].IsEffective = (gone)
   vm.HeadlandSegments[1].IsSelected = (gone)
   vm.HeadlandSegments[1].Name = (gone)
   vm.HeadlandSegments[1].Offset = (gone)
   vm.HeadlandSegments[1].OffsetPoints = (gone)
   vm.HeadlandSegments[1].StartExtension = (gone)
+  vm.HeadlandSegments[1].StartToBoundary = (gone)
   vm.HeadlandSegments[1].Type = (gone)
   vm.HeadlandSegments[2].BoundaryEndIndex = (gone)
   vm.HeadlandSegments[2].BoundaryIndex = (gone)
   vm.HeadlandSegments[2].BoundaryPoints = (gone)
   vm.HeadlandSegments[2].BoundaryStartIndex = (gone)
   vm.HeadlandSegments[2].EndExtension = (gone)
+  vm.HeadlandSegments[2].EndToBoundary = (gone)
   vm.HeadlandSegments[2].IsEffective = (gone)
   vm.HeadlandSegments[2].IsSelected = (gone)
   vm.HeadlandSegments[2].Name = (gone)
   vm.HeadlandSegments[2].Offset = (gone)
   vm.HeadlandSegments[2].OffsetPoints = (gone)
   vm.HeadlandSegments[2].StartExtension = (gone)
+  vm.HeadlandSegments[2].StartToBoundary = (gone)
   vm.HeadlandSegments[2].Type = (gone)
   vm.HeadlandStatusText = No headland lines
   vm.IsHeadlandOn = False

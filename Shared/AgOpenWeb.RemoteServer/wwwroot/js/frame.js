@@ -5,7 +5,7 @@
 // The frame: renderSkia, the frame loop and its DOM updates, start.
 
 function renderSkia(canvas, rp) {
-  canvas.clear(ckColor(mapIsDay ? MAP_CLEAR.day : MAP_CLEAR.night));
+  canvas.clear(ckColor(ScreenColours.field()));
   canvas.save();
   canvas.scale(dpr, dpr); // work in CSS px so w2s + stroke widths match
   updateLineWidths(); // world-metre line weights × current zoom

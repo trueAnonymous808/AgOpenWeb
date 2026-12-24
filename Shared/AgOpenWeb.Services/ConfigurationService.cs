@@ -283,6 +283,13 @@ public class ConfigurationService(
         if (!toolProfileService.Rename(oldName, newName))
             return false;
 
+        string tunes = SmartSteering.ToolTunes.Renamed(Store.SmartSteering.ToolTunes, oldName, newName);
+        if (tunes != Store.SmartSteering.ToolTunes)
+        {
+            Store.SmartSteering.ToolTunes = tunes;
+            Store.MarkChanged();
+        }
+
         if (string.Equals(Store.ActiveToolProfileName, oldName, StringComparison.OrdinalIgnoreCase))
         {
             Store.ActiveToolProfileName = newName;
@@ -525,6 +532,7 @@ public class ConfigurationService(
             settings.HasMigratedTextureMoveable = true;
         }
         store.Display.FieldTextureMoveable = settings.FieldTextureMoveable;
+        store.Display.RealisticWork = settings.RealisticWork;
         store.IsMetric = settings.IsMetric;
         store.Display.AutoSteerSound = settings.AutoSteerSound;
         store.Display.UTurnSound = settings.UTurnSound;
@@ -602,6 +610,7 @@ public class ConfigurationService(
         settings.AutoTrack = store.Display.AutoTrack;
         settings.FieldTextureVisible = store.Display.FieldTextureVisible;
         settings.FieldTextureMoveable = store.Display.FieldTextureMoveable;
+        settings.RealisticWork = store.Display.RealisticWork;
         settings.IsMetric = store.IsMetric;
         settings.AutoSteerSound = store.Display.AutoSteerSound;
         settings.UTurnSound = store.Display.UTurnSound;

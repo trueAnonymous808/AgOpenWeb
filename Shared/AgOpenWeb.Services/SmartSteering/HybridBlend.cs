@@ -14,8 +14,8 @@ namespace AgOpenWeb.Services.SmartSteering
     /// </summary>
     public sealed class HybridBlend
     {
-        public double CurveToMpc = 1 / 45.0;       // a curve tighter than 45 m radius ahead: MPC
-        public double CurveToLqr = 1 / 120.0;      // only gentler than 120 m: LQR may take it back
+        public double CurveToMpc = 1 / 20.0;       // a curve tighter than 20 m radius ahead: MPC (wider ones LQR drives calmer, and closer at speed)
+        public double CurveToLqr = 1 / 33.0;       // only gentler than 33 m: LQR may take it back
         public double OffToMpcM = 0.20, OffToLqrM = 0.06;
         public double HeadingToMpcDeg = 6, HeadingToLqrDeg = 2;
         public double UpPerS = 2.0, DownPerS = 0.4;

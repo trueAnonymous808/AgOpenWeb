@@ -35,6 +35,8 @@ public static class HeadlandSegmentFileService
                 Offset = seg.Offset,
                 StartExtension = seg.StartExtension,
                 EndExtension = seg.EndExtension,
+                StartToBoundary = seg.StartToBoundary,
+                EndToBoundary = seg.EndToBoundary,
                 BoundaryIndex = seg.BoundaryIndex,
                 BoundaryStartIndex = seg.BoundaryStartIndex,
                 BoundaryEndIndex = seg.BoundaryEndIndex,
@@ -69,6 +71,8 @@ public static class HeadlandSegmentFileService
                     Offset = dto.Offset,
                     StartExtension = dto.StartExtension,
                     EndExtension = dto.EndExtension,
+                    StartToBoundary = dto.StartToBoundary,
+                    EndToBoundary = dto.EndToBoundary,
                     BoundaryIndex = dto.BoundaryIndex,
                     BoundaryStartIndex = dto.BoundaryStartIndex,
                     BoundaryEndIndex = dto.BoundaryEndIndex,
@@ -112,6 +116,8 @@ public static class HeadlandSegmentFileService
         public double Offset { get; set; }
         public double StartExtension { get; set; } = 50;
         public double EndExtension { get; set; } = 50;
+        public bool StartToBoundary { get; set; }
+        public bool EndToBoundary { get; set; }
         public int BoundaryIndex { get; set; }
         public int BoundaryStartIndex { get; set; }
         public int BoundaryEndIndex { get; set; }

@@ -64,6 +64,33 @@ public sealed partial class YouTurnStateMachine
     // _missedSounded: a missed turn sounds once (#570). Not re-armed by a new plan, which a
     // missed turn is followed by at once: only when a turn starts or U-turn is switched off.
     private bool _creationFailSounded, _approachAlarmed, _missedSounded;
+
+    /// <summary>How fast the wheels turn (degrees a second), as the steering has measured it.</summary>
+    internal Func<double>? WheelRateDegS { get; set; }
+
+    // The planned path whose speed was looked at, its limit, and whether the operator was told.
+    private IReadOnlyList<Vec3>? _speedPath;
+    private double _speedLimitMs;
+    private bool _speedTold;
+
+    /// <summary>Too fast for the turn ahead: the operator is told once to slow down (<see cref="TurnSpeed"/>).</summary>
+    private void CheckTurnSpeed(IReadOnlyList<Vec3> path, Position position, double aheadM, YouTurnEffects effects)
+    {
+        if (!ReferenceEquals(path, _speedPath))
+        {
+            _speedPath = path;
+            _speedTold = false;
+            _speedLimitMs = TurnSpeed.LimitMs(TurnSpeed.TightestRadius(path), _configStore.Vehicle.Wheelbase, WheelRateDegS?.Invoke() ?? 25);
+        }
+        double speed = Math.Abs(position.Speed);
+        if (_speedTold || !TurnSpeed.ShouldSlowDown(speed, _speedLimitMs, aheadM)) return;
+        _speedTold = true;
+        // (rounded down: the speed told is one the turn can be driven at)
+        effects.StatusMessage = OperatorText.Say("Too fast for the U-turn: slow down below {speed}",
+            OperatorText.KmH("speed", Math.Floor(_speedLimitMs * 3.6))).Wire;
+        effects.TellOperator = true;
+        _logger.LogDebug("[YouTurn] {Speed:F1} km/h is too fast for the turn {Ahead:F0} m ahead: {Limit:F1} km/h", speed * 3.6, aheadM, _speedLimitMs * 3.6);
+    }
     /// <summary>The AB line heading last logged (rad), so its debug line is written when it changes.</summary>
     private double _loggedAbHeading = double.NaN;
     private readonly YouTurnPathingService _pathing;
@@ -377,6 +404,8 @@ public sealed partial class YouTurnStateMachine
                 _approachAlarmed = true;
                 effects.ApproachAlarmSound = true;
             }
+            if (!IsBehind(arcStart, currentPosition, headingRadians))
+                CheckTurnSpeed(turn.TurnPath, currentPosition, distToArcStart, effects);
 
             if (IsOnPath(turn.TurnPath, currentPosition, headingRadians))
             {
@@ -384,7 +413,7 @@ public sealed partial class YouTurnStateMachine
                 turn.IsExecuting = true;
                 _missedSounded = false;
                 ForgetDirectionChoice(turn);
-                effects.StatusMessage = "YouTurn triggered!";
+                effects.StatusMessage ??= "YouTurn triggered!";
                 _logger.LogDebug("[YouTurn] Triggered on the path, {Dist:F1}m from the arc", distToArcStart);
             }
             else if (isAlignedWithABLine && IsHeadingAlong(turn.TurnPath, headingRadians)

@@ -471,13 +471,14 @@ public sealed partial class YouTurnStateMachine
             _approachAlarmed = true;
             effects.ApproachAlarmSound = true;
         }
+        if (!IsPastStart(path, position)) CheckTurnSpeed(path, position, toStart, effects);
         if (IsOnPath(path, position, headingRadians))
         {
             turn.IsTriggered = true;
             turn.IsExecuting = true;
             _missedSounded = false;
             ForgetDirectionChoice(turn);
-            effects.StatusMessage = "YouTurn triggered!";
+            effects.StatusMessage ??= "YouTurn triggered!";
             _logger.LogDebug("[YouTurn] Planner turn triggered, {Dist:F1}m from its start", toStart);
         }
         else if (IsPastStart(path, position) && IsHeadingAlong(path, headingRadians) && toStart > OnPathLateralMeters)

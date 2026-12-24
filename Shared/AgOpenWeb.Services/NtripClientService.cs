@@ -59,6 +59,9 @@ public class NtripClientService : INtripClientService, IDisposable
     // newest station data, and only ever drops whole messages. See RtcmQueue and
     // Plans/RTCM_FORWARDING_PLAN.md (Phase 2).
     private readonly RtcmQueue _pacer = new();
+
+    /// <inheritdoc />
+    public Configurator.CorrectionCommandGate CommandGate { get; } = new();
     private readonly RtcmStreamStats _rtcmStats = new();
     private ChunkedDecoder? _chunked;   // set when the caster's reply is chunked
     // No RTCM 3 found in the first UnframedAfterBytes of the session: the mount point sends
@@ -356,7 +359,7 @@ public class NtripClientService : INtripClientService, IDisposable
             _cancellationTokenSource?.Cancel();
             _cancellationTokenSource?.Dispose();
             _cancellationTokenSource = null;
-            _pacer.Clear(); // a new session must not inherit the old one's corrections
+            _pacer.Clear(); CommandGate.Reset(); // a new session must not inherit the old one's corrections
             _session = null;   // what the session that is ending still reports is ignored
             NtripVersion version = _status.Version;
             _status = NtripSessionStatus.Idle;
@@ -443,6 +446,7 @@ public class NtripClientService : INtripClientService, IDisposable
     private void OnStreamStarted(bool chunked)
     {
         _pacer.Clear();
+        CommandGate.Reset();
         _rtcmStats.Reset(chunked);
         // An NTRIP 2 caster may send the stream chunked: decode it, or the chunk-size lines
         // land inside RTCM messages and break them.
@@ -648,14 +652,18 @@ public class NtripClientService : INtripClientService, IDisposable
             Thread.SpinWait(64);
     }
 
+    /// <inheritdoc/>
+    public event Action<byte[]>? CorrectionsForwarded;
+
     private void SendRtcmDatagram(byte[] chunk)
     {
+        CorrectionsForwarded?.Invoke(chunk);
         var udpSocket = _udpSocket;
         var endpoint = CurrentRtcmEndpoint();
         if (udpSocket == null || endpoint == null) return;
         try
         {
-            udpSocket.SendTo(chunk, endpoint);
+            CommandGate.Corrections(chunk, data => udpSocket.SendTo(data, endpoint));
         }
         catch (ObjectDisposedException)
         {

@@ -45,6 +45,15 @@ public static class ToolTunes
         else map[OwnKey] = tool;
     }
 
+    /// <summary>An implement profile got another name: what was kept for it goes along.</summary>
+    public static string Renamed(string? text, string from, string to)
+    {
+        var map = Read(text);
+        if (from != to && map.Remove(from, out string? kept)) map[to] = kept;
+        if (OwnTool(map) == from) SetOwnTool(map, to);
+        return Write(map);
+    }
+
     /// <summary>How many implements have values kept (the mark is not one).</summary>
     public static int Count(string? text) => Read(text).Keys.Count(k => k != OwnKey);
 
