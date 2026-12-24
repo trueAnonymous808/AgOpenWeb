@@ -509,7 +509,6 @@ public static class WireCodec
         w.Write(a.RollShift); w.Write(a.RollGain); w.Write(a.WasLinMiddle); w.Write(a.WasLinBig);
         DB(a.FieldLearning); w.Write(a.FieldPlaces); DB(a.PerTool); w.Write(a.ToolTunes);
         DB(a.RtkBridge); w.Write(a.BridgeMaxS); w.Write(a.BridgeMaxCm);
-        DB(a.Comparing); WriteStr(w, a.CompareNow); WriteStr(w, a.CompareBest); WriteStr(w, a.CompareMethods); WriteStr(w, a.ComparePasses);
         return ms.ToArray();
     }
 

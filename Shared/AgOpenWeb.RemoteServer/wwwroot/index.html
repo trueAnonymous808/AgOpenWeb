@@ -296,8 +296,6 @@
       <button class="vm-btn" id="vm-grid" title="Grid"><img src="/icons/ConD_Grid.png" alt="Grid"></button>
       <button class="vm-btn" id="vm-display" title="Screen &amp; Alerts"><img src="/icons/Con_Display.png" alt="Screen &amp; Alerts"></button>
     </div>
-    <!-- js/machines.js: how the machines look on the 3D map -->
-    <div class="machine-look"></div>
   </div>
   <div id="settingsmenu" class="ln-panel fm-panel">
     <div class="ln-hdr"><span class="ln-hdr-title">Settings</span><button class="ln-x ln-closex" title="Close">✕</button></div>
@@ -329,7 +327,6 @@
       <button class="sa-act sa-newrow" data-cmd="display.cycleResolution"><img class="sa-ic" src="/icons/Con_Display.png" alt=""><span>Quality: <span id="sa-quality">—</span></span></button>
       <button class="sa-tgl" id="sa-imagery"><img class="sa-ic" src="/icons/BoundaryByMap.png" alt="">Aerial Imagery</button>
     </div>
-    <div class="machine-look"></div>
     <!-- Guidance bar, as AgOpenGPS: light bar or steer bar, one or the other, and On/Off apart
          from the style. Kept with the vehicle's AutoSteer settings, saved at once (#479). -->
     <div class="cfg-label">Guidance Bar</div>
@@ -482,6 +479,8 @@
         <button class="cfg-typebtn vc-typecard" data-key="vehicle.type" data-val="1"><img src="/icons/vehiclePageHarvester.png" alt=""><span>Harvester</span></button>
         <button class="cfg-typebtn vc-typecard" data-key="vehicle.type" data-val="2"><img src="/icons/vehiclePageArticulated.png" alt=""><span>Articulated</span></button>
       </div>
+      <!-- js/machines.js: how the machines look on the map, as AgOpenGPS's brand under the type -->
+      <div class="machine-look"></div>
       <div class="vc-2col">
         <div>
           <div class="cfg-label">Hitch / Wheelbase / Track</div>
@@ -605,6 +604,7 @@
           <button class="cfg-typebtn vc-typecard" data-key="tool.type" data-val="tbt" data-active="2"><img src="/icons/ToolChkTBT.png" alt=""><span>TBT</span></button>
           <button class="cfg-typebtn vc-typecard" data-key="tool.type" data-val="trailing" data-active="3"><img src="/icons/ToolChkTrailing.png" alt=""><span>Trailing</span></button>
         </div>
+        <div class="machine-look" data-of="tool"></div>
       </div>
       <div id="tcs-hitch" class="cfg-body" data-strip="tc-sub" hidden>
         <div class="vc-diagrow">
@@ -782,7 +782,7 @@
           <button class="cfg-tab" data-strip="as-left" data-tab="as-sensor" title="Steering Sensor"><img src="/icons/ST_SteerTab.png" alt="Sensor"></button>
           <button class="cfg-tab" data-strip="as-left" data-tab="as-timing" title="Deadzone / Timing"><img src="/icons/ST_NerdAdv.png" alt="Timing"></button>
           <button class="cfg-tab" data-strip="as-left" data-tab="as-gain" title="Gain / PWM"><img src="/icons/ST_GainTab.png" alt="Gain"></button>
-          <button class="cfg-tab" data-strip="as-left" data-tab="as-smart" title="Smart steering"><img src="/icons/WizardWand.png" alt="Smart steering"></button>
+          <button class="cfg-tab" data-strip="as-left" data-tab="as-smart" title="Smart features"><img src="/icons/WizardWand.png" alt="Smart features"></button>
         </div>
 
         <!-- Tab 1: Pure Pursuit / Stanley -->
@@ -801,6 +801,7 @@
           <div class="as-caphdr">Integral</div>
           <div class="as-valrow"><span class="as-valbox cfg-ro" data-for="autosteer.integralGain" data-fmt="p0">—</span><input class="cfg-slider" data-key="autosteer.integralGain" data-fmt="p0" type="range" min="0" max="1" step="0.01"></div>
           <div class="as-caption">Slowly increases steer angle to reduce cross track error</div>
+          <button id="as-smartopen" class="cfg-act cfg-actwide"><img src="/icons/WizardWand.png" alt="">Smart features</button>
         </div>
 
         <!-- Tab 2: Steering Sensor -->
@@ -844,6 +845,7 @@
 
         <!-- Tab 5: Smart steering (SmartSteeringConfig) -->
         <div id="as-smart" class="cfg-body" data-strip="as-left" hidden>
+          <div class="as-modetitle">Smart features</div>
           <div class="as-card" id="as-tune">
             <div class="as-togcard"><label>Automatic tuning</label><button class="cfg-tgl" data-key="autosteer.autoTune">Off</button></div>
             <div class="as-hint">Learns while you work and sets the steering itself, a small step at a time; a change that steers worse is undone</div>
@@ -900,15 +902,6 @@
             <div class="as-caphdr">Sensor at big angles (×)</div>
             <div class="as-valrow"><span class="as-valbox cfg-ro" data-for="autosteer.wasLinBig" data-fmt="f2">—</span><input class="cfg-slider" data-key="autosteer.wasLinBig" data-fmt="f2" type="range" min="0.85" max="1.18" step="0.01"></div>
             <div class="as-hint">The automatic tuner measures and sets these; 0 and 1 change nothing</div>
-          </div>
-          <div class="as-card" id="as-compare">
-            <div class="as-cardtitle">A/B comparison</div>
-            <div class="as-hint">The steering method changes after every pass: Pure Pursuit, adaptive, MPC, LQR, hybrid. Automatic tuning waits meanwhile.</div>
-            <button id="as-ab-run" class="cfg-act cfg-actwide">Start</button>
-            <button id="as-ab-best" class="cfg-act cfg-actwide">Keep the best</button>
-            <div id="as-ab-state" class="as-tunestatus"></div>
-            <div id="as-ab-methods" class="as-tunelist" hidden></div>
-            <div id="as-ab-passes" class="as-tunelist" hidden></div>
           </div>
           <div id="as-setup" class="as-card" hidden></div>
           <div id="as-checks" class="as-card" hidden></div>

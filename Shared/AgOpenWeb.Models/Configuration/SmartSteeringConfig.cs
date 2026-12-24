@@ -87,15 +87,6 @@ public class SmartSteeringConfig : ObservableObject
     public int CalmToSave => Trial is { IsStyle: true } t && Math.Abs(Calm - t.Tried) < 1e-9 ? (int)Math.Round(t.Kept) : Calm;
     public double HorizonToSave => Trial is { IsStyle: false } t && Math.Abs(HorizonS - t.Tried) < 1e-9 ? t.Kept : HorizonS;
 
-    private MethodTrial? _methodTrial;
-    /// <summary>The steering method driven by the A/B comparison and the one from before (null: no comparison).</summary>
-    public MethodTrial? MethodTrial { get => Volatile.Read(ref _methodTrial); set => Volatile.Write(ref _methodTrial, value); }
-
-    /// <summary>The steering method as it belongs in the file: while a comparison runs, the one from before it.</summary>
-    public SteerMethod MethodToSave => MethodTrial?.Method ?? Method;
-    public bool AdaptiveToSave => MethodTrial?.Adaptive ?? AdaptiveLookAhead;
-    public bool PurePursuitToSave(bool now) => MethodTrial?.PurePursuit ?? now;
-
     private string _tuneBaseline = string.Empty;
     /// <summary>The steering values from when <see cref="AutoTune"/> was switched on, as its service wrote them: the centre of its limits.</summary>
     public string TuneBaseline { get => _tuneBaseline; set => SetProperty(ref _tuneBaseline, value ?? string.Empty); }
@@ -165,14 +156,6 @@ public class SmartSteeringConfig : ObservableObject
         set => Volatile.Write(ref _tuneReport, value ?? SteerTuneReport.None);
     }
 
-    private SteerCompareReport _compareReport = SteerCompareReport.None;
-    /// <summary>The last passes and the A/B comparison, for the panel; not kept. Written on the host loop.</summary>
-    public SteerCompareReport CompareReport
-    {
-        get => Volatile.Read(ref _compareReport);
-        set => Volatile.Write(ref _compareReport, value ?? SteerCompareReport.None);
-    }
-
     private SteerLearnt _learnt = new();
 
     /// <summary>
@@ -193,7 +176,6 @@ public class SmartSteeringConfig : ObservableObject
     public void ResetSettings()
     {
         Trial = null;
-        MethodTrial = null;
         Method = SteerMethod.PurePursuit;
         Calm = DefaultCalm;
         HorizonS = DefaultHorizonS;
@@ -205,18 +187,6 @@ public class SmartSteeringConfig : ObservableObject
         ZeroHistory = string.Empty;
         TuneBaseline = string.Empty;
     }
-}
-
-/// <summary>The method the A/B comparison drives with now, by its name, and what to go back to.</summary>
-public sealed record MethodTrial(string Tried, bool PurePursuit, SteerMethod Method, bool Adaptive);
-
-/// <summary>
-/// The passes for the panel. Methods, best first: name, cm RMS, passes, metres; Passes, newest first: time, method, cm RMS,
-/// cm at most, metres; tabs between. Best: empty until every method has driven enough. Immutable.
-/// </summary>
-public sealed record SteerCompareReport(bool Running, string Now, string Best, IReadOnlyList<string> Methods, IReadOnlyList<string> Passes)
-{
-    public static readonly SteerCompareReport None = new(false, string.Empty, string.Empty, Array.Empty<string>(), Array.Empty<string>());
 }
 
 /// <summary>The steering style (or the look ahead) as tried out now, and the value to go back to.</summary>

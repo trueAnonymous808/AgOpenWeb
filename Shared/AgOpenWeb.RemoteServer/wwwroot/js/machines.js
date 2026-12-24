@@ -34,6 +34,7 @@ const Machines = (() => {
     jcb: make([250, 178, 22], WHITE, BLACK, { stripe: BLACK, nose: 0.34, front: 0.93 }),
     johndeere: make([48, 118, 40], YELLOW, [48, 118, 40], { stripe: YELLOW, nose: 0.18 }),
     kubota: make([238, 92, 30], SILVER, BLACK, { stripe: BLACK, nose: 0.3, low: 0.95 }),
+    landini: make([18, 62, 142], SILVER, [18, 62, 142], { stripe: SILVER, nose: 0.2 }),
     massey: make([200, 26, 32], SILVER, [196, 199, 202], { stripe: [150, 154, 158], nose: 0.22 }),
     newholland: make([20, 82, 166], WHITE, WHITE, { nose: 0.32, combine: [250, 200, 20] }),
     same: make([208, 34, 38], WHITE, BLACK, { stripe: WHITE, nose: 0.28 }),
@@ -42,6 +43,8 @@ const Machines = (() => {
     valtra: make([172, 26, 40], BLACK, BLACK, { stripe: SILVER, nose: 0.14, low: 1.02 }) };
   const shade = (c, k) => c.map(v => v * k);
   const solid = () => pitch > FROM && !!perspM && !!perspMInv;
+  // From straight above the picture is AgOpenGPS's own; another make is drawn with body there too, so that it can be told.
+  const above = () => !!perspM && !!perspMInv && (config.look || looks)[0] !== 'aog';
 
   // ---- the camera ----
   const matrix = buildScreenMatrix, ground = drawGroundTextureSk, toWorld = s2w;
@@ -266,7 +269,7 @@ const Machines = (() => {
   // ---- which make and which kind of tool ----
   // Chosen for each vehicle and implement profile, or read from the names they have.
   const WORDS = { case: /\bcase|magnum|puma\b|optum|maxxum|quadtrac|steiger/, challenger: /challenger/, claas: /claas|arion|axion|lexion|xerion/, deutz: /deutz|agrotron/, fendt: /fendt|vario/, holder: /\bholder\b/, jcb: /jcb|fastrac/,
-    johndeere: /john ?deere|\bjd\b|\bdeere/, kubota: /kubota/, massey: /massey|ferguson|\bmf\b/, newholland: /new ?holland|\bnh\b/, same: /\bsame\b/, steyr: /steyr/, ursus: /ursus/, valtra: /valtra|valmet/ };
+    johndeere: /john ?deere|\bjd\b|\bdeere/, kubota: /kubota/, landini: /landini|landpower|powerfarm/, massey: /massey|ferguson|\bmf\b/, newholland: /new ?holland|\bnh\b/, same: /\bsame\b/, steyr: /steyr/, ursus: /ursus/, valtra: /valtra|valmet/ };
   const TOOLS = { sprayer: /spray|permetez|spritze|pulv[eé]ris|pulveriz|opryskiwacz|post[rř]ikova/, planter: /planter|szemenk|kukoric|einzelkorn|monosem|optima|tempo/, spreader: /spread|m[uű]tr[aá]gya|streuer|[eé]pandeur|rozsiewacz/, seeder: /seed|drill|vet[oő]|s[aä]e?mas|semoir|siewnik|sembrad|semin/,
     plough: /plou?gh?\b|plow|\beke|pflug|charrue|p[lł]ug|arado|aratro/, disc: /\bdis[ck]|t[aá]rcs|scheiben|disque|talerz/, cultivator: /cultiv|kultiv|grubber|chisel|g?ruber|lazit/, mower: /mow|kasza|m[aä]h|fauch|kosiark/, header: /header|v[aá]g[oó]asztal|schneidwerk/ };
   const named = (words, name) => Object.keys(words).find(k => words[k].test(String(name || '').toLowerCase().replace(/_/g, ' ')));
@@ -283,28 +286,66 @@ const Machines = (() => {
     const { vehicle: v, tool: t } = config;
     auto = [named(WORDS, profiles && profiles.activeVehicle || v.name) || 'aog', named(TOOLS, profiles && profiles.activeTool) || (v.type === 1 && !t.type ? 'header' : 'general')];
     looks = [Object.hasOwn(MAKES, v.look) ? v.look : auto[0], KINDS.includes(t.look) ? t.look : auto[1]];
-    const key = JSON.stringify([v.look, t.look, auto, I18n.language, I18n.text('General')]);
+    const key = JSON.stringify([v.look, t.look, v.type, auto, I18n.language, I18n.text('General')]);
     if (key !== menuKey) { menuKey = key; menu(); }
   }
-  // The choice stands under the pictures of the views, where 3D is switched on. It is saved with the profile at once.
+  // The choice stands under the type of the vehicle, the implement's under its type too. It is saved with the profile at once.
   addEventListener('languagechange-app', () => { menuKey = ''; choose(); });
   const NAMES = { aog: 'AgOpenGPS', case: 'Case IH', challenger: 'Challenger', claas: 'Claas', deutz: 'Deutz-Fahr', fendt: 'Fendt', holder: 'Holder', jcb: 'JCB', johndeere: 'John Deere',
-    kubota: 'Kubota', massey: 'Massey Ferguson', newholland: 'New Holland', same: 'Same', steyr: 'Steyr', ursus: 'Ursus', valtra: 'Valtra' };
+    kubota: 'Kubota', landini: 'Landini', massey: 'Massey Ferguson', newholland: 'New Holland', same: 'Same', steyr: 'Steyr', ursus: 'Ursus', valtra: 'Valtra' };
   const SORTS = { general: tr('General'), seeder: tr('Seed drill'), planter: tr('Row crop planter'), sprayer: tr('Sprayer'), plough: tr('Plough'), cultivator: tr('Cultivator'),
     disc: tr('Disc harrow'), spreader: tr('Fertiliser spreader'), mower: tr('Mower'), header: tr('Combine header') };
+  // As AgOpenGPS's brands: a picture and a name for each, the make drawn on the type of machine that is chosen.
   function menu() {
-    const part = (key, title, list, own, say) => {
-      const label = document.createElement('label'), select = document.createElement('select');
-      label.textContent = title;
-      select.className = 'cfg-sel'; select.setAttribute('translate', 'no');
-      select.append(new Option(I18n.text('Auto') + ': ' + say(list[own]), ''), ...Object.keys(list).map(k => new Option(say(list[k]), k)));
-      select.value = cfgGet(key) || '';
-      select.onkeydown = e => e.stopPropagation();     // a letter that looks for a make is no hotkey of the program
-      select.onchange = () => transport.send('config.set|' + key + ':' + select.value);     // (saved at once: no edit left open)
-      label.append(select); return label;
+    const type = limit(config.vehicle.type | 0, 0, 2);
+    const tiles = (box, key, title, list, own, say, draw) => {
+      const head = document.createElement('div'), grid = document.createElement('div'), now = cfgGet(key) || '';
+      head.className = 'cfg-label'; head.textContent = title; grid.className = 'ml-tiles';
+      for (const k of ['', ...Object.keys(list)]) {
+        const tile = document.createElement('button'), pic = document.createElement('canvas'), name = document.createElement('span');
+        tile.className = 'vc-typecard' + (k === now ? ' active' : ''); tile.dataset.look = k; tile.setAttribute('translate', 'no');
+        pic.width = 264; pic.height = 156; pic.drawIt = () => picture(pic, draw(k || own));
+        name.textContent = k ? say(list[k]) : I18n.text('Auto') + ': ' + say(list[own]);
+        tile.onpointerdown = e => { e.stopPropagation(); transport.send('config.set|' + key + ':' + k); };     // (saved at once: no edit left open)
+        tile.append(pic, name); grid.append(tile); seen.observe(pic);
+      }
+      box.replaceChildren(head, grid);
     };
     for (const box of document.querySelectorAll('.machine-look'))
-      box.replaceChildren(part('vehicle.look', tr('Make of the machine'), NAMES, auto[0], n => n), part('tool.look', tr('Kind of tool'), SORTS, auto[1], n => I18n.text(n)));
+      if (box.dataset.of === 'tool') tiles(box, 'tool.look', tr('Kind of tool'), SORTS, auto[1], n => I18n.text(n), implement);
+      else tiles(box, 'vehicle.look', tr('Make of the machine'), NAMES, auto[0], n => n, make => ({ eye: [7, 10, 5], groups: [tractor, harvester, articulated][type](1.9, 2.8, 0, 0, MAKES[make]) }));
+  }
+  // Drawn when they first come on screen: nothing to do for a window that stays closed.
+  const seen = new IntersectionObserver(list => { for (const { target, isIntersecting } of list) if (isIntersecting) { seen.unobserve(target); target.drawIt(); } });
+  function implement(kind) {
+    const spans = Array.from({ length: 6 }, (_, i) => ({ left: i * 0.7 - 2.1, right: i * 0.7 - 1.4 })), colours = [[78, 168, 62]]; colours[-1] = colours[0];
+    const front = kind === 'header', pulled = !front && kind !== 'mower' && kind !== 'plough', y = front ? -1.2 : pulled ? 3.6 : 1.2;
+    return { eye: front ? [6, 9, 6] : kind === 'plough' ? [-8, -7, 6] : [6, -9, 6], groups: [{ pieces: tool(front ? 0 : pulled ? 2 : 1, spans, colours, [0, y], [[-0.42, y, 0.8], [0.42, y, 0.8]], 0, kind) }] };
+  }
+  // The same solids on a small canvas of their own, seen from `eye`, as large as fits.
+  function picture(canvas, { groups, eye }) {
+    const g2 = canvas.getContext('2d'), unit = v => { const l = Math.hypot(...v); return v.map(c => c / l); }, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const boxes = groups.flatMap(g => g.pieces.map(p => p.box)), mid = [0, 2, 4].map(i => (Math.min(...boxes.map(b => b[i])) + Math.max(...boxes.map(b => b[i + 1]))) / 2);
+    const from = eye.map((v, i) => v * 1.6 + (i < 2 ? mid[i] : 0)), look = unit(mid.map((v, i) => v - from[i])), right = unit([look[1], -look[0], 0]);
+    const up = [right[1] * look[2] - right[2] * look[1], right[2] * look[0] - right[0] * look[2], right[0] * look[1] - right[1] * look[0]];
+    const flat = p => { const d = p.map((v, i) => v - from[i]), z = dot(d, look); return [dot(d, right) / z, -dot(d, up) / z]; };
+    const all = groups.flatMap(g => g.pieces.flatMap(p => p.faces.flatMap(f => f.at.map(flat)))), xs = all.map(p => p[0]), ys = all.map(p => p[1]);
+    const lo = [Math.min(...xs), Math.min(...ys)], hi = [Math.max(...xs), Math.max(...ys)], k = Math.min((canvas.width - 8) / (hi[0] - lo[0]), (canvas.height - 8) / (hi[1] - lo[1]));
+    const put = p => { const q = flat(p); return [canvas.width / 2 + (q[0] - (lo[0] + hi[0]) / 2) * k, canvas.height / 2 + (q[1] - (lo[1] + hi[1]) / 2) * k]; };
+    const fill = (at, c, lit) => {
+      g2.beginPath(); at.forEach((p, i) => g2[i ? 'lineTo' : 'moveTo'](...put(p))); g2.closePath();
+      g2.fillStyle = g2.strokeStyle = `rgb(${c.map(v => Math.min(255, Math.round(v * lit))).join(',')})`; g2.lineWidth = 0.7; g2.fill(); g2.stroke();     // (the stroke closes the seams)
+    };
+    g2.clearRect(0, 0, canvas.width, canvas.height);
+    let order = [];
+    for (const g of groups) if (g.y !== undefined && from[1] < g.y) order.push(g); else order.unshift(g);
+    for (const g of order) for (const piece of sorted(g.pieces, from)) for (const f of piece.faces) {
+      const [a, b] = f.at, d = f.at[f.at.length - 1], u = b.map((v, i) => v - a[i]), v = d.map((c, i) => c - a[i]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n);
+      if (!l || dot(n, from.map((c, i) => c - a[i])) <= 0) continue;
+      const lit = 0.68 + 0.46 * Math.max(0, dot(n, eye[1] > 0 ? [0.42, 0.36, 0.83] : [0.42, -0.36, 0.83]) / l);
+      fill(f.at, f.colour, lit);
+      for (const m of f.on) fill(m.at, m.colour, lit);
+    }
   }
 
   // ---- painting ----
@@ -414,7 +455,7 @@ const Machines = (() => {
 
   // Trouble here never costs the map its picture: then it is drawn flat, as before.
   let given = false;
-  const flat = [drawHitchSk, toolFootprintSk, vehicleSk, svennArrowSk], tram = drawTramLinesSk, shown = () => solid() && !given && config && config.vehicle && config.vehicle.trackWidth > 0.3 && config.vehicle.wheelbase > 0.5 && !!renderPose();
+  const flat = [drawHitchSk, toolFootprintSk, vehicleSk, svennArrowSk], tram = drawTramLinesSk, shown = () => !given && config && (solid() || above()) && config.vehicle && config.vehicle.trackWidth > 0.3 && config.vehicle.wheelbase > 0.5 && !!renderPose();
   const tried = (canvas, draw) => {
     const saves = canvas.getSaveCount();
     try { return draw(); } catch (e) { given = true; console.warn('solid', e); return false; }

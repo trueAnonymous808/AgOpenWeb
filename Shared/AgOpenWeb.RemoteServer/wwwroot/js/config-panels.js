@@ -112,6 +112,11 @@ const asPanel = document.getElementById('autosteercfg');
 const asResetConfirm = document.getElementById('as-resetconfirm');
 wireCfgControls(asPanel);
 wireTabStrip(asPanel, 'as-left');   // left pane: 5 tabs
+// AgOpenGPS's button by its name; the same as the tab with the wand.
+document.getElementById('as-smartopen').addEventListener('pointerdown', e => {
+  e.stopPropagation();
+  asPanel.querySelector('.cfg-tab[data-tab="as-smart"]').dispatchEvent(new PointerEvent('pointerdown'));
+});
 wireTabStrip(asPanel, 'as-right');  // right pane: 5 tabs
 function hideAsResetConfirm() { asResetConfirm.hidden = true; }
 // Generic gated action buttons (Zero-WAS, Send&Save, OK, free-drive) → send only while
@@ -148,30 +153,6 @@ document.getElementById('as-wizard').addEventListener('pointerdown', e => { e.st
 // The automatic tuner: back to the values from when it was switched on, or today's as the new start.
 document.getElementById('as-tune-restore').addEventListener('pointerdown', e => { e.stopPropagation(); cfgSend('autosteer.tuneRestore', '1'); });
 document.getElementById('as-tune-baseline').addEventListener('pointerdown', e => { e.stopPropagation(); cfgSend('autosteer.tuneBaseline', '1'); });
-
-// The A/B comparison: the steering methods taking turns pass by pass, and every pass's distance off the line.
-document.getElementById('as-ab-run').addEventListener('pointerdown', e => {
-  e.stopPropagation();
-  if (config && config.autosteer && !e.currentTarget.disabled) cfgSend('autosteer.compare', config.autosteer.comparing ? '0' : '1');
-});
-document.getElementById('as-ab-best').addEventListener('pointerdown', e => { e.stopPropagation(); if (!e.currentTarget.disabled) cfgSend('autosteer.compare', '2'); });
-const AB_NAMES = { 'Pure Pursuit': tr('Pure Pursuit'), 'Adaptive': tr('Adaptive'), 'Stanley': tr('Stanley'), 'Hybrid': tr('Hybrid') };
-function renderComparison(a) {
-  const T = I18n.text, name = m => T(AB_NAMES[m] || m), lines = s => s ? s.split('\n').map(l => l.split('\t')) : [];
-  const sim = !!(statusBar && statusBar.simEnabled);
-  const run = document.getElementById('as-ab-run'), best = document.getElementById('as-ab-best');
-  run.textContent = T(a.comparing ? tr('Stop (back as before)') : tr('Start'));
-  run.disabled = sim && !a.comparing;
-  best.hidden = !a.comparing;
-  best.disabled = !a.compareBest;
-  asSetText('as-ab-state', a.comparing
-    ? T(tr('Running')) + ': ' + name(a.compareNow) + ' – ' + (a.compareBest ? T(tr('best so far')) + ': ' + name(a.compareBest) : T(tr('two passes each first')))
-    : sim ? T(tr('Paused in the simulator')) : a.compareMethods ? '' : T(tr('No pass yet (at least 30 m with autosteer on a line)')));
-  asFillLines('as-ab-methods', T(a.comparing ? tr('Passes compared') : tr('All passes since the start')), lines(a.compareMethods).map(([m, rms, n, len]) =>
-    [name(m) + ': ' + rms + ' cm, ' + T(tr('{n} passes', { n })) + ', ' + len + ' m']));
-  asFillLines('as-ab-passes', T(tr('Last passes')), lines(a.comparePasses).map(([when, m, rms, max, len]) =>
-    [when + '  ' + name(m) + ': ' + rms + ' cm, ' + T(tr('max {n} cm', { n: max })) + ', ' + len + ' m']));
-}
 
 // The tuner's state, what its limits hold back and its log (newest first); the tractor check's lines. Text only, never HTML.
 function asFillLines(id, title, lines) {
@@ -221,7 +202,6 @@ function renderSetupStatus() {
 setInterval(() => { if (!document.getElementById('as-smart').hidden && asPanel.classList.contains('open')) renderSetupStatus(); }, 1000);
 function renderSmartReports(a) {
   renderSetupStatus();
-  renderComparison(a);
   const split = s => s ? s.split('\n') : [];
   asSetText('as-tune-status', a.tuneStatus ? operatorText(a.tuneStatus) : '');
   asFillLines('as-tune-held', tr('Waiting or at the limit'), split(a.tuneHeld).map(t => [operatorText(t)]));

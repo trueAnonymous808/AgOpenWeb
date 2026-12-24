@@ -13,7 +13,7 @@ namespace AgOpenWeb.Models.Configuration;
 /// </summary>
 public static class MachineLooks
 {
-    public static readonly string[] Vehicles = { "aog", "case", "challenger", "claas", "deutz", "fendt", "holder", "jcb", "johndeere", "kubota", "massey", "newholland", "same", "steyr", "ursus", "valtra" };
+    public static readonly string[] Vehicles = { "aog", "case", "challenger", "claas", "deutz", "fendt", "holder", "jcb", "johndeere", "kubota", "landini", "massey", "newholland", "same", "steyr", "ursus", "valtra" };
     public static readonly string[] Tools = { "general", "seeder", "planter", "sprayer", "plough", "cultivator", "disc", "spreader", "mower", "header" };
 
     /// <summary>The name if it is one of them, otherwise empty.</summary>

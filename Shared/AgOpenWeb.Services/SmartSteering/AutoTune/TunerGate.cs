@@ -49,7 +49,7 @@ namespace AgOpenWeb.Services.SmartSteering.AutoTune
 
     /// <summary>
     /// A sensor zero (Smart WAS, roll zero) or scale judged worse whose undo waits for the pass change. It outlives its trial: when
-    /// the trial is cleared (fully automatic off, new starting values, another implement, the A/B comparison) the old zero
+    /// the trial is cleared (fully automatic off, new starting values, another implement) the old zero
     /// still goes back. Only what was changed goes back, only into the vehicle profile it was judged on, and only while it
     /// is still the one judged worse (one set by hand or restored since stays).
     /// </summary>

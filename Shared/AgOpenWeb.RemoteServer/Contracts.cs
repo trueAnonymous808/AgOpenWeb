@@ -469,9 +469,7 @@ public record AutoSteerConfigDto(
     bool AutoTune, string TuneStatus, string TuneLog, string TuneHeld, string TractorChecks,
     int ProportionalGainFast,
     double RollShift, double RollGain, double WasLinMiddle, double WasLinBig,
-    bool FieldLearning, int FieldPlaces, bool PerTool, int ToolTunes, bool RtkBridge, double BridgeMaxS, double BridgeMaxCm,
-    // The passes and the A/B comparison (SteerCompareReport), a line each.
-    bool Comparing, string CompareNow, string CompareBest, string CompareMethods, string ComparePasses);
+    bool FieldLearning, int FieldPlaces, bool PerTool, int ToolTunes, bool RtkBridge, double BridgeMaxS, double BridgeMaxCm);
 
 /// <summary>Screen &amp; Alerts panel (ConfigStore.Display): display toggles, on-screen
 /// buttons, alert sounds, plus the App-Settings device flags (keyboard / start

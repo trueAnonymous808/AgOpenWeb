@@ -45,32 +45,6 @@ public sealed class SteerAutoTuner
     /// <summary>The Steer Wizard calibrates step by step: nothing changes beside it.</summary>
     public bool WizardOpen { get; set; }
 
-    private bool _paused;
-    /// <summary>
-    /// The A/B comparison runs: the steering method changes from pass to pass, nothing is learnt or changed. What was on trial
-    /// is given up before; afterwards the learning starts again, without taking the methods for changes by hand.
-    /// </summary>
-    public bool Paused
-    {
-        get => _paused;
-        set
-        {
-            if (_paused == value) return;
-            _paused = value;
-            if (value)
-            {
-                SettleHeldUndo(false);
-                EndTurns(true);
-                ForgetTrial();
-            }
-            else
-            {
-                ResetAll();
-                _seen = SeenNow();
-            }
-        }
-    }
-
     private SmartSteeringConfig Smart => _store.SmartSteering;
     // MPC, LQR and the hybrid learn the straight ahead by themselves; Pure Pursuit and Stanley do not
     private bool OwnOffsetLearns => !_store.Guidance.IsStanley && Smart.Method != SteerMethod.PurePursuit;
@@ -206,12 +180,6 @@ public sealed class SteerAutoTuner
         if (!Smart.AutoTune)
         {
             SettleHeldUndo(false);
-            return;
-        }
-        if (_paused && !s.Simulator)
-        {
-            _status = OperatorText.Say("Paused during the A/B comparison");
-            Report();
             return;
         }
         if (!s.Simulator) Learn(s);   // the simulator teaches nothing: its tractor is not the real one

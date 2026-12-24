@@ -454,7 +454,6 @@ window.RemoteTransport = {
             rollShift: f64(), rollGain: f64(), wasLinMiddle: f64(), wasLinBig: f64(),
             fieldLearning: !!u8(), fieldPlaces: i32(), perTool: !!u8(), toolTunes: i32(),
             rtkBridge: !!u8(), bridgeMaxS: f64(), bridgeMaxCm: f64(),
-            comparing: !!u8(), compareNow: str(), compareBest: str(), compareMethods: str(), comparePasses: str(),
           };
           handlers.onConfig && handlers.onConfig({ vehicle, gps, roll, tool, uturn, tram, machine, display, autosteer });
           break;

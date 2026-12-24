@@ -127,7 +127,7 @@ public static class ProfileJsonServiceV1
                 StanleyHeadingErrorGain = store.Guidance.StanleyHeadingErrorGain,
                 StanleyIntegralGainAB = store.Guidance.StanleyIntegralGainAB,
                 PurePursuitIntegralGain = store.Guidance.PurePursuitIntegralGain,
-                IsPurePursuit = store.SmartSteering.PurePursuitToSave(store.Guidance.IsPurePursuit),
+                IsPurePursuit = store.Guidance.IsPurePursuit,
                 UTurnCompensation = store.Guidance.UTurnCompensation,
                 // #343: previously not persisted.
                 MinLookAheadDistance = store.Guidance.MinLookAheadDistance,

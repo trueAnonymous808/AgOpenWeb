@@ -52,7 +52,6 @@ public static partial class RemoteServerWiring
         {
             case "autosteer.autoTune": tuner?.SetOn(val == "1"); return true;
             case "autosteer.tuneRestore": tuner?.Restore(); return true;
-            case "autosteer.compare": tuner?.SetComparison(val == "1", val == "2"); return true;   // 0 ends it, 2 with the best method
             case "autosteer.tuneBaseline": tuner?.TakeBaseline(); return true;
             default: return false;
         }

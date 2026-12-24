@@ -913,7 +913,6 @@ public sealed class SceneProjector : System.IDisposable
         var g = _config.Guidance;
         var s = _config.SmartSteering;
         var learnt = s.Learnt;
-        var compare = s.CompareReport;
         return new AutoSteerConfigDto(
             g.GoalPointLookAheadHold, g.PurePursuitIntegralGain, g.IsStanley,
             g.StanleyDistanceErrorGain, g.StanleyHeadingErrorGain,
@@ -939,8 +938,7 @@ public sealed class SceneProjector : System.IDisposable
             a.ProportionalGainFast,
             s.RollShiftS, s.RollGain, s.WasLinMiddle, s.WasLinBig,
             s.FieldLearning, s.FieldPlaces, s.PerTool, AgOpenWeb.Services.SmartSteering.ToolTunes.Count(s.ToolTunes),
-            s.RtkBridge, s.BridgeMaxS, s.BridgeMaxCm,
-            compare.Running, compare.Now, compare.Best, string.Join('\n', compare.Methods), string.Join('\n', compare.Passes));
+            s.RtkBridge, s.BridgeMaxS, s.BridgeMaxCm);
     }
 
     /// <summary>The steering method as the AutoSteer panel numbers it (AgOpenGPS's order).</summary>
@@ -1073,7 +1071,6 @@ public sealed class SceneProjector : System.IDisposable
         // (both are swapped for a new object when something in them changed)
         h = h * 31 + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(sm.TuneReport);
         h = h * 31 + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(sm.TractorChecks);
-        h = h * 31 + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(sm.CompareReport);
         return h;
     }
 

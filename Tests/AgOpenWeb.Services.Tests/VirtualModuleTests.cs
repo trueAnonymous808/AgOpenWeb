@@ -258,7 +258,7 @@ public class VirtualModuleTests
         var moduleEndpoint = new IPEndPoint(IPAddress.Loopback, modulePort);
         host.Send(packet, packet.Length, moduleEndpoint);
 
-        await Task.Delay(500);
+        for (int i = 0; i < 100 && (steer.LastCommand == null || Math.Abs(steer.ActualSteerAngleDeg - 15) > 0.5); i++) await Task.Delay(50);
 
         Assert.That(steer.ReceivedCommandCount, Is.GreaterThan(0), "Should receive command");
         Assert.That(steer.LastCommand!.Value.SteerAngleDeg, Is.EqualTo(15.0).Within(0.1));
@@ -293,7 +293,7 @@ public class VirtualModuleTests
         var moduleEndpoint = new IPEndPoint(IPAddress.Loopback, modulePort);
         host.Send(packet, packet.Length, moduleEndpoint);
 
-        await Task.Delay(500);
+        for (int i = 0; i < 100 && machine.ReceivedCommandCount == 0; i++) await Task.Delay(50);   // (as long as a busy computer needs)
 
         Assert.That(machine.ReceivedCommandCount, Is.GreaterThan(0));
         Assert.That(machine.ActiveSections, Is.EqualTo(0x0007));
@@ -327,7 +327,7 @@ public class VirtualModuleTests
         var moduleEndpoint = new IPEndPoint(IPAddress.Loopback, modulePort);
         host.Send(pgnBytes, pgnBytes.Length, moduleEndpoint);
 
-        await Task.Delay(500);
+        for (int i = 0; i < 100 && machine.ReceivedCommandCount == 0; i++) await Task.Delay(50);   // (as long as a busy computer needs)
 
         Assert.That(machine.ReceivedCommandCount, Is.EqualTo(1), "Should receive 1 command");
         Assert.That(machine.ActiveSections, Is.EqualTo(0x001F), "Sections 1-5 active");
@@ -357,7 +357,7 @@ public class VirtualModuleTests
         using var host = new UdpClient(hostPort);
         host.Send(pgnBytes, pgnBytes.Length, new IPEndPoint(IPAddress.Loopback, modulePort));
 
-        await Task.Delay(500);
+        for (int i = 0; i < 100 && machine.ReceivedCommandCount == 0; i++) await Task.Delay(50);   // (as long as a busy computer needs)
 
         Assert.That(machine.ActiveSections, Is.EqualTo(0xFFFF), "All 16 sections active");
         for (int i = 0; i < 16; i++)
@@ -382,7 +382,7 @@ public class VirtualModuleTests
         using var host = new UdpClient(hostPort);
         host.Send(pgnBytes, pgnBytes.Length, new IPEndPoint(IPAddress.Loopback, modulePort));
 
-        await Task.Delay(500);
+        for (int i = 0; i < 100 && machine.ReceivedCommandCount == 0; i++) await Task.Delay(50);   // (as long as a busy computer needs)
 
         Assert.That(machine.SpeedByte, Is.EqualTo(255), "Speed byte clamped at 255");
     }
@@ -411,7 +411,7 @@ public class VirtualModuleTests
         using var host = new UdpClient(hostPort);
         host.Send(pgnBytes, pgnBytes.Length, new IPEndPoint(IPAddress.Loopback, modulePort));
 
-        await Task.Delay(500);
+        for (int i = 0; i < 100 && machine.ReceivedCommandCount == 0; i++) await Task.Delay(50);   // (as long as a busy computer needs)
 
         Assert.That(machine.HydLiftState, Is.EqualTo(2));
         Assert.That(machine.TramState, Is.EqualTo(3));
