@@ -68,6 +68,7 @@ internal sealed class GuidanceStep
     // what was learnt on this field (SmartSteeringConfig.FieldLearning); settled: on the line, not coming onto it
     private readonly SmartSteering.AutoTune.LineSettle _fieldSettle = new();
     private FieldLearning? _field;
+    private readonly FieldLearning.Easing _fieldEasing = new();
     private bool _mayLearnField;
     /// <summary>The open field's memory, null: none to use now; and whether this fix may teach it.</summary>
     public void SetField(FieldLearning? field, bool mayLearn) => (_field, _mayLearnField) = (field, mayLearn);
@@ -641,8 +642,10 @@ internal sealed class GuidanceStep
         {
             double ahead = Math.Max(1, speedKmh / 3.6 * (_smart.DeadTimeS + 0.5));
             fieldShift = field.ShiftAt(atE + Math.Sin(headingRad) * ahead, atN + Math.Cos(headingRad) * ahead, headingRad);
-            beside += fieldShift;
         }
+        if (isReverse || speedKmh <= 1) _fieldEasing.Anew();
+        else fieldShift = _fieldEasing.Next(_smart.Seconds, fieldShift);
+        beside += fieldShift;
         _smart.FieldShiftM = fieldShift;
         driftedEasting += Math.Cos(headingRad) * beside;
         driftedNorthing -= Math.Sin(headingRad) * beside;

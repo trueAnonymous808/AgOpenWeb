@@ -11,7 +11,7 @@
 // to ConfigurationStore). Grows one entry per sub-phase.
 // Navigation: top-level buttons open a panel; sub-panels (vehicle/tool config) are
 // reached from the hub and carry a Back button. One panel open at a time.
-const LN_NAV_PANELS = ['screenalerts', 'tools', 'rollcorr', 'trackgap', 'fieldtools', 'fieldbuilder', 'offsetfix', 'importtracks', 'recpath', 'boundarymenu', 'boundaryplayer', 'kmlboundary', 'vehtoolhub', 'vehiclecfg', 'toolcfg', 'autosteercfg', 'networkio', 'ntripsettings', 'systemdata', 'ntripprofiles', 'ntripeditor', 'smartwas', 'fieldops', 'fieldsandjobs', 'newfield', 'fromexisting', 'isoimport', 'kmlimport', 'easydrive', 'roadnav', 'resumejob', 'agsettings', 'agupload', 'agdownload', 'filemenu', 'appsettings', 'language', 'viewsettings', 'logviewer', 'hotkeys', 'help', 'about', 'bugreport'];
+const LN_NAV_PANELS = ['viewmenu', 'settingsmenu', 'screenalerts', 'tools', 'rollcorr', 'trackgap', 'fieldtools', 'fieldbuilder', 'offsetfix', 'importtracks', 'recpath', 'boundarymenu', 'boundaryplayer', 'kmlboundary', 'vehtoolhub', 'vehiclecfg', 'toolcfg', 'autosteercfg', 'networkio', 'ntripsettings', 'systemdata', 'ntripprofiles', 'ntripeditor', 'smartwas', 'fieldops', 'fieldsandjobs', 'newfield', 'fromexisting', 'isoimport', 'kmlimport', 'easydrive', 'roadnav', 'resumejob', 'agsettings', 'agupload', 'agdownload', 'filemenu', 'appsettings', 'language', 'viewsettings', 'logviewer', 'hotkeys', 'help', 'about', 'bugreport'];
 // Watch-the-tractor panels opt OUT of the light-dismiss scrim — the map must stay
 // interactive (pan/zoom to follow the tractor while capturing). They close only via
 // the header (Back / ✕).
@@ -62,13 +62,16 @@ lnScrim.addEventListener('pointerdown', e => { e.stopPropagation(); lnCloseAll()
 for (const id of LN_NAV_PANELS) document.getElementById(id).addEventListener('pointerdown', e => e.stopPropagation());
 document.getElementById('ln-screenalerts').addEventListener('pointerdown', e => {
   e.stopPropagation();
-  if (document.getElementById('screenalerts').classList.contains('open')) lnCloseAll();
+  if (['screenalerts', 'viewmenu'].some(id => document.getElementById(id).classList.contains('open'))) lnCloseAll();
+  else if (Look.name === 'aog') lnOpen('viewmenu', 'ln-screenalerts'); // js/aog-windows.js
   else lnOpen('screenalerts', 'ln-screenalerts', populateScreenAlerts);
 });
 document.getElementById('ln-vehicle').addEventListener('pointerdown', e => {
   e.stopPropagation();
-  const anyOpen = ['vehtoolhub', 'vehiclecfg', 'toolcfg'].some(id => document.getElementById(id).classList.contains('open'));
-  if (anyOpen) lnCloseAll(); else lnOpen('vehtoolhub', 'ln-vehicle', refreshHub);
+  const anyOpen = ['settingsmenu', 'vehtoolhub', 'vehiclecfg', 'toolcfg'].some(id => document.getElementById(id).classList.contains('open'));
+  if (anyOpen) lnCloseAll();
+  else if (Look.name === 'aog') lnOpen('settingsmenu', 'ln-vehicle'); // js/aog-windows.js
+  else lnOpen('vehtoolhub', 'ln-vehicle', refreshHub);
 });
 document.getElementById('ln-autosteer').addEventListener('pointerdown', e => {
   e.stopPropagation();

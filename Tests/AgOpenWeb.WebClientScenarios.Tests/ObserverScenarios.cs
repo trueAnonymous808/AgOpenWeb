@@ -207,7 +207,8 @@ public static class ObserverScenarios
     {
         if (await PairAsync(run, s) is not var (op, obs)) return;
         await using var _1 = op; await using var _2 = obs;
-        foreach (var sel in new[] { "#ln-vehicle", "#vth-toolconfig", "#toolcfg button.cfg-tab[data-tab='tcs-hitch']" })
+        foreach (var sel in new[] { "#ln-vehicle", "#st-config", "#vehiclecfg .aog-navbtn.top[data-group='1']",
+            "#toolcfg .aog-navbtn[data-group='1'][data-page='1']" })
         {
             await obs.ScrollToAsync(sel);
             if (!(await obs.TapAsync(sel)).Hit) { s.Harness($"the second tablet could not tap {sel}"); return; }

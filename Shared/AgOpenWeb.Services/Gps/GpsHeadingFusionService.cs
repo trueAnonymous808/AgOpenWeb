@@ -487,6 +487,14 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
     /// </summary>
     public void ResetDirection() => _resetDirectionRequested = true;
 
+    /// <inheritdoc/>
+    public void RealignImu(double imuHeadingDeg)
+    {
+        if (!_isFirstHeadingSet || _lastWasDual) return;
+        _imuGpsOffset = Wrap(_fixHeading - ToRad(imuHeadingDeg));
+        for (int i = 0; i < TotalFixSteps; i++) _steps[i].ImuDeg = double.NaN; // counted from the old zero
+    }
+
     // First heading: from where this run above the start speed began to the first fix far
     // enough from it (the same reach a fix-to-fix heading needs); the IMU offset is snapped
     // straight onto it (AgOpenGPS "Start").

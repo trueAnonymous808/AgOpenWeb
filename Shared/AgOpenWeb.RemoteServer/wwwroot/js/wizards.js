@@ -242,6 +242,7 @@ function renderSettings() {
     if (vcPanel.classList.contains('open')) populateVehicleCfg(false);
     if (tcPanel.classList.contains('open')) populateToolCfg(false);
     if (saPanel.classList.contains('open')) populateScreenAlerts();
+    AogWindows.refresh();
     if (asPanel.classList.contains('open')) populateAutoSteer(false);
     if (document.getElementById('viewsettings').classList.contains('open')) renderViewSettings();
   }

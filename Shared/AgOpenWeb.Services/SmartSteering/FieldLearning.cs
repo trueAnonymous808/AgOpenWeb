@@ -18,6 +18,33 @@ namespace AgOpenWeb.Services.SmartSteering
     /// </summary>
     public sealed class FieldLearning
     {
+        /// <summary>
+        /// The learnt shift as the guidance gets it: the places are learnt each on its own, and from one to the next it may
+        /// differ by centimetres - moved over evenly, never a jerk at the edge of a place, also when it is switched off.
+        /// </summary>
+        public sealed class Easing
+        {
+            public const double Ms = 0.1;      // how fast the learnt shift may change (m/s)
+            private double eased, easedT = double.NaN;
+
+            /// <summary>The shift for this fix (m), towards the one learnt for the place.</summary>
+            public double Next(double t, double shiftM)
+            {
+                double dt = double.IsNaN(easedT) ? 0 : Math.Max(0, Math.Min(0.5, t - easedT));
+                easedT = t;
+                double step = Ms * dt;
+                eased += Math.Max(-step, Math.Min(step, shiftM - eased));
+                return eased;
+            }
+
+            /// <summary>No line held: the next one begins without a shift.</summary>
+            public void Anew()
+            {
+                eased = 0;
+                easedT = double.NaN;
+            }
+        }
+
         public const double CellM = 3;
         public const int Directions = 8;
         public double Gain = 0.03;         // a fix's share (about a third of the error a pass at work speed)

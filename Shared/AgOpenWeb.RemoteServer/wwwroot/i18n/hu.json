@@ -1952,5 +1952,17 @@
   "Turn left": "Fordulj balra",
   "Turn right": "Fordulj jobbra",
   "Waiting for the map server…": "Várakozás a térképszerverre…",
-  "You have arrived": "Megérkeztél"
+  "You have arrived": "Megérkeztél",
+  "Add the date to the name": "A dátum hozzáadása a névhez",
+  "Add the time to the name": "Az idő hozzáadása a névhez",
+  "Buttons & Sounds": "Gombok és hangok",
+  "Configuration": "Beállítás",
+  "From above, north up": "Felülről, észak felül",
+  "From above, the way driven up": "Felülről, a haladási irány felül",
+  "From behind the tractor": "A traktor mögül",
+  "GPS Data": "GPS adatok",
+  "Settings": "Beállítások",
+  "Tool width": "Munkaszélesség",
+  "The IMU has gone silent: the heading comes from the GPS alone now. Check the IMU and its cable.": "Az IMU elhallgatott: az irányt most csak a GPS adja. Nézd meg az IMU-t és a kábelét.",
+  "No line to snap now": "Most nincs vonal, amit ide lehetne húzni"
 }

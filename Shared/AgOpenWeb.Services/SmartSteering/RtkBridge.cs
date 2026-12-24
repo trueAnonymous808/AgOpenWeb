@@ -208,6 +208,17 @@ namespace AgOpenWeb.Services.SmartSteering
             learnDiff.AddRange(other.learnDiff);
         }
 
+        /// <summary>
+        /// The heading sensor started again and counts from a new zero: what was learnt of the old one goes (averaged with
+        /// the new one the bridge set off tens of degrees to the side). A bridge that runs keeps its heading.
+        /// </summary>
+        public void SensorRestarted(double sensorDeg)
+        {
+            ResetLearning();
+            if (Now == Phase.Bridging && UsesImu && !double.IsNaN(sensorDeg))
+                imuOffset = heading * 180 / Math.PI - sensorDeg - imuDrift * Seconds;
+        }
+
         /// <summary>Forget what was learnt (the heading sensor changed: IMU, dual antenna or none).</summary>
         public void ResetLearning()
         {

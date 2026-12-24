@@ -103,4 +103,10 @@ public interface IGpsHeadingFusionService
     /// heading comes from the dual antenna. Takes effect on the next fix.
     /// </summary>
     void ResetDirection();
+
+    /// <summary>
+    /// The IMU counts its heading from a new zero (it started again on its own): lined up with the heading known, which
+    /// goes on unbroken. Before a first heading, and with the dual antenna's, nothing is done.
+    /// </summary>
+    void RealignImu(double imuHeadingDeg);
 }

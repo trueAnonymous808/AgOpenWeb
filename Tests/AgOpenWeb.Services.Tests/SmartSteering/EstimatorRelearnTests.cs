@@ -87,5 +87,20 @@ namespace AgOpenWeb.Services.Tests.SmartSteering
             f.RealignHeading(1.0, 1.25);
             Assert.That(f[StateEstimator.ImuOff], Is.EqualTo(0.25).Within(1e-12));
         }
+
+        [Test]
+        public void AnImuStartedAgainWhileAReseedWaits_IsLinedUpToo()
+        {
+            var f = new StateEstimator();
+            var m = new StateEstimator.Inputs { PositionSigmaM = 0.02, SpeedMs = 2, CourseRad = 0, ImuHeadingRad = 0.2, DualHeadingRad = double.NaN, SteerRad = 0, WheelbaseM = 2.5 };
+            double t = 0;
+            void Run(double seconds) { for (double end = t + seconds; t < end; t += 0.1) { m.T = t; m.North = t * 2; f.Step(m); } }
+            Run(120);
+            f.ReseedPosition();           // a field opened
+            f.RealignHeading(0, 2.0);     // and the IMU counts from a new zero before the next course
+            m.ImuHeadingRad = 2.0;
+            Run(5);
+            Assert.That(StateEstimator.Wrap(f[StateEstimator.ImuOff]), Is.EqualTo(2.0).Within(0.1));
+        }
     }
 }

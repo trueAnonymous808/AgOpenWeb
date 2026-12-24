@@ -54,5 +54,36 @@ namespace AgOpenWeb.Services.Tests.SmartSteering
             }
             finally { File.Delete(path); }
         }
+
+        // a push of 10 cm over 30 m, learnt over some passes as the program drives them (the shift from a little ahead, eased):
+        // it still fades, and the shift never jumps at the edge of a place
+        [TestCase(5.0)]
+        [TestCase(10.0)]
+        public void TheLearntShiftIsMovedOverEvenly(double kmh)
+        {
+            var f = new FieldLearning();
+            var easing = new FieldLearning.Easing();
+            double v = kmh / 3.6, t = 0, first = 0, last = 0, jump = 0;
+            for (int pass = 0; pass < 12; pass++)
+            {
+                easing.Anew();
+                double sum = 0, before = 0;
+                int n = 0;
+                for (double y = 0; y < 150; y += v * 0.1, t += 0.1)
+                {
+                    double shift = easing.Next(t, f.ShiftAt(1, y + v * 0.8, 0));
+                    jump = Math.Max(jump, Math.Abs(shift - before));
+                    before = shift;
+                    double off = (y > 60 && y < 90 ? 0.10 : 0) - shift;
+                    f.Learn(1, y, 0, off);
+                    if (y > 65 && y < 85) { sum += Math.Abs(off); n++; }
+                }
+                last = sum / n;
+                if (pass == 0) first = last;
+            }
+            Assert.That(jump, Is.LessThanOrEqualTo(FieldLearning.Easing.Ms * 0.1 + 1e-9));
+            Assert.That(first, Is.GreaterThan(0.05));
+            Assert.That(last, Is.LessThan(0.02));
+        }
     }
 }

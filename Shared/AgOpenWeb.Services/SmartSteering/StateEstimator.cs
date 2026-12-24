@@ -107,7 +107,19 @@ namespace AgOpenWeb.Services.SmartSteering
         /// </summary>
         public void RealignHeading(double headingRad, double imuHeadingRad)
         {
-            if (!Started || double.IsNaN(headingRad) || double.IsInfinity(headingRad)) return;
+            if (double.IsNaN(headingRad) || double.IsInfinity(headingRad)) return;
+            if (!Started)
+            {
+                // a re-seed is pending: the IMU offset it would bring back belongs to the old zero
+                if (keptOffsets != null && !double.IsNaN(imuHeadingRad))
+                {
+                    keptOffsets[0] = Wrap(imuHeadingRad - headingRad);
+                    keptOffsets[1] = Rad(10) * Rad(10);
+                    keptOffsets[4] = 0;
+                    keptHadImu = true;
+                }
+                return;
+            }
             x[H] = Wrap(headingRad);
             for (int i = 0; i < Count; i++) P[i, H] = P[H, i] = 0;
             P[H, H] = Rad(5) * Rad(5);

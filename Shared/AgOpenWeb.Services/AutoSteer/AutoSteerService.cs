@@ -1017,6 +1017,8 @@ public class AutoSteerService : IAutoSteerService
             ImuRoll = FixRoll(),
             ImuRollPeakDegS = FreshSummary()?.RollRatePeakDegS ?? double.NaN,
             ImuTurnRateDegS = FreshSummary()?.YawRateDegS ?? double.NaN,
+            ModuleUptimeMs = FreshSummary()?.ModuleUptimeMs ?? -1,
+            ImuSummaryAgeS = _imuSummary is { } told ? SummaryNowS - told.ReceivedT : double.NaN,
             ImuPitch = _state.Pitch,
             ImuYawRate = _state.YawRate,
             ImuHeading = imuHeading,

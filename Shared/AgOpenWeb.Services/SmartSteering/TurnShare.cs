@@ -109,14 +109,17 @@ namespace AgOpenWeb.Services.SmartSteering
             double sum = 0, speed = 0, lo = double.MaxValue, hi = double.MinValue;
             int n = 0;
             double[] from = null;
+            bool turned = false;
             foreach (double[] h in history)
             {
+                turned |= h[2] != headingDeg;
                 if (from == null && t - h[0] <= WindowS + 0.01) from = h;
                 if (t - h[0] < LagS - 0.01) continue;
                 sum += h[1]; speed += h[3]; n++;
                 lo = Math.Min(lo, h[1]); hi = Math.Max(hi, h[1]);
             }
             if (n < 4 || from == null || t - from[0] < WindowS * 0.6) return;
+            if (!turned) return;   // the very same heading for a second in a bend: the IMU has stopped, not the turning
             double wheels = sum / n;
             speed /= n;
             if (Math.Abs(wheels) < MinDeg || hi - lo > SteadyDeg || Math.Abs(wheels) > MaxDeg) return;

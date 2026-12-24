@@ -3,15 +3,15 @@
    body.look-aog nothing here acts. */
 
 body.look-aog { --bar-w: 72px;
-  --frame: rgb(50,50,65); --frame-line: rgb(30,30,42);
-  --text: rgb(230,230,230); --text-2: rgb(230,230,230); --text-muted: #b4b8c8;
-  --panel: rgb(50,50,65); --bg-raised: rgb(62,62,80); --bg-sunken: rgb(38,38,50); --border: rgb(84,84,106);
-  --float-bg: var(--frame); --border-2: var(--frame-line); --float-bg2: rgba(50,50,65,0.94); --flyout-bg: var(--frame); }
+  --frame: rgb(8,8,10); --frame-line: rgb(44,46,54);
+  --text: rgb(242,243,246); --text-2: rgb(226,228,234); --text-muted: #a9afbd;
+  --panel: rgb(10,10,13); --bg-raised: rgb(22,23,28); --bg-sunken: rgb(0,0,0); --border: rgb(56,59,69); --bg-input: rgb(0,0,0);
+  --float-bg: var(--frame); --border-2: var(--frame-line); --float-bg2: rgba(8,8,10,0.94); --flyout-bg: var(--frame); }
 :root[data-theme="day"] body.look-aog {
-  --frame: rgb(210,210,230); --frame-line: rgb(160,160,186);
-  --text: rgb(10,10,20); --text-2: rgb(10,10,20); --text-muted: #44485c;
-  --panel: rgb(236,236,244); --bg-raised: rgb(210,210,230); --bg-sunken: rgb(224,224,236); --border: rgb(168,168,192);
-  --float-bg2: rgba(210,210,230,0.95); }
+  --frame: rgb(221,228,240); --frame-line: rgb(158,171,192);
+  --text: rgb(10,14,24); --text-2: rgb(22,28,42); --text-muted: #45506a;
+  --panel: rgb(244,246,250); --bg-raised: rgb(221,228,240); --bg-sunken: rgb(230,235,243); --border: rgb(172,184,203); --bg-input: rgb(255,255,255);
+  --float-bg2: rgba(221,228,240,0.96); }
 
 /* Top: the fix and the field at the left, the speed at the right, as AgOpenGPS's title line. */
 .look-aog #statusbar { gap: 8px; }
@@ -57,7 +57,11 @@ body.look-aog { --bar-w: 72px;
 .look-aog #sectionbar { background: transparent; border: 0; box-shadow: none; padding: 2px; }
 .look-aog #sectionbar .sec-btn { border-color: #101018; }
 
-.look-aog #clock { right: calc(var(--sar) + var(--bar-w) + 14px); }
+/* The roll gauge in the map's bottom-right corner, the camera pad over it, the clock in the left corner. */
+.look-aog #lowerright { bottom: 8px; flex-direction: column-reverse; align-items: center; gap: 2px; }
+.look-aog #rollgauge { margin: 0 -32px; }
+.look-aog #lowerright.side { flex-direction: row-reverse; align-items: flex-end; gap: 40px; } /* no height for both */
+.look-aog #clock { right: auto; left: calc(var(--sal) + var(--bar-w) + 14px); }
 .look-aog #hud-top { left: calc(var(--map-l) + var(--bar-w)); right: calc(var(--map-r) + var(--bar-w)); }
 /* On the map, whose ground is grey by day too: light letters with a dark edge. */
 .look-aog #lb, .look-aog #clock { color: #fff; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
@@ -65,11 +69,11 @@ body.look-aog { --bar-w: 72px;
 
 /* ---- Menus and windows: AgOpenGPS's grey windows (Gainsboro) with pale blue buttons (AliceBlue),
    what is chosen in green (MediumAquamarine), a title bar and pictures on the buttons. ---- */
-body.look-aog { --win: rgb(50,50,65); --btn: rgb(74,74,96); --btn-hover: rgb(92,92,118); --btn-line: rgb(108,108,134);
-  --btn-text: rgb(238,238,244); --side: rgb(42,42,56); --chosen: rgb(102,205,170); --sel: rgb(44,104,92); }
-:root[data-theme="day"] body.look-aog { --win: rgb(220,220,220); --btn: rgb(240,248,255); --btn-hover: rgb(214,232,250);
-  --btn-line: rgb(150,156,170); --btn-text: rgb(10,10,20); --side: rgb(215,228,242); --sel: rgb(158,222,200);
-  --bg-sunken: rgb(236,236,236); --text-dim: rgb(84,88,100); }
+body.look-aog { --win: rgb(10,10,13); --btn: rgb(32,34,41); --btn-hover: rgb(52,55,66); --btn-line: rgb(78,82,96);
+  --btn-text: rgb(242,243,246); --side: rgb(20,21,27); --chosen: rgb(84,210,160); --sel: rgb(12,92,68); }
+:root[data-theme="day"] body.look-aog { --win: rgb(236,239,244); --btn: rgb(250,253,255); --btn-hover: rgb(216,234,252);
+  --btn-line: rgb(146,158,178); --btn-text: rgb(10,14,24); --side: rgb(211,226,243); --sel: rgb(160,230,200);
+  --text-dim: rgb(80,88,104); }
 
 .look-aog .ln-panel, .look-aog .dlg-card { background: var(--win); border: 2px solid var(--btn-line); border-radius: 4px; }
 .look-aog .ln-panel { left: calc(var(--bar-w) + 6px + var(--sal)); top: calc(var(--bar-bottom) + 6px); }
@@ -122,25 +126,16 @@ body.look-aog :where(.fo-btn, .cfg-act:not(.fj-danger, .fj-primary), .sa-tgl, .s
 :root[data-theme="day"] .look-aog .as-confirm { color: #7a1010; }
 :root[data-theme="day"] .look-aog .as-statusbar { background: var(--frame); }
 
-/* The configuration windows (FormConfig): the pages in a column of pictures at the left. */
+/* The configuration windows (FormConfig): css/look-agopengps-windows.css. */
 .look-aog .cfg-tab > .aog-ic { width: 30px; height: 30px; object-fit: contain; }
 .look-aog .cfg-subtabs .cfg-tab { display: flex; align-items: center; gap: 6px; border: 1px solid var(--btn-line); border-radius: 4px; background: var(--btn); color: var(--btn-text); }
 .look-aog .cfg-subtabs { border-bottom: 0; }
 .look-aog .cfg-tab.active { color: var(--text); border-color: rgb(40,120,96); }
 .look-aog :is(.cfg-subtabs, .as-tabrow) .cfg-tab.active { background: var(--chosen); color: rgb(10,10,20); }
-@media (min-width: 900px) {
-  .look-aog :is(#vehiclecfg, #toolcfg).open { display: grid; grid-template-columns: 116px minmax(0, 1fr); column-gap: 14px; }
-  .look-aog :is(#vehiclecfg, #toolcfg) > * { grid-column: 1 / -1; }
-  .look-aog :is(#vehiclecfg, #toolcfg) > .cfg-tabs { grid-column: 1; grid-row: 3; flex-direction: column; justify-content: flex-start;
-    margin: 0; padding: 4px; border: 0; background: var(--side); min-height: 330px; }
-  .look-aog :is(#vehiclecfg, #toolcfg) > .cfg-body { grid-column: 2; grid-row: 3; min-width: 0; }
-  .look-aog :is(#vehiclecfg, #toolcfg) > .cfg-tabs > .cfg-tab { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px;
-    border: 1px solid transparent; border-radius: 4px; color: var(--text); overflow-wrap: anywhere; }
-  .look-aog :is(#vehiclecfg, #toolcfg) > .cfg-tabs > .cfg-tab.active { background: var(--chosen); color: rgb(10,10,20); }
-  .look-aog :is(#vehiclecfg, #toolcfg) > .cfg-tabs > .cfg-tab > .aog-ic { width: 52px; height: 46px; }
-}
 /* AgOpenGPS's line drawings are dark, for its pale windows: light on the night ones. */
 :root:not([data-theme="day"]) .look-aog :is(.aog-ic, .as-right .as-tabrow img):is([src*="/Con_"], [src*="/ConS_"]) { filter: invert(1) hue-rotate(180deg) brightness(1.3); }
+/* The dark grey pictures of the bars. */
+:root:not([data-theme="day"]) .look-aog .bn-ic:is([src*="/YouSkip"], [src*="/Headland"], [src*="/Tram"]) { filter: brightness(1.7) contrast(1.05); }
 :root:not([data-theme="day"]) .look-aog .cfg-tab.active > img:is([src*="/Con_"], [src*="/ConS_"]) { filter: none; }
 .look-aog .fb-tab.active { background: var(--chosen); color: rgb(10,10,20); }
 .look-aog #help .fo-btn::before { content: ""; width: 38px; height: 38px; flex: none; background: url(/icons/InfoSign.png) center / contain no-repeat; }

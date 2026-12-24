@@ -42,6 +42,12 @@ public class GpsData
     /// <summary>The turning rate between the last two fixes (degrees a second, + right), from the same; NaN: not sent.</summary>
     public double ImuTurnRateDegS { get; set; } = double.NaN;
 
+    /// <summary>The module's time since it was switched on, ms; -1: its firmware does not send it.</summary>
+    public double ModuleUptimeMs { get; set; } = -1;
+
+    /// <summary>How long ago the module last said what its IMU did, s; NaN: its firmware does not say.</summary>
+    public double ImuSummaryAgeS { get; set; } = double.NaN;
+
     /// <summary>IMU pitch angle in degrees (from $PANDA field 14)</summary>
     public double ImuPitch { get; set; }
 

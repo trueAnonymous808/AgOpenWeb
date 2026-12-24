@@ -390,6 +390,7 @@ public sealed class ContourGuidance
             double abHeading = Math.Atan2(dx, dy);
             if (abHeading < 0) abHeading += TwoPI;
             bool sameWay = _lineSameWay ?? Math.PI - Math.Abs(Math.Abs(pivot.Heading - abHeading) - Math.PI) < PIBy2;
+            if (LetGoAtStripEnd(sameWay, a, b, ptCount)) return null;
 
             double delta;
             if (sameWay) delta = steer.Heading - abHeading;
@@ -412,13 +413,8 @@ public sealed class ContourGuidance
         {
             var (a, b) = ClosestTwo(pivot);
 
-            // Locked and at the line's end → unlock and drop guidance this cycle.
-            if (IsLocked && (a < 2 || b > ptCount - 3))
-            {
-                IsLocked = false;
-                _lastLockPt = int.MaxValue;
-                return null;
-            }
+            bool sameWay = _lineSameWay ?? Math.PI - Math.Abs(Math.Abs(pivot.Heading - Line[a].Heading) - Math.PI) < PIBy2;
+            if (LetGoAtStripEnd(sameWay, a, b, ptCount)) return null;
 
             double dx = Line[b].Easting - Line[a].Easting;
             double dy = Line[b].Northing - Line[a].Northing;
@@ -457,7 +453,6 @@ public sealed class ContourGuidance
             }
             if (isReverse) _inty = 0;
 
-            bool sameWay = _lineSameWay ?? Math.PI - Math.Abs(Math.Abs(pivot.Heading - Line[a].Heading) - Math.PI) < PIBy2;
             if (!sameWay) xte *= -1.0;
 
             double u = (((pivot.Easting - Line[a].Easting) * dx) + ((pivot.Northing - Line[a].Northing) * dy))
@@ -480,6 +475,21 @@ public sealed class ContourGuidance
 
         _lastXte = xte;
         return new ContourSteer(steerAngle, xte, goal);
+    }
+
+    /// <summary>
+    /// Whether the tractor is at the end of the strip it drives towards. The end behind it does not count: locked and
+    /// engaged right after the headland, the lock was dropped there and the steering let go within two seconds.
+    /// </summary>
+    internal static bool AtStripEnd(bool sameWay, int a, int b, int count) => sameWay ? b > count - 3 : a < 2;
+
+    // Locked and at the line's end: unlock and drop guidance this cycle.
+    private bool LetGoAtStripEnd(bool sameWay, int a, int b, int count)
+    {
+        if (!IsLocked || !AtStripEnd(sameWay, Math.Min(a, b), Math.Max(a, b), count)) return false;
+        IsLocked = false;
+        _lastLockPt = int.MaxValue;
+        return true;
     }
 
     /// <summary>

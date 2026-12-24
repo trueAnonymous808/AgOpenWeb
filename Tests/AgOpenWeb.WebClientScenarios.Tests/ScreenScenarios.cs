@@ -14,14 +14,32 @@ public static class ScreenScenarios
     public const string Group = "S: screens";
 
     /// <summary>The menus an operator opens in the cab, by the taps that open them.</summary>
-    private static readonly (string Name, string[] Taps)[] Menus =
+    private static (string Name, string[] Taps)[] Menus(string look) =>
+        (look == "aog" ? AogSettingsMenus : OwnSettingsMenus).Concat(SharedMenus).ToArray();
+
+    /// <summary>The settings as AgOpenGPS has them: a view menu, and one window behind the gears.</summary>
+    private static readonly (string Name, string[] Taps)[] AogSettingsMenus =
     {
-        ("File menu", new[] { "#ln-filemenu" }),
+        ("View menu", new[] { "#ln-screenalerts" }),
+        ("Display settings", new[] { "#ln-screenalerts", "#vm-display" }),
+        ("Settings menu", new[] { "#ln-vehicle" }),
+        ("Vehicle & Tool", new[] { "#ln-vehicle", "#st-hub" }),
+        ("Vehicle settings", new[] { "#ln-vehicle", "#st-config" }),
+        ("Tool settings", new[] { "#ln-vehicle", "#st-config", "#vehiclecfg .aog-navbtn.top[data-group='1']" }),
+    };
+
+    private static readonly (string Name, string[] Taps)[] OwnSettingsMenus =
+    {
         ("Screen & Alerts", new[] { "#ln-screenalerts" }),
-        ("Tools", new[] { "#ln-tools" }),
         ("Vehicle & Tool", new[] { "#ln-vehicle" }),
         ("Vehicle settings", new[] { "#ln-vehicle", "#vth-vehconfig" }),
         ("Tool settings", new[] { "#ln-vehicle", "#vth-toolconfig" }),
+    };
+
+    private static readonly (string Name, string[] Taps)[] SharedMenus =
+    {
+        ("File menu", new[] { "#ln-filemenu" }),
+        ("Tools", new[] { "#ln-tools" }),
         ("AutoSteer", new[] { "#ln-autosteer" }),
         ("AutoSteer, full", new[] { "#ln-autosteer", "#as-expand" }),
         ("Field Operations", new[] { "#ln-fieldops" }),
@@ -126,7 +144,7 @@ public static class ScreenScenarios
         await run.Rig.SetSpeedAsync(0);
 
         // The menus.
-        foreach (var (name, taps) in Menus)
+        foreach (var (name, taps) in Menus(look))
             await MenuAsync(run, s, screen, d, name, taps);
 
         // The whole screen as the operator sees it, for reviewing a layout change.

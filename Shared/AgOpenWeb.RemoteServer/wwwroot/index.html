@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="/css/cards.css">
   <link rel="stylesheet" href="/css/tool-panels.css">
   <link rel="stylesheet" href="/css/look-agopengps.css">
+  <link rel="stylesheet" href="/css/look-agopengps-windows.css">
 </head>
 <body class="fs-no-vt fs-no-webcards fs-no-agshare fs-no-planner"><!-- features switched off (FeatureSwitches): cleared by the Hello frame (onHello) for those the host runs -->
   <!-- Contents, top to bottom (each panel's look is in css/, its code in js/):
@@ -280,6 +281,32 @@
   </div>
   <!-- Screen & Alerts — non-modal flyout; display, units, alerts and the card layout
        (config.set|…). -->
+  <!-- Only in the AgOpenGPS look (js/aog-windows.js): the display buttons under the screen picture
+       (panelNavigation) and the settings menu under the gears. -->
+  <div id="viewmenu" class="ln-panel">
+    <div class="ln-hdr"><span class="ln-hdr-title">Display</span><button class="ln-x ln-closex" title="Close">✕</button></div>
+    <div class="vm-grid">
+      <button class="vm-btn" id="vm-tiltdown" title="Tilt toward horizon (3D)"><img src="/icons/TiltDown.png" alt="Tilt toward horizon (3D)"></button>
+      <button class="vm-btn" id="vm-tiltup" title="Tilt toward overhead (2D)"><img src="/icons/TiltUp.png" alt="Tilt toward overhead (2D)"></button>
+      <button class="vm-btn" id="vm-3d" title="From behind the tractor"><img src="/icons/Camera3D64.png" alt="From behind the tractor"></button>
+      <button class="vm-btn" id="vm-2d" title="From above, the way driven up"><img src="/icons/Camera2D64.png" alt="From above, the way driven up"></button>
+      <button class="vm-btn" id="vm-n2d" title="From above, north up"><img src="/icons/CameraNorth2D.png" alt="From above, north up"></button>
+      <button class="vm-btn" id="vm-daynight" title="Day/Night Theme"><img src="/icons/WindowNightMode.png" alt="Day/Night Theme"></button>
+      <button class="vm-btn" id="vm-grid" title="Grid"><img src="/icons/ConD_Grid.png" alt="Grid"></button>
+      <button class="vm-btn" id="vm-display" title="Screen &amp; Alerts"><img src="/icons/Con_Display.png" alt="Screen &amp; Alerts"></button>
+    </div>
+  </div>
+  <div id="settingsmenu" class="ln-panel fm-panel">
+    <div class="ln-hdr"><span class="ln-hdr-title">Settings</span><button class="ln-x ln-closex" title="Close">✕</button></div>
+    <div class="fo-grid">
+      <button class="fo-btn" id="st-config"><img class="fo-ic" src="/icons/Settings48.png" alt="">Configuration</button>
+      <button class="fo-btn" id="st-steer"><img class="fo-ic" src="/icons/AutoSteerOff.png" alt="">Auto Steer</button>
+      <button class="fo-btn" id="st-hub"><img class="fo-ic" src="/icons/FileOpen.png" alt="">Vehicle &amp; Tool</button>
+      <button class="fo-btn" id="st-viewsettings"><img class="fo-ic" src="/icons/ScreenShot.png" alt="">View All Settings</button>
+      <button class="fo-btn" id="st-gpsdata"><img class="fo-ic" src="/icons/GPSQuality.png" alt="">GPS Data</button>
+      <button class="fo-btn" id="st-hotkeys"><img class="fo-ic" src="/icons/ConD_KeyBoard.png" alt="">Hotkeys</button>
+    </div>
+  </div>
   <div id="screenalerts" class="ln-panel sa-panel">
     <div class="ln-hdr"><span class="ln-hdr-title">Screen &amp; Alerts</span><button class="ln-x ln-closex" title="Close">✕</button></div>
     <div class="cfg-label">Display</div>
@@ -390,6 +417,7 @@
     </div>
     <div class="hub-foot">
       <span id="vth-status" class="hub-status"></span>
+      <button id="vth-cancel" class="aog-only aog-imgbtn"><img src="/icons/Cancel64.png" alt=""><span>Cancel</span></button>
       <button id="vth-load" class="ln-savebtn hub-load">Load Selected</button>
     </div>
   </div>
@@ -1173,6 +1201,10 @@
   <div id="fieldops" class="ln-panel fo-panel">
     <div class="ln-hdr"><span class="ln-hdr-title">Field Operations</span><button class="ln-x ln-closex" title="Close">✕</button></div>
     <div class="fo-grid">
+      <button class="fo-btn aog-only" id="fo-iso"><img class="fo-ic" src="/icons/ISOXML.png">From ISO-XML</button>
+      <button class="fo-btn aog-only" id="fo-kml"><img class="fo-ic" src="/icons/GoogleEarth.png">From KML</button>
+      <button class="fo-btn aog-only" id="fo-existing"><img class="fo-ic" src="/icons/FileExisting.png">From Existing</button>
+      <button class="fo-btn aog-only" id="fo-new"><img class="fo-ic" src="/icons/FileNew.png">New Field</button>
       <button class="fo-btn" id="fo-fields"><img class="fo-ic" src="/icons/FileOpen.png">Fields and Jobs</button>
       <button class="fo-btn" id="fo-resumelast"><img class="fo-ic" src="/icons/FilePrevious.png">Resume Last Job</button>
       <button class="fo-btn" id="fo-resumejob"><img class="fo-ic" src="/icons/FilePrevious.png">Resume Job</button>
@@ -1239,6 +1271,7 @@
     <div class="ln-hdr"><button class="ln-x" id="nf-back" title="Back">←</button><span class="ln-hdr-title">New Field</span><button class="ln-x ln-closex" title="Close">✕</button></div>
     <div class="cfg-label">Field name</div>
     <input class="cfg-num fj-tx" id="nf-name" placeholder="e.g., North 40">
+    <div class="aog-only aog-stamps" data-for="nf-name"></div>
     <div class="cfg-label" style="margin-top:10px">Origin (current GPS)</div>
     <div class="nf-pos" id="nf-pos">—</div>
     <div class="sa-hint" id="nf-poshint" style="margin-top:4px">The field is created at this position.</div>
@@ -1251,6 +1284,7 @@
     <select class="cfg-sel fj-tx" id="fe-source"></select>
     <div class="cfg-label" style="margin-top:8px">New field name</div>
     <input class="cfg-num fj-tx" id="fe-name" placeholder="e.g., North 40 copy">
+    <div class="aog-only aog-stamps" data-for="fe-name"></div>
     <div class="cfg-label" style="margin-top:8px">Copy</div>
     <div class="fe-toggles">
       <button class="cfg-tgl" id="fe-flags" data-keep-label>Flags</button>
@@ -1361,6 +1395,7 @@
     <div class="ln-hdr"><span class="ln-hdr-title">File / Application Menu</span><button class="ln-x ln-closex" title="Close">✕</button></div>
     <div class="cfg-label">General</div>
     <div class="fo-grid">
+      <button class="fo-btn aog-only" id="fm-hub"><img class="fo-ic" src="/icons/FileOpen.png" alt="">Vehicle &amp; Tool</button>
       <button class="fo-btn" id="fm-language"><img class="fo-ic aog-ic" src="/icons/Con_Display.png" alt="">Language</button>
       <button class="fo-btn" id="fm-reset"><img class="fo-ic aog-ic" src="/icons/Reset_Default.png" alt="">Reset All Settings</button>
     </div>
@@ -2216,6 +2251,7 @@
   <script src="/js/fields.js"></script>
   <script src="/js/app-menu.js"></script>
   <script src="/js/wizards.js"></script>
+  <script src="/js/aog-windows.js"></script>
   <script src="/js/control.js"></script>
   <script src="/js/projection.js"></script>
   <script src="/js/overlays.js"></script>

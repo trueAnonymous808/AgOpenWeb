@@ -76,6 +76,13 @@ internal sealed class RtkBridgeStep
         _exam.Bridge = _tdcpExam.Bridge = null;
     }
 
+    /// <summary>The IMU counts from a new zero (ImuWatch): what was learnt of the old one goes, the exams with it.</summary>
+    public void SensorRestarted(double imuHeadingDeg)
+    {
+        _bridge.SensorRestarted(imuHeadingDeg);
+        _exam.Bridge = _tdcpExam.Bridge = null;
+    }
+
     /// <summary>One fix: the antenna's position in the local plane, carried on while the RTK fix is lost.</summary>
     /// <param name="speedMs">Along the way the tractor points, negative in reverse.</param>
     /// <param name="headingRad">The heading of the fix before.</param>

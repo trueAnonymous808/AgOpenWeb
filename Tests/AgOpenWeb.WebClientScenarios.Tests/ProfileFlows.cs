@@ -21,9 +21,9 @@ public static class ProfileFlows
     public static async Task RunAsync(Run run)
     {
         await Flow(run, "V1", "A setting typed, the panel closed with ✕",
-            "Vehicle › Configure Vehicle…: antenna height typed, then ✕ at once (no Enter, no Save Profile).", op => TypeThenAsync(op, 3.37, ".ln-closex", "✕"));
+            "Settings › Configuration › Vehicle › Antenna: antenna height typed, then ✕ at once (no Enter, no Save Profile).", op => TypeThenAsync(op, 3.37, ".ln-closex", "✕"));
         await Flow(run, "V2", "A setting typed, back to the vehicle list",
-            "Vehicle › Configure Vehicle…: antenna height typed, then ← back to the vehicle and tool list.", op => TypeThenAsync(op, 3.21, ".ln-back", "←"));
+            "AgOpenWeb's own look, Vehicle › Configure Vehicle…: antenna height typed, then ← back to the vehicle and tool list.", op => TypeThenAsync(op, 3.21, ".ln-back", "←", "aow"));
     }
 
     private static Task Flow(Run run, string code, string title, string story, Func<FlowOp, Task> body)
@@ -36,10 +36,16 @@ public static class ProfileFlows
             await op.CloseAllAsync();
         }, onTheRunsLine: false);
 
-    private static async Task TypeThenAsync(FlowOp op, double metres, string leaveButton, string leaveName)
+    private static async Task TypeThenAsync(FlowOp op, double metres, string leaveButton, string leaveName, string look = "aog")
     {
-        if (!await op.OpenMenuAsync("ln-vehicle", "vehtoolhub", "Vehicle")) return;
-        if (!await op.TapAsync("#vth-vehconfig", "Configure Vehicle…") || !await op.WaitOpenAsync("vehiclecfg"))
+        await op.Screen.EvalAsync<object?>("() => { document.querySelector('.sa-look[data-look=" + look + "]').click(); return null; }");
+        bool opened = look == "aog"
+            ? await op.OpenMenuAsync("ln-vehicle", "settingsmenu", "Settings")
+                && await op.TapAsync("#st-config", "Configuration") && await op.WaitOpenAsync("vehiclecfg")
+                && await op.TapAsync("#vehiclecfg .aog-navbtn[data-group='0'][data-page='2']", "Antenna")
+            : await op.OpenMenuAsync("ln-vehicle", "vehtoolhub", "Vehicle")
+                && await op.TapAsync("#vth-vehconfig", "Configure Vehicle…") && await op.WaitOpenAsync("vehiclecfg");
+        if (!opened)
         {
             op.S.Harness("the vehicle settings panel did not open");
             return;

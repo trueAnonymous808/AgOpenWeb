@@ -87,6 +87,43 @@ internal sealed class PoseStep
     // is dropped immediately as a safety measure on the UI thread.
     private const double FieldOriginWarnDistanceM = 10_000.0;
 
+    // The IMU started again on its own, or silent: the heading goes on from where it was, by the GPS alone while the IMU
+    // sends nothing new.
+    private readonly SmartSteering.ImuWatch _imuWatch = new();
+    private long _imuWatchStart;
+    private bool _imuLostTold, _tellImuLost;
+    /// <summary>Told once when the IMU sends nothing new.</summary>
+    public static readonly string ImuLostNotice = OperatorText.Say("The IMU has gone silent: the heading comes from the GPS alone now. Check the IMU and its cable.").Wire;
+
+    // Every fix, before the RTK bridge and the heading: both go by the IMU.
+    private void WatchImu(GpsData data, double easting, double northing, double speedMs)
+    {
+        if (_simulator || data.HasDualHeading)
+        {
+            _imuWatch.Reset();   // a dual antenna has its own heading
+            _imuLostTold = false;
+            return;
+        }
+        long now = Models.Timing.Clock.Current.GetTimestamp();
+        if (_imuWatchStart == 0) _imuWatchStart = now;
+        var state = _imuWatch.Step(Models.Timing.Clock.Current.ElapsedSeconds(_imuWatchStart, now), data.ImuValid ? data.ImuHeading : double.NaN,
+            data.ModuleUptimeMs, data.ImuSummaryAgeS, easting, northing, Math.Abs(speedMs) * 3.6, _configStore.Vehicle.Wheelbase);
+        if (state == SmartSteering.ImuWatch.State.Lost)
+        {
+            // as if the module said "no IMU": the last heading and roll are not the tractor's any more
+            data.ImuValid = false;
+            data.ImuRoll = 0;
+            _tellImuLost |= !_imuLostTold;
+            _imuLostTold = true;
+            return;
+        }
+        if (state != SmartSteering.ImuWatch.State.Restarted) return;
+        _imuLostTold = false;
+        Bridge.SensorRestarted(data.ImuHeading);
+        _headingFusion.RealignImu(data.ImuHeading);
+        if (!double.IsNaN(RawHeadingRad)) Estimator.Realign(_lastHeadingRad, data.ImuHeading * Math.PI / 180);
+    }
+
     private LocalPlane? _headingPlane; // plane the heading's stored fixes are in
     private bool _isReverse;           // this cycle's reverse detection (#125)
     private double _sentenceHeading;   // heading field of this cycle's sentence, before fusion
@@ -215,6 +252,7 @@ internal sealed class PoseStep
             Estimator.NewPlane();
             _headingPlane = headingPlane;
         }
+        WatchImu(data, posEasting, posNorthing, pos.Speed);
         // RTK lost: the bridge carries the antenna's position on from the last RTK one
         double signedSpeed = _isReverse ? -Math.Abs(pos.Speed) : Math.Abs(pos.Speed);
         Bridge.Apply(_simulator, data, signedSpeed, _lastHeadingRad,
@@ -249,6 +287,11 @@ internal sealed class PoseStep
             _lastTurnedRound = _headingFusion.TurnedRoundCount;
             jumpNotice = TurnedRoundNotice;
             Estimator.Realign(fusedHeading * Math.PI / 180, data.ImuValid && !data.HasDualHeading ? data.ImuHeading * Math.PI / 180 : double.NaN);
+        }
+        if (jumpNotice == null && _tellImuLost)
+        {
+            jumpNotice = ImuLostNotice;
+            _tellImuLost = false;
         }
         if (jumpNotice == null && Bridge.Notice != null)
         {

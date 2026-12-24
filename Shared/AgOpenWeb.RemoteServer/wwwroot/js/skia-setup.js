@@ -15,7 +15,7 @@ function ckColor(s) {
 // Day/Night theme. CSS chrome flips via [data-theme]; the Skia map (clear + grid) is
 // recoloured here. Grid greys read on dark; dark-blue greys read on the light day field. One grid
 // colour: every line looks the same, as in AgOpenGPS (#496).
-const MAP_CLEAR = { night: '#0f1115', day: '#d7dee7' };
+const MAP_CLEAR = { night: '#000000', day: '#d7dee7' };
 const GRID_MINOR = { night: 'rgba(180,180,180,0.314)', day: 'rgba(80,92,110,0.33)' };
 function applyMapTheme() {
   if (!CK || !SKP) return; // paints not built yet — buildSkPaints() re-applies on init
@@ -73,33 +73,46 @@ function placeCorner() {
   const rn = document.getElementById('rightnav'), lr = document.getElementById('lowerright');
   const clock = document.getElementById('clock'), bar = document.getElementById('bottomstack');
   if (!rn || !lr || !clock || !bar) return;
-  lr.style.right = ''; lr.style.bottom = ''; clock.style.bottom = '';
-  const b = zoomRect(bar);
+  lr.style.right = ''; lr.style.bottom = ''; clock.style.bottom = ''; lr.classList.remove('side');
+  // AgOpenGPS look: the stack is as wide as the map, so what stands in it counts, row by row.
+  const rows = (document.body.classList.contains('look-aog') ? [...bar.children] : [bar]).map(zoomRect).filter(q => q.height > 0);
   // Screen pixels from the bottom edge to y, in the zoomed pixels bottom is set in.
   const above = (y, gap) => `${(innerHeight - y) / uiZoom + gap}px`;
-  const meets = q => b.height > 0 && q.left < b.right && q.right > b.left && q.bottom > b.top;
-  if (meets(zoomRect(clock))) clock.style.bottom = above(b.top, 8);
+  // The top of the rows an element meets on its way up from its place (Infinity: none).
+  const topFor = q => {
+    let top = Infinity, bottom = q.bottom;
+    for (const b of rows.sort((x, y) => y.top - x.top))
+      if (q.left < b.right && q.right > b.left && bottom > b.top) { top = b.top; bottom = top; }
+    return top;
+  };
+  const clear = topFor(zoomRect(clock));
+  if (clear < Infinity) clock.style.bottom = above(clear, 8);
   // Lift the gauge + pad clear of the bar and the clock; lifting can carry it into the
   // nav, and moving it beside the nav can bring it over the bar, so lift again after.
   const lift = () => {
     lr.style.bottom = '';
     const r = zoomRect(lr), c = zoomRect(clock);
-    let top = Infinity;
-    if (meets(r)) top = b.top;
+    let top = topFor(r);
     if (r.left < c.right && r.right > c.left && r.bottom > c.top) top = Math.min(top, c.top);
     if (top < Infinity) lr.style.bottom = above(top, 10);
   };
-  lift();
-  const nav = zoomRect(rn), r = zoomRect(lr);
-  if (nav.height > 0 && nav.bottom > r.top && nav.left < r.right) {
-    lr.style.right = `calc(14px + var(--sar) + ${nav.width / uiZoom}px)`;
+  const place = () => {
     lift();
-  }
+    const nav = zoomRect(rn), r = zoomRect(lr);
+    if (nav.height > 0 && nav.bottom > r.top && nav.left < r.right) {
+      lr.style.right = `calc(14px + var(--sar) + ${nav.width / uiZoom}px)`;
+      lift();
+    }
+  };
+  place();
+  // A phone with the simulator's bar open: the pad beside the gauge instead of over it.
+  if (zoomRect(lr).top < zoomRect(document.getElementById('statusbar')).bottom) { lr.classList.add('side'); place(); }
 }
 if (window.ResizeObserver) {
   const ro = new ResizeObserver(placeCorner);
   ro.observe(document.getElementById('rightnav'));
   ro.observe(document.getElementById('bottomstack'));
+  for (const row of document.getElementById('bottomstack').children) ro.observe(row);
 }
 addEventListener('resize', placeCorner);
 addEventListener('maparea', placeCorner);

@@ -1,0 +1,367 @@
+/* The AgOpenGPS look's windows laid out as AgOpenGPS's forms: FormConfig, FormSteer,
+   FormLoadVehicleTool, FormJob, FormFieldExisting, FormQuickAB, FormBuildTracks, FormShiftPos,
+   the drop-down menus. Colours are look-agopengps.css's; js/aog-windows.js adds what the page
+   itself has not. Without body.look-aog nothing here acts but the first two rules. */
+
+.aog-only { display: none !important; }
+.aog-cell { display: contents; } /* a label and its box, together in this look only */
+.look-aog .aog-only { display: revert !important; }
+.look-aog .aog-hide { display: none !important; }
+
+/* What is on: AgOpenGPS's pale green tiles; the pictures are made for a white ground. */
+body.look-aog { --tile: rgb(250,252,255); --tile-text: rgb(10,10,20); --on: rgb(144,238,144); --on-line: rgb(40,120,60);
+  --val: rgb(240,248,255); --val-text: rgb(10,10,20); }
+
+/* ---- Menus ---- */
+.look-aog :is(#settingsmenu) { width: 330px; }
+.look-aog #settingsmenu .fo-grid { grid-template-columns: 1fr; gap: 4px; }
+.look-aog #settingsmenu .fo-btn { width: 100%; height: 50px; gap: 14px; font-size: 16px; }
+.look-aog .fo-btn.aog-only { display: flex !important; }
+/* These are under the gears here. */
+.look-aog #filemenu :is(#fm-viewsettings, #fm-hotkeys) { display: none; }
+.look-aog #viewmenu { min-width: 0; width: 196px; }
+.vm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.vm-btn { height: 84px; padding: 8px; border: 1px solid var(--btn-line); border-radius: 4px; background: var(--tile); cursor: pointer; }
+.vm-btn img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.vm-btn:active { background: var(--on); }
+
+/* ---- The configuration window (FormConfig) ---- */
+.look-aog :is(#vehiclecfg, #toolcfg, #screenalerts) { padding: 0; width: min(1000px, calc(100 * var(--vw) - 2 * var(--bar-w) - 18px - var(--sal) - var(--sar))); max-width: none; }
+.look-aog :is(#vehiclecfg, #toolcfg, #screenalerts).open { display: grid; grid-template-columns: 92px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto;
+  height: min(690px, calc(100 * var(--vh) - var(--bar-bottom) - 16px - var(--sab))); max-height: none; overflow: hidden; column-gap: 0; }
+.look-aog :is(#vehiclecfg, #toolcfg, #screenalerts) > .ln-hdr { grid-column: 1 / -1; grid-row: 1; position: static; margin: 0; }
+.look-aog :is(#vehiclecfg, #toolcfg, #screenalerts) :is(.ln-hdr > .ln-hdr-title:not(.aog-cfgtitle), .ln-hdr > .ln-back),
+.look-aog :is(#vehiclecfg, #toolcfg) > :is(.ln-sub, .cfg-tabs), .look-aog #toolcfg .cfg-subtabs { display: none; }
+.look-aog .aog-cfgtitle { flex: 1; }
+.look-aog .aog-cfgnav { display: flex !important; grid-column: 1; grid-row: 2; flex-direction: column; gap: 2px; padding: 4px; background: var(--side);
+  overflow-y: auto; scrollbar-width: none; }
+.aog-navbtn { flex: 0 0 auto; border: 1px solid transparent; border-radius: 4px; background: transparent; padding: 3px; cursor: pointer; }
+.aog-navbtn img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.aog-navbtn.top { height: 56px; width: 76px; }
+.aog-navbtn.sub { height: 46px; width: 58px; margin-left: 24px; }
+.aog-navbtn[hidden] { display: none; }
+.aog-navbtn:hover { background: var(--btn-hover); }
+.aog-navbtn.sub.active, .aog-navbtn.top.active:not(:has(+ .sub)) { background: var(--on); border-color: var(--on-line); }
+:root:not([data-theme="day"]) .aog-navbtn:not(.sub.active, .top.active:not(:has(+ .sub))) img { filter: invert(1) hue-rotate(180deg) brightness(1.3); }
+.look-aog :is(#vehiclecfg, #toolcfg) > .cfg-body, .look-aog #screenalerts > .sa-body { grid-column: 2; grid-row: 2; min-width: 0; overflow-y: auto; padding: 16px 18px; }
+.look-aog .aog-cfgfoot { display: flex !important; grid-column: 1 / -1; grid-row: 3; align-items: center; gap: 34px; min-height: 66px; box-sizing: border-box;
+  padding: 6px 96px 6px 14px; background: var(--side); border-top: 1px solid var(--btn-line); color: var(--text); font-size: 15px; }
+.look-aog .cf-names { white-space: pre-line; font-weight: 600; line-height: 1.35; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.look-aog .cf-item { display: flex; flex-direction: column; align-items: center; font-size: 17px; }
+.look-aog .cf-lbl { color: var(--text-muted); font-size: 12px; }
+.look-aog b.cf-units { color: #0b6b34; }
+:root:not([data-theme="day"]) .look-aog b.cf-units { color: rgb(144,238,144); }
+.look-aog :is(#vehiclecfg, #toolcfg, #screenalerts) > .ln-savebtn { display: block !important; grid-column: 2; grid-row: 3; justify-self: end; align-self: center; width: 76px; height: 58px; margin: 0 12px 0 0; z-index: 1;
+  padding: 0; border: 0; background: transparent; font-size: 0; }
+.look-aog :is(#vehiclecfg, #toolcfg, #screenalerts) > .ln-savebtn::after { width: 52px; height: 52px; margin: 0; }
+/* The page of a panel that has several of AgOpenGPS's. */
+.look-aog #vehiclecfg:not([data-part="type"]) [data-part="type"], .look-aog #vehiclecfg:not([data-part="dimensions"]) [data-part="dimensions"],
+.look-aog #vehiclecfg:not([data-part="antenna"]) [data-part="antenna"], .look-aog #screenalerts:not([data-part="display"]) [data-part="display"],
+.look-aog #screenalerts:not([data-part="buttons"]) [data-part="buttons"] { display: none; }
+
+/* Headings, boxes with their names over them, tiles. */
+.look-aog :is(#vehiclecfg, #toolcfg, #screenalerts) .cfg-label { color: var(--text); font-size: 16px; font-weight: 700; margin: 14px 0 10px; }
+.look-aog :is(#vehiclecfg, #toolcfg) .cfg-body > .cfg-label:first-child, .look-aog #screenalerts .cfg-label:first-child { margin-top: 0; }
+.look-aog :is(#vehiclecfg, #toolcfg, #autosteercfg) .cfg-grid { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px 24px; }
+.look-aog :is(#vehiclecfg, #toolcfg, #autosteercfg) .aog-cell { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; max-width: 100%; }
+.look-aog .aog-cell:not(:has(> :not(label):not([hidden]))) { display: none !important; }
+.look-aog .aog-cell > label { max-width: 190px; text-align: center; font-size: 14px; color: var(--text); }
+.look-aog .aog-cell > label:empty { display: none; }
+.look-aog :is(#vehiclecfg, #toolcfg, #autosteercfg, #screenalerts, .rf-panel) :is(.cfg-num, #tc-sectionwidths input, #tc-zoneends input) { width: 112px; height: 46px; padding: 0 4px;
+  background: var(--val); color: var(--val-text); border: 1px solid var(--btn-line); border-radius: 2px; font: 700 23px system-ui, sans-serif; text-align: center; }
+.look-aog :is(#vehiclecfg, #toolcfg) :is(.cfg-sel, .cfg-isel) { height: 44px; font-size: 15px; }
+.look-aog :is(#vehiclecfg, #toolcfg, #autosteercfg) .cfg-tgl { min-width: 96px; height: 50px; font-size: 16px; }
+.look-aog :is(#vehiclecfg, #toolcfg, #autosteercfg, #fromexisting) .cfg-tgl.active, .look-aog :is(#vehiclecfg, #toolcfg, #screenalerts, #autosteercfg) :is(.cfg-typebtn, .cfg-act, .sa-tgl, .sa-opt, .sa-scale).active,
+.look-aog #vehiclecfg .vc-typecard.active { background: var(--on); border-color: var(--on-line); color: rgb(10,10,20); }
+body.look-aog .aog-pic { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; flex: 0 0 auto; width: 104px; min-width: 0; height: auto; min-height: 80px; padding: 5px;
+  background: var(--tile); color: var(--tile-text); border: 1px solid var(--btn-line); border-radius: 3px; }
+.look-aog .aog-pic::before { content: ""; width: 100%; height: 66px; flex: none; background: var(--pic) center / contain no-repeat; }
+.look-aog :is(#vehiclecfg, #toolcfg, #autosteercfg) .cfg-tgl.aog-pic { font-size: 0; gap: 0; height: 80px; }
+/* The picture over its box. */
+.look-aog :is(#vehiclecfg, #toolcfg) .vc-diagrow { flex-direction: column; gap: 10px; margin: 0; justify-content: flex-start; }
+.look-aog :is(#vehiclecfg, #toolcfg) .vc-diag { width: 100%; max-width: 330px; height: 190px; border: 0; border-radius: 3px; }
+.look-aog :is(#vehiclecfg, #toolcfg) .vc-fieldcol { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 14px 20px; flex: 0 0 auto; width: 100%; }
+.look-aog :is(#vehiclecfg, #toolcfg) .vc-fieldcol > .sa-hint { width: 100%; text-align: center; font-size: 13px; }
+.look-aog :is(#vehiclecfg, #toolcfg) .cfg-diaggrid { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 24px 20px; align-items: end; }
+.look-aog :is(#vehiclecfg, #toolcfg) .cfg-diaggrid .vc-diag { width: 100%; height: 130px; }
+.look-aog .cfg-diaggrid .as-card { align-self: stretch; }
+.look-aog :is(#vehiclecfg, #toolcfg) .vc-diag-wide { max-width: 330px; height: 150px; display: block; margin: 0 auto 14px; }
+/* A choice between pictures. */
+.look-aog .ln-seg:has(.aog-pic) { border: 0; overflow: visible; width: auto; gap: 14px; align-items: center; justify-content: center; flex-wrap: wrap; flex-direction: row; }
+.look-aog .ln-seg .aog-pic { border: 1px solid var(--btn-line); }
+
+/* Vehicle type, tool type: large pictures. */
+.look-aog #vehiclecfg .vc-typecards { gap: 16px; margin: 24px 0; }
+.look-aog #tcs-type .vc-typecards { grid-template-columns: 1fr 1fr; gap: 18px; margin: 10px auto; max-width: 720px; }
+.look-aog :is(#vehiclecfg, #toolcfg) .vc-typecard { background: var(--tile); color: var(--tile-text); font-size: 16px; padding: 14px; }
+.look-aog :is(#vehiclecfg, #toolcfg) .vc-typecard img { height: 150px; background: transparent; }
+.look-aog #vehiclecfg .vc-2col { display: block; }
+.look-aog #vehiclecfg [data-part="dimensions"] { display: grid; grid-template-columns: 1.3fr 1fr; gap: 10px 26px; }
+.look-aog #vehiclecfg:not([data-part="dimensions"]) .vc-2col > [data-part="dimensions"] { display: none; }
+.look-aog #vehiclecfg .vc-2col .cfg-label { grid-column: 1 / -1; margin: 0; }
+.look-aog #vehiclecfg .vc-2col [data-part="dimensions"] .vc-diagrow:nth-child(2) { grid-row: 2 / span 2; justify-content: center; }
+.look-aog #vehiclecfg .vc-2col .vc-diag { width: 100%; height: 175px; }
+.look-aog #vehiclecfg .vc-2col .vc-diagrow:nth-child(2) #vc-img-hitch { max-width: 420px; height: 230px; }
+.look-aog #vehiclecfg:is([data-part="antenna"]) .vc-2col > [data-part="antenna"] { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 26px; }
+.look-aog #vehiclecfg .vc-2col > [data-part="antenna"] .vc-diag { height: 230px; max-width: 380px; }
+.look-aog #vehiclecfg .vc-2col .cfg-sel { width: 260px; }
+/* Tool: hitch, timing, offset, pivot, sections, switches. */
+.look-aog #tcs-hitch .vc-diag { max-width: 640px; height: 320px; }
+.look-aog #tcs-hitch .cfg-sel { width: 260px; }
+.look-aog #toolcfg #tcs-timing .cfg-diaggrid { grid-template-columns: repeat(3, 1fr); padding-top: 20px; }
+.look-aog #toolcfg #tcs-timing .vc-diag { height: 330px; max-width: 260px; }
+.look-aog #tcs-offset:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding-top: 30px; }
+.look-aog #toolcfg #tcs-offset .vc-diagrow { padding: 14px 6px; border: 1px solid var(--btn-line); border-radius: 3px; }
+.look-aog :is(#tcs-offset, #tcs-pivot) .aog-pic { width: 128px; }
+.look-aog :is(#tcs-offset, #tcs-pivot) .aog-pic::before { height: 130px; }
+.look-aog :is(#tcs-offset, #tcs-pivot) .aog-pic[data-val="zero"] { width: 84px; }
+.look-aog :is(#tcs-offset, #tcs-pivot) .aog-pic[data-val="zero"]::before { height: 52px; }
+.look-aog #tcs-pivot { padding-top: 24px; }
+.look-aog #tcs-pivot .aog-pic:not([data-val="zero"]) { width: 200px; }
+.look-aog #tcs-pivot .aog-pic:not([data-val="zero"])::before { height: 230px; }
+.look-aog #toolcfg .cfg-note { font-size: 15px; }
+.look-aog #tcs-sections .cfg-cols2 { grid-template-columns: 1.15fr 1fr; gap: 26px; }
+.look-aog :is(#tc-sectionwidths, #tc-zoneends, #tc-sectioncolors) { grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 8px 6px; }
+.look-aog #toolcfg :is(#tc-sectionwidths, #tc-zoneends) input { width: 100%; height: 40px; font-size: 18px; }
+.look-aog .tc-cell span { text-align: center; color: var(--text) !important; font-weight: 700 !important; font-size: 13px !important; }
+.look-aog #tc-totalwidth { font-size: 18px; text-align: center; color: var(--text); }
+.look-aog #toolcfg .cfg-seg-full .cfg-typebtn { height: 46px; font-size: 15px; }
+.look-aog #tcs-switches:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: column; grid-template-rows: auto 1fr; gap: 16px 30px; align-content: start; }
+.look-aog #tcs-switches > .cfg-grid { margin: 0 !important; justify-content: center; }
+.look-aog #toolcfg #tcs-switches .aog-pic { width: 150px; }
+.look-aog #toolcfg #tcs-switches .cfg-label { text-align: center; }
+.look-aog #tc-img-worksw { display: none; }
+/* U-turn, machine, pins, tram. */
+.look-aog #tc-uturn .cfg-label { display: none; }
+.look-aog #tcm-module .vc-diag { width: 200px; height: 110px; }
+.look-aog #toolcfg #tcm-module .vc-diagrow { flex-direction: row; margin: 14px 0; }
+.look-aog #toolcfg #tcm-module .vc-fieldcol { width: auto; }
+.look-aog #tcm-module .cfg-cols2 { grid-template-columns: 2fr 1fr; }
+.look-aog #tcm-module .cfg-cols2 > div:last-child .cfg-grid { flex-direction: column; align-items: center; }
+.look-aog .tc-pingrid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 14px 16px; }
+.look-aog .tc-pingrid select { height: 40px; font-size: 15px; }
+.look-aog #tc-resetpins { height: 48px; font-size: 15px; }
+.look-aog #tc-tram:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; align-items: start; padding-top: 30px; }
+.look-aog #tc-tram .aog-pic { width: 210px; height: 170px; }
+.look-aog #tc-tram .aog-pic::before { height: 156px; }
+.look-aog #tc-tram > .cfg-grid { justify-content: center; }
+.look-aog #toolcfg #tc-tram .vc-diag { height: 130px; background: var(--tile); }
+/* GPS, roll. */
+.look-aog #vc-tab-gps .cfg-cols2 > div { border: 1px solid var(--btn-line); border-radius: 3px; padding: 12px; align-self: stretch; }
+.look-aog #vc-tab-gps .cfg-cols2 > div > .cfg-label:first-child { margin-top: 0; }
+.look-aog #vc-tab-gps .aog-cell:has(.cfg-slider) { width: 100%; align-items: stretch; }
+.look-aog #vc-tab-gps .aog-cell:has(.cfg-slider) label { max-width: none; font-weight: 700; }
+.look-aog #vc-tab-roll .cfg-grid { justify-content: center; }
+.look-aog #vc-tab-roll > img[src*="InvertRoll"] { display: none; }
+.look-aog #vc-tab-roll .cfg-label { text-align: center; margin-top: 24px !important; }
+.look-aog #vc-tab-roll .cfg-act { width: 130px; font-size: 13px; }
+
+/* Screen & Alerts: white pictures with their names beneath (tabDisplay, tabBtns). */
+.look-aog #screenalerts .sa-grid { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 12px; }
+.look-aog #screenalerts :is(.sa-tgl, .sa-act, .sa-opt) { flex-direction: column; justify-content: center; height: auto; min-height: 92px; padding: 6px 4px; gap: 6px; text-align: center; font-size: 13px;
+  background: var(--tile); color: var(--tile-text); }
+.look-aog #screenalerts :is(.sa-tgl, .sa-opt).active { background: var(--on); border-color: var(--on-line); }
+.look-aog #screenalerts .sa-ic { width: 72px; height: 48px; background: transparent !important; }
+.look-aog #screenalerts .sa-newrow { grid-column: auto; }
+.look-aog #screenalerts .sa-uiscale { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+.look-aog #screenalerts .sa-scale { height: 48px; font-size: 15px; }
+.look-aog #screenalerts .cfg-num { align-self: center; justify-self: center; }
+.look-aog #screenalerts .sa-hint { font-size: 13px; margin-bottom: 8px; }
+.look-aog #screenalerts .sa-pos:not(:empty) { position: absolute; top: 4px; left: 7px; font-size: 14px; font-weight: 700; }
+.look-aog #screenalerts .sa-rightbtn { position: relative; }
+
+/* ---- The steering window (FormSteer) ---- */
+.look-aog #autosteercfg.open { display: grid; width: 400px; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  height: min(690px, calc(100 * var(--vh) - var(--bar-bottom) - 16px - var(--sab))); max-height: none; overflow: hidden; }
+.look-aog #autosteercfg.expanded { width: min(960px, calc(100 * var(--vw) - 2 * var(--bar-w) - 18px - var(--sal) - var(--sar))); max-width: none; grid-template-columns: 400px minmax(0, 1fr); }
+.look-aog #autosteercfg :is(.as-body, .as-left) { display: contents; }
+.look-aog #autosteercfg.expanded .as-right { display: contents; }
+.look-aog #autosteercfg .as-titlebar { grid-column: 1 / -1; grid-row: 1; margin: 0; }
+.look-aog #autosteercfg .as-tabrow { grid-row: 2; grid-column: 1; gap: 3px; margin: 0; padding: 6px 6px 0; }
+.look-aog #autosteercfg .as-tabrow .cfg-tab { flex: 1 1 0; width: auto; height: 54px; border-radius: 3px; background: var(--tile); }
+.look-aog #autosteercfg .as-tabrow .cfg-tab.active { background: var(--on); border-color: var(--on-line); }
+.look-aog #autosteercfg .as-tabrow .cfg-tab img { background: transparent !important; width: 44px; height: 42px; filter: none !important; }
+.look-aog #autosteercfg .as-content > .cfg-body { grid-row: 3; grid-column: 1; overflow-y: auto; padding: 14px 14px 8px; }
+.look-aog #autosteercfg .as-statusbar { grid-row: 4; grid-column: 1; padding: 6px 12px; border-bottom: 1px solid var(--btn-line); }
+.look-aog #autosteercfg .as-stat b { font: 700 18px system-ui, sans-serif; }
+.look-aog #autosteercfg .as-testmode { display: grid; grid-row: 5; grid-column: 1; grid-template-columns: 74px 1fr; gap: 6px 8px; margin: 0; padding: 8px 10px; border: 0; background: var(--side); }
+.look-aog #autosteercfg .as-tmtitle { display: none; }
+.look-aog #autosteercfg .as-fd-btn { width: 74px; height: 64px; padding: 4px; justify-content: center; font-size: 0; gap: 0; background: var(--tile); }
+.look-aog #autosteercfg .as-fd-btn.on { background: var(--on); }
+.look-aog #autosteercfg .as-fd-btn img { width: 52px; height: 52px; }
+.look-aog #autosteercfg .as-fd-row { margin: 0; justify-content: stretch; }
+.look-aog #autosteercfg .as-fd-row .cfg-act { flex: 1; height: 64px; padding: 4px; font-size: 0; background: var(--tile) center / 48px 48px no-repeat; }
+.look-aog #autosteercfg .as-fd-row .cfg-act:nth-child(1) { background-image: url(/icons/ArrowLeft.png); }
+.look-aog #autosteercfg .as-fd-row .cfg-act:nth-child(2) { background-image: url(/icons/SteerZero.png); }
+.look-aog #autosteercfg .as-fd-row .cfg-act:nth-child(3) { background-image: url(/icons/ArrowRight.png); }
+.look-aog #autosteercfg .as-angbox { grid-column: 1 / -1; display: flex; flex-direction: row-reverse; align-items: center; justify-content: center; gap: 12px; margin: 0; padding: 2px; border: 0; background: transparent; }
+.look-aog #autosteercfg .as-angbox .big { font: 700 20px system-ui, sans-serif; }
+.look-aog #autosteercfg .as-angbox .lbl { color: var(--text); font-size: 14px; }
+.look-aog #autosteercfg .as-right .as-tabrow { grid-column: 2; padding-left: 10px; }
+.look-aog #autosteercfg .as-right > .cfg-body { grid-column: 2; grid-row: 3 / span 2; padding-left: 20px; border-left: 1px solid var(--btn-line); }
+.look-aog #autosteercfg .as-actions { grid-column: 2; grid-row: 5; margin: 0; padding: 8px 8px 8px 98px; gap: 2px; align-items: end; border-left: 1px solid var(--btn-line); }
+.look-aog #autosteercfg :is(.as-actbtn, #as-wizard) { flex-direction: column-reverse !important; justify-content: flex-start; gap: 4px; background: transparent; border: 0; color: var(--text); font-size: 13px; font-weight: 600; }
+.look-aog #autosteercfg .as-actbtn { flex: 1 1 0; min-width: 0; padding: 2px; font-size: 12px; hyphens: auto; overflow-wrap: anywhere; }
+.look-aog.aog-narrow #autosteercfg :is(.as-actbtn, #as-wizard) { font-size: 11px; }
+.look-aog #autosteercfg :is(.as-actbtn, #as-wizard) img { width: 56px !important; height: 56px !important; box-sizing: border-box; padding: 3px; border: 1px solid var(--btn-line); border-radius: 3px; background: var(--tile); }
+.look-aog #as-wizard { grid-column: 2; grid-row: 5; justify-self: start; align-self: end; width: 92px; height: auto; margin: 0 0 8px 4px !important; padding: 2px; }
+.look-aog #as-wizard img { content: url(/icons/WizardWand.png); }
+.look-aog #as-sendsave img { content: url(/icons/ToolAcceptChange.png); }
+.look-aog #as-apply img { content: url(/icons/OK64.png); }
+.look-aog #autosteercfg .as-confirm { grid-column: 2; grid-row: 4; align-self: end; z-index: 1; margin: 0 12px 6px !important; background: rgb(255,228,225); color: rgb(90,10,10); }
+/* Sliders: a plain number, AgOpenGPS's square thumb. */
+.look-aog #autosteercfg .as-valbox { min-width: 66px; width: 66px; box-sizing: border-box; padding: 6px 2px; background: transparent; border: 0; font: 600 20px system-ui, sans-serif; }
+.look-aog #autosteercfg input.as-valbox { background: var(--val); color: var(--val-text); }
+.look-aog #autosteercfg .as-valrow { gap: 12px; }
+.look-aog #autosteercfg .as-caphdr { font-weight: 600; margin-bottom: 4px; }
+.look-aog .cfg-slider { appearance: none; -webkit-appearance: none; height: 30px; background: linear-gradient(var(--slot, rgb(228,232,240)), var(--slot, rgb(228,232,240))) center / 100% 22px no-repeat; }
+:root:not([data-theme="day"]) .look-aog .cfg-slider { --slot: rgb(48,50,58); }
+.look-aog .cfg-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 30px; border: 1px solid rgb(40,40,50); border-radius: 2px; background: rgb(110,116,128); }
+.look-aog .cfg-slider::-moz-range-thumb { width: 18px; height: 28px; border: 1px solid rgb(40,40,50); border-radius: 2px; background: rgb(110,116,128); }
+/* Sensors, inverters: the picture is the switch. */
+.look-aog #as-hw:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-content: start; }
+.look-aog #as-hw .as-card:last-child { grid-column: 1 / -1; }
+.look-aog .as-right .as-card { background: transparent; border: 0; padding: 0; }
+.look-aog .as-right .as-togcard:has(.aog-pic) { flex-direction: column; gap: 5px; }
+.look-aog .as-right .as-togcard:has(.aog-pic) label { flex: none; text-align: center; font-size: 14px; color: var(--text); }
+.look-aog #as-turn .as-card { display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: center; margin-bottom: 16px; }
+.look-aog #as-turn .as-cardtitle { grid-column: 1 / -1; color: var(--text); margin-bottom: 4px; }
+.look-aog #as-turn .as-togcard label { display: none; }
+.look-aog #as-hw .cfg-grid { gap: 14px 20px; align-items: flex-end; }
+.look-aog #as-hw :is(.cfg-isel) { height: 42px; min-width: 130px; font-size: 15px; }
+
+/* ---- Loading a vehicle and a tool (FormLoadVehicleTool) ---- */
+.look-aog #vehtoolhub { width: min(900px, calc(100 * var(--vw) - 2 * var(--bar-w) - 48px)); max-width: none; }
+.look-aog .hub-col { display: grid; grid-template-columns: minmax(0, 1fr) 68px; gap: 8px; align-content: start; }
+.look-aog .hub-col > * { grid-column: 1; margin: 0; }
+.look-aog .hub-colhdr { grid-column: 1 / -1; }
+.look-aog .hub-cur { color: #c05a00; font-size: 14px; font-weight: 700; }
+:root:not([data-theme="day"]) .look-aog .hub-cur { color: rgb(255,165,60); }
+.look-aog .hub-list { height: 290px; font-size: 17px; border-radius: 2px; }
+.look-aog .hub-list option { padding: 8px; }
+.look-aog .hub-crud { grid-column: 2; grid-row: 2; flex-direction: column; gap: 8px; justify-content: space-between; }
+.look-aog .hub-crud .hub-cbtn { flex: 0 0 auto; width: 68px; height: 66px; padding: 0; font-size: 0; border: 0; background: center / 54px 54px no-repeat; }
+.look-aog .hub-cbtn[data-act="new"] { order: 1; background-image: url(/icons/AddNew.png) !important; }
+.look-aog .hub-cbtn[data-act="delete"] { background-image: url(/icons/Trash.png) !important; }
+.look-aog .hub-cbtn[data-act="rename"] { order: 2; background-image: url(/icons/FileEditName.png) !important; }
+.look-aog .hub-cbtn[data-act="reset"] { order: 3; background-image: url(/icons/Reset_Default.png) !important; }
+.look-aog .hub-name { height: 42px; font-size: 16px; border-radius: 2px; background: rgb(224,255,255); color: rgb(10,10,20); }
+.look-aog .hub-prev { border-radius: 2px; }
+.look-aog .hub-config { height: 48px; font-size: 15px; display: flex; align-items: center; justify-content: center; gap: 10px; }
+.look-aog .hub-config::before { content: ""; width: 34px; height: 34px; background: url(/icons/Settings48.png) center / contain no-repeat; }
+.look-aog .aog-imgbtn, .look-aog #vth-load { display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: auto; min-width: 96px; height: auto; padding: 4px 8px;
+  border: 0; background: transparent; color: var(--text); font: 600 14px system-ui, sans-serif; cursor: pointer; }
+.look-aog .aog-imgbtn img, .look-aog #vth-load::after { width: 52px; height: 52px; margin: 0; }
+.look-aog #vth-load { flex-direction: column-reverse; }
+.look-aog #vth-load:disabled { opacity: 0.4; }
+
+/* ---- The field window (FormJob) ---- */
+.look-aog #fieldops { width: min(640px, calc(100 * var(--vw) - 2 * var(--bar-w) - 48px)); }
+.look-aog #fieldops.open { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 14px; }
+.look-aog #fieldops > .fo-grid { display: contents; }
+.look-aog #fieldops > :is(.ln-hdr, .fo-pill) { grid-column: 1 / -1; margin-top: -14px; }
+.look-aog #fieldops > .fo-pill { margin: 0; order: 90; }
+.look-aog #fieldops > .cfg-label { display: none; }
+.look-aog #fieldops .fo-btn { height: 66px; font-size: 18px; border-radius: 2px; border-color: rgb(110,160,215); }
+.look-aog #fieldops .fo-btn.disabled { opacity: 0.45; }
+.look-aog #fo-iso { order: 1; } .look-aog #fo-close { order: 2; } .look-aog #fo-kml { order: 3; } .look-aog #fo-drivein { order: 4; }
+.look-aog #fo-existing { order: 5; } .look-aog #fo-fields { order: 6; } .look-aog #fo-new { order: 7; } .look-aog #fo-resumelast { order: 8; }
+.look-aog #fo-agdownload { order: 9; } .look-aog #fo-agupload { order: 10; } .look-aog #fo-easydrive { order: 11; } .look-aog #fo-resumejob { order: 12; }
+.look-aog #fo-roadnav { order: 13; } .look-aog #fo-agapi { order: 14; }
+.look-aog #fieldops #fo-easydrive { background: rgb(255,248,225); color: rgb(10,10,20); border-color: rgb(235,170,70); }
+:root:not([data-theme="day"]) .look-aog #fieldops .fo-btn img[src*="ISOXML"] { background: var(--tile); border-radius: 3px; }
+
+/* Lists of fields (FormFieldExisting): large rows with lines between them. */
+.look-aog #fieldsandjobs { width: min(1000px, calc(100 * var(--vw) - 2 * var(--bar-w) - 48px)); max-width: none; }
+.look-aog .fj-fhead { background: transparent; color: var(--text); font-size: 15px; padding: 4px 10px; }
+.look-aog :is(.fj-frow, .fj-jrow, .trk-row, .bm-row, .nio-ntrow) { border-bottom: 1px solid var(--btn-line); }
+.look-aog :is(.fj-frow, .fj-jrow) { padding-block: 11px; }
+.look-aog :is(.fj-fname, .fj-jname) { font-size: 16px; }
+.look-aog .fj-fnum { font: 600 14px system-ui, sans-serif; }
+.look-aog .fj-list { border-radius: 2px; border-color: var(--btn-line); max-height: 340px; }
+.look-aog .fj-joblist { max-height: 200px; }
+.look-aog .fj-btnrow .cfg-act { min-height: 48px; }
+/* A new field's name (FormFieldDir): pale blue, the date and the time added by a tap. */
+.look-aog .nf-panel { width: 440px; }
+.look-aog :is(#nf-name, #fe-name, #iso-name, #kml-name, #fj-taskname) { height: 48px; font-size: 19px; background: rgb(224,255,255); color: rgb(10,10,20); }
+.look-aog .aog-stamps { display: flex !important; gap: 10px; margin: 10px 0; }
+.aog-stamp { width: 74px; height: 62px; padding: 4px; border: 1px solid var(--btn-line); border-radius: 3px; background: var(--tile); cursor: pointer; }
+.aog-stamp img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.look-aog .fe-toggles { grid-template-columns: repeat(4, 1fr); }
+.look-aog #fromexisting .cfg-tgl { height: 92px; padding: 4px 2px; font-size: 13px; background: var(--tile); color: var(--tile-text); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; }
+.look-aog #fromexisting .cfg-tgl::before { content: ""; width: 54px; height: 54px; background: url(/icons/FlagRed.png) center / contain no-repeat; }
+.look-aog #fromexisting #fe-mapping::before { background-image: url(/icons/SectionMapping.png); }
+.look-aog #fromexisting #fe-headland::before { background-image: url(/icons/HeadlandOn.png); }
+.look-aog #fromexisting #fe-lines::before { background-image: url(/icons/ABTrackAB.png); }
+
+/* ---- Lines (FormQuickAB, FormBuildTracks) ---- */
+.look-aog #dlg-quickab { width: 500px; max-width: 500px; }
+.look-aog #dlg-quickab .dlg-mode { background: var(--tile); color: var(--tile-text); border-color: rgb(60,60,70); min-width: 0; padding: 4px; }
+.look-aog #dlg-quickab .dlg-mode img { width: 52px; height: 52px; background: transparent !important; }
+.look-aog #dlg-quickab .dlg-bigtxt { color: var(--tile-text); }
+.look-aog #dlg-quickab .dlg-sub { color: var(--text); font-weight: 700; }
+.look-aog #dlg-tracks.open { display: grid; grid-template-columns: 74px minmax(0, 1fr); column-gap: 12px; }
+.look-aog #dlg-tracks > :is(.dlg-title, .dlg-buttons) { grid-column: 1 / -1; }
+.look-aog #dlg-tracks .trk-toolbar { grid-row: 2 / span 2; flex-direction: column; margin: 0; padding: 4px; }
+.look-aog #dlg-tracks .trk-sep { display: none; }
+.look-aog #dlg-tracks .trk-tool { width: 66px; height: min(54px, calc(8 * var(--vh))); background: transparent; border: 0; }
+.look-aog #dlg-tracks .trk-tool img { width: 44px; height: 44px; }
+.look-aog #dlg-tracks #trk-new img { content: url(/icons/AddNew.png); }
+.look-aog #dlg-tracks :is(.trk-head, .trk-list) { grid-column: 2; }
+.look-aog #dlg-tracks .trk-list { min-height: min(340px, calc(100 * var(--vh) - 270px)); max-height: calc(100 * var(--vh) - 270px); }
+
+/* Boundary: a row of large pictures (FormBoundary). */
+.look-aog .bm-tbtn { border: 0; background: transparent; min-height: 92px; color: var(--text); }
+.look-aog .bm-tbtn img { width: 52px; height: 52px; }
+.look-aog .bm-tlbl { font-size: 12px; }
+.look-aog .bm-plus { top: 34px; left: calc(50% + 14px); color: #1f9d3f; text-shadow: 0 0 3px #fff; font-size: 22px; }
+.look-aog .bm-list { background: var(--bg-input); min-height: 180px; }
+
+/* Moving the position (FormShiftPos): arrows about the zero. */
+.look-aog #offsetfix { width: 400px; }
+.look-aog .of-dpad { grid-template-columns: repeat(3, 84px); grid-template-rows: repeat(3, 84px); justify-content: center; }
+.look-aog #offsetfix .of-btn { font-size: 0; color: transparent; background: var(--tile) center / 56px 56px no-repeat; }
+.look-aog #offsetfix #of-n { background-image: url(/icons/UpArrow64.png); } .look-aog #offsetfix #of-s { background-image: url(/icons/DnArrow64.png); }
+.look-aog #offsetfix #of-w { background-image: url(/icons/ArrowLeft.png); } .look-aog #offsetfix #of-e { background-image: url(/icons/ArrowRight.png); }
+.look-aog #offsetfix #of-z { background: var(--tile) url(/icons/SteerZero.png) center / 56px 56px no-repeat; }
+.look-aog .of-input { height: 50px; background: var(--val); color: var(--val-text); font: 700 22px system-ui, sans-serif; text-align: center; border-radius: 2px; }
+.look-aog :is(.of-fld label, .of-hint) { font-size: 14px; color: var(--text); }
+
+/* Keys, the network, NTRIP. */
+.look-aog #hotkeys { width: 480px; }
+.look-aog .hk-label { font-size: 15px; color: var(--text); }
+.look-aog .hk-key { min-width: 84px; height: 42px; font-size: 18px; border-radius: 2px; border-color: var(--btn-line); }
+.look-aog #networkio { width: 430px; }
+.look-aog #networkio .nio-mod { font-size: 16px; }
+.look-aog #networkio .nio-ip { font: 700 16px system-ui, sans-serif; }
+.look-aog #networkio .nio-dot { width: 18px; height: 18px; }
+.look-aog #networkio .nio-oct { width: 78px; height: 46px; background: var(--val); color: var(--val-text); font: 700 22px system-ui, sans-serif; }
+.look-aog #networkio :is(.cfg-label, .nio-hostips) { font-size: 15px; color: var(--text); }
+.look-aog #networkio .cfg-act { min-height: 48px; font-size: 15px; }
+.look-aog #networkio .nio-more { width: 42px; height: 38px; }
+
+/* The nudge panels: blue frame, the reference line's salmon (FormNudge, FormRefNudge). */
+.look-aog .rf-panel { border: 6px solid rgb(70,130,200); }
+.look-aog #refnudge { border-color: rgb(250,128,114); }
+.look-aog .rf-panel .rf-btn { background: var(--tile); }
+.look-aog .rf-panel .rf-glyph { color: rgb(20,40,60); }
+/* The GPS and field data (FormGPSData, FormFieldData): light letters on black. */
+.look-aog :is(#sb-gpscard, #sb-fieldcard) { background: rgb(12,12,16); color: rgb(245,245,245); border-color: rgb(90,94,106); --text: rgb(245,245,245); --text-2: rgb(230,230,235); --text-muted: rgb(176,180,192); --text-dim: rgb(160,164,176); --ov: 255,255,255; }
+:root[data-theme="day"] .look-aog :is(#sb-gpscard, #sb-fieldcard) .gc-ll { color: rgb(255,205,90); }
+
+/* ---- A narrow screen, or a big UI size: one column ---- */
+.look-aog.aog-narrow :is(#tcs-offset, #tcs-switches, #tc-tram):not([hidden]), .look-aog.aog-narrow #vehiclecfg .vc-2col > div[data-part],
+.look-aog.aog-narrow :is(#tcs-sections, #tcm-module) .cfg-cols2 { grid-template-columns: minmax(0, 1fr); }
+.look-aog.aog-narrow #tcs-switches { grid-auto-flow: row; grid-template-rows: none; }
+.look-aog.aog-narrow #vehiclecfg .vc-2col [data-part="dimensions"] .vc-diagrow:nth-child(2) { grid-row: auto; }
+.look-aog.aog-narrow #toolcfg #tcs-timing .vc-diag { height: 190px; }
+.look-aog.aog-narrow :is(#vehiclecfg, #toolcfg) .vc-typecard img { height: 80px; }
+.look-aog.aog-narrow .aog-cfgfoot { gap: 14px; }
+.look-aog.aog-narrow #autosteercfg.expanded { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: auto; overflow-y: auto; width: 440px; }
+.look-aog.aog-narrow #autosteercfg.expanded .as-content > .cfg-body { overflow: visible; }
+.look-aog.aog-narrow #autosteercfg.expanded .as-right > :is(.as-tabrow, .cfg-body, .as-actions, .as-confirm) { grid-column: 1; border-left: 0; padding-left: 10px; }
+.look-aog.aog-narrow #autosteercfg.expanded .as-right > .as-tabrow { grid-row: 6; }
+.look-aog.aog-narrow #autosteercfg.expanded .as-right > .cfg-body { grid-row: 7; }
+.look-aog.aog-narrow #autosteercfg.expanded .as-right > .as-confirm { grid-row: 8; }
+.look-aog.aog-narrow #autosteercfg.expanded .as-right > .as-actions { grid-row: 9; }
+.look-aog.aog-narrow #autosteercfg.expanded #as-wizard { grid-column: 1; grid-row: 10; }

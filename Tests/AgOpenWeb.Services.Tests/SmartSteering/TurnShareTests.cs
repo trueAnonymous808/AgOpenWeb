@@ -265,5 +265,14 @@ namespace AgOpenWeb.Services.Tests.SmartSteering
             Assert.That(s.Measured(4, 7), Is.EqualTo(small).Within(1e-9));
             Assert.That(s.Measured(13, 7), Is.EqualTo(big / WasLinearity.Factor(13, 0.9, 0.9)).Within(0.01));
         }
+
+        [Test]
+        public void AnImuStandingStill_TeachesNothing()
+        {
+            var share = new TurnShare();
+            // a bend, the heading sent on and on the same: the module's IMU has stopped, the tractor turns
+            for (int i = 0; i < 80; i++) share.Learn(i * 0.1, 12, 143.7, 2.2, 2.5, true);
+            Assert.That(share.Measured(12, 8), Is.EqualTo(1).Within(1e-9));
+        }
     }
 }

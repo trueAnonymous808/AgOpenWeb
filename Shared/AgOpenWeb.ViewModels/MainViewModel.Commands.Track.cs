@@ -735,14 +735,14 @@ public partial class MainViewModel
 
         SnapToPivotCommand = new RelayCommand(() =>
         {
-            if (SelectedTrack == null)
+            // Snap by nudging the track by the current cross-track error (XTE): the line moves to the vehicle. Not with
+            // no line built yet (32000), nor in a U-turn, where it is the distance off the turn's path.
+            double xte = State.Guidance.CrossTrackError;
+            if (SelectedTrack == null || !(Math.Abs(xte) < 1000) || State.YouTurn.IsExecuting)
             {
-                ReportFailure("No track selected");
+                ReportFailure(SelectedTrack == null ? "No track selected" : "No line to snap now");
                 return;
             }
-            // Snap by nudging the track by the current cross-track error (XTE)
-            // This aligns the guidance line to the vehicle's current position
-            double xte = State.Guidance.CrossTrackError;
             if (Math.Abs(xte) < 0.001)
             {
                 StatusMessage = "Already on track";

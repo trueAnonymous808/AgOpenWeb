@@ -366,4 +366,25 @@ public class ContourGuidanceTests
         }
         finally { Directory.Delete(dir, true); }
     }
+
+    // Locked and engaged right after the headland the lock holds; at the end ahead it goes, with both algorithms.
+    [Test]
+    public void ALockedStrip_IsLetGoAtTheEndAhead_NotAtItsStart([Values] bool stanley, [Values] bool northwards)
+    {
+        double way = northwards ? North : South;
+        double At(double along) => northwards ? along : 200 - along;
+        ContourSteer? Drive(ContourGuidance c, double along, int second)
+        {
+            var pivot = new Vec3(0.3, At(along), way);
+            c.BuildContourGuidanceLine(pivot, way, P(stanley: stanley), second);
+            if (second == 0) Assert.That(c.SetLockToLine(), Is.True);
+            return c.DistanceFromContourLine(pivot, new Vec3(0.3, At(along + 3), way), new Vec2(0.3, At(along)), way, P(stanley: stanley), 8, false, true, 0);
+        }
+
+        var c = WithNorthPass(0);
+        Assert.That(Drive(c, 0.5, 0), Is.Not.Null, "at the strip's start");
+        Assert.That(c.IsLocked, Is.True);
+        for (int i = 1; i <= 60 && c.IsLocked; i++) Drive(c, 0.5 + i * 4, i * 3);
+        Assert.That(c.IsLocked, Is.False, "past the end ahead");
+    }
 }
