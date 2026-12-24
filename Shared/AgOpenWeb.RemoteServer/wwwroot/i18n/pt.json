@@ -897,5 +897,16 @@
   "Trip area": "Área de trabalho",
   "Trip distance": "Distância de trabalho",
   "Worked": "Trabalhado",
-  "{n} tool widths": "{n} larguras de alfaia"
+  "{n} tool widths": "{n} larguras de alfaia",
+  "Make of the machine": "Marca da máquina",
+  "Kind of tool": "Tipo de alfaia",
+  "Seed drill": "Semeador",
+  "Row crop planter": "Semeador monogrão",
+  "Sprayer": "Pulverizador",
+  "Plough": "Charrua",
+  "Cultivator": "Escarificador",
+  "Disc harrow": "Grade de discos",
+  "Fertiliser spreader": "Distribuidor de adubo",
+  "Mower": "Gadanheira",
+  "Combine header": "Barra de corte da ceifeira"
 }

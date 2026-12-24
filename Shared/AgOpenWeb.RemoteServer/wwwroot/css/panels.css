@@ -632,3 +632,26 @@ input.as-valbox { width: 80px; box-sizing: content-box; }
 .hub-foot { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
 .hub-status { flex: 1; color: var(--text-muted); font: 500 12px system-ui, sans-serif; }
 .hub-load { width: auto; padding: 0 22px; margin-top: 0; }
+
+/* How the machines look on the 3D map (js/machines.js), under the views. */
+.machine-look { display: grid; gap: 4px; margin-top: 12px; font-size: 13px; }
+.machine-look select { display: block; width: 100%; height: 44px; margin: 3px 0 4px; padding: 0 6px; font-size: 15px; color: var(--text);
+  background: var(--bg-input); border: 1px solid var(--border); border-radius: 4px; }
+
+/* The USB stick (js/stick.js). */
+.stk-from { display: flex; gap: 8px; align-items: center; margin: 10px 0; }
+.stk-from select { flex: 1; min-width: 0; height: 44px; font-size: 15px; }
+.stk-from [hidden] { display: none; }
+#stk-again { flex: 0 0 auto; width: auto; height: 44px; margin-left: auto; padding: 0 18px; }
+#stk-copy { flex: 0 0 auto; width: 220px; margin: 0; }
+#stick .cfg-subtabs .cfg-tab { height: 44px; padding: 0 16px; font-size: 15px; }
+#stk-status { font-size: 15px; color: var(--text); }
+#stk-lists { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.stk-all { width: 100%; height: 40px; border: 1px solid var(--border); border-radius: 6px; background: rgba(var(--ov),0.10); color: var(--text); font: 700 14px system-ui, sans-serif; }
+.stk-list { height: min(46vh, 340px); overflow-y: auto; margin-top: 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-input); }
+.stk-list label { display: grid; grid-template-columns: 26px minmax(0, 1fr); column-gap: 8px; align-items: center; padding: 7px 8px; min-height: 44px; box-sizing: border-box; border-bottom: 1px solid var(--border); color: var(--text); font-size: 15px; }
+.stk-list input { grid-row: 1 / 3; width: 24px; height: 24px; margin: 0; }
+.stk-list span { overflow-wrap: anywhere; }
+.stk-list small { color: var(--text-muted); font-size: 12px; }
+.stk-list .off span { opacity: .55; }
+#vth-stick { width: auto; margin: 0; padding: 0 16px; flex: 0 0 auto; }

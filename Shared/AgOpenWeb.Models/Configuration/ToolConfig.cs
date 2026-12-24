@@ -274,6 +274,14 @@ public class ToolConfig : ObservableObject
         set => SetProperty(ref _isSectionHalfIn, value);
     }
 
+    private string _look = "";
+    /// <summary>The kind of implement drawn on the 3D map (<see cref="MachineLooks"/>); empty: by the profile's name.</summary>
+    public string Look
+    {
+        get => _look;
+        set => SetProperty(ref _look, MachineLooks.Known(MachineLooks.Tools, value));
+    }
+
     /// <summary>A trailed implement kept on the line by steering the tractor beside it: wider in curves, uphill on slopes.</summary>
     private bool _keepOnLine;
     public bool KeepOnLine

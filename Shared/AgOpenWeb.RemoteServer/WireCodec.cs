@@ -369,6 +369,7 @@ public static class WireCodec
         w.Write(v.ImuPivot);
         w.Write(v.ImuHeight);
         w.Write(v.ImuOffset);
+        WriteStr(w, v.Look);
         var g = c.Gps;
         w.Write((byte)(g.IsDualGps ? 1 : 0));
         w.Write(g.DualHeadingOffset);  // f64
@@ -381,6 +382,7 @@ public static class WireCodec
         w.Write((byte)(g.ReverseDetection ? 1 : 0));
         w.Write((byte)(g.RtkLostAlarm ? 1 : 0));
         w.Write(g.RtkLostAction);      // i32
+        w.Write(g.RtkOffAfterS);       // f64
         var r = c.Roll;
         w.Write(r.RollZero);           // f64
         w.Write(r.RollFilter);
@@ -425,6 +427,7 @@ public static class WireCodec
         w.Write((byte)(t.IsSectionHalfIn ? 1 : 0));
         w.Write((byte)(t.KeepOnLine ? 1 : 0));
         w.Write(t.SlopeSlide);         // f64
+        WriteStr(w, t.Look);
         // U-Turn tab.
         var u = c.Uturn;
         w.Write(u.Style);              // i32
@@ -496,14 +499,13 @@ public static class WireCodec
         w.Write(a.RefNudgeDistance); // i32 — Ref Nudge panel step, cm
         // Smart steering
         w.Write(a.SteerMethod); w.Write(a.SmartCalm); w.Write(a.SmartHorizon);
-        DB(a.AdaptiveLookAhead); DB(a.CalmSteering); DB(a.PlayCompensation); DB(a.FixSmoothing);
+        DB(a.AdaptiveLookAhead);
         w.Write(a.LearntOffset); w.Write(a.LearntDeadTime); w.Write(a.LearntTurnRate);
-        DB(a.LineCentre); DB(a.TurnShare); DB(a.FirmHold); DB(a.ImuHeadingLead); DB(a.TractorCheck); DB(a.BaseWatch); DB(a.FrontCheck);
         w.Write(a.LearntCentreCm);
         DB(a.AutoTune); WriteStr(w, a.TuneStatus); WriteStr(w, a.TuneLog); WriteStr(w, a.TuneHeld); WriteStr(w, a.TractorChecks);
         w.Write(a.ProportionalGainFast);
-        DB(a.PitMode); w.Write(a.PitRate); w.Write(a.RollShift); w.Write(a.RollGain); w.Write(a.WasLinMiddle); w.Write(a.WasLinBig);
-        DB(a.FieldLearning); w.Write(a.FieldPlaces); DB(a.PerTool); w.Write(a.ToolTunes); DB(a.Estimator);
+        w.Write(a.RollShift); w.Write(a.RollGain); w.Write(a.WasLinMiddle); w.Write(a.WasLinBig);
+        DB(a.FieldLearning); w.Write(a.FieldPlaces); DB(a.PerTool); w.Write(a.ToolTunes);
         DB(a.RtkBridge); w.Write(a.BridgeMaxS); w.Write(a.BridgeMaxCm);
         return ms.ToArray();
     }
@@ -648,6 +650,8 @@ public static class WireCodec
         WriteOptPts(w, s.TurnTool?.Left);
         WriteOptPts(w, s.TurnTool?.Right);
         w.Write((byte)(s.TurnTool?.Outside == true ? 1 : 0));
+        w.Write(s.NoRtk?.Count ?? 0);
+        foreach (var line in s.NoRtk ?? System.Array.Empty<IReadOnlyList<Vec2Dto>>()) WritePts(w, line);
 
         return ms.ToArray();
     }
@@ -915,6 +919,17 @@ public static class WireCodec
             w.Write((float)dq[i].RateHz);
             w.Write((float)dq[i].NominalHz);
             w.Write((float)dq[i].Amount);
+        }
+        // The RTK fix is lost (append-only): [u8 present] then u8 fix quality, u8 link down, u8 bridged, i32 seconds, i32 bridge error (cm).
+        var rl = s.RtkLost;
+        w.Write((byte)(rl != null ? 1 : 0));
+        if (rl != null)
+        {
+            w.Write((byte)Math.Clamp(rl.FixQuality, 0, 255));
+            w.Write((byte)(rl.LinkDown ? 1 : 0));
+            w.Write((byte)(rl.Bridged ? 1 : 0));
+            w.Write(rl.Seconds);
+            w.Write(rl.ErrorCm);
         }
         return ms.ToArray();
     }

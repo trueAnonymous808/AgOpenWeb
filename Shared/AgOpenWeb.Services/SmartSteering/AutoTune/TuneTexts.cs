@@ -12,7 +12,7 @@ namespace AgOpenWeb.Services.SmartSteering.AutoTune;
 public enum Tuned
 {
     WasZero, RollZero, CountsPerDegree, Ackermann, Motor, Fusion, DeadZone, LookAhead, SpeedFactor, Acquire, Integral, UTurn, SideHill, Style, Horizon, MotorFast, MinPwm,
-    RollCompensation, PitRate, Linearity,
+    RollCompensation, Linearity,
 }
 
 /// <summary>The tuner's words, as sentences the panel translates.</summary>
@@ -38,7 +38,6 @@ internal static class TuneTexts
         Tuned.UTurn => OperatorText.Say("U-turn compensation"),
         Tuned.SideHill => OperatorText.Say("Side-hill compensation"),
         Tuned.RollCompensation => OperatorText.Say("Roll compensation"),
-        Tuned.PitRate => OperatorText.Say("Pit mode"),
         Tuned.Linearity => OperatorText.Say("Sensor linearity"),
         Tuned.Style => OperatorText.Say("Steering style"),
         _ => OperatorText.Say("Planning ahead"),

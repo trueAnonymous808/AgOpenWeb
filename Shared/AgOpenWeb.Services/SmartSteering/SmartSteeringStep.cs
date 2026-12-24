@@ -15,13 +15,17 @@ using Microsoft.Extensions.Logging;
 
 namespace AgOpenWeb.Services.SmartSteering;
 
+/// <summary>What Pure Pursuit steered along: only a line's (or a contour's) angle has a part against the slope in it, and only a
+/// U-turn's the U-turn compensation.</summary>
+public enum PursuitOf { Line, RecordedPath, UTurn }
+
 /// <summary>
 /// The smart steering functions around the track guidance (<see cref="SmartSteeringConfig"/>): the
 /// model steering (MPC, LQR and the hybrid of the two) in place of Pure Pursuit's angle, Pure
-/// Pursuit's adaptive look-ahead and curve preview, the handover between the steerings, calm
-/// steering and play compensation; and what they rest on, the steering gear as measured and the
+/// Pursuit's adaptive look-ahead and curve preview, the handover between the steerings and the
+/// play compensation; and what they rest on, the steering gear as measured and the
 /// vehicle's own learnt offset. U-turns, contours, recorded paths and reversing keep Pure
-/// Pursuit's angle. With every switch off the angles pass through unchanged.
+/// Pursuit's angle.
 ///
 /// <para><b>Thread.</b> The GPS cycle's worker, as part of its guidance step; nothing here is read
 /// from another thread. What it learnt goes to <see cref="SmartSteeringConfig.Learnt"/> (an
@@ -49,7 +53,7 @@ internal sealed class SmartSteeringStep
     private readonly HybridBlend _blend = new();
     private readonly AdaptiveLookAhead _adaptive = new();
     private readonly SteerHandover _handover = new();
-    private readonly SteerSmoother _smoother = new();
+    private readonly SwayFilter _sway = new();
     private readonly PlayCompensation _play = new();
     private readonly SteerDynamics _gear = new();
     private readonly GearMemory _gearKept = new();
@@ -95,26 +99,25 @@ internal sealed class SmartSteeringStep
     private bool ModelSteers => !Stanley && Config.Method != SteerMethod.PurePursuit;
     private bool Adaptive => !Stanley && !ModelSteers && Config.AdaptiveLookAhead;
 
-    /// <summary>This fix's heading before the state estimator (radians), what the offset is learnt from; NaN: the guidance's.</summary>
-    internal double RawHeadingRad { get; set; } = double.NaN;
     /// <summary>What was learnt on the field, in the position the guidance sees this fix (m, + right).</summary>
     internal double FieldShiftM { get; set; }
+    /// <summary>All the guidance sees the tractor moved aside on purpose this fix: the learnt middle, the field, the implement
+    /// (m, + right of the tractor). No movement of the tractor's own.</summary>
+    internal double AsideM { get; set; }
+    /// <summary>The slide sideways the model steerings have learnt (m/s, + right of the line).</summary>
+    internal double SlideMs => _sway.SlideMs;
+    /// <summary>In a bend tighter than this (1/m) the tractor runs beside the line for other reasons than a slide.</summary>
+    internal const double SlideLearnCurvature = 0.02;
 
     /// <summary>
-    /// Before the fix is located: the wheels' angle (degrees, straight ahead not taken into account), and the angle the
-    /// tractor turns with for the state estimator. The turning lost in tyre slip counts only where the straight ahead is
-    /// learnt apart from the estimator (by the model steerings). NaN without a steer module.
+    /// Before the fix is located: the wheels' angle (degrees, straight ahead not taken into account); NaN without a steer module.
     /// </summary>
-    internal (double Wheels, double Turning) WheelsNow(double speedKmh, double roll)
+    internal double WheelsNow()
     {
-        if ((DateTime.UtcNow - _autoSteer.LastSteerDataUtc).TotalSeconds >= ModuleStaleS) return (double.NaN, double.NaN);
-        double reading = _autoSteer.LastSteerData.ActualSteerAngle, wheels = reading * WasLinearity.Factor(reading, Config.WasLinMiddle, Config.WasLinBig);
-        double stand = wheels - roll * -_store.AutoSteer.SideHillCompensation + _offsetDeg;
-        return (wheels, Config.TurnShare && ModelSteers ? _turnShare.ForEstimator(wheels, stand, Math.Abs(speedKmh)) : wheels);
+        if ((DateTime.UtcNow - _autoSteer.LastSteerDataUtc).TotalSeconds >= ModuleStaleS) return double.NaN;
+        double reading = _autoSteer.LastSteerData.ActualSteerAngle;
+        return reading * WasLinearity.Factor(reading, Config.WasLinMiddle, Config.WasLinBig);
     }
-
-    /// <summary>Pit mode, on the angle sent (set by the pipeline; none in a test).</summary>
-    internal RoughGround? Rough { get; set; }
 
     /// <summary>The learnt own offset (degrees), MPC's share in the hybrid and whether the model gave the last angle: for tests.</summary>
     public double OffsetDeg => _offsetDeg;
@@ -197,7 +200,7 @@ internal sealed class SmartSteeringStep
     private void Forget()
     {
         _handover.Reset();
-        _smoother.Reset();
+        _sway.Reset();
         _play.Reset();
         _blend.Reset();
         _adaptive.Reset();
@@ -237,26 +240,25 @@ internal sealed class SmartSteeringStep
 
     /// <summary>
     /// How far to move the position the guidance sees (m, + right of the line in the driving direction) so that the tractor's
-    /// own steady distance beside the line goes. Eased in and out; nothing while switched off and in the simulator.
+    /// own steady distance beside the line goes. Eased in and out; nothing in the simulator.
     /// </summary>
     public double CentreShift(bool isReverse, double speedKmh)
     {
         _centreAsked = true;
         bool holding = !isReverse && Math.Abs(speedKmh) > MinSpeedKmh && !_simulator;
-        double shift = _centre.Apply(_t, Config.LineCentre && holding);
+        double shift = _centre.Apply(_t, holding);
         return _centreM = holding ? shift : 0;
     }
 
     // the real distance off the line: learnt on a straight stretch only, in a bend the tractor runs beside it for other reasons
     private void LearnCentre(double offLineM, double v, bool isReverse, bool straightTrack)
     {
-        if (!Config.LineCentre) return;
         bool straight = straightTrack || (_path.Count > 1 && Math.Abs(AdaptiveLookAhead.TightestCurvature(_path, 2 + v)) < 0.01);
         _centre.Learn(_t, offLineM, _goodData && !isReverse && !_simulator && v * 3.6 > 3 && straight);
         if (Math.Abs(_centre.LearntM - _learnt.CentreM) >= 0.005) Publish(false);
     }
 
-    private bool ShareUsed => Config.TurnShare && !_simulator;
+    private bool ShareUsed => !_simulator;
 
     // an angle of the wheels (straight ahead at minus the offset) as the turning it makes, on the same scale; and back
     private double WheelsToModel(double wheelsDeg, double v) =>
@@ -266,10 +268,13 @@ internal sealed class SmartSteeringStep
     private double ModelToWheels(double modelDeg, double v, double maxDeg) =>
         ShareUsed ? Math.Clamp(_turnShare.WheelsFor(modelDeg + _offsetDeg, v * 3.6) - _offsetDeg, -maxDeg, maxDeg) : modelDeg;
 
+    /// <summary>One fix, whoever steers: how the tractor leans (degrees; NaN: not measured).</summary>
+    public void Lean(double rollDeg) => _sway.Lean(_t, rollDeg);
+
     /// <summary>One fix, whoever steers: how much the tractor turned at the wheels' angle, by the IMU (degrees; NaN: none).</summary>
     public void LearnTurning(double imuHeadingDeg, double speedMs, bool isReverse, double roll)
     {
-        if (_simulator || !Config.TurnShare) return;
+        if (_simulator) return;
         // (as the module has them: a scale being set in the settings counts once it is sent)
         int cpd = (int)Math.Round(_zero?.CountsPerDegree ?? _store.AutoSteer.CountsPerDegree), ackermann = _zero?.Ackermann ?? _store.AutoSteer.Ackermann;
         if (cpd != _shareCpd || ackermann != _shareAckermann)
@@ -334,7 +339,7 @@ internal sealed class SmartSteeringStep
         bool onLine = Math.Abs(output.DistanceFromLinePivot) < 32000;
         if (!ModelSteers && !Adaptive)
         {
-            if (Config.LineCentre && onLine)
+            if (onLine)
             {
                 if (curved && !input.IsReverse) FillPath(input.Track!, output, 10);
                 LearnCentre(output.CrossTrackError - _centreM - FieldShiftM, kmh / 3.6, input.IsReverse, !curved);
@@ -423,12 +428,20 @@ internal sealed class SmartSteeringStep
         try
         {
             double wheels = _wheels - sideHill;
-            Learn(double.IsNaN(RawHeadingRad) ? pivot.Heading : RawHeadingRad, v, wheelbase, wheels, roll);
+            Learn(pivot.Heading, v, wheelbase, wheels, roll);
 
             double pe = _path[1].Easting - _path[0].Easting, pn = _path[1].Northing - _path[0].Northing;
             double len = Math.Sqrt(pe * pe + pn * pn);
-            double off = ((pivot.Easting - _path[0].Easting) * pn - (pivot.Northing - _path[0].Northing) * pe) / len;
-            double headingOff = PathAhead.Wrap(pivot.Heading - PathAhead.StartHeading(_path));
+            pe /= len;
+            pn /= len;
+            double seen = (pivot.Easting - _path[0].Easting) * pn - (pivot.Northing - _path[0].Northing) * pe;
+            double way = PathAhead.StartHeading(_path), heading = PathAhead.Wrap(pivot.Heading - way);
+            // Where the tractor really goes against the line: the rocking on rough ground out, the slide in. What the
+            // guidance moved aside on purpose is no movement of the tractor and goes on top of it.
+            double aside = AsideM * Math.Cos(heading);
+            bool learnSlide = _goodData && Math.Abs(AdaptiveLookAhead.TightestCurvature(_path, v + 3)) < SlideLearnCurvature;
+            double off = _sway.Apply(_t, seen - aside, heading, v, learnSlide, way) + aside, headingOff = _sway.Course(heading, v);
+            pivot = new Vec3(pivot.Easting + (off - seen) * pn, pivot.Northing - (off - seen) * pe, pivot.Heading + headingOff - heading);
 
             bool fresh = _t - _lastSolveT > 1;
             double deg;
@@ -519,7 +532,7 @@ internal sealed class SmartSteeringStep
         _curve.Step(_t, v, _path);
         double lag = WheelLagS;
         for (int i = 0; i <= n; i++) _feedForward[i] = Math.Atan(wheelbase * _curve.At(_path, v * ((n - i) * LqrStepS + lag)));
-        _lqr.WeightSteer = LqrSteering.StyleWeight(Config.Calm, Config.FirmHold && Config.Method == SteerMethod.Hybrid, Math.Round(DeadTimeS, 1));
+        _lqr.WeightSteer = LqrSteering.StyleWeight(Config.Calm, Config.Method == SteerMethod.Hybrid, Math.Round(DeadTimeS, 1));
         double deg = _lqr.Steer(off, headingOff, _chain, v, wheelbase, _feedForward, maxDeg * Math.PI / 180) * 180 / Math.PI - _offsetDeg;
         return ModelToWheels(deg, v, maxDeg);
     }
@@ -550,14 +563,22 @@ internal sealed class SmartSteeringStep
     // ---- on the angle sent ----
 
     /// <summary>
-    /// The angle to send from the one asked, whatever steered: another steering taking over goes on from the last angle, calm
-    /// steering and the play when switched on, never past the limit. Kept for the dead time and for measuring the gear.
+    /// The angle to send from the one asked, whatever steered: another steering taking over goes on from the last angle, the
+    /// play made up for, never past the limit. Kept for the dead time and for measuring the gear.
     /// </summary>
-    public double Finish(double deg, double speedKmh, bool isReverse, double roll)
+    public double Finish(double deg, double speedKmh, bool isReverse, double roll, PursuitOf along = PursuitOf.Line)
     {
         _finished = true;
         LastByModel = _byModel;
         double max = Math.Abs(_store.Vehicle.MaxSteerAngle);
+        if (!_byModel && ModelSteers && ShareUsed && !isReverse && double.IsFinite(deg))
+        {
+            // what the tyres lose, as the models make up for it (learnt forwards only): without it a turn to the side that
+            // loses more ran beside its path
+            deg = _turnShare.ForPurePursuit(deg, along == PursuitOf.Line ? roll * -_store.AutoSteer.SideHillCompensation : 0,
+                along == PursuitOf.UTurn ? _store.Guidance.UTurnCompensation : 1, Math.Abs(speedKmh));
+        }
+        if (!_byModel && ModelSteers) deg = Math.Clamp(SteerOffset.OnAngle(deg, _byModel, ModelSteers, _offsetDeg), -max, max);   // (NaN stays NaN)
         double asked = deg, sent = deg;
         if (isReverse || !double.IsFinite(deg))
         {
@@ -567,12 +588,9 @@ internal sealed class SmartSteeringStep
         {
             double own = asked;
             asked = _handover.Apply(_t, asked, _byModel ? SteerSource.Model : SteerSource.PurePursuit);
-            if (Config.PitMode && Rough is { } rough) asked = rough.Smooth(asked);
-            if (Config.CalmSteering) asked = _smoother.Apply(_t, asked, TurnRateDegS);
-            else _smoother.Reset();
             if (asked != own) asked = Math.Clamp(asked, -max, max);
             sent = asked;
-            if (Config.PlayCompensation && !_simulator) sent = Math.Clamp(_play.Apply(asked, _gear.BacklashDeg), -max, max);
+            if (!_simulator) sent = Math.Clamp(_play.Apply(asked, _gear.BacklashDeg), -max, max);
             else _play.Reset();
         }
         // from here on as the sensor reads it: the module steers to its own reading
@@ -606,7 +624,6 @@ internal sealed class SmartSteeringStep
     private void Reset()
     {
         _handover.Reset();
-        _smoother.Reset();
         _play.Reset();
     }
 
@@ -633,7 +650,7 @@ internal sealed class SmartSteeringStep
             && !GearMemory.Moved(_learnt.GearAnswerPerS, _gearKept.AnswerPerS)
             && Math.Abs(_centre.LearntM - _learnt.CentreM) < 0.005) return;
         var next = new SteerLearnt(Math.Round(_offsetDeg, 3), Kept(_gearKept.DelayS), Kept(_gearKept.RightDegS), Kept(_gearKept.LeftDegS),
-            Math.Round(_centre.LearntM, 3), Config.TurnShare ? _turnShare.Save() : _learnt.TurnShare,
+            Math.Round(_centre.LearntM, 3), _turnShare.Save(),
             Kept(Math.Max(0, _gearKept.AnswerPerS)));
         if (Config.TryLearn(_learnt, next)) _learnt = next;   // else another profile was loaded: its figures, on the next fix
     }

@@ -63,6 +63,7 @@ public static class ReporterSettings
         (new[] { "Gps", "ReverseDetection" }, "gps.reverseDetection"),
         (new[] { "Gps", "RtkLostAlarm" }, "gps.rtkLostAlarm"),
         (new[] { "Gps", "RtkLostAction" }, "gps.rtkLostAction"),
+        (new[] { "Gps", "RtkOffAfterS" }, "gps.rtkOffAfterS"),
         (new[] { "Ahrs", "RollZero" }, "roll.rollZero"),
         (new[] { "Ahrs", "IsRollInvert" }, "roll.isRollInvert"),
         (new[] { "AutoSteer", "WasOffset" }, "autosteer.wasOffset"),

@@ -127,11 +127,13 @@ window.RemoteTransport = {
           const toolPass = optPts();
           const headlandCanUndo = !!u8(); // #978
           const turnToolLeft = optPts(), turnToolRight = optPts(), turnToolOutside = !!u8();
+          const nrc = i32(); const noRtk = new Array(nrc);   // the ways driven without RTK
+          for (let k = 0; k < nrc; k++) noRtk[k] = pts();
           handlers.onScene && handlers.onScene({
             version, originLat, originLon, fieldName, hasField, boundaries, boundaryInner, tracks,
             headland, guidanceLine, toolSections, uTurnPath, nextTrack, flags, imagery, trackList,
             headlandSegs, tramSystems, tramLines, recordedPaths, contourStrips, contourRef, contourLocked,
-            guideLines, toolPass, headlandCanUndo, turnToolLeft, turnToolRight, turnToolOutside,
+            guideLines, toolPass, headlandCanUndo, turnToolLeft, turnToolRight, turnToolOutside, noRtk,
           });
           break;
         }
@@ -270,6 +272,8 @@ window.RemoteTransport = {
           const dataQuality = [];
           for (let k = u8(); k > 0; k--)
             dataQuality.push({ name: str(), finding: u8(), faulty: !!u8(), rateHz: f32(), nominalHz: f32(), amount: f32() });
+          // The RTK fix is lost (append-only); null while it is there.
+          const rtkLost = u8() ? { fixQuality: u8(), linkDown: !!u8(), bridged: !!u8(), seconds: i32(), errorCm: i32() } : null;
           handlers.onStatusBar && handlers.onStatusBar({
             fixQuality, fixText, age, sats, isMetric,
             gpsOk, imuOk, autoSteerOk, machineOk, imuIp, autoSteerIp, machineIp,
@@ -281,7 +285,7 @@ window.RemoteTransport = {
             gpsIp, moduleSubnet, hostIps, ntripConnected, ntripStatus, ntripBytes, ntripDestination, ntripUnicast, rtcmBroadcast, ntripEnabled, ntripTestStatus,
             simPanelVisible, driftEasting, driftNorthing, unsavedCoveragePrompt,
             devOverlay, gpsToPgnLatencyMs, gpsSentence, dualHeadingMissing, ntripRtcm, systemData,
-            gpsLost, isobus, fieldData, sendCorrectedPosition, scanReplySubnet, ntripSession, dataQuality,
+            gpsLost, isobus, fieldData, sendCorrectedPosition, scanReplySubnet, ntripSession, dataQuality, rtkLost,
           });
           break;
         }
@@ -388,12 +392,12 @@ window.RemoteTransport = {
             name: str(), type: i32(), hitchType: i32(), hitchLength: f64(),
             threePointHitchLength: f64(), frontHitchLength: f64(), wheelbase: f64(),
             trackWidth: f64(), antennaPivot: f64(), antennaHeight: f64(), antennaOffset: f64(),
-            imuPivot: f64(), imuHeight: f64(), imuOffset: f64(),
+            imuPivot: f64(), imuHeight: f64(), imuOffset: f64(), look: str(),
           };
           const gps = {
             isDualGps: !!u8(), dualHeadingOffset: f64(), dualReverseDistance: f64(),
             autoDualFix: !!u8(), dualSwitchSpeed: f64(), minGpsStep: f64(), fixToFixDistance: f64(),
-            headingFusionWeight: f64(), reverseDetection: !!u8(), rtkLostAlarm: !!u8(), rtkLostAction: i32(),
+            headingFusionWeight: f64(), reverseDetection: !!u8(), rtkLostAlarm: !!u8(), rtkLostAction: i32(), rtkOffAfterS: f64(),
           };
           const roll = { rollZero: f64(), rollFilter: f64(), isRollInvert: !!u8() };
           const rdF64 = () => { const n = i32(), a = new Array(n); for (let k = 0; k < n; k++) a[k] = f64(); return a; };
@@ -408,7 +412,7 @@ window.RemoteTransport = {
             isSectionOffWhenOut: !!u8(), isHeadlandSectionControl: !!u8(), minCoverage: i32(),
             slowSpeedCutoff: f64(), coverageMargin: f64(),
             isWorkSwitchEnabled: !!u8(), isWorkSwitchActiveLow: !!u8(), isWorkSwitchManualSections: !!u8(),
-            isSteerSwitchEnabled: !!u8(), isSteerSwitchManualSections: !!u8(), totalWidth: f64(), isSectionHalfIn: !!u8(), keepOnLine: !!u8(), slopeSlide: f64(),
+            isSteerSwitchEnabled: !!u8(), isSteerSwitchManualSections: !!u8(), totalWidth: f64(), isSectionHalfIn: !!u8(), keepOnLine: !!u8(), slopeSlide: f64(), look: str(),
           };
           const uturn = { style: i32(), extension: f64(), smoothing: i32(), radius: f64(), distanceFromBoundary: f64(), maxTurnLength: f64(), toolInside: !!u8(), preview: !!u8() };
           const tram = { passes: i32(), display: !!u8(), line: i32(), width: f64(), outerInverted: !!u8() };
@@ -441,14 +445,13 @@ window.RemoteTransport = {
             lineWidth: i32(), nudgeDistance: i32(), nextGuidanceTime: f64(), cmPerPixel: i32(),
             lightbarEnabled: !!u8(), steerBarEnabled: !!u8(), guidanceBarOn: !!u8(), refNudgeDistance: i32(),
             steerMethod: i32(), smartCalm: i32(), smartHorizon: f64(),
-            adaptiveLookAhead: !!u8(), calmSteering: !!u8(), playCompensation: !!u8(), fixSmoothing: !!u8(),
+            adaptiveLookAhead: !!u8(),
             learntOffset: f64(), learntDeadTime: f64(), learntTurnRate: f64(),
-            lineCentre: !!u8(), turnShare: !!u8(), firmHold: !!u8(), imuHeadingLead: !!u8(), tractorCheck: !!u8(), baseWatch: !!u8(), frontCheck: !!u8(),
             learntCentreCm: f64(),
             autoTune: !!u8(), tuneStatus: str(), tuneLog: str(), tuneHeld: str(), tractorChecks: str(),
             proportionalGainFast: i32(),
-            pitMode: !!u8(), pitRate: f64(), rollShift: f64(), rollGain: f64(), wasLinMiddle: f64(), wasLinBig: f64(),
-            fieldLearning: !!u8(), fieldPlaces: i32(), perTool: !!u8(), toolTunes: i32(), estimator: !!u8(),
+            rollShift: f64(), rollGain: f64(), wasLinMiddle: f64(), wasLinBig: f64(),
+            fieldLearning: !!u8(), fieldPlaces: i32(), perTool: !!u8(), toolTunes: i32(),
             rtkBridge: !!u8(), bridgeMaxS: f64(), bridgeMaxCm: f64(),
           };
           handlers.onConfig && handlers.onConfig({ vehicle, gps, roll, tool, uturn, tram, machine, display, autosteer });

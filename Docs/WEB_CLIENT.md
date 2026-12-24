@@ -69,6 +69,8 @@ Boundary frame's last byte). Test: `BoundaryRecorderPageTests`.
 | `js/web-cards.js` | Web cards |
 | `js/map-draw.js` | Skia map layers: lines and tracks, previews, flags, grid, hitch, vehicle, ground, imagery |
 | `js/map-layers.js` | Satellite tiles, coverage, tool footprint, light bar and steer bar |
+| `js/stick.js` | Fields, vehicles and tools to a USB stick and back |
+| `js/machines.js` | The machines as solids, the shadow and the sky on the tilted map, in place of the flat drawing; the choice of make and implement |
 | `js/frame.js` | `renderSkia`, the frame loop and its DOM updates; the start |
 
 The styles follow the same areas: `css/base.css` (safe areas, the map's area, the theme

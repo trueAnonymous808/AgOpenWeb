@@ -867,5 +867,16 @@
   "Trip area": "Brauciena platība",
   "Trip distance": "Nobrauktais attālums",
   "Worked": "Apstrādāts",
-  "{n} tool widths": "{n} agregāta platumi"
+  "{n} tool widths": "{n} agregāta platumi",
+  "Make of the machine": "Mašīnas marka",
+  "Kind of tool": "Agregāta veids",
+  "Seed drill": "Sējmašīna",
+  "Row crop planter": "Precīzās izsējas sējmašīna",
+  "Sprayer": "Smidzinātājs",
+  "Plough": "Arkls",
+  "Cultivator": "Kultivators",
+  "Disc harrow": "Disku ecēšas",
+  "Fertiliser spreader": "Minerālmēslu izkliedētājs",
+  "Mower": "Pļaujmašīna",
+  "Combine header": "Kombaina heders"
 }

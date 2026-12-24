@@ -57,6 +57,12 @@ public static class AgOpenGpsSettings
         // Vehicle config
         store.Vehicle.Name = profileName;
         store.Vehicle.Type = (VehicleType)GetInt(settings, "setVehicle_vehicleType", 0);
+        store.Vehicle.Look = MachineLooks.FromAgOpenGps(settings.TryGetValue(store.Vehicle.Type switch
+        {
+            VehicleType.Harvester => "setBrand_HBrand",
+            VehicleType.FourWD => "setBrand_WDBrand",
+            _ => "setBrand_TBrand",
+        }, out var brand) ? brand : null);
         store.Vehicle.AntennaHeight = GetDouble(settings, "setVehicle_antennaHeight", 3.0);
         store.Vehicle.AntennaPivot = GetDouble(settings, "setVehicle_antennaPivot", 0.0);
         // AgOpenGPS measures the antenna offset to the left (ConfigVehicle: "Left" is checked when
@@ -97,7 +103,6 @@ public static class AgOpenGpsSettings
         store.SmartSteering.WasLinBig = GetDouble(settings, "setAS_WasLinBig", 1);
         store.SmartSteering.RollShiftS = GetDouble(settings, "setAS_RollShiftS", 0);
         store.SmartSteering.RollGain = GetDouble(settings, "setAS_RollGain", 1);
-        store.SmartSteering.PitRateDegS = GetDouble(settings, "setAS_PitRateDegS", SmartSteeringConfig.DefaultPitRateDegS);
 
         // U-Turn settings
         store.Guidance.UTurnRadius = GetDouble(settings, "set_youTurnRadius", 8.0);
@@ -358,6 +363,9 @@ public static class AgOpenGpsSettings
         c.RtkLostAction = settings.ContainsKey("setGPS_isRTK_KillAutoSteer")
             ? (GetBool(settings, "setGPS_isRTK_KillAutoSteer", false) ? 1 : 0)
             : dc.RtkLostAction;
+        // its RTK guard: AutoSteer off so long after the fix went (0: never)
+        c.RtkOffAfterS = GetBool(settings, "setGpsGuard_Enabled", true)
+            ? GetDouble(settings, "setGpsGuard_OffAfterS", dc.RtkOffAfterS) : 0;
 
         store.Ahrs.RollZero = GetDouble(settings, "setIMU_rollZero", 0.0);
         store.Ahrs.RollFilter = GetDouble(settings, "setIMU_rollFilter", 0.0);

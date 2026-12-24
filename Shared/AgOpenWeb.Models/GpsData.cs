@@ -36,17 +36,16 @@ public class GpsData
     /// <summary>IMU roll angle in degrees (from $PANDA field 13)</summary>
     public double ImuRoll { get; set; }
 
-    /// <summary>The fastest roll change since the last fix (degrees a second), from the module's own summary; NaN: not sent.</summary>
-    public double ImuRollPeakDegS { get; set; } = double.NaN;
-
-    /// <summary>The turning rate between the last two fixes (degrees a second, + right), from the same; NaN: not sent.</summary>
-    public double ImuTurnRateDegS { get; set; } = double.NaN;
-
     /// <summary>The module's time since it was switched on, ms; -1: its firmware does not send it.</summary>
     public double ModuleUptimeMs { get; set; } = -1;
 
     /// <summary>How long ago the module last said what its IMU did, s; NaN: its firmware does not say.</summary>
     public double ImuSummaryAgeS { get; set; } = double.NaN;
+
+    /// <summary>What the IMU's accelerometer read, along its own axes, m/s² with gravity in it; NaN: the module does not say.</summary>
+    public double ImuAccX { get; set; } = double.NaN;
+    public double ImuAccY { get; set; } = double.NaN;
+    public double ImuAccZ { get; set; } = double.NaN;
 
     /// <summary>IMU pitch angle in degrees (from $PANDA field 14)</summary>
     public double ImuPitch { get; set; }

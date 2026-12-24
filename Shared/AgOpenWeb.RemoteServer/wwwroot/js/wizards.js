@@ -239,6 +239,7 @@ function renderSettings() {
   // Re-read the open config panel(s) when a fresh config frame arrives.
   if (configDirty) {
     configDirty = false;
+    Machines.choose();
     if (vcPanel.classList.contains('open')) populateVehicleCfg(false);
     if (tcPanel.classList.contains('open')) populateToolCfg(false);
     if (saPanel.classList.contains('open')) populateScreenAlerts();
@@ -255,7 +256,7 @@ function renderSettings() {
   wizardDirty = false;
   if (wzOverlay.classList.contains('open')) renderWizard();
   // Re-read the hub when a fresh profiles frame arrives.
-  if (profilesDirty) { profilesDirty = false; if (document.getElementById('vehtoolhub').classList.contains('open')) refreshHub(); }
+  if (profilesDirty) { profilesDirty = false; Machines.choose(); if (document.getElementById('vehtoolhub').classList.contains('open')) refreshHub(); }
   // Network IO panel: module/NTRIP readouts ride the Status frame → refresh each frame.
   if (nioPanel.classList.contains('open')) renderNetworkIo();
   if (ntsPanel.classList.contains('open')) renderNtripSettings();

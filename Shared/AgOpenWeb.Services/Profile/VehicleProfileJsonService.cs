@@ -115,6 +115,7 @@ public static class VehicleProfileJsonService
             Wheelbase = store.Vehicle.Wheelbase,
             TrackWidth = store.Vehicle.TrackWidth,
             Type = (int)store.Vehicle.Type,
+            Look = store.Vehicle.Look,
             MaxSteerAngle = store.Vehicle.MaxSteerAngle,
             MaxAngularVelocity = store.Vehicle.MaxAngularVelocity,
             HitchLength = store.Vehicle.HitchLength,
@@ -150,6 +151,7 @@ public static class VehicleProfileJsonService
             ReverseDetection = store.Connections.ReverseDetection,
             RtkLostAlarm = store.Connections.RtkLostAlarm,
             RtkLostAction = store.Connections.RtkLostAction,
+            RtkOffAfterS = store.Connections.RtkOffAfterS,
         },
         Ahrs = new AhrsDto
         {
@@ -181,6 +183,7 @@ public static class VehicleProfileJsonService
         store.Vehicle.Wheelbase = dto.Vehicle?.Wheelbase ?? 2.5;
         store.Vehicle.TrackWidth = dto.Vehicle?.TrackWidth ?? 1.8;
         store.Vehicle.Type = (VehicleType)(dto.Vehicle?.Type ?? 0);
+        store.Vehicle.Look = dto.Vehicle?.Look ?? "";
         store.Vehicle.MaxSteerAngle = dto.Vehicle?.MaxSteerAngle ?? 35.0;
         store.Vehicle.MaxAngularVelocity = dto.Vehicle?.MaxAngularVelocity ?? 35.0;
         // NaN sentinel = "not present in this file" → ConfigurationService.LoadProfiles
@@ -222,6 +225,7 @@ public static class VehicleProfileJsonService
         store.Connections.ReverseDetection = gps?.ReverseDetection ?? dc.ReverseDetection;
         store.Connections.RtkLostAlarm = gps?.RtkLostAlarm ?? dc.RtkLostAlarm;
         store.Connections.RtkLostAction = gps?.RtkLostAction ?? dc.RtkLostAction;
+        store.Connections.RtkOffAfterS = gps?.RtkOffAfterS ?? dc.RtkOffAfterS;
 
         // AHRS / Roll calibration (persisted with vehicle profile)
         var ahrs = dto.Ahrs;
@@ -283,9 +287,6 @@ public static class VehicleProfileJsonService
             Calm = s.CalmToSave,
             HorizonS = s.HorizonToSave,
             AdaptiveLookAhead = s.AdaptiveLookAhead,
-            CalmSteering = s.CalmSteering,
-            PlayCompensation = s.PlayCompensation,
-            FixSmoothing = s.FixSmoothing,
             OffsetDeg = learnt.OffsetDeg,
             GearDelayS = learnt.GearDelayS,
             GearRightDegS = learnt.GearRightDegS,
@@ -296,19 +297,9 @@ public static class VehicleProfileJsonService
             ZeroHistory = s.ZeroHistory,
             AutoTune = s.AutoTune,
             TuneBaseline = s.TuneBaseline,
-            LineCentre = s.LineCentre,
-            TurnShare = s.TurnShare,
-            FirmHold = s.FirmHold,
-            ImuHeadingLead = s.ImuHeadingLead,
-            TractorCheck = s.TractorCheck,
-            BaseWatch = s.BaseWatch,
-            FrontCheck = s.FrontCheck,
-            PitMode = s.PitMode,
             FieldLearning = s.FieldLearning,
             PerTool = s.PerTool,
-            Estimator = s.Estimator,
             RtkBridge = s.RtkBridge,
-            PitRateDegS = s.PitRateDegS,
             RollShiftS = s.RollShiftS,
             RollGain = s.RollGain,
             WasLinMiddle = s.WasLinMiddle,
@@ -327,27 +318,14 @@ public static class VehicleProfileJsonService
         s.Calm = dto?.Calm ?? SmartSteeringConfig.DefaultCalm;
         s.HorizonS = dto?.HorizonS ?? SmartSteeringConfig.DefaultHorizonS;
         s.AdaptiveLookAhead = dto?.AdaptiveLookAhead ?? false;
-        s.CalmSteering = dto?.CalmSteering ?? false;
-        s.PlayCompensation = dto?.PlayCompensation ?? false;
-        s.FixSmoothing = dto?.FixSmoothing ?? false;
         s.Learnt = new SteerLearnt(dto?.OffsetDeg ?? 0, dto?.GearDelayS ?? 0, dto?.GearRightDegS ?? 0, dto?.GearLeftDegS ?? 0,
             dto?.CentreM ?? 0, dto?.TurnShares ?? string.Empty, dto?.GearAnswerPerS ?? 0);
         s.ZeroHistory = dto?.ZeroHistory ?? string.Empty;
         s.AutoTune = dto?.AutoTune ?? false;
         s.TuneBaseline = dto?.TuneBaseline ?? string.Empty;
-        s.LineCentre = dto?.LineCentre ?? false;
-        s.TurnShare = dto?.TurnShare ?? false;
-        s.FirmHold = dto?.FirmHold ?? false;
-        s.ImuHeadingLead = dto?.ImuHeadingLead ?? false;
-        s.TractorCheck = dto?.TractorCheck ?? false;
-        s.BaseWatch = dto?.BaseWatch ?? false;
-        s.FrontCheck = dto?.FrontCheck ?? false;
-        s.PitMode = dto?.PitMode ?? false;
         s.FieldLearning = dto?.FieldLearning ?? false;
         s.PerTool = dto?.PerTool ?? false;
-        s.Estimator = dto?.Estimator ?? false;
         s.RtkBridge = dto?.RtkBridge ?? false;
-        s.PitRateDegS = dto?.PitRateDegS ?? SmartSteeringConfig.DefaultPitRateDegS;
         s.RollShiftS = dto?.RollShiftS ?? 0;
         s.RollGain = dto?.RollGain ?? 1;
         s.WasLinMiddle = dto?.WasLinMiddle ?? 1;
@@ -381,6 +359,7 @@ public static class VehicleProfileJsonService
         public double Wheelbase { get; set; }
         public double TrackWidth { get; set; }
         public int Type { get; set; }
+        public string? Look { get; set; }
         public double MaxSteerAngle { get; set; }
         public double MaxAngularVelocity { get; set; }
         // Nullable so a pre-split profile (no hitchLength) is detectable for one-way
@@ -415,9 +394,6 @@ public static class VehicleProfileJsonService
         public int? Calm { get; set; }
         public double? HorizonS { get; set; }
         public bool? AdaptiveLookAhead { get; set; }
-        public bool? CalmSteering { get; set; }
-        public bool? PlayCompensation { get; set; }
-        public bool? FixSmoothing { get; set; }
         public double? OffsetDeg { get; set; }
         public double? GearDelayS { get; set; }
         public double? GearRightDegS { get; set; }
@@ -428,19 +404,9 @@ public static class VehicleProfileJsonService
         public string? ZeroHistory { get; set; }
         public bool? AutoTune { get; set; }
         public string? TuneBaseline { get; set; }
-        public bool? LineCentre { get; set; }
-        public bool? TurnShare { get; set; }
-        public bool? FirmHold { get; set; }
-        public bool? ImuHeadingLead { get; set; }
-        public bool? TractorCheck { get; set; }
-        public bool? BaseWatch { get; set; }
-        public bool? FrontCheck { get; set; }
-        public bool? PitMode { get; set; }
         public bool? FieldLearning { get; set; }
         public bool? PerTool { get; set; }
-        public bool? Estimator { get; set; }
         public bool? RtkBridge { get; set; }
-        public double? PitRateDegS { get; set; }
         public double? RollShiftS { get; set; }
         public double? RollGain { get; set; }
         public double? WasLinMiddle { get; set; }
@@ -463,6 +429,7 @@ public static class VehicleProfileJsonService
         public bool? ReverseDetection { get; set; }
         public bool? RtkLostAlarm { get; set; }
         public int? RtkLostAction { get; set; }
+        public double? RtkOffAfterS { get; set; }
     }
 
     internal class AhrsDto

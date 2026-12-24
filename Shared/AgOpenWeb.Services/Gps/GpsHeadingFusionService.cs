@@ -233,6 +233,7 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
             if (!_lastWasDual)
             {
                 _isFirstHeadingSet = false;
+                WasResetByHand = true;
                 IsReverse = _isReverseWithImu = IsChangingDirection = false;
                 _filteredDelta = 0;
                 Reset();
@@ -346,12 +347,9 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
             }
             // In a turn the antenna, ahead of the rear axle, swings out sideways: that comes off the course, or the IMU's
             // offset is pulled off in every turn and the tractor starts the next line with a wrong heading.
-            if (_configStore.SmartSteering.ImuHeadingLead)
-            {
-                double lead = SmartSteering.HeadingLead.FromImuRad(_configStore.Vehicle.AntennaPivot, _configStore.Vehicle.Wheelbase,
-                    Math.Sqrt(d2), _steps[stepIdx].ImuDeg, _imuNowDeg, reverse);
-                if (!double.IsNaN(lead)) newHeading = Wrap(newHeading - lead);
-            }
+            double lead = SmartSteering.HeadingLead.FromImuRad(_configStore.Vehicle.AntennaPivot, _configStore.Vehicle.Wheelbase,
+                Math.Sqrt(d2), _steps[stepIdx].ImuDeg, _imuNowDeg, reverse);
+            if (!double.IsNaN(lead)) newHeading = Wrap(newHeading - lead);
             _gpsHeading = newHeading;
 
             // Nudge the IMU offset toward GPS by the fusion weight (a slow 0.02
@@ -487,6 +485,28 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
     /// </summary>
     public void ResetDirection() => _resetDirectionRequested = true;
 
+    private int _firstMove;
+    /// <inheritdoc/>
+    public bool IsHeadingKnown => _isFirstHeadingSet;
+    /// <inheritdoc/>
+    public bool WasResetByHand { get; private set; }
+    /// <inheritdoc/>
+    public void SetFirstMove(int move) => _firstMove = move;
+
+    /// <inheritdoc/>
+    public void RestoreHeading(double headingDeg, double imuHeadingDeg, double easting, double northing)
+    {
+        if (_isFirstHeadingSet || _resetDirectionRequested || !double.IsFinite(headingDeg)) return;
+        Reset();
+        _gpsHeading = _fixHeading = Wrap(ToRad(headingDeg));
+        if (!double.IsNaN(imuHeadingDeg)) _imuGpsOffset = Wrap(AngleDelta(ToRad(imuHeadingDeg), _gpsHeading));
+        IsReverse = _isReverseWithImu = IsChangingDirection = false;
+        _filteredDelta = 0;
+        _imuNowDeg = double.NaN;
+        PushStep(easting, northing);
+        _isFirstHeadingSet = _hasHeading = true;
+    }
+
     /// <inheritdoc/>
     public void RealignImu(double imuHeadingDeg)
     {
@@ -522,6 +542,8 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
 
         PushStep(easting, northing);
         _gpsHeading = Wrap(Math.Atan2(easting - _startFix.E, northing - _startFix.N));
+        // the IMU felt the tractor start off backwards: the front is the other way
+        if (_firstMove < 0 && imu != null && Connections.ReverseDetection) _gpsHeading = Wrap(_gpsHeading + Math.PI);
         _fixHeading = _gpsHeading;
         if (imu is double imuRad)
         {
@@ -529,6 +551,7 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
             _fixHeading = Wrap(imuRad + _imuGpsOffset);
         }
         _isFirstHeadingSet = _hasHeading = true;
+        WasResetByHand = false;
         return true;
     }
 

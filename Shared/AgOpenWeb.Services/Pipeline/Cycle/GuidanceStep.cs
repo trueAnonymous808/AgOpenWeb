@@ -378,7 +378,7 @@ internal sealed class GuidanceStep
                 hasGoal = !_configStore.Guidance.IsStanley;
                 if (autoSteerEngaged)
                 {
-                    steerAngle = _smart.Finish(rp.SteerAngleDegrees, pos.Speed * 3.6, isReverse, roll);
+                    steerAngle = _smart.Finish(rp.SteerAngleDegrees, pos.Speed * 3.6, isReverse, roll, PursuitOf.RecordedPath);
                     hasGuidance = true;
                     Volatile.Write(ref _simulatorSteerAngle, steerAngle);
                     _autoSteerService.UpdateGuidanceResults(steerAngle, crossTrackError);
@@ -462,7 +462,8 @@ internal sealed class GuidanceStep
 
             if (hasGuidance)
             {
-                steerAngle = _smart.Finish(steerAngle, pos.Speed * 3.6, isReverse, roll);
+                steerAngle = _smart.Finish(steerAngle, pos.Speed * 3.6, isReverse, roll,
+                    isYouTurnTriggered && youTurnPath is { Count: > 0 } ? PursuitOf.UTurn : PursuitOf.Line);
                 Volatile.Write(ref _simulatorSteerAngle, steerAngle);
                 _autoSteerService.UpdateGuidanceResults(steerAngle, crossTrackError);
                 _lastCrossTrackError = crossTrackError;
@@ -630,7 +631,7 @@ internal sealed class GuidanceStep
         var config = _configStore;
 
         double speedKmh = currentPosition.Speed * 3.6;
-        // the tractor's own steady distance beside the line (SmartSteeringConfig.LineCentre): seen moved right by it, the
+        // the tractor's own steady distance beside the line (LineCentre): seen moved right by it, the
         // guidance steers it back; what is shown and told stays the real distance
         double centre = _smart.CentreShift(isReverse, speedKmh);
         // a trailed implement kept on the line: the tractor runs beside it on purpose, and the distance shown is from there
@@ -647,6 +648,7 @@ internal sealed class GuidanceStep
         else fieldShift = _fieldEasing.Next(_smart.Seconds, fieldShift);
         beside += fieldShift;
         _smart.FieldShiftM = fieldShift;
+        _smart.AsideM = beside;
         driftedEasting += Math.Cos(headingRad) * beside;
         driftedNorthing -= Math.Sin(headingRad) * beside;
         double lookAhead = _smart.LookAhead(GoalLookAhead(speedKmh), speedKmh, isReverse, _lastCrossTrackError);

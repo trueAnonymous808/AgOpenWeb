@@ -58,8 +58,8 @@ public static class CarefulOperator
         });
 
     /// <summary>The checks every outage gets: no freeze, the receiver fed again, AutoSteer and
-    /// sections as AgOpenGPS keeps them (an RTK loss alone turns neither off unless "Alarm stops
-    /// AutoSteer" is set), and the RTK lost alarm when the receiver dropped out of RTK fixed.</summary>
+    /// sections as AgOpenGPS keeps them (without RTK the steering goes on for ten seconds, unless "Alarm stops
+    /// AutoSteer" is set, and the sections stay), and the RTK lost alarm when the receiver dropped out of RTK fixed.</summary>
     private static Outage CheckOutage(Scenario sc, GpsSession s, double down, double up, double end, string what,
         double maxBackSeconds, string? expectedSlowBecause = null)
     {
@@ -77,9 +77,7 @@ public static class CarefulOperator
         }
         else sc.Ok(F($"{what}: corrections back at the receiver {o.RxFreshAgainAt:0.0} s after the return"));
 
-        if (!double.IsNaN(o.AutoSteerOffAt))
-            sc.Problem(Severity.Bug, "AUTOSTEER-OFF-ON-OUTAGE", F($"{what}: AutoSteer went off {o.AutoSteerOffAt:0.0} s after the drop although only the corrections were missing (\"Alarm stops AutoSteer\" is off, AgOpenGPS keeps steering). Told: {Describe(o.Told)}"));
-        else sc.Ok(what + ": AutoSteer stayed on (as AgOpenGPS with \"Alarm stops AutoSteer\" off)");
+        CheckGuard(sc, s, down, end, o.AutoSteerOffAt, what);
         if (!double.IsNaN(o.SectionsOffAt))
             sc.Problem(Severity.Bug, "SECTIONS-OFF-ON-OUTAGE", F($"{what}: the sections went off {o.SectionsOffAt:0.0} s after the drop although the position kept coming"));
         else sc.Ok(what + ": the sections stayed on");
@@ -91,6 +89,29 @@ public static class CarefulOperator
         }
         sc.Note(what + ": told the operator: " + Describe(o.Told, 10));
         return o;
+    }
+
+    /// <summary>The RTK guard: AutoSteer goes off ten seconds after the RTK fix went, not before, and not while it holds.</summary>
+    private static void CheckGuard(Scenario sc, GpsSession s, double from, double end, double offAt, string what)
+    {
+        const double after = AgOpenWeb.Models.Configuration.ConnectionConfig.DefaultRtkOffAfterS;
+        double since = double.NaN, longest = 0, atOff = 0;
+        foreach (var x in s.Between(from, end))
+        {
+            if (x.AowFix == 4 && x.AowAge <= AgOpenWeb.Services.SmartSteering.RtkGuard.OldCorrectionS) since = double.NaN;
+            else if (double.IsNaN(since)) since = x.T;
+            double gone = double.IsNaN(since) ? 0 : x.T - since;
+            longest = Math.Max(longest, gone);
+            if (x.T <= from + offAt) atOff = gone;
+        }
+        if (double.IsNaN(offAt))
+        {
+            if (longest > after + 2) sc.Problem(Severity.Safety, "AUTOSTEER-KEPT-WITHOUT-RTK", F($"{what}: AutoSteer stayed on through {longest:0} s without RTK (it goes off after {after:0} s)"));
+            else sc.Ok(F($"{what}: AutoSteer stayed on ({longest:0.0} s without RTK)"));
+        }
+        else if (atOff < after - 1.5 || atOff > after + 2)
+            sc.Problem(Severity.Bug, "AUTOSTEER-OFF-ON-OUTAGE", F($"{what}: AutoSteer went off {offAt:0.0} s after it began, {atOff:0.0} s without RTK (expected after {after:0} s)"));
+        else sc.Ok(F($"{what}: AutoSteer went off after {atOff:0.0} s without RTK"));
     }
 
     /// <summary>C2: the internet drops for 10 s (a dead spot on the field).</summary>
@@ -270,8 +291,7 @@ public static class CarefulOperator
                 }
                 else
                 {
-                    if (!double.IsNaN(steerOff)) sc.Problem(Severity.Bug, "AUTOSTEER-OFF-ON-FLOAT", F($"{label}: AutoSteer went off {steerOff:0.0} s after float began, although the alarm is set not to stop it"));
-                    else sc.Ok(label + ": AutoSteer kept steering in float and DGPS (as AgOpenGPS)");
+                    CheckGuard(sc, s, t0, end, steerOff, label);
                     double maxSteer = s.Between(tDgps, tBack).Select(x => Math.Abs(x.SteerAngle)).DefaultIfEmpty(0).Max();
                     double maxXte = s.Between(tDgps, tBack).Select(x => Math.Abs(x.Xte)).DefaultIfEmpty(0).Max();
                     var dgpsStatus = Compress(s.Between(tDgps, tBack).Select(x => x.Status.Trim())).Where(x => x.Length > 0).ToList();
@@ -279,7 +299,6 @@ public static class CarefulOperator
                 }
                 CheckNoFreeze(sc, s, t0, end, label);
             }
-            sc.Note("AgOpenGPS writes \"RTK Fix Lost\" on the map while the fix is not RTK fixed (DrawLostRTK) and \"Age: n\" past 20 s; AgOpenWeb shows the fix colour and text in the status bar and plays the sound");
         });
 
     /// <summary>C9: an antenna cable comes off a dual receiver while driving east.</summary>

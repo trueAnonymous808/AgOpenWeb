@@ -122,6 +122,8 @@ public static class VehicleToolLimits
         if (key == "tool.type")
             return ToolTypes.Contains(value.ToLowerInvariant()) ? null
                 : "Implement type must be front, rear, trailing or TBT";
+        if (key is "vehicle.look" or "tool.look")
+            return value.Length == 0 || (key == "tool.look" ? MachineLooks.Tools : MachineLooks.Vehicles).Contains(value) ? null : "This look is not known";
         if (!Ranges.TryGetValue(key, out var r)) return null;
 
         string number = value;

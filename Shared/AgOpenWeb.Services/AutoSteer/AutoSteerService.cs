@@ -802,7 +802,7 @@ public class AutoSteerService : IAutoSteerService
         bool steering = _state.IsAutoSteerEngaged && !_state.IsSteerPaused && !_isReverse;
         if (steering && a.DeadzoneHeading > 0
             && Math.Abs(steerAngle - _state.ActualSteerAngle) < a.DeadzoneHeading
-                * (_configStore.SmartSteering.CalmSteering ? SmartSteering.DeadZoneBySpeed.Factor(_state.Speed * 3.6) : 1))
+                * SmartSteering.DeadZoneBySpeed.Factor(_state.Speed * 3.6))
         {
             _deadZoneSince ??= Stopwatch.GetTimestamp();
             IsInDeadZone = Stopwatch.GetElapsedTime(_deadZoneSince.Value).TotalSeconds > a.DeadzoneDelay;
@@ -1015,10 +1015,11 @@ public class AutoSteerService : IAutoSteerService
             Hdop = _state.Hdop,
             DifferentialAge = _state.DifferentialAge,
             ImuRoll = FixRoll(),
-            ImuRollPeakDegS = FreshSummary()?.RollRatePeakDegS ?? double.NaN,
-            ImuTurnRateDegS = FreshSummary()?.YawRateDegS ?? double.NaN,
             ModuleUptimeMs = FreshSummary()?.ModuleUptimeMs ?? -1,
             ImuSummaryAgeS = _imuSummary is { } told ? SummaryNowS - told.ReceivedT : double.NaN,
+            ImuAccX = FreshSummary()?.AccX ?? double.NaN,
+            ImuAccY = FreshSummary()?.AccY ?? double.NaN,
+            ImuAccZ = FreshSummary()?.AccZ ?? double.NaN,
             ImuPitch = _state.Pitch,
             ImuYawRate = _state.YawRate,
             ImuHeading = imuHeading,

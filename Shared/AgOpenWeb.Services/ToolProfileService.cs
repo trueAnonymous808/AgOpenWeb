@@ -124,6 +124,7 @@ public class ToolProfileService : IToolProfileService
         store.Tool.IsMultiColoredSections = false;
         store.Tool.IsSectionOffWhenOut = true;
         store.Tool.IsSectionHalfIn = false;
+        store.Tool.Look = "";
         store.Tool.KeepOnLine = false;
         store.Tool.SlopeSlideCmPerDeg = 0;
         store.Tool.IsHeadlandSectionControl = true;

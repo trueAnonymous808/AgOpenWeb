@@ -78,7 +78,10 @@ configuration — none of these steer the machine.
 10. **Tools** — Steer Wizard, roll correction, and the live charts (steer, heading, cross-track
     error).
 11. **Vehicle &amp; Tool** — choose, create, rename, and configure your vehicle and tool/implement
-    profiles.
+    profiles. *USB stick…* (also in the File menu and under Field operations) copies fields, vehicles and implements
+    to a stick plugged into the computer AgOpenWeb runs on, and from one: an earlier copy, an AgOpenOS export or a copied
+    AgOpenGPS folder. Nothing that is here is written over: a field that exists is skipped, and a vehicle or implement
+    with other settings comes beside it as *Name (2)*. A vehicle takes its AutoSteer settings along.
 12. **AutoSteer** — steering gains and settings, free-drive toggle, send/save to the steering
     module.
 13. **Field operations** — start/resume a session on an existing field, manage the active job.
@@ -108,6 +111,8 @@ configuration — none of these steer the machine.
 Each row is an on/off switch:
 
 - **Grid** — show the ground grid.
+- **Make of the machine**, **Kind of tool** — how the machines look on the tilted (3D) map. *Auto* reads it from the
+  names of the vehicle and implement profiles ("Fendt 724", "Sprayer 24 m"); a choice is kept with the profile.
 - **Field Texture** / **Texture Moves** — show a textured ground, and whether it scrolls with you.
 - **Svenn Arrow** — the large direction arrow on the vehicle.
 - **Next Boundary Distance** — show distance to the upcoming boundary/headland.

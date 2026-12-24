@@ -13,6 +13,14 @@ namespace AgOpenWeb.Services.SmartSteering
     /// </summary>
     public static class SteerOffset
     {
+        /// <summary>
+        /// The angle to ask for (degrees) with the offset the models have learnt taken off. They have it in their own angle;
+        /// Pure Pursuit, which drives the U-turn, the contour and reversing for them, does not: 3 degrees the sensor is out put
+        /// it 20 cm beside the turn.
+        /// </summary>
+        public static double OnAngle(double deg, bool byModel, bool modelsSteer, double biasDeg) =>
+            byModel || !modelsSteer ? deg : deg - biasDeg;
+
         /// <summary>Largest own offset in either direction (degrees).</summary>
         public const double MaxDeg = 10;
 

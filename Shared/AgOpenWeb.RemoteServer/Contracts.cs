@@ -63,7 +63,8 @@ public record SceneDto(
     IReadOnlyList<IReadOnlyList<Vec2Dto>> GuideLines, // a curve's extra guidelines, built by the host (#450)
     IReadOnlyList<Vec2Dto>? ToolPass, // the centre of the pass shown, where the tool runs: the map draws the tool's width along it
     bool HeadlandCanUndo, // the Field Builder's headland edits can be undone (#978)
-    TurnToolDto? TurnTool = null); // the way of the implement's ends in the planned U-turn, when its preview is on
+    TurnToolDto? TurnTool = null, // the way of the implement's ends in the planned U-turn, when its preview is on
+    IReadOnlyList<IReadOnlyList<Vec2Dto>>? NoRtk = null); // the ways driven without RTK in this field
 
 /// <summary>The implement's two ends along the planned U-turn; Outside: some of it leaves the field.</summary>
 public record TurnToolDto(IReadOnlyList<Vec2Dto> Left, IReadOnlyList<Vec2Dto> Right, bool Outside);
@@ -339,7 +340,9 @@ public record StatusDto(
     NtripSessionDto? NtripSession = null,
     // How each stream from the modules arrives (gaps, bursts): the GPS fixes first. null before
     // the first judgement.
-    IReadOnlyList<DataStreamDto>? DataQuality = null);
+    IReadOnlyList<DataStreamDto>? DataQuality = null,
+    // The RTK fix is lost now (RtkGuard); null while it is there or was never seen.
+    AgOpenWeb.Models.State.RtkLost? RtkLost = null);
 
 /// <summary>One data quality sensor's judgement (<c>DataReading</c>, <c>DataQualityMonitor</c>).</summary>
 /// <param name="Name">"GPS positions", "GPS position times", "Steer module data (PGN 253)", ...</param>
@@ -458,15 +461,14 @@ public record AutoSteerConfigDto(
     int RefNudgeDistance,
     // Smart steering: 0 Pure Pursuit, 1 Stanley, 2 MPC, 3 LQR, 4 Hybrid; then its switches, and what it learnt (read only).
     int SteerMethod, int SmartCalm, double SmartHorizon,
-    bool AdaptiveLookAhead, bool CalmSteering, bool PlayCompensation, bool FixSmoothing,
-    double LearntOffset, double LearntDeadTime, double LearntTurnRate,
-    bool LineCentre, bool TurnShare, bool FirmHold, bool ImuHeadingLead, bool TractorCheck, bool BaseWatch, bool FrontCheck, double LearntCentreCm,
+    bool AdaptiveLookAhead,
+    double LearntOffset, double LearntDeadTime, double LearntTurnRate, double LearntCentreCm,
     // The automatic tuner: on, its state, its log and what its limits hold back, one text a line; the tractor check, a line
     // each: state, name, figure and advice with tabs between (texts as OperatorText.Wire).
     bool AutoTune, string TuneStatus, string TuneLog, string TuneHeld, string TractorChecks,
     int ProportionalGainFast,
-    bool PitMode, double PitRate, double RollShift, double RollGain, double WasLinMiddle, double WasLinBig,
-    bool FieldLearning, int FieldPlaces, bool PerTool, int ToolTunes, bool Estimator, bool RtkBridge, double BridgeMaxS, double BridgeMaxCm);
+    double RollShift, double RollGain, double WasLinMiddle, double WasLinBig,
+    bool FieldLearning, int FieldPlaces, bool PerTool, int ToolTunes, bool RtkBridge, double BridgeMaxS, double BridgeMaxCm);
 
 /// <summary>Screen &amp; Alerts panel (ConfigStore.Display): display toggles, on-screen
 /// buttons, alert sounds, plus the App-Settings device flags (keyboard / start
@@ -503,7 +505,7 @@ public record ToolConfigDto(
     double SlowSpeedCutoff, double CoverageMargin,
     bool IsWorkSwitchEnabled, bool IsWorkSwitchActiveLow, bool IsWorkSwitchManualSections,
     bool IsSteerSwitchEnabled, bool IsSteerSwitchManualSections,
-    double TotalWidth, bool IsSectionHalfIn, bool KeepOnLine, double SlopeSlide);
+    double TotalWidth, bool IsSectionHalfIn, bool KeepOnLine, double SlopeSlide, string Look = "");
 
 /// <summary>U-Turn tab (ConfigStore.Guidance). Style: 0 Omega, 1 Sagitta.</summary>
 public record UturnConfigDto(int Style, double Extension, int Smoothing, double Radius, double DistanceFromBoundary, double MaxTurnLength, bool ToolInside = false, bool Preview = false);
@@ -568,7 +570,8 @@ public record VehicleConfigDto(
     double AntennaOffset,
     double ImuPivot,
     double ImuHeight,
-    double ImuOffset);
+    double ImuOffset,
+    string Look = "");   // the make drawn on the 3D map (MachineLooks); empty: by the name
 
 /// <summary>Data Sources → GPS tab (ConfigStore.Connections).</summary>
 public record GpsConfigDto(
@@ -582,7 +585,8 @@ public record GpsConfigDto(
     double HeadingFusionWeight,
     bool ReverseDetection,
     bool RtkLostAlarm,
-    int RtkLostAction);  // 0 Warn, 1 Pause AutoSteer
+    int RtkLostAction,   // 0 Warn, 1 Pause AutoSteer
+    double RtkOffAfterS); // AutoSteer off after so long without RTK; 0: never
 
 /// <summary>Data Sources → Roll tab (ConfigStore.Ahrs).</summary>
 public record RollConfigDto(

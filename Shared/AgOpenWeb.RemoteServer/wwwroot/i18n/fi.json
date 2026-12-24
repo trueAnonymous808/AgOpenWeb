@@ -197,5 +197,17 @@
   "Actual remaining": "Todellista jäljellä",
   "Actual": "Todellinen",
   "Worked": "Tehty",
-  "{n} tool widths": "{n} työleveyttä"
+  "{n} tool widths": "{n} työleveyttä",
+  "Make of the machine": "Koneen merkki",
+  "Kind of tool": "Työkoneen laji",
+  "General": "Yleinen",
+  "Seed drill": "Kylvökone",
+  "Row crop planter": "Tarkkuuskylvökone",
+  "Sprayer": "Kasvinsuojeluruisku",
+  "Plough": "Aura",
+  "Cultivator": "Kultivaattori",
+  "Disc harrow": "Lautasmuokkain",
+  "Fertiliser spreader": "Lannoitteenlevitin",
+  "Mower": "Niittokone",
+  "Combine header": "Puimurin leikkuupöytä"
 }

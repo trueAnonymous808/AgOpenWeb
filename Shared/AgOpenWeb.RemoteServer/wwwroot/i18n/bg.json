@@ -96,5 +96,17 @@
   "({n} sats)": "({n} Сателита)",
   "(− out / + in)": "(− намали / + увеличи)",
   "1 cm per click": "1 см на клик",
-  "# Sats": "#Сателити"
+  "# Sats": "#Сателити",
+  "Make of the machine": "Марка на машината",
+  "Kind of tool": "Вид инвентар",
+  "General": "Общ",
+  "Seed drill": "Редова сеялка",
+  "Row crop planter": "Сеялка за окопни култури",
+  "Sprayer": "Пръскачка",
+  "Plough": "Плуг",
+  "Cultivator": "Култиватор",
+  "Disc harrow": "Дискова брана",
+  "Fertiliser spreader": "Торачка",
+  "Mower": "Косачка",
+  "Combine header": "Хедер на комбайн"
 }

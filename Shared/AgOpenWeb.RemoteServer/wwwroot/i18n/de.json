@@ -1057,5 +1057,16 @@
   "The steer wizard was closed": "*Der Steer Wizard war geschlossen",
   "This screen is out of date. Reconnecting…": "*Die Anzeige ist nicht mehr aktuell. Aktualisiere…",
   "This screen now has control": "*Diese Anzeige ist jetzt der Hauptbildschirm",
-  "What the finished steps set is saved. Close this and open the wizard again to go on.": "*Die fertigen Schritte werden gespeichert. Schließen Sie den Wizard und öffnen Sie ihn erneut, um fortzufahren."
+  "What the finished steps set is saved. Close this and open the wizard again to go on.": "*Die fertigen Schritte werden gespeichert. Schließen Sie den Wizard und öffnen Sie ihn erneut, um fortzufahren.",
+  "Make of the machine": "Marke der Maschine",
+  "Kind of tool": "Art des Geräts",
+  "Seed drill": "Sämaschine",
+  "Row crop planter": "Einzelkornsägerät",
+  "Sprayer": "Feldspritze",
+  "Plough": "Pflug",
+  "Cultivator": "Grubber",
+  "Disc harrow": "Scheibenegge",
+  "Fertiliser spreader": "Düngerstreuer",
+  "Mower": "Mähwerk",
+  "Combine header": "Mähdrescher-Schneidwerk"
 }

@@ -38,26 +38,24 @@ internal sealed class PoseStep
         _configStore = configStore;
         _headingFusion = headingFusion;
         Rough = new SmartSteering.RoughGround(configStore.SmartSteering);
-        Bridge = new SmartSteering.RtkBridgeStep(configStore, memory ?? new SmartSteering.SteerMemory());
-        Estimator = new SmartSteering.EstimatorStep(configStore);
+        memory ??= new SmartSteering.SteerMemory();
+        Bridge = new SmartSteering.RtkBridgeStep(configStore, memory);
+        Forward = new SmartSteering.ForwardMemoryStep(configStore, memory, headingFusion);
     }
 
-    /// <summary>The RTK bridge and the state estimator (SmartSteeringConfig.RtkBridge, Estimator).</summary>
-    internal SmartSteering.RtkBridgeStep Bridge { get; }
-    internal SmartSteering.EstimatorStep Estimator { get; }
-    /// <summary>The wheels' angle and the angle the tractor turns with, told at the cycle's start (NaN: no steer module).</summary>
-    public void SetWheels(double wheelsDeg, double turningDeg) => (_wheelsDeg, _turningDeg) = (wheelsDeg, turningDeg);
-    private double _wheelsDeg = double.NaN, _turningDeg = double.NaN;
-    /// <summary>This fix's pivot and heading (radians) before the estimator may have moved them: what measures the steering goes
-    /// by these, as the estimator's are made partly from the steer angle.</summary>
-    public double RawEasting { get; private set; }
-    public double RawNorthing { get; private set; }
-    public double RawHeadingRad { get; private set; } = double.NaN;
+    /// <summary>Which way the front is at the start.</summary>
+    internal SmartSteering.ForwardMemoryStep Forward { get; }
 
-    /// <summary>The roll compensation's timing and height, and pit mode.</summary>
+    /// <summary>The RTK bridge (SmartSteeringConfig.RtkBridge).</summary>
+    internal SmartSteering.RtkBridgeStep Bridge { get; }
+    /// <summary>The wheels' angle, told at the cycle's start (NaN: no steer module).</summary>
+    public void SetWheels(double wheelsDeg) => _wheelsDeg = wheelsDeg;
+    private double _wheelsDeg = double.NaN;
+
+    /// <summary>The roll compensation's timing and height.</summary>
     internal SmartSteering.RoughGround Rough { get; }
 
-    // The RTK step smoothed and the good-data rule (SmartSteeringConfig.FixSmoothing); the position passes through while off.
+    // The RTK step smoothed and the good-data rule.
     private readonly SmartSteering.FixSmoothing _fixSmoothing = new();
     private bool _simulator;
     /// <summary>This fix is settled RTK data (the simulator's always): only then the steering learns from it.</summary>
@@ -121,7 +119,6 @@ internal sealed class PoseStep
         _imuLostTold = false;
         Bridge.SensorRestarted(data.ImuHeading);
         _headingFusion.RealignImu(data.ImuHeading);
-        if (!double.IsNaN(RawHeadingRad)) Estimator.Realign(_lastHeadingRad, data.ImuHeading * Math.PI / 180);
     }
 
     private LocalPlane? _headingPlane; // plane the heading's stored fixes are in
@@ -249,7 +246,6 @@ internal sealed class PoseStep
             _headingFusion.Reset();
             _fixSmoothing.NewPlane();
             Bridge.NewPlane();
-            Estimator.NewPlane();
             _headingPlane = headingPlane;
         }
         WatchImu(data, posEasting, posNorthing, pos.Speed);
@@ -257,21 +253,23 @@ internal sealed class PoseStep
         double signedSpeed = _isReverse ? -Math.Abs(pos.Speed) : Math.Abs(pos.Speed);
         Bridge.Apply(_simulator, data, signedSpeed, _lastHeadingRad,
             data.HasDualHeading ? _lastHeadingRad : _headingFusion.GpsHeadingDeg * Math.PI / 180, _wheelsDeg, ref posEasting, ref posNorthing);
-        _fixSmoothing.Apply(_configStore.SmartSteering.FixSmoothing, _simulator, data.FixQuality, data.DifferentialAge,
+        _fixSmoothing.Apply(_simulator, data.FixQuality, data.DifferentialAge,
             signedSpeed, _lastHeadingRad, ref posEasting, ref posNorthing, Bridge.Active, Bridge.SlowTauS(data.FixQuality));
         _headingFusion.SetGpsShare(_fixSmoothing.HeadingShare);
 
-        _headingFusion.SetMayTurnRound(_configStore.SmartSteering.FrontCheck && !_simulator && !_engaged);
+        _headingFusion.SetMayTurnRound(!_simulator && !_engaged);
 
         // Stage 3 (Phase B C2): Heading fusion. Replaces the raw NMEA heading
         // with the dual-antenna-aware / fix-to-fix / IMU-blended value.
         // Receives real local easting/northing — see TMP-009 in the parking lot.
         _sentenceHeading = pos.Heading;
+        Forward.Before(_simulator, data, pos.Speed, posEasting, posNorthing);
         double fusedHeading = _headingFusion.FuseHeading(
             pos.Heading, data.ImuHeading, data.ImuValid,
             pos.Speed, posEasting, posNorthing, data.HasDualHeading);
         _headingFusion.UpdateDualHeadingWarning(data.FixQuality);
         pos = pos with { Heading = fusedHeading };
+        Forward.After(_simulator, data, fusedHeading);
         // A sideways position jump (the receiver changed its solution): the heading was kept
         // across it; say so, since AutoSteer now follows a position that moved.
         jumpNotice = null;
@@ -286,7 +284,6 @@ internal sealed class PoseStep
         {
             _lastTurnedRound = _headingFusion.TurnedRoundCount;
             jumpNotice = TurnedRoundNotice;
-            Estimator.Realign(fusedHeading * Math.PI / 180, data.ImuValid && !data.HasDualHeading ? data.ImuHeading * Math.PI / 180 : double.NaN);
         }
         if (jumpNotice == null && _tellImuLost)
         {
@@ -328,21 +325,10 @@ internal sealed class PoseStep
             compensationRoll,
             height);
         if (!_simulator)
-            Rough.Learn(beforeE, beforeN, heading, data.ImuValid ? _roll : double.NaN, Math.Sin(compensationRoll * Math.PI / 180) * -height,
-                _configStore.Vehicle.AntennaHeight, Math.Abs(pos.Speed) * 3.6, _straight && !_isReverse && GoodData, data.ImuRollPeakDegS);
+            Rough.Learn(beforeE, beforeN, heading, data.ImuValid ? _roll : double.NaN,
+                _configStore.Vehicle.AntennaHeight, Math.Abs(pos.Speed) * 3.6, _straight && !_isReverse && GoodData);
 
-        // ── (1c) The state estimator: position and heading become a blend of these and its own ──
         _lastHeadingRad = heading;
-        (RawEasting, RawNorthing, RawHeadingRad) = (posEasting + driftE, posNorthing + driftN, heading);
-        double pivotE = posEasting, pivotN = posNorthing, blended = heading;
-        Estimator.Apply(_simulator, Bridge.Active, data, _isReverse ? -Math.Abs(pos.Speed) : Math.Abs(pos.Speed),
-            !_isReverse && GoodData ? _headingFusion.GpsHeadingDeg * Math.PI / 180 : double.NaN, _turningDeg, ref pivotE, ref pivotN, ref blended);
-        if (Estimator.Weight > 0)
-        {
-            posEasting = pivotE;
-            posNorthing = pivotN;
-            pos = pos with { Heading = blended * 180 / Math.PI };
-        }
 
         // ── (2) Apply drift compensation ────────────────────────────────
         driftedEasting = posEasting + driftE;

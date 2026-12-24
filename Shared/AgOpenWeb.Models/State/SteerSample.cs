@@ -8,8 +8,7 @@ namespace AgOpenWeb.Models.State;
 /// What rocking ground taught (RoughGround): the roll compensation's timing and height factor, and pit mode's rate, each with
 /// whether it is worth a change, and the values they were measured with (a suggestion for others is out of date).
 /// </summary>
-public sealed record RoughGroundReport(bool RollWants, double RollShiftS, double RollGain, bool PitWants, double PitRateDegS,
-    double PitNowCm, double PitOtherCm, double WithShiftS, double WithGain, double WithPitRateDegS);
+public sealed record RoughGroundReport(bool RollWants, double RollShiftS, double RollGain, double WithShiftS, double WithGain);
 
 /// <summary>
 /// One fix as the automatic steering tuner sees it: what was steered, what the wheels did and how far the tractor was off the

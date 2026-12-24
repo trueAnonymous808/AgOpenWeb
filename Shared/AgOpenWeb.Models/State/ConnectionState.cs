@@ -57,6 +57,14 @@ public class ConnectionState : ObservableObject
         set => SetProperty(ref _isGpsLost, value);
     }
 
+    /// <summary>The RTK fix is lost now, and what is known of it; null while it is there or was never seen.</summary>
+    private RtkLost? _rtkLost;
+    public RtkLost? RtkLost
+    {
+        get => _rtkLost;
+        set => SetProperty(ref _rtkLost, value);
+    }
+
     private bool _isGpsDataOk;
     public bool IsGpsDataOk
     {

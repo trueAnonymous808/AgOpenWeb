@@ -205,5 +205,17 @@
   "The simulator is supplying the position; no sentence is being received.": "El simulador está dando la posición; no se están recibiendo sentencias.",
   "Sentence": "Sentencia",
   "Set": "Fije",
-  "Status": "Estado"
+  "Status": "Estado",
+  "Make of the machine": "Marca de la máquina",
+  "Kind of tool": "Tipo de apero",
+  "General": "General",
+  "Seed drill": "Sembradora",
+  "Row crop planter": "Sembradora monograno",
+  "Sprayer": "Pulverizador",
+  "Plough": "Arado",
+  "Cultivator": "Cultivador",
+  "Disc harrow": "Grada de discos",
+  "Fertiliser spreader": "Abonadora",
+  "Mower": "Segadora",
+  "Combine header": "Cabezal de cosechadora"
 }

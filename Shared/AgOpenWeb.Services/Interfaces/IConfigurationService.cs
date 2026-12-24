@@ -95,6 +95,12 @@ public interface IConfigurationService
     void SaveAutoSteerDisplaySettings();
 
     /// <summary>
+    /// Saves how the vehicle and the implement are drawn on the 3D map (<c>Look</c>) into the active profiles at once,
+    /// leaving everything else in them as it was. Not in Easy Drive.
+    /// </summary>
+    void SaveLooks();
+
+    /// <summary>
     /// Creates a new profile with default values
     /// </summary>
     /// <param name="name">Profile name</param>

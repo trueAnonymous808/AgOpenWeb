@@ -90,7 +90,7 @@ public class GpsHeadingFusionServiceTests
     [Test]
     public void InATurn_TheAntennasSwingComesOffTheCourse()
     {
-        double Error(bool lead)
+        double Error()
         {
             var store = new ConfigurationStore();
             store.Connections.IsDualGps = false;
@@ -98,7 +98,6 @@ public class GpsHeadingFusionServiceTests
             store.Connections.HeadingFusionWeight = 0.3;
             store.Vehicle.AntennaPivot = 1.5;
             store.Vehicle.Wheelbase = 2.8;
-            store.SmartSteering.ImuHeadingLead = lead;
             var fusion = new GpsHeadingFusionService(store);
             double e = 0, n = 0, h = 0, seen = 0;
             for (int i = 0; i < 400; i++)
@@ -113,10 +112,9 @@ public class GpsHeadingFusionServiceTests
             }
             return Math.Abs(Math.IEEERemainder(seen - h * 180 / Math.PI, 360));
         }
-        double off = Error(false), on = Error(true);
-        TestContext.Out.WriteLine($"{off:F2} deg without, {on:F2} deg with");
-        Assert.That(off, Is.GreaterThan(2));
-        Assert.That(on, Is.LessThan(off / 3));
+        double off = Error();
+        TestContext.Out.WriteLine($"{off:F2} deg");
+        Assert.That(off, Is.LessThan(1.2), "over 3 with the swing in it");
     }
 
     [Test]
@@ -166,6 +164,12 @@ public class GpsHeadingFusionServiceTests
     [Test]
     public void Imu_IsSnappedToGpsAtStart_ThenSlowlyPulledOntoGps()
     {
+        // (its own store: the antenna on the axle, so that a turn does not swing it out)
+        var store = new ConfigurationStore();
+        store.Vehicle.AntennaPivot = 0;
+        store.Connections.FixToFixDistance = 0.5;
+        store.Connections.HeadingFusionWeight = 0.3;
+        _service = new GpsHeadingFusionService(store);
         // IMU says 10°, travel is due north (0°). At start the offset snaps to -10°.
         double h = DriveNorth(3, imu: 10, imuValid: true);
         Assert.That(h, Is.EqualTo(0).Within(1e-6));
@@ -173,8 +177,9 @@ public class GpsHeadingFusionServiceTests
         // IMU now drifts to 20° while travel stays north: output = IMU + offset, and
         // each GPS heading pulls the offset back by 6% (0.3 share × 0.2) of the error.
         h = DriveNorth(1, imu: 20, imuValid: true, startN: 0.9);
-        // offset: -10° + (0 - (20-10)) × 0.06 = -10.6° → 20 - 10.6 = 9.4°
-        Assert.That(h, Is.EqualTo(9.4).Within(1e-6));
+        // The course is the one of the middle of the stretch, half the IMU's 10° ago: 5° now.
+        // offset: -10° + (5 - (20-10)) × 0.06 = -10.3° → 20 - 10.3 = 9.7°
+        Assert.That(h, Is.EqualTo(9.7).Within(1e-6));
     }
 
     [Test]

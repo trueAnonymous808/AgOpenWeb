@@ -31,25 +31,6 @@ namespace AgOpenWeb.Services.Tests.SmartSteering
         }
 
         [Test]
-        public void TheLineTunersLearnOnlyFromGoodRawData()
-        {
-            Assert.That(FixDataGate.TunersMayLearn(true, true, false), Is.True);
-            Assert.That(FixDataGate.TunersMayLearn(true, false, false), Is.False);
-            Assert.That(FixDataGate.TunersMayLearn(false, true, false), Is.False);
-            // the Kalman position steering: its blended offsets are not the raw tractor's
-            Assert.That(FixDataGate.TunersMayLearn(true, true, true), Is.False);
-        }
-
-        [Test]
-        public void TheSmootherRunsOnlyOnceRtkWasSeen()
-        {
-            // never-RTK users: the raw position as before
-            Assert.That(FixDataGate.SmootherRuns(true, false), Is.False);
-            Assert.That(FixDataGate.SmootherRuns(true, true), Is.True);
-            Assert.That(FixDataGate.SmootherRuns(false, true), Is.False);
-        }
-
-        [Test]
         public void TheHeadingHoldLetsTheFusionBackAtAQuarterAfterAMinute()
         {
             var h = new HeadingHold();

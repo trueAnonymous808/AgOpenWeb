@@ -109,4 +109,14 @@ public interface IGpsHeadingFusionService
     /// goes on unbroken. Before a first heading, and with the dual antenna's, nothing is done.
     /// </summary>
     void RealignImu(double imuHeadingDeg);
+
+    /// <summary>The front is known: from the first move, restored, or by a dual antenna.</summary>
+    bool IsHeadingKnown { get; }
+    /// <summary>"Reset Direction" was asked for, and the first move after it has not come yet.</summary>
+    bool WasResetByHand { get; }
+    /// <summary>The first move just now, by the jolt the IMU felt: 1 forwards, -1 backwards, 0 not known. Before each fix.</summary>
+    void SetFirstMove(int move);
+    /// <summary>The front as it was left, before any move: sets everything the first move would.</summary>
+    /// <param name="imuHeadingDeg">The IMU's own heading now; NaN without one.</param>
+    void RestoreHeading(double headingDeg, double imuHeadingDeg, double easting, double northing);
 }

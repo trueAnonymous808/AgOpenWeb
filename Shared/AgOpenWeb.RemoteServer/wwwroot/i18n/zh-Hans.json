@@ -93,5 +93,17 @@
   "XTE Chart": "横向轨迹误差监测图",
   "YouTube Tutorials": "油管教程",
   "Zero Roll": "零滚动",
-  "Zones": "区域"
+  "Zones": "区域",
+  "Make of the machine": "机器品牌",
+  "Kind of tool": "农具种类",
+  "General": "通用",
+  "Seed drill": "条播机",
+  "Row crop planter": "精量播种机",
+  "Sprayer": "喷雾机",
+  "Plough": "犁",
+  "Cultivator": "中耕机",
+  "Disc harrow": "圆盘耙",
+  "Fertiliser spreader": "撒肥机",
+  "Mower": "割草机",
+  "Combine header": "联合收割机割台"
 }

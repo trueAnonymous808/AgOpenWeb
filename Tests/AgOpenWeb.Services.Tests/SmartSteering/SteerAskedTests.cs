@@ -24,6 +24,7 @@ public class SteerAskedTests
 {
     private TestClock _clock = null!;
     private SmartSteeringStep _step = null!;
+    private ConfigurationStore _store = null!;
     private double _wheels;
     private bool _deadZone;
 
@@ -37,7 +38,7 @@ public class SteerAskedTests
         steer.IsInDeadZone.Returns(_ => _deadZone);
         steer.LastSteerDataUtc.Returns(_ => DateTime.UtcNow);
         steer.LastSteerData.Returns(_ => new SteerModuleData(_wheels, 0, 0, false, false, false, false, 0));
-        _step = new SmartSteeringStep(new ConfigurationStore(), steer, NullLogger.Instance);
+        _step = new SmartSteeringStep(_store = new ConfigurationStore(), steer, NullLogger.Instance);
     }
 
     [TearDown] public void TearDown() => Clock.Reset();
@@ -72,6 +73,35 @@ public class SteerAskedTests
         for (int i = 0; i < 40; i++) t = Fix(5.2 + i * 0.01);   // four seconds: longer than the angles are kept
         Assert.That(_step.AskedAt(t - 0.05, 99), Is.EqualTo(5).Within(1e-9));
         Assert.That(_step.AskedAt(t - 1, 99), Is.EqualTo(5).Within(1e-9));
+    }
+
+    [TestCase(SteerMethod.Hybrid, PursuitOf.UTurn, false, true)]
+    [TestCase(SteerMethod.Hybrid, PursuitOf.RecordedPath, false, true)]
+    [TestCase(SteerMethod.Hybrid, PursuitOf.Line, false, true)]
+    [TestCase(SteerMethod.Hybrid, PursuitOf.UTurn, true, false)]          // learnt forwards only
+    [TestCase(SteerMethod.PurePursuit, PursuitOf.UTurn, false, false)]    // chosen by hand: its settings do its work
+    public void What_the_tyres_lose_is_made_up_for_under_the_models(SteerMethod method, PursuitOf along, bool reverse, bool madeUp)
+    {
+        var share = new TurnShare();
+        double t = 0, h = 0;
+        foreach (double wheels in new double[] { 4, 8, 13, 22, 32 })
+            for (int i = 0; i < 600; i++, t += 0.1)
+            {
+                share.Learn(t, wheels, h * 180 / Math.PI, 2, 2.5, true);
+                h += 2 * Math.Tan(wheels * 0.7 * Math.PI / 180) / 2.5 * 0.1;
+            }
+        _store.SmartSteering.Method = method;
+        _store.SmartSteering.Learnt = new SteerLearnt { TurnShare = share.Save() };
+        double Sent(double deg)
+        {
+            _clock.AdvanceSeconds(2);
+            _step.Begin(simulator: false, goodData: true);
+            double sent = _step.Finish(deg, 7.2, reverse, 0, along);
+            _step.End();
+            return sent;
+        }
+        Assert.That(Sent(19), madeUp ? Is.InRange(23.0, 27.0) : Is.EqualTo(19).Within(0.01));
+        Assert.That(Sent(-19), Is.EqualTo(-19).Within(0.01), "nothing is lost to the left");
     }
 
     [Test]

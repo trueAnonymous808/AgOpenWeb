@@ -58,6 +58,8 @@ internal sealed class RtkBridgeStep
 
     /// <summary>The position is carried by the bridge now.</summary>
     public bool Active => _bridge.Active;
+    /// <summary>How far off the bridged position may be by now (cm).</summary>
+    public double ErrorCm => _bridge.ErrorCm;
     /// <summary>For tests.</summary>
     internal RtkBridge Bridge => _bridge;
     internal bool ExamRunning => _exam.Bridge != null;

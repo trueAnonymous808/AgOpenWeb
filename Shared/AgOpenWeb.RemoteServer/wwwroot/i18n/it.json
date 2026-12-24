@@ -84,5 +84,17 @@
   "Wheelbase": "Passo",
   "XTE Chart": "Grafico Errore Traccia",
   "Zero Roll": "Azzeramento Rollio",
-  "Zones": "Zone"
+  "Zones": "Zone",
+  "Make of the machine": "Marca della macchina",
+  "Kind of tool": "Tipo di attrezzo",
+  "General": "Generico",
+  "Seed drill": "Seminatrice",
+  "Row crop planter": "Seminatrice di precisione",
+  "Sprayer": "Irroratrice",
+  "Plough": "Aratro",
+  "Cultivator": "Coltivatore",
+  "Disc harrow": "Erpice a dischi",
+  "Fertiliser spreader": "Spandiconcime",
+  "Mower": "Falciatrice",
+  "Combine header": "Testata da mietitrebbia"
 }

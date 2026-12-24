@@ -61,6 +61,14 @@ public class VehicleConfig : ObservableObject
         set => SetProperty(ref _trackWidth, value);
     }
 
+    private string _look = "";
+    /// <summary>The make drawn on the 3D map (<see cref="MachineLooks"/>); empty: by the profile's name.</summary>
+    public string Look
+    {
+        get => _look;
+        set => SetProperty(ref _look, MachineLooks.Known(MachineLooks.Vehicles, value));
+    }
+
     // Antenna position
     private double _antennaHeight = 3.0;
     public double AntennaHeight

@@ -936,5 +936,16 @@
   "Trip area": "Apvažiavimo zona",
   "Trip distance": "Važiavimo distancija",
   "Worked": "Dirbta",
-  "{n} tool widths": "{n} padargų plotis"
+  "{n} tool widths": "{n} padargų plotis",
+  "Make of the machine": "Mašinos markė",
+  "Kind of tool": "Padargo rūšis",
+  "Seed drill": "Sėjamoji",
+  "Row crop planter": "Tiksliosios sėjos sėjamoji",
+  "Sprayer": "Purkštuvas",
+  "Plough": "Plūgas",
+  "Cultivator": "Kultivatorius",
+  "Disc harrow": "Diskinės akėčios",
+  "Fertiliser spreader": "Trąšų barstytuvas",
+  "Mower": "Šienapjovė",
+  "Combine header": "Kombaino pjaunamoji"
 }

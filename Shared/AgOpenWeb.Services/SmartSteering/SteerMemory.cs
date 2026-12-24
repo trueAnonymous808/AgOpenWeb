@@ -24,6 +24,10 @@ public sealed class SteerMemory
 
     public BridgeExams Exams { get; } = new();
 
+    private volatile ForwardMemory? _forward;
+    /// <summary>The tractor's front as it was left, of the vehicle profile in use; null until it is read.</summary>
+    public ForwardMemory? Forward { get => _forward; set => _forward = value; }
+
     /// <summary>The movement from the receiver's raw carrier phase.</summary>
     public TdcpEngine Tdcp { get; } = new();
 }

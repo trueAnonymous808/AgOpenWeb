@@ -23,7 +23,6 @@ namespace AgOpenWeb.Services.Tests.SmartSteering
         {
             const double dt = 0.01, rate = 17, wb = 2.8;
             var mpc = new MpcSteering();
-            var smooth = new SteerSmoother();
             var rnd = new Random(seed);
             double x = off, y = 0, h = headDeg * Math.PI / 180, last = wheel, sent = wheel, ground = 0;
             var asked = new List<double>();   // one per 0.01 s
@@ -56,7 +55,7 @@ namespace AgOpenWeb.Services.Tests.SmartSteering
                         LastDeg = last,
                         Pending = pending
                     }, new List<Vec2> { new Vec2(0, y), new Vec2(0, y + 60) });
-                    sent = smooth.Apply(k * dt, last, rate, true);
+                    sent = last;
                     if (Math.Abs(last - lastSent) > 4) r.Jumps++;
                     lastSent = last;
                     if (k >= 1000) { sum += x * x; n++; }

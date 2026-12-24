@@ -50,6 +50,14 @@ public class ApplicationState : ObservableObject
     public BoundaryRecState BoundaryRec { get; } = new();
     public UIState UI { get; } = new();
 
+    /// <summary>What a GPS cycle says of the field and the fix, as it is (on the host loop).</summary>
+    public void Mirror(GpsCycleResult result)
+    {
+        Field.IsOutOfBounds = result.IsOutOfBounds;
+        Field.NoRtkMarks = result.NoRtkMarks;
+        Connections.RtkLost = result.RtkLost;
+    }
+
     // Global events
     public event EventHandler? StateReset;
 

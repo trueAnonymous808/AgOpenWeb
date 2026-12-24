@@ -59,6 +59,14 @@ public class FieldState : ObservableObject
     public bool HasActiveField => ActiveField != null;
     public string FieldName => ActiveField?.Name ?? "No Field";
 
+    /// <summary>The ways driven without RTK in this field: a new list at every change.</summary>
+    private IReadOnlyList<IReadOnlyList<Vec2>> _noRtkMarks = Array.Empty<IReadOnlyList<Vec2>>();
+    public IReadOnlyList<IReadOnlyList<Vec2>> NoRtkMarks
+    {
+        get => _noRtkMarks;
+        set => SetProperty(ref _noRtkMarks, value);
+    }
+
     // Field directory
     private string _fieldsRootDirectory = string.Empty;
     public string FieldsRootDirectory

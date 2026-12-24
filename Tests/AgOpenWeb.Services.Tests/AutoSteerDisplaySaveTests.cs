@@ -71,6 +71,40 @@ public class AutoSteerDisplaySaveTests
     }
 
     [Test]
+    public void Look_IsKeptAtOnce_AndLeavesUnsavedSettingsAlone()
+    {
+        _store.Vehicle.Wheelbase = 2.7;
+        _configService.SaveProfiles("Tractor", "Tool");
+        _configService.LoadProfiles("Tractor", "Tool");
+
+        _store.Vehicle.Wheelbase = 3.3;           // changed, not saved
+        _store.Vehicle.Look = "fendt";
+        _store.Tool.Look = "sprayer";
+        _configService.SaveLooks();
+        _store.Vehicle.Look = "no such make";     // not taken over
+        Assert.That(_store.Vehicle.Look, Is.Empty);
+        _configService.LoadProfiles("Tractor", "Tool");
+
+        Assert.That(_store.Vehicle.Look, Is.EqualTo("fendt"));
+        Assert.That(_store.Tool.Look, Is.EqualTo("sprayer"));
+        Assert.That(_store.Vehicle.Wheelbase, Is.EqualTo(2.7));
+
+        _store.ProfilesHeld = true;               // Easy Drive: nothing is kept
+        _store.Vehicle.Look = "";
+        _configService.SaveLooks();
+        _store.ProfilesHeld = false;
+        _configService.LoadProfiles("Tractor", "Tool");
+        Assert.That(_store.Vehicle.Look, Is.EqualTo("fendt"));
+    }
+
+    [TestCase("JohnDeere", "johndeere")]
+    [TestCase("AGOpenGPS", "")]
+    [TestCase("Unknown", "")]
+    [TestCase(null, "")]
+    public void AgOpenGpsBrand_BecomesTheLook(string? brand, string look) =>
+        Assert.That(MachineLooks.FromAgOpenGps(brand), Is.EqualTo(look));
+
+    [Test]
     public void DisplaySave_WithNoFileYet_WritesOne()
     {
         _store.AutoSteer.SteerBarEnabled = true;

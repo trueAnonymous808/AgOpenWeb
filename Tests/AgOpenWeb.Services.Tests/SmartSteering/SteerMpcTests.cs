@@ -211,16 +211,6 @@ namespace AgOpenWeb.Services.Tests.SmartSteering
         }
 
         [Test]
-        public void SmallWobblesAreCalmedRealMovesPass()
-        {
-            var s = new SteerSmoother();
-            s.Apply(0, 0, 20);
-            Assert.That(s.Apply(0.1, 0.1, 20), Is.EqualTo(0.05).Within(1e-9));   // a wobble: half of it
-            Assert.That(s.Apply(0.2, 1.05, 20), Is.EqualTo(1.05).Within(1e-9));  // a real move: all of it
-            Assert.That(s.Apply(0.3, 10, 20), Is.EqualTo(1.05 + 2.4).Within(1e-9)); // never faster than 1.2 × 20 °/s
-        }
-
-        [Test]
         public void ThePlayIsMadeUpForInTheDirectionTheAngleMoves()
         {
             var p = new PlayCompensation();

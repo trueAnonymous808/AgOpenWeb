@@ -125,6 +125,26 @@ public class ProfileRenameDeleteTests
         Assert.That(File.Exists(Path.Combine(_toolsDir, "ToDelete.json")), Is.False);
     }
 
+    // The AutoSteer settings and what the steering learnt are files beside the vehicle's: they were left under the old name.
+    [Test]
+    public void Vehicle_Rename_TakesItsAutoSteerSettingsAlong_AndDeleteLeavesNothing()
+    {
+        WriteVehicleFile("Old");
+        foreach (var suffix in VehicleProfileService.CompanionSuffixes)
+            File.WriteAllText(Path.Combine(_vehiclesDir, "Old" + suffix), "mine");
+        File.WriteAllText(Path.Combine(_vehiclesDir, "New.AutoSteer.json"), "of a vehicle deleted before");
+
+        Assert.That(_vehicleService.Rename("Old", "New"), Is.True);
+        foreach (var suffix in VehicleProfileService.CompanionSuffixes)
+        {
+            Assert.That(File.ReadAllText(Path.Combine(_vehiclesDir, "New" + suffix)), Is.EqualTo("mine"));
+            Assert.That(File.Exists(Path.Combine(_vehiclesDir, "Old" + suffix)), Is.False);
+        }
+
+        Assert.That(_vehicleService.Delete("New"), Is.True);
+        Assert.That(Directory.GetFiles(_vehiclesDir, "New*"), Is.Empty);
+    }
+
     // ── ConfigurationService policy: active profile ────────────────────
 
     [Test]

@@ -97,5 +97,17 @@
   "XTE Chart": "横方向誤差チャート",
   "YouTube Tutorials": "YouTubeチュートリアル",
   "Zero Roll": "水平",
-  "Zones": "ゾーン"
+  "Zones": "ゾーン",
+  "Make of the machine": "機械のメーカー",
+  "Kind of tool": "作業機の種類",
+  "General": "汎用",
+  "Seed drill": "条播機",
+  "Row crop planter": "点播プランター",
+  "Sprayer": "スプレーヤー",
+  "Plough": "プラウ",
+  "Cultivator": "カルチベーター",
+  "Disc harrow": "ディスクハロー",
+  "Fertiliser spreader": "肥料散布機",
+  "Mower": "モア",
+  "Combine header": "コンバインヘッダー"
 }

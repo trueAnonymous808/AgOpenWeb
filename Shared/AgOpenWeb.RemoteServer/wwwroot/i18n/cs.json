@@ -629,5 +629,16 @@
   "Actual": "Aktuální",
   "Rate": "Dávka",
   "Remaining": "Zbývající",
-  "{n} tool widths": "{n} šířky nástrojů"
+  "{n} tool widths": "{n} šířky nástrojů",
+  "Make of the machine": "Značka stroje",
+  "Kind of tool": "Druh nářadí",
+  "Seed drill": "Secí stroj",
+  "Row crop planter": "Přesný secí stroj",
+  "Sprayer": "Postřikovač",
+  "Plough": "Pluh",
+  "Cultivator": "Kypřič",
+  "Disc harrow": "Diskový podmítač",
+  "Fertiliser spreader": "Rozmetadlo hnojiv",
+  "Mower": "Žací stroj",
+  "Combine header": "Žací lišta kombajnu"
 }

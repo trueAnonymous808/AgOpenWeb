@@ -295,6 +295,8 @@
       <button class="vm-btn" id="vm-grid" title="Grid"><img src="/icons/ConD_Grid.png" alt="Grid"></button>
       <button class="vm-btn" id="vm-display" title="Screen &amp; Alerts"><img src="/icons/Con_Display.png" alt="Screen &amp; Alerts"></button>
     </div>
+    <!-- js/machines.js: how the machines look on the 3D map -->
+    <div class="machine-look"></div>
   </div>
   <div id="settingsmenu" class="ln-panel fm-panel">
     <div class="ln-hdr"><span class="ln-hdr-title">Settings</span><button class="ln-x ln-closex" title="Close">✕</button></div>
@@ -325,6 +327,7 @@
       <button class="sa-act sa-newrow" data-cmd="display.cycleResolution">Quality: <span id="sa-quality">—</span></button>
       <button class="sa-tgl" id="sa-imagery"><img class="sa-ic" src="/icons/BoundaryByMap.png" alt="">Aerial Imagery</button>
     </div>
+    <div class="machine-look"></div>
     <!-- Guidance bar, as AgOpenGPS: light bar or steer bar, one or the other, and On/Off apart
          from the style. Kept with the vehicle's AutoSteer settings, saved at once (#479). -->
     <div class="cfg-label">Guidance Bar</div>
@@ -417,8 +420,27 @@
     </div>
     <div class="hub-foot">
       <span id="vth-status" class="hub-status"></span>
+      <button id="vth-stick" class="hub-config stk-open">USB stick…</button>
       <button id="vth-cancel" class="aog-only aog-imgbtn"><img src="/icons/Cancel64.png" alt=""><span>Cancel</span></button>
       <button id="vth-load" class="ln-savebtn hub-load">Load Selected</button>
+    </div>
+  </div>
+  <!-- Fields, vehicles and tools to a USB stick and back (js/stick.js). -->
+  <div id="stick" class="ln-panel ln-hub">
+    <div class="ln-hdr"><span class="ln-hdr-title">USB stick</span><button class="ln-x ln-closex" title="Close">✕</button></div>
+    <div class="cfg-tabs cfg-subtabs">
+      <button class="cfg-tab active" data-way="to">Copy to the stick</button>
+      <button class="cfg-tab" data-way="from">Copy from the stick</button>
+    </div>
+    <div class="stk-from">
+      <select id="stk-drive" class="cfg-sel" translate="no"></select>
+      <select id="stk-source" class="cfg-sel" translate="no"></select>
+      <button id="stk-again" class="stk-all">Look again</button>
+    </div>
+    <div id="stk-lists"></div>
+    <div class="hub-foot">
+      <span id="stk-status" class="hub-status"></span>
+      <button id="stk-copy" class="ln-savebtn">Copy</button>
     </div>
   </div>
   <!-- Vehicle Configuration: Vehicle / Data-Sources(GPS) / Roll tabs. Reads the config frame; writes via
@@ -506,6 +528,7 @@
           <div class="cfg-grid">
             <label>RTK lost alarm</label><button class="cfg-tgl" data-key="gps.rtkLostAlarm">Off</button>
             <label>Alarm stops AutoSteer</label><button class="cfg-tgl" data-key="gps.rtkLostAction">Off</button>
+            <label>AutoSteer off without RTK after (s)</label><input class="cfg-num" data-key="gps.rtkOffAfterS" type="number" min="0" max="120" step="5" inputmode="numeric" title="0: never. While the RTK bridge carries the position on, AutoSteer stays on.">
           </div>
         </div>
       </div>
@@ -797,7 +820,7 @@
           <div class="as-valrow"><span class="as-valbox cfg-ro" data-for="autosteer.minPwm" data-fmt="f0">—</span><input class="cfg-slider" data-key="autosteer.minPwm" data-fmt="f0" type="range" min="1" max="200" step="1"></div>
         </div>
 
-        <!-- Tab 5: Smart steering (SmartSteeringConfig): all off = the steering without it -->
+        <!-- Tab 5: Smart steering (SmartSteeringConfig) -->
         <div id="as-smart" class="cfg-body" data-strip="as-left" hidden>
           <div class="as-card" id="as-tune">
             <div class="as-togcard"><label>Automatic tuning</label><button class="cfg-tgl" data-key="autosteer.autoTune">Off</button></div>
@@ -829,25 +852,15 @@
           <div data-show="adaptivepp">
           <div class="as-card"><div class="as-togcard"><label>Adaptive look-ahead</label><button class="cfg-tgl" data-key="autosteer.adaptiveLookAhead">Off</button></div><div class="as-hint">Pure Pursuit: shorter in curves, longer when it weaves</div></div>
           </div>
-          <div class="as-card" data-show="hybrid"><div class="as-togcard"><label>Firm hold</label><button class="cfg-tgl" data-key="autosteer.firmHold">Off</button></div><div class="as-hint">Holds the line closer, the wheels move more</div></div>
-          <div class="as-card" data-show="modelsteer"><div class="as-togcard"><label>Count in lost turning</label><button class="cfg-tgl" data-key="autosteer.turnShare">Off</button></div><div class="as-hint">MPC, LQR, Hybrid: on soft ground the tractor turns less than its wheels</div></div>
-          <div class="as-card"><div class="as-togcard"><label>Keep to the middle of the line</label><button class="cfg-tgl" data-key="autosteer.lineCentre">Off</button></div><div class="as-hint">Learns how far the tractor runs beside the line and takes it out</div></div>
           <div class="as-card" data-show="trailed"><div class="as-togcard"><label>Trailed implement on the line</label><button class="cfg-tgl" data-key="tool.keepOnLine">Off</button></div><div class="as-hint">The tractor runs wider in curves, so the implement does not cut inside</div>
             <div data-show="keeponline"><div class="as-caphdr">Slide on slopes (cm per degree of roll)</div>
             <div class="as-valrow"><span class="as-valbox cfg-ro" data-for="tool.slopeSlide" data-fmt="f1">—</span><input class="cfg-slider" data-key="tool.slopeSlide" data-fmt="f1" type="range" min="0" max="30" step="0.5"></div>
             <div class="as-hint">Measure once on a known slope how far the implement slides downhill: the tractor then runs that much uphill</div></div></div>
-          <div class="as-card"><div class="as-togcard"><label>Calm steering</label><button class="cfg-tgl" data-key="autosteer.calmSteering">Off</button></div><div class="as-hint">Smooths small wobbles of the wheels</div></div>
-          <div class="as-card"><div class="as-togcard"><label>Play compensation</label><button class="cfg-tgl" data-key="autosteer.playCompensation">Off</button></div><div class="as-hint">Makes up for the measured play of the steering</div></div>
-          <div class="as-card"><div class="as-togcard"><label>Calm on rough ground</label><button class="cfg-tgl" data-key="autosteer.pitMode">Off</button></div><div class="as-hint">After a jolt the steering waits a moment instead of chasing the jump</div>
-            <div data-show="pitmode"><div class="as-caphdr">Turning limit after a jolt (°/s)</div>
-            <div class="as-valrow"><span class="as-valbox cfg-ro" data-for="autosteer.pitRate" data-fmt="f1">—</span><input class="cfg-slider" data-key="autosteer.pitRate" data-fmt="f1" type="range" min="1" max="15" step="0.5"></div>
-            </div></div>
           <div class="as-card"><div class="as-togcard"><label>Learn the field</label><button class="cfg-tgl" data-key="autosteer.fieldLearning">Off</button></div><div class="as-hint">Steers in advance where the tractor ran off the line before: a slope, a rut</div>
             <div data-show="fieldlearn"><div class="cfg-grid"><label>Places learnt here</label><span id="as-field-places">—</span></div>
             <button id="as-field-forget" class="cfg-act cfg-actwide">Forget this field</button></div></div>
           <div class="as-card"><div class="as-togcard"><label>Steering values per implement</label><button class="cfg-tgl" data-key="autosteer.perTool">Off</button></div><div class="as-hint">Loading another implement brings back the steering values it was last used with</div>
             <div data-show="pertool"><div class="cfg-grid"><label>Implements kept</label><span id="as-tool-tunes">—</span></div></div></div>
-          <div class="as-card"><div class="as-togcard"><label>Filtered position</label><button class="cfg-tgl" data-key="autosteer.estimator">Off</button></div><div class="as-hint">Position, IMU and steer angle put together: a quieter position once it has learnt</div></div>
           <div class="as-card"><div class="as-togcard"><label>RTK bridge</label><button class="cfg-tgl" data-key="autosteer.rtkBridge">Off</button></div><div class="as-hint">RTK lost for a moment: the position is carried on by the heading and the speed</div>
             <div data-show="rtkbridge"><div class="as-caphdr">At most (s)</div>
             <div class="as-valrow"><span class="as-valbox cfg-ro" data-for="autosteer.bridgeMaxS" data-fmt="f0">—</span><input class="cfg-slider" data-key="autosteer.bridgeMaxS" data-fmt="f0" type="range" min="10" max="600" step="10"></div>
@@ -866,11 +879,6 @@
             <div class="as-valrow"><span class="as-valbox cfg-ro" data-for="autosteer.wasLinBig" data-fmt="f2">—</span><input class="cfg-slider" data-key="autosteer.wasLinBig" data-fmt="f2" type="range" min="0.85" max="1.18" step="0.01"></div>
             <div class="as-hint">The automatic tuner measures and sets these; 0 and 1 change nothing</div>
           </div>
-          <div class="as-card"><div class="as-togcard"><label>Smooth RTK changes</label><button class="cfg-tgl" data-key="autosteer.fixSmoothing">Off</button></div><div class="as-hint">No jump when the RTK fix is lost or comes back</div></div>
-          <div class="as-card"><div class="as-togcard"><label>Heading in turns from the IMU</label><button class="cfg-tgl" data-key="autosteer.imuHeadingLead">Off</button></div><div class="as-hint">One antenna with an IMU: the heading stays right after a turn</div></div>
-          <div class="as-card"><div class="as-togcard"><label>Put the driving direction right</label><button class="cfg-tgl" data-key="autosteer.frontCheck">Off</button></div><div class="as-hint">One antenna: taken the wrong way round at the start, the first quick drive turns it round</div></div>
-          <div class="as-card"><div class="as-togcard"><label>Another RTK base</label><button class="cfg-tgl" data-key="autosteer.baseWatch">Off</button></div><div class="as-hint">Tells when the field was last worked with another base</div></div>
-          <div class="as-card"><div class="as-togcard"><label>Tractor check</label><button class="cfg-tgl" data-key="autosteer.tractorCheck">Off</button></div><div class="as-hint">Tells when the sensor, the motor or the steering joints look wrong</div></div>
           <div id="as-checks" class="as-card" hidden></div>
           <div class="as-card">
             <div class="as-cardtitle">Learnt by itself</div>
@@ -1208,6 +1216,7 @@
       <button class="fo-btn" id="fo-fields"><img class="fo-ic" src="/icons/FileOpen.png">Fields and Jobs</button>
       <button class="fo-btn" id="fo-resumelast"><img class="fo-ic" src="/icons/FilePrevious.png">Resume Last Job</button>
       <button class="fo-btn" id="fo-resumejob"><img class="fo-ic" src="/icons/FilePrevious.png">Resume Job</button>
+      <button class="fo-btn stk-open"><img class="fo-ic" src="/icons/FileCopy.png">USB stick</button>
       <button class="fo-btn" id="fo-drivein"><img class="fo-ic" src="/icons/AutoManualIsAuto.png">Drive In</button>
       <button class="fo-btn" id="fo-easydrive"><img class="fo-ic" src="/icons/SteerDriveOn.png">Easy Drive</button>
       <button class="fo-btn" id="fo-roadnav"><svg class="fo-ic" viewBox="0 0 48 48" aria-hidden="true"><path fill="#1e88e5" stroke="#fff" stroke-width="2.5" stroke-linejoin="round" d="M38,8 L26,42 L22,26 L6,22 Z"/></svg>Road navigation</button>
@@ -1397,6 +1406,7 @@
     <div class="fo-grid">
       <button class="fo-btn aog-only" id="fm-hub"><img class="fo-ic" src="/icons/FileOpen.png" alt="">Vehicle &amp; Tool</button>
       <button class="fo-btn" id="fm-language"><img class="fo-ic aog-ic" src="/icons/Con_Display.png" alt="">Language</button>
+      <button class="fo-btn stk-open"><img class="fo-ic aog-ic" src="/icons/FileCopy.png" alt="">USB stick</button>
       <button class="fo-btn" id="fm-reset"><img class="fo-ic aog-ic" src="/icons/Reset_Default.png" alt="">Reset All Settings</button>
     </div>
     <div class="cfg-label" style="margin-top:10px">App Configuration</div>
@@ -2062,6 +2072,7 @@
        watchdog in transport.js, or the socket closed). -->
   <div id="linklost"><div class="gl-title">No connection to AgOpenWeb</div><div class="gl-body">This screen is out of date. Reconnecting…<br>If it had control, AutoSteer and the sections were turned off.</div></div>
   <div id="gpslost"><div class="gl-title">GPS data lost</div><div class="gl-body">Reconnect the GPS module, or start the simulator.<br>Autosteer and sections are off.</div></div>
+  <div id="rtklost"><div class="rl-title"><span class="rl-what"></span> · <span class="rl-fix"></span> · <span class="rl-time" translate="no"></span></div><div class="rl-why"></div></div>
   <div id="hwmsg"></div>
   <div id="osk" hidden></div>
   <div id="dialoghost">
@@ -2263,6 +2274,8 @@
   <script src="/js/web-cards.js"></script>
   <script src="/js/map-draw.js"></script>
   <script src="/js/map-layers.js"></script>
+  <script src="/js/stick.js"></script>
+  <script src="/js/machines.js"></script>
   <script src="/js/frame.js"></script>
 </body>
 </html>

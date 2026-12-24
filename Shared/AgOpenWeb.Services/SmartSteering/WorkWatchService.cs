@@ -154,7 +154,7 @@ public sealed class WorkWatchService
             {
                 smart.ZeroHistory = "";
                 smart.WasLinMiddle = smart.WasLinBig = 1;   // measured on the old place of its arm
-                if (smart.TractorCheck) TellShortSensorSide(s.WasScale);
+                TellShortSensorSide(s.WasScale);
             }
         }
         if (s.ModuleHere && !_moduleBefore) _health.Pause(s.T);
@@ -167,11 +167,6 @@ public sealed class WorkWatchService
         }
         if (s.T - _checkedT < 10 && s.T >= _checkedT) return;
         _checkedT = s.T;
-        if (!smart.TractorCheck)
-        {
-            if (smart.TractorChecks.Count > 0) smart.TractorChecks = Array.Empty<TractorCheckLine>();
-            return;
-        }
         var gear = new GearMemory();
         gear.Load(smart.Learnt.GearDelayS, smart.Learnt.GearRightDegS, smart.Learnt.GearLeftDegS, smart.Learnt.GearAnswerPerS);
         var items = _health.Items(s.OffsetDeg, ZeroHistory.WanderDeg(smart.ZeroHistory, a.CountsPerDegree * s.WasScale), _play, gear,
@@ -273,7 +268,7 @@ public sealed class WorkWatchService
 
     private void Base(SteerSample s)
     {
-        if (!_store.SmartSteering.BaseWatch || !_ntrip.IsActive) return;
+        if (!_ntrip.IsActive) return;
         var stream = _ntrip.GetRtcmStreamSnapshot();
         if (double.IsNaN(stream.BaseLatitude) || !stream.Types.Any(t => t.Type is 1005 or 1006 && t.SecondsSinceLast < BaseFreshS)) return;
         string? folder = FieldFolder?.Invoke();

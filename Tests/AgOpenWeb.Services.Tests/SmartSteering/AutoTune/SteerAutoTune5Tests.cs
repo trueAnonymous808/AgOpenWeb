@@ -25,8 +25,7 @@ namespace AgOpenWeb.Services.Tests.SmartSteering.AutoTune
                 double east = 0.05 * Math.Sin(0.05 * t) + heightReal * Math.Sin(phi * Math.PI / 180);
                 double north = 3 * t;
                 double imu = roll(t - lateS);
-                double corr = -Math.Sin(imu * Math.PI / 180) * 3.6;   // what the compensation set to 3.6 m applies
-                tune.AddSample(t, east, north, 0, imu, corr, 10, true);
+                tune.AddSample(t, east, north, 0, imu, 10, true);
             }
             tune.Analyze();
             return tune;
@@ -59,53 +58,6 @@ namespace AgOpenWeb.Services.Tests.SmartSteering.AutoTune
             RollTune tune = Drive(3.0, 0.15, rockDeg: 0.05);
             Assert.That(tune.Ready, Is.False);
             Assert.That(tune.Recommend(0, 1, 3.6, out _, out _), Is.EqualTo(TuneVerdict.Collecting));
-        }
-
-        [Test]
-        public void Pit_HoldsTheSteeringOnlyAfterAnUnexplainedRock()
-        {
-            var pit = new PitGuard();
-            pit.Update(0, 0, 0, true, 4);
-            pit.Smooth(0, 0, 4);
-            // a rock the compensation took out of the position: nothing
-            pit.Update(0.1, 2, 0.01, true, 4);
-            Assert.That(pit.Holding(0.1), Is.False);
-            Assert.That(pit.Smooth(0.1, 6, 4), Is.EqualTo(6));
-
-            var pit2 = new PitGuard();
-            pit2.Update(0, 0, 0, true, 4);
-            pit2.Smooth(0, 0, 4);
-            // a rock that still swung the position 5 cm: the angle may change only 4 degrees a second
-            pit2.Update(0.1, 2, 0.05, true, 4);
-            Assert.That(pit2.Holding(0.1), Is.True);
-            Assert.That(pit2.Smooth(0.1, 6, 4), Is.EqualTo(0.4).Within(1e-9));
-            Assert.That(pit2.Holding(1.0), Is.False);
-
-            // switched off: never
-            var off = new PitGuard();
-            off.Update(0, 0, 0, false, 4);
-            off.Update(0.1, 2, 0.05, false, 4);
-            Assert.That(off.Holding(0.1), Is.False);
-        }
-
-        [Test]
-        public void Pit_SuggestsTheRateThatKeptCloserToTheLine()
-        {
-            var pit = new PitGuard();
-            double t = 0;
-            for (int e = 0; e < 24; e++)
-            {
-                pit.Update(t, 0, 0, true, 4);
-                pit.Update(t + 0.1, 2, 0.05, true, 4);   // a rock: every other one uses the other rate
-                bool other = e % 2 == 1;
-                for (double u = 0.1; u < 2.6; u += 0.1) pit.FeedXte(t + u, other ? 0.02 : 0.05, true);
-                t += 10;
-                pit.FeedXte(t, 0, true);   // the watch is over
-            }
-            TuneVerdict v = pit.Recommend(4, out double rate, out double nowCm, out double otherCm);
-            Assert.That(v, Is.EqualTo(TuneVerdict.Recommend));
-            Assert.That(rate, Is.EqualTo(2.4).Within(1e-9));   // 4 * 0.6
-            Assert.That(otherCm, Is.LessThan(nowCm));
         }
     }
 }

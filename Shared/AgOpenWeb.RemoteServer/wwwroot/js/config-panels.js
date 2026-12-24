@@ -213,9 +213,7 @@ function populateAutoSteer(force) {
   show('modelsteer', a.steerMethod >= 2);
   show('mpchorizon', a.steerMethod === 2 || a.steerMethod === 4);
   show('adaptivepp', a.steerMethod === 0);
-  show('hybrid', a.steerMethod === 4);
   show('autotune', a.autoTune);
-  show('pitmode', a.pitMode);
   show('fieldlearn', a.fieldLearning);
   show('pertool', a.perTool);
   show('rtkbridge', a.rtkBridge);

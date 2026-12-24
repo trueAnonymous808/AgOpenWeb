@@ -81,6 +81,23 @@ function syncDualHeadingWarning(s) {
 function syncGpsLost(s) {
   document.getElementById('gpslost').classList.toggle('show', !!s.gpsLost);
 }
+// The RTK fix is lost: a bar at the top for as long as it lasts, with what there is instead, for how long, and why.
+// While the RTK bridge carries the position on, the bar is calm and shows how far off it may be.
+function syncRtkLost(s) {
+  const r = s.rtkLost, box = document.getElementById('rtklost');
+  box.classList.toggle('show', !!r);
+  if (!r) return;
+  box.classList.toggle('bridged', r.bridged);
+  const fix = r.fixQuality === 5 ? tr('Float') : r.fixQuality === 2 ? 'DGPS' : r.fixQuality === 1 ? 'GPS'
+    : r.fixQuality === 4 ? tr('old corrections') : tr('no fix');
+  const time = Math.floor(r.seconds / 60) + ':' + String(r.seconds % 60).padStart(2, '0');
+  // (each word in an element of its own: the page is translated text by text)
+  const set = (sel, text) => { const el = box.querySelector(sel); if (el.rlText !== text) el.textContent = el.rlText = text; };
+  set('.rl-what', r.bridged ? tr('RTK bridge') : tr('RTK fix lost'));
+  set('.rl-fix', fix);
+  set('.rl-time', time + (r.bridged ? ' · ±' + (s.isMetric ? r.errorCm + ' cm' : (r.errorCm / 2.54).toFixed(0) + ' in') : ''));
+  set('.rl-why', r.linkDown ? tr('The corrections stopped arriving') : tr('The receiver lost the fix: trees, buildings, sky view'));
+}
 let toastMsg = '';
 function showToast(msg, ms = 4000) {
   const t = document.getElementById('toast');

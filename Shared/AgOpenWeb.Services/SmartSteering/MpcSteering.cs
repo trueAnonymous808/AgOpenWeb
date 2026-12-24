@@ -411,40 +411,6 @@ namespace AgOpenWeb.Services.SmartSteering
     }
 
     /// <summary>
-    /// Calmer steering: small, quick wobbles of the asked angle (GPS noise) are smoothed, real moves pass at once, and
-    /// the angle never moves faster than the wheels can follow (asked faster, the motor only runs into its limit).
-    /// </summary>
-    public sealed class SteerSmoother
-    {
-        public const double NoiseDeg = 0.15;   // a change smaller than this from one fix to the next is smoothed
-        private double last = double.NaN, lastT;
-
-        public void Reset() => last = double.NaN;
-
-        /// <param name="smoothNoise">The small wobbles smoothed too (the "smooth" switch); the speed limit holds always.</param>
-        public double Apply(double t, double deg, double maxRateDegS, bool smoothNoise = true)
-        {
-            if (double.IsNaN(last) || double.IsNaN(deg))
-            {
-                last = deg;
-                lastT = t;
-                return deg;
-            }
-            double dt = Math.Max(0, Math.Min(0.5, t - lastT));
-            lastT = t;
-            double change = deg - last;
-            if (smoothNoise && Math.Abs(change) < NoiseDeg) change *= 0.5;
-            if (!double.IsNaN(maxRateDegS) && maxRateDegS > 0 && dt > 0)
-            {
-                double limit = Math.Max(0.05, maxRateDegS * 1.2 * dt);
-                change = Math.Max(-limit, Math.Min(limit, change));
-            }
-            last += change;
-            return last;
-        }
-    }
-
-    /// <summary>
     /// Play compensation: the wheels stay behind the asked angle by half the play in whichever direction it moves.
     /// The angle sent is put ahead by that half in the direction it moves (with a little hysteresis, so standing
     /// still it does not jump from side to side).

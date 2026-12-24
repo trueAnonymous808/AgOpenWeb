@@ -768,6 +768,7 @@ const UTURN_GLYPH = {
   1: 'M9 34 L9 22 A11 11 0 0 1 31 22 L31 34',  // K-turn — squared/tighter inverted-U
   2: 'M15 34 A9 9 0 1 1 25 34',                 // Keyhole — loop centred over a narrow neck
 };
+const UTURN_NEAR_M = 20;   // from here on the distance shows orange, as in AgOpenGPS
 function renderUTurnIndicator() {
   if (!UTI.root) return;
   const op = tick && tick.op;
@@ -777,6 +778,10 @@ function renderUTurnIndicator() {
   UTI.root.hidden = !show;
   if (!show) return;
   UTI.root.classList.toggle('none', !planned);
+  // The countdown's colour: green, orange close to the turn, red when the implement leaves the field in it.
+  const out = planned && !!scene.turnToolOutside;
+  UTI.root.classList.toggle('out', out);
+  UTI.root.classList.toggle('near', planned && !out && op.distToTrigger <= UTURN_NEAR_M);
   UTI.dist.textContent = planned ? fmtUnit(op.distToTrigger, 'm', 0) : '—';
   UTI.arrow.classList.toggle('left', !!op.turnLeft);
   const style = (config && config.uturn && config.uturn.style) || 0;

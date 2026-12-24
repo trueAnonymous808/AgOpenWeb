@@ -859,5 +859,16 @@
   "Trip distance": "Dystans",
   "Worked": "Wykonano",
   "# Sats": "# Satelity",
-  "{n} tool widths": "{n} szerokości maszyny"
+  "{n} tool widths": "{n} szerokości maszyny",
+  "Make of the machine": "Marka maszyny",
+  "Kind of tool": "Rodzaj narzędzia",
+  "Seed drill": "Siewnik",
+  "Row crop planter": "Siewnik punktowy",
+  "Sprayer": "Opryskiwacz",
+  "Plough": "Pług",
+  "Cultivator": "Kultywator",
+  "Disc harrow": "Brona talerzowa",
+  "Fertiliser spreader": "Rozsiewacz nawozów",
+  "Mower": "Kosiarka",
+  "Combine header": "Heder kombajnu"
 }

@@ -159,6 +159,10 @@ public class VehicleProfileService : IVehicleProfileService
         VehicleProfileJsonService.Save(VehiclesDirectory, profileName, store);
     }
 
+    public const string AutoSteerSuffix = ".AutoSteer.json";
+    /// <summary>What a vehicle has beside its profile file.</summary>
+    public static readonly string[] CompanionSuffixes = { AutoSteerSuffix, SmartSteering.SteerMemoryKeeper.ExamsSuffix, SmartSteering.SteerMemoryKeeper.ForwardSuffix };
+
     public bool Rename(string oldName, string newName)
     {
         if (string.IsNullOrEmpty(oldName) || string.IsNullOrEmpty(newName))
@@ -177,6 +181,13 @@ public class VehicleProfileService : IVehicleProfileService
             return false;
 
         File.Move(oldPath, newPath, overwrite: caseOnly);
+        // Its AutoSteer settings and what the steering learnt go with it: under the old name they would be lost.
+        foreach (var suffix in CompanionSuffixes)
+        {
+            string from = Path.Combine(VehiclesDirectory, oldName + suffix), to = Path.Combine(VehiclesDirectory, newName + suffix);
+            if (File.Exists(from)) File.Move(from, to, overwrite: true);
+            else File.Delete(to); // left by a deleted profile of this name
+        }
         return true;
     }
 
@@ -188,6 +199,7 @@ public class VehicleProfileService : IVehicleProfileService
         if (!File.Exists(path))
             return false;
         File.Delete(path);
+        foreach (var suffix in CompanionSuffixes) File.Delete(Path.Combine(VehiclesDirectory, profileName + suffix)); // not for a later vehicle of this name
         return true;
     }
 
@@ -204,6 +216,7 @@ public class VehicleProfileService : IVehicleProfileService
         store.Vehicle.ImuOffset = 0.0;
         store.Vehicle.Wheelbase = 2.5;
         store.Vehicle.TrackWidth = 1.8;
+        store.Vehicle.Look = "";
         store.Vehicle.HitchLength = 1.8;
         store.Vehicle.ThreePointHitchLength = 1.8;
         store.Vehicle.FrontHitchLength = 0.0;
@@ -241,6 +254,7 @@ public class VehicleProfileService : IVehicleProfileService
         store.Tool.IsMultiColoredSections = false;
         store.Tool.IsSectionOffWhenOut = true;
         store.Tool.IsSectionHalfIn = false;
+        store.Tool.Look = "";
         store.Tool.KeepOnLine = false;
         store.Tool.SlopeSlideCmPerDeg = 0;
         store.Tool.IsHeadlandSectionControl = true;

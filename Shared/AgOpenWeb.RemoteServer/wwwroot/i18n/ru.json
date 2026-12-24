@@ -187,5 +187,17 @@
   "Set": "Установить",
   "Rate": "Скорость",
   "Remaining": "Осталось",
-  "Total": "Всего"
+  "Total": "Всего",
+  "Make of the machine": "Марка машины",
+  "Kind of tool": "Вид орудия",
+  "General": "Общее",
+  "Seed drill": "Зерновая сеялка",
+  "Row crop planter": "Пропашная сеялка",
+  "Sprayer": "Опрыскиватель",
+  "Plough": "Плуг",
+  "Cultivator": "Культиватор",
+  "Disc harrow": "Дисковая борона",
+  "Fertiliser spreader": "Разбрасыватель удобрений",
+  "Mower": "Косилка",
+  "Combine header": "Жатка комбайна"
 }

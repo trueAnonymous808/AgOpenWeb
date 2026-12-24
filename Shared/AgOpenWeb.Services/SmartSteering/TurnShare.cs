@@ -174,13 +174,6 @@ namespace AgOpenWeb.Services.SmartSteering
         public double RateShare(double kmh) => (Turning(RateAtDeg, kmh) - Turning(-RateAtDeg, kmh)) / (2 * RateAtDeg);
         private const double RateAtDeg = 8;
 
-        /// <summary>
-        /// The steer sensor's angle for the state estimator: the angle the tractor really turns with, as measured (standDeg:
-        /// where the wheels stand, straight ahead 0). Given the bare angle, the estimator took the turning lost at big
-        /// angles for a wrong sensor zero: after every headland turn its offset was some 3 degrees off for half a minute.
-        /// </summary>
-        public double ForEstimator(double sensorDeg, double standDeg, double kmh) => sensorDeg + standDeg * (Measured(standDeg, kmh) - 1);
-
         /// <summary>The wheel angle for a wanted turning: the other way round.</summary>
         public double WheelsFor(double turningDeg, double kmh)
         {
@@ -192,6 +185,20 @@ namespace AgOpenWeb.Services.SmartSteering
                 if (Math.Abs(Turning(sign * mid, kmh)) < want) lo = mid; else hi = mid;
             }
             return sign * (lo + hi) / 2;
+        }
+
+        /// <summary>
+        /// Pure Pursuit's angle (U-turn, contour) with what the tyres lose made up for, side by side. sideHillDeg: the part of
+        /// it that holds against a slope, which is not turning. compensation: the U-turn compensation that is in it already;
+        /// tuned above 1 for this same loss it is not made up for twice, the bigger of the two counts.
+        /// </summary>
+        public double ForPurePursuit(double deg, double sideHillDeg, double compensation, double kmh)
+        {
+            double turning = deg - sideHillDeg;
+            double comp = compensation > 0 ? compensation : 1;
+            double madeUp = WheelsFor(turning / comp, kmh);
+            if (comp <= 1) return madeUp * comp + sideHillDeg;
+            return (Math.Abs(madeUp) > Math.Abs(turning) ? madeUp : turning) + sideHillDeg;
         }
 
         /// <summary>For the vehicle's settings: share and seconds of every cell.</summary>

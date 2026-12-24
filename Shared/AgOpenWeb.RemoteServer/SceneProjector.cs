@@ -269,7 +269,8 @@ public sealed class SceneProjector : System.IDisposable
             guideLines,
             _state.Guidance.ToolPass?.Select(p => new Vec2Dto(p.Easting, p.Northing)).ToList(),
             HeadlandCanUndoProvider?.Invoke() ?? false,
-            TurnTool());
+            TurnTool(),
+            _state.Field.NoRtkMarks.Select(l => (IReadOnlyList<Vec2Dto>)l.Select(p => new Vec2Dto(p.Easting, p.Northing)).ToList()).ToList());
     }
 
     // The implement's way in the planned turn, worked out again only for another turn or another implement.
@@ -528,7 +529,8 @@ public sealed class SceneProjector : System.IDisposable
             cfg.SendCorrectedPosition,
             c.ScanReplySubnet ?? "",
             BuildNtripSession(cfg.NtripProfilePerField, c),
-            DataQualityProvider?.Invoke());
+            DataQualityProvider?.Invoke(),
+            gpsLost ? null : c.RtkLost);
     }
 
     // The NTRIP session for the Network IO card, read live for every status frame.
@@ -876,10 +878,10 @@ public sealed class SceneProjector : System.IDisposable
         return new ConfigDto(
             new VehicleConfigDto(v.Name, (int)v.Type, v.HitchType, v.HitchLength, v.ThreePointHitchLength, v.FrontHitchLength, v.Wheelbase,
                 v.TrackWidth, v.AntennaPivot, v.AntennaHeight, v.AntennaOffset,
-                v.ImuPivot, v.ImuHeight, v.ImuOffset),
+                v.ImuPivot, v.ImuHeight, v.ImuOffset, v.Look),
             new GpsConfigDto(c.IsDualGps, c.DualHeadingOffset, c.DualReverseDistance, c.AutoDualFix,
                 c.DualSwitchSpeed, c.MinGpsStep, c.FixToFixDistance, c.HeadingFusionWeight,
-                c.ReverseDetection, c.RtkLostAlarm, c.RtkLostAction),
+                c.ReverseDetection, c.RtkLostAlarm, c.RtkLostAction, c.RtkOffAfterS),
             new RollConfigDto(a.RollZero, a.RollFilter, a.IsRollInvert),
             new ToolConfigDto(toolType, t.HitchType, t.WorkingPointFromHitch, t.TrailingHitchLength,
                 t.TankTrailingHitchLength, t.Length, t.LookAheadOnSetting, t.LookAheadOffSetting,
@@ -888,7 +890,7 @@ public sealed class SceneProjector : System.IDisposable
                 t.Zones, zones, t.IsMultiColoredSections, colors, (int)t.SingleCoverageColor,
                 t.IsSectionOffWhenOut, t.IsHeadlandSectionControl, t.MinCoverage, t.SlowSpeedCutoff,
                 t.CoverageMargin, t.IsWorkSwitchEnabled, t.IsWorkSwitchActiveLow, t.IsWorkSwitchManualSections,
-                t.IsSteerSwitchEnabled, t.IsSteerSwitchManualSections, _config.ActualToolWidth, t.IsSectionHalfIn, t.KeepOnLine, t.SlopeSlideCmPerDeg),
+                t.IsSteerSwitchEnabled, t.IsSteerSwitchManualSections, _config.ActualToolWidth, t.IsSectionHalfIn, t.KeepOnLine, t.SlopeSlideCmPerDeg, t.Look),
             new UturnConfigDto(g.UTurnStyle, g.UTurnExtension, g.UTurnSmoothing, g.UTurnRadius, g.UTurnDistanceFromBoundary, g.MaxTurnLength, g.UTurnToolInside, g.UTurnPreview),
             // Line = the field's actual start pass (tram settings live with the field), 1-based.
             new TramConfigDto(g.TramPasses, g.TramDisplay, _config.Tram.StartPass + 1, _config.Tram.TramWidth,
@@ -922,17 +924,17 @@ public sealed class SceneProjector : System.IDisposable
             a.LineWidth, a.NudgeDistance, a.NextGuidanceTime, a.CmPerPixel,
             a.LightbarEnabled, a.SteerBarEnabled, a.GuidanceBarOn, a.RefNudgeDistance,
             SteerMethodNumber(), s.Calm, s.HorizonS,
-            s.AdaptiveLookAhead, s.CalmSteering, s.PlayCompensation, s.FixSmoothing,
+            s.AdaptiveLookAhead,
             learnt.OffsetDeg, learnt.GearDelayS,
             learnt.GearRightDegS > 0 && learnt.GearLeftDegS > 0 ? System.Math.Min(learnt.GearRightDegS, learnt.GearLeftDegS)
                 : System.Math.Max(learnt.GearRightDegS, learnt.GearLeftDegS),
-            s.LineCentre, s.TurnShare, s.FirmHold, s.ImuHeadingLead, s.TractorCheck, s.BaseWatch, s.FrontCheck, learnt.CentreM * 100,
+            learnt.CentreM * 100,
             s.AutoTune, s.TuneReport.Status, string.Join('\n', s.TuneReport.Log), string.Join('\n', s.TuneReport.Held),
             string.Join('\n', s.TractorChecks.Select(c => $"{c.State}\t{c.Name}\t{c.Detail}\t{c.Advice}")),
             a.ProportionalGainFast,
-            s.PitMode, s.PitRateDegS, s.RollShiftS, s.RollGain, s.WasLinMiddle, s.WasLinBig,
+            s.RollShiftS, s.RollGain, s.WasLinMiddle, s.WasLinBig,
             s.FieldLearning, s.FieldPlaces, s.PerTool, AgOpenWeb.Services.SmartSteering.ToolTunes.Count(s.ToolTunes),
-            s.Estimator, s.RtkBridge, s.BridgeMaxS, s.BridgeMaxCm);
+            s.RtkBridge, s.BridgeMaxS, s.BridgeMaxCm);
     }
 
     /// <summary>The steering method as the AutoSteer panel numbers it (AgOpenGPS's order).</summary>
@@ -990,10 +992,11 @@ public sealed class SceneProjector : System.IDisposable
         long h = 17;
         h = h * 31 + v.Name.GetHashCode();
         h = h * 31 + (int)v.Type * 31 + v.HitchType;
+        h = h * 31 + (v.Look, _config.Tool.Look).GetHashCode();
         h = h * 31 + (c.IsDualGps ? 1 : 0) * 7 + (c.AutoDualFix ? 1 : 0) * 11
                    + (c.ReverseDetection ? 1 : 0) * 13 + (c.RtkLostAlarm ? 1 : 0) * 17
                    + c.RtkLostAction * 19 + (a.IsRollInvert ? 1 : 0) * 23;
-        foreach (var d in new[] { v.HitchLength, v.ThreePointHitchLength, v.FrontHitchLength, v.Wheelbase, v.TrackWidth, v.AntennaPivot,
+        foreach (var d in new[] { c.RtkOffAfterS, v.HitchLength, v.ThreePointHitchLength, v.FrontHitchLength, v.Wheelbase, v.TrackWidth, v.AntennaPivot,
                                   v.AntennaHeight, v.AntennaOffset, c.DualHeadingOffset,
                                   c.DualReverseDistance, c.DualSwitchSpeed, c.MinGpsStep,
                                   c.FixToFixDistance, c.HeadingFusionWeight, a.RollZero, a.RollFilter })
@@ -1055,14 +1058,11 @@ public sealed class SceneProjector : System.IDisposable
                                   asc.ManualTurnsSpeed, asc.MinSteerSpeed, asc.MaxSteerSpeed, asc.NextGuidanceTime })
             h = h * 31 + d.GetHashCode();
         var sm = _config.SmartSteering;
-        h = h * 31 + SteerMethodNumber() + sm.Calm * 8 + (sm.AdaptiveLookAhead ? 128 : 0) + (sm.CalmSteering ? 256 : 0)
-              + (sm.PlayCompensation ? 512 : 0) + (sm.FixSmoothing ? 1024 : 0);
+        h = h * 31 + SteerMethodNumber() + sm.Calm * 8 + (sm.AdaptiveLookAhead ? 128 : 0);
         h = h * 31 + sm.HorizonS.GetHashCode();
         h = h * 31 + sm.Learnt.GetHashCode();
-        h = h * 31 + (sm.LineCentre ? 1 : 0) + (sm.TurnShare ? 2 : 0) + (sm.FirmHold ? 4 : 0) + (sm.ImuHeadingLead ? 8 : 0)
-              + (sm.TractorCheck ? 16 : 0) + (sm.BaseWatch ? 32 : 0) + (sm.AutoTune ? 64 : 0) + (sm.FrontCheck ? 128 : 0)
-              + (sm.PitMode ? 256 : 0) + (sm.FieldLearning ? 512 : 0) + (sm.PerTool ? 1024 : 0) + (sm.Estimator ? 2048 : 0) + (sm.RtkBridge ? 4096 : 0);
-        h = h * 31 + System.HashCode.Combine(sm.PitRateDegS, sm.RollShiftS, sm.RollGain, sm.WasLinMiddle, sm.WasLinBig, sm.BridgeMaxS, sm.BridgeMaxCm,
+        h = h * 31 + (sm.AutoTune ? 1 : 0) + (sm.FieldLearning ? 2 : 0) + (sm.PerTool ? 4 : 0) + (sm.RtkBridge ? 8 : 0);
+        h = h * 31 + System.HashCode.Combine(sm.RollShiftS, sm.RollGain, sm.WasLinMiddle, sm.WasLinBig, sm.BridgeMaxS, sm.BridgeMaxCm,
             System.HashCode.Combine(sm.FieldPlaces, sm.ToolTunes));
         // (both are swapped for a new object when something in them changed)
         h = h * 31 + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(sm.TuneReport);
@@ -1088,6 +1088,7 @@ public sealed class SceneProjector : System.IDisposable
         // Contour reference strip (a new list per change) + lock.
         h = h * 31 + (_state.Operation.IsContourOn && _state.Operation.ContourRef is { } cr ? System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(cr) : 0);
         h = h * 31 + (_state.Operation.IsContourOn && _state.Operation.IsContourLocked ? 1 : 0);
+        h = h * 31 + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(f.NoRtkMarks);   // a new list per change
         h = h * 31 + f.Tracks.Count;
         // Point count + name + active/visible so the Tracks manager refreshes on
         // activate/hide/rename (none of which change point counts).

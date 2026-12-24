@@ -29,6 +29,7 @@ function renderSkia(canvas, rp) {
     for (const l of scene.recordedPaths || []) strokeFixedPtsSk(canvas, l, false, SKP.recPath);   // #110
     for (const l of scene.contourStrips || []) strokeFixedPtsSk(canvas, l, false, SKP.contourStrip);
     drawContourRefSk(canvas);
+    for (const l of scene.noRtk || []) strokeFixedPtsSk(canvas, l, false, SKP.noRtk);   // driven without RTK
     if (scene.nextTrack) strokeFixedPtsSk(canvas, scene.nextTrack, false, SKP.next);
     // The way of the implement's ends in the planned turn, red where some of it leaves the field.
     for (const end of [scene.turnToolLeft, scene.turnToolRight])

@@ -72,6 +72,14 @@
 #linklost .gl-body { font: 500 16px/1.4 system-ui, sans-serif; }
 #gpslost .gl-title { font: 800 28px system-ui, sans-serif; letter-spacing: 0.02em; margin-bottom: 10px; }
 #gpslost .gl-body { font: 500 16px/1.4 system-ui, sans-serif; }
+/* The RTK fix is lost: a bar under the light bar while it lasts. */
+#rtklost { position: fixed; top: calc(var(--bar-bottom) + 86px); left: calc(50% + var(--map-dx)); transform: translateX(-50%); z-index: 9;
+  max-width: min(560px, calc(100 * var(--vw) - var(--map-l) - var(--map-r) - 32px)); box-sizing: border-box; display: none; padding: 6px 18px;
+  border-radius: 8px; background: rgba(190,24,24,0.94); color: #fff; text-align: center; pointer-events: none; box-shadow: 0 4px 16px rgba(0,0,0,0.5); }
+#rtklost.show { display: block; }
+#rtklost.bridged { background: rgba(255,193,60,0.96); color: #1c1400; }
+#rtklost .rl-title { font: 800 18px system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+#rtklost .rl-why { font: 500 14px/1.3 system-ui, sans-serif; }
 #hwmsg { position: fixed; top: calc(var(--bar-bottom) + 50px); left: calc(50% + var(--map-dx)); transform: translateX(-50%);
   max-width: min(560px, calc(100 * var(--vw) - var(--map-l) - var(--map-r) - 32px)); display: none; padding: 8px 18px; border-radius: 8px;
   color: #000; font: 700 16px system-ui, sans-serif; text-align: center; pointer-events: none; z-index: 70;

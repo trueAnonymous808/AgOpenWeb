@@ -10,13 +10,14 @@ namespace AgOpenWeb.Services.SmartSteering;
 /// <summary>
 /// The fix's position between the receiver and the guidance: the step that comes with a change of the RTK fix is worked
 /// off smoothly (<see cref="FixStepSmoother"/>), and whether this fix is good data (settled RTK), which the heading fusion
-/// and the learning go by. Switched off, the position passes through and only the good-data rule is kept.
+/// and the learning go by. It runs once an RTK fix was seen: its offset shrinks only on RTK, so for a receiver that never
+/// gets one it would be held for ever; until then the position passes through.
 /// Owned by the GPS cycle's pose step, on its thread.
 /// </summary>
 internal sealed class FixSmoothing
 {
     /// <summary>Corrections older than this are no RTK fix to rely on (s).</summary>
-    public const double OldCorrectionS = 3;
+    public const double OldCorrectionS = RtkGuard.OldCorrectionS;
 
     private readonly FixStepSmoother _smoother = new();
     private readonly HeadingHold _hold = new();
@@ -41,12 +42,12 @@ internal sealed class FixSmoothing
         _changedT = double.NaN;
     }
 
-    /// <summary>One fix: the position in the local plane, smoothed when switched on.</summary>
+    /// <summary>One fix: the position in the local plane, smoothed.</summary>
     /// <param name="speedMs">Along the heading the tractor faces, negative in reverse.</param>
     /// <param name="headingRad">The heading of the fix before.</param>
     /// <param name="bridged">The RTK bridge carries the position (its end is a step to work off too).</param>
     /// <param name="slowTauS">After a bridge that ran out: the offset goes with this time constant (s).</param>
-    public void Apply(bool on, bool simulator, int fixQuality, double ageS, double speedMs, double headingRad,
+    public void Apply(bool simulator, int fixQuality, double ageS, double speedMs, double headingRad,
         ref double easting, ref double northing, bool bridged = false, double slowTauS = 0)
     {
         long now = Clock.Current.GetTimestamp();
@@ -68,16 +69,14 @@ internal sealed class FixSmoothing
         _hasQuality = true;
         _quality = fixQuality;
 
-        bool runs = FixDataGate.SmootherRuns(on, _rtkSeen);
-        if (!runs) _smoother.Reset();
-        else if (fixQuality > 0 && double.IsFinite(easting) && double.IsFinite(northing) && double.IsFinite(speedMs))
+        if (_rtkSeen && fixQuality > 0 && double.IsFinite(easting) && double.IsFinite(northing) && double.IsFinite(speedMs))
         {
             _smoother.Step(t, FixStepSmoother.QualityKey(fixQuality, bridged), rtk, easting, northing, speedMs, headingRad, out double e, out double n, slowTauS);
             easting = e;
             northing = n;
         }
-        GoodData = FixDataGate.Good(rtk, t, _changedT, runs ? _smoother.OffsetM : 0, false);
+        GoodData = FixDataGate.Good(rtk, t, _changedT, _smoother.OffsetM, false);
         // (a receiver that never had an RTK fix keeps the old behaviour)
-        HeadingShare = _hold.FusionScale(t, runs && !GoodData);
+        HeadingShare = _hold.FusionScale(t, _rtkSeen && !GoodData);
     }
 }

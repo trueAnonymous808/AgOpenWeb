@@ -540,9 +540,52 @@ public sealed class RemoteServerHost
                 (AgOpenWeb.Services.BugReport.BugReportAttachments.Refusal.None,
                  AgOpenWeb.Services.BugReport.BugReportAttachments.Remove(path, name)))));
 
+        // Fields, vehicles and tools to a USB stick in the host and back (js/stick.js). Only for the screen holding control.
+        AgOpenWeb.Services.Storage.StickTransfer Stick() =>
+            new(settings.Settings.FieldsDirectory ?? "", vehicleProfiles.VehiclesDirectory, configService.ToolsDirectory);
+        server.MapPost("/stick/list", 0, req => StickReply(req, authority, () => StickList(Stick(), req)));
+        server.MapPost("/stick/copy", 1 << 20, req => StickReply(req, authority, () => StickCopy(Stick(), req)));
+
         await server.StartAsync().ConfigureAwait(false);
         _broadcaster.Start(BroadcastLoop);
         _server = server;
+    }
+
+    private static readonly SemaphoreSlim _stickBusy = new(1, 1);
+    private static readonly System.Text.Json.JsonSerializerOptions _camel = new(System.Text.Json.JsonSerializerDefaults.Web);
+
+    private static async Task<SimpleWebServer.Response> StickReply(SimpleWebServer.PostRequest req, ControlAuthority authority, Func<object> work)
+    {
+        if (!req.Query.TryGetValue("client", out var id) || !Guid.TryParse(id, out var client) || !authority.HoldsFresh(client))
+            return new SimpleWebServer.Response(403, "text/plain", "view only"u8.ToArray());
+        if (!await _stickBusy.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false))
+            return new SimpleWebServer.Response(409, "text/plain", "busy"u8.ToArray());
+        try
+        {
+            var reply = await Task.Run(work).ConfigureAwait(false);      // a stick is slow
+            return SimpleWebServer.Response.Text(System.Text.Json.JsonSerializer.Serialize(reply, _camel), "application/json", new[] { ("Cache-Control", "no-store") });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            return new SimpleWebServer.Response(500, "text/plain", "failed"u8.ToArray());
+        }
+        finally { _stickBusy.Release(); }
+    }
+
+    private static object StickList(AgOpenWeb.Services.Storage.StickTransfer stick, SimpleWebServer.PostRequest req)
+    {
+        var drives = stick.Drives();
+        var drive = drives.FirstOrDefault(d => d.Path == req.Query.GetValueOrDefault("drive")) ?? drives.FirstOrDefault();
+        return new { drives, drive = drive?.Path, here = stick.Here(), sources = drive is null ? null : stick.Sources(drive.Path) };
+    }
+
+    private sealed record StickItem(string Kind, string Name);
+
+    private static object StickCopy(AgOpenWeb.Services.Storage.StickTransfer stick, SimpleWebServer.PostRequest req)
+    {
+        string Q(string k) => req.Query.TryGetValue(k, out var v) ? v : "";
+        var items = System.Text.Json.JsonSerializer.Deserialize<List<StickItem>>(req.Body, _camel)!.Select(i => (i.Kind, i.Name)).ToList();
+        return Q("way") == "to" ? stick.Export(Q("drive"), items, DateTime.Now) : stick.Import(Q("drive"), Q("source"), items);
     }
 
     // A bug report the app wrote: filename only (no path traversal), bugreport_*.zip, present.

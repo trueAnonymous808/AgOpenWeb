@@ -727,6 +727,30 @@ public class ConfigurationService(
         }
     }
 
+    /// <inheritdoc/>
+    public void SaveLooks()
+    {
+        if (Store.ProfilesHeld) return;
+        SaveLook(Store.ActiveVehicleProfilePath, "vehicle", Store.Vehicle.Look);
+        SaveLook(Store.ActiveToolProfilePath, "tool", Store.Tool.Look);
+    }
+
+    private static void SaveLook(string path, string part, string look)
+    {
+        try
+        {
+            // (a profile not saved yet, or of an older format, gets it with its next save)
+            if (!File.Exists(path) || System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))?[part] is not System.Text.Json.Nodes.JsonObject machine) return;
+            if ((machine["look"]?.GetValue<string>() ?? "") == look) return;
+            machine["look"] = look;
+            Storage.AtomicJsonFile.WriteAtomic(path, machine.Root.ToJsonString(JsonOptions));
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Failed to save the look of the {part}: {ex.Message}");
+        }
+    }
+
     /// <summary>
     /// Load AutoSteerConfig from JSON file. If not found, keeps defaults.
     /// </summary>

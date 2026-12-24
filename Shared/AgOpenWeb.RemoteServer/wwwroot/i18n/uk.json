@@ -90,5 +90,17 @@
   "(not set)": "(не задано)",
   "(optional)": "(опціонально)",
   "(RTK Fixed recommended)": "(рекомендовано RTK Fixed)",
-  "# Sats": "# Sats"
+  "# Sats": "# Sats",
+  "Make of the machine": "Марка машини",
+  "Kind of tool": "Вид знаряддя",
+  "General": "Загальне",
+  "Seed drill": "Зернова сівалка",
+  "Row crop planter": "Просапна сівалка",
+  "Sprayer": "Обприскувач",
+  "Plough": "Плуг",
+  "Cultivator": "Культиватор",
+  "Disc harrow": "Дискова борона",
+  "Fertiliser spreader": "Розкидач добрив",
+  "Mower": "Косарка",
+  "Combine header": "Жниварка комбайна"
 }

@@ -24,6 +24,44 @@ public static class ProfileFlows
             "Settings › Configuration › Vehicle › Antenna: antenna height typed, then ✕ at once (no Enter, no Save Profile).", op => TypeThenAsync(op, 3.37, ".ln-closex", "✕"));
         await Flow(run, "V2", "A setting typed, back to the vehicle list",
             "AgOpenWeb's own look, Vehicle › Configure Vehicle…: antenna height typed, then ← back to the vehicle and tool list.", op => TypeThenAsync(op, 3.21, ".ln-back", "←", "aow"));
+        await Flow(run, "V3", "The vehicle to a USB stick and back under a new name",
+            "File menu › USB stick: all vehicles copied to the stick; the vehicle's settings then change here; the one on the stick is copied back and comes beside it.", StickAsync);
+    }
+
+    private static async Task StickAsync(FlowOp op)
+    {
+        string stick = Path.Combine(op.Rig.DataRoot, "stick"), vehicles = Path.Combine(op.Rig.DataRoot, "AgOpenWeb", "Vehicles");
+        Directory.CreateDirectory(stick);
+        Environment.SetEnvironmentVariable(AgOpenWeb.Services.Storage.StickTransfer.EnvVar, stick);
+        try
+        {
+            string name = await op.Rig.ReadAsync(() => op.Rig.Store.ActiveVehicleProfileName ?? ""), file = Path.Combine(vehicles, name + ".json");
+            const string column = "#stk-lists > div:nth-child(2) .stk-all";
+            if (!await op.OpenMenuAsync("ln-filemenu", "filemenu", "File menu") || !await op.TapAsync("#filemenu .stk-open", "USB stick") || !await op.WaitOpenAsync("stick")) return;
+            await Task.Delay(1000);
+            if (!await op.TapAsync(column, "Vehicles") || !await op.TapAsync("#stk-copy", "Copy")) return;
+            string? Copy() => Directory.EnumerateFiles(stick, name + ".json", SearchOption.AllDirectories).FirstOrDefault();
+            await op.HostAsync(() => Copy() != null, 5000);
+            if (Copy() == null) { op.S.Problem(Severity.Bug, "STICK-NOT-WRITTEN", $"'{name}' is not on the stick; the page says: {await SaysAsync(op)}"); return; }
+            op.S.Ok($"'{name}' is on the stick; the page says: {await SaysAsync(op)}");
+
+            File.AppendAllText(file, "\n"); // other settings than the stick's
+            await Task.Delay(1000);
+            if (!await op.TapAsync("#stick .cfg-tab[data-way='from']", "Copy from the stick")) return;
+            await Task.Delay(1000);
+            if (!await op.TapAsync(column, "Vehicles") || !await op.TapAsync("#stk-copy", "Copy")) return;
+            string back = Path.Combine(vehicles, name + " (2).json");
+            await op.HostAsync(() => File.Exists(back), 5000);
+            if (File.Exists(back)) op.S.Ok($"it came back as '{name} (2)'; the page says: {await SaysAsync(op)}");
+            else op.S.Problem(Severity.Bug, "STICK-NOT-READ", $"'{name}' did not come back from the stick; the page says: {await SaysAsync(op)}");
+        }
+        finally { Environment.SetEnvironmentVariable(AgOpenWeb.Services.Storage.StickTransfer.EnvVar, null); }
+    }
+
+    private static async Task<string> SaysAsync(FlowOp op)
+    {
+        await Task.Delay(500);
+        return await op.Screen.EvalAsync<string>("() => document.getElementById('stk-status').textContent");
     }
 
     private static Task Flow(Run run, string code, string title, string story, Func<FlowOp, Task> body)

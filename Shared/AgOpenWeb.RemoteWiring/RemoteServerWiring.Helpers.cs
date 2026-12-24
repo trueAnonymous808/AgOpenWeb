@@ -135,6 +135,8 @@ public static partial class RemoteServerWiring
                     if (veh.Type == AgOpenWeb.Models.VehicleType.Harvester) tool.SetToolType("front");
                 }
                 return;
+            case "vehicle.look": veh.Look = val; cfg.SaveLooks(); return;   // kept at once, like the other display settings
+            case "tool.look": tool.Look = val; cfg.SaveLooks(); return;
             case "vehicle.hitchType": if (I(out var ht)) veh.HitchType = ht; return;
             case "vehicle.hitchLength": if (D(out var d1)) veh.HitchLength = d1; return;
             case "vehicle.threePointHitchLength": if (D(out var d1b)) veh.ThreePointHitchLength = d1b; return;
@@ -164,6 +166,7 @@ public static partial class RemoteServerWiring
             case "gps.reverseDetection": con.ReverseDetection = B(); return;
             case "gps.rtkLostAlarm": con.RtkLostAlarm = B(); return;
             case "gps.rtkLostAction": if (I(out var ra)) con.RtkLostAction = ra; return;
+            case "gps.rtkOffAfterS": if (D(out var ro)) con.RtkOffAfterS = ro; return;
             // --- Roll / AHRS (ConfigStore.Ahrs) ---
             case "roll.rollZero": if (D(out var r1)) ahrs.RollZero = r1; return;
             case "roll.rollFilter": if (D(out var r2)) ahrs.RollFilter = r2; return;
@@ -288,22 +291,9 @@ public static partial class RemoteServerWiring
             case "autosteer.smartCalm": if (I(out var as1)) { store.SmartSteering.Calm = as1; store.MarkChanged(); } return;
             case "autosteer.smartHorizon": if (D(out var as2)) { store.SmartSteering.HorizonS = as2; store.MarkChanged(); } return;
             case "autosteer.adaptiveLookAhead": store.SmartSteering.AdaptiveLookAhead = B(); store.MarkChanged(); return;
-            case "autosteer.calmSteering": store.SmartSteering.CalmSteering = B(); store.MarkChanged(); return;
-            case "autosteer.playCompensation": store.SmartSteering.PlayCompensation = B(); store.MarkChanged(); return;
-            case "autosteer.fixSmoothing": store.SmartSteering.FixSmoothing = B(); store.MarkChanged(); return;
-            case "autosteer.lineCentre": store.SmartSteering.LineCentre = B(); store.MarkChanged(); return;
-            case "autosteer.turnShare": store.SmartSteering.TurnShare = B(); store.MarkChanged(); return;
-            case "autosteer.firmHold": store.SmartSteering.FirmHold = B(); store.MarkChanged(); return;
-            case "autosteer.imuHeadingLead": store.SmartSteering.ImuHeadingLead = B(); store.MarkChanged(); return;
-            case "autosteer.tractorCheck": store.SmartSteering.TractorCheck = B(); store.MarkChanged(); return;
-            case "autosteer.frontCheck": store.SmartSteering.FrontCheck = B(); store.MarkChanged(); return;
-            case "autosteer.baseWatch": store.SmartSteering.BaseWatch = B(); store.MarkChanged(); return;
-            case "autosteer.pitMode": store.SmartSteering.PitMode = B(); store.MarkChanged(); return;
             case "autosteer.fieldLearning": store.SmartSteering.FieldLearning = B(); store.MarkChanged(); return;
             case "autosteer.perTool": AgOpenWeb.Services.SmartSteering.ToolTunes.SetOn(store, B()); store.MarkChanged(); return;
-            case "autosteer.estimator": store.SmartSteering.Estimator = B(); store.MarkChanged(); return;
             case "autosteer.rtkBridge": store.SmartSteering.RtkBridge = B(); store.MarkChanged(); return;
-            case "autosteer.pitRate": if (D(out var ar1)) { store.SmartSteering.PitRateDegS = ar1; store.MarkChanged(); } return;
             case "autosteer.rollShift": if (D(out var ar2)) { store.SmartSteering.RollShiftS = ar2; store.MarkChanged(); } return;
             case "autosteer.rollGain": if (D(out var ar3)) { store.SmartSteering.RollGain = ar3; store.MarkChanged(); } return;
             case "autosteer.wasLinMiddle": if (D(out var ar4)) { store.SmartSteering.WasLinMiddle = ar4; store.MarkChanged(); } return;

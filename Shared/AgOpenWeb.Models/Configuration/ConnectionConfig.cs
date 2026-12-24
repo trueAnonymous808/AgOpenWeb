@@ -234,7 +234,16 @@ public class ConnectionConfig : ObservableObject
         set => SetProperty(ref _rtkLostAction, value);
     }
 
-    private double _maxDifferentialAge = 5.0;
+    /// <summary>AutoSteer goes off after so many seconds without an RTK fix and without the RTK bridge; 0: never.</summary>
+    public const double DefaultRtkOffAfterS = 10;
+    private double _rtkOffAfterS = DefaultRtkOffAfterS;
+    public double RtkOffAfterS
+    {
+        get => _rtkOffAfterS;
+        set => SetProperty(ref _rtkOffAfterS, double.IsFinite(value) ? System.Math.Clamp(value, 0, 120) : DefaultRtkOffAfterS);
+    }
+
+    private double _maxDifferentialAge = 15.0;   // as long as an RTK fix is relied on (RtkGuard.OldCorrectionS)
     public double MaxDifferentialAge
     {
         get => _maxDifferentialAge;

@@ -97,10 +97,11 @@ public class RtkLostAlarmTests
 
     private GpsCycleResult Last => _results[^1];
 
-    private void Fix(int quality) => _gpsService.UpdateGpsData(new GpsData
+    private void Fix(int quality, double age = 1) => _gpsService.UpdateGpsData(new GpsData
     {
         CurrentPosition = new Position { Latitude = 43.7128, Longitude = -74.006 },
         FixQuality = quality,
+        DifferentialAge = age,
         IsValid = true,
     });
 
@@ -156,6 +157,75 @@ public class RtkLostAlarmTests
         Fix(5); // RTK float
 
         Assert.That(Last.AutoSteerDisengagedThisCycle, Is.True);
+    }
+
+    [Test]
+    public void WithoutRtkForTooLong_AutoSteerGoesOffOnce()
+    {
+        var clock = new StepClock();
+        AgOpenWeb.Models.Timing.Clock.Set(clock);
+        try
+        {
+            EngagedOnRtk(alarm: false, action: 0);
+            Fix(5);
+            clock.Seconds = 9;
+            Fix(5);
+            Assert.That(Last.AutoSteerDisengagedThisCycle, Is.False);
+            Assert.That(Last.RtkLost, Is.EqualTo(new RtkLost(5, 9, false, false, 0)));
+            clock.Seconds = 11;
+            Fix(5);
+            Assert.That(Last.AutoSteerDisengagedThisCycle, Is.True);
+            Assert.That(Last.DisengageReason, Does.Contain("RTK"));
+            _pipeline.SetAutoSteerEngaged(true);
+            clock.Seconds = 30;
+            Fix(5);
+            Assert.That(Last.AutoSteerDisengagedThisCycle, Is.False, "switched on again on purpose");
+            Fix(4);
+            Assert.That(Last.RtkLost, Is.Null);
+        }
+        finally { AgOpenWeb.Models.Timing.Clock.Reset(); }
+    }
+
+    [Test]
+    public void RtkOffAfterZero_NeverGoesOff()
+    {
+        var clock = new StepClock();
+        AgOpenWeb.Models.Timing.Clock.Set(clock);
+        try
+        {
+            ConfigurationStore.Instance.Connections.RtkOffAfterS = 0;
+            EngagedOnRtk(alarm: false, action: 0);
+            Fix(5);
+            clock.Seconds = 500;
+            Fix(5);
+            Assert.That(Last.AutoSteerDisengagedThisCycle, Is.False);
+        }
+        finally { AgOpenWeb.Models.Timing.Clock.Reset(); }
+    }
+
+    [Test]
+    public void OldCorrections_AreLostRtk_TenSecondOldOnesAreNot()
+    {
+        EngagedOnRtk(alarm: true, action: 0);
+        Fix(4, age: 12);
+        Assert.That(Last.GpsValid, Is.True);
+        Assert.That(Last.RtkLost, Is.Null);
+        _audio.DidNotReceive().Play(SoundEffect.RtkLost);
+        Fix(4, age: 16);
+        Assert.That(Last.RtkLost?.LinkDown, Is.True);
+        _audio.Received(1).Play(SoundEffect.RtkLost);
+    }
+
+    private sealed class StepClock : AgOpenWeb.Models.Timing.IClock
+    {
+        public double Seconds;
+        public DateTime Now => UtcNow;
+        public DateTime UtcNow => new DateTime(2026, 6, 1, 8, 0, 0, DateTimeKind.Utc).AddSeconds(Seconds);
+        public long GetTimestamp() => (long)(Seconds * 1e7);
+        public long Frequency => 10_000_000;
+        public double ElapsedSeconds(long start, long end) => (end - start) / 1e7;
+        public double ElapsedMs(long start, long end) => (end - start) / 1e4;
+        public double TimeScale { get; set; } = 1.0;
     }
 
     [Test]

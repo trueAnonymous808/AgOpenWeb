@@ -49,7 +49,7 @@ public sealed class SteerAutoTuner
     // MPC, LQR and the hybrid learn the straight ahead by themselves; Pure Pursuit and Stanley do not
     private bool OwnOffsetLearns => !_store.Guidance.IsStanley && Smart.Method != SteerMethod.PurePursuit;
     // what the tyres lose is made up for already, side by side, angle by angle: the sensor's scale must not be moved for it as well
-    private bool LostTurningMadeUpFor => Smart.TurnShare && OwnOffsetLearns;
+    private bool LostTurningMadeUpFor => OwnOffsetLearns;
     private bool PurePursuitSteers => !_store.Guidance.IsStanley && Smart.Method == SteerMethod.PurePursuit;
     private string Profile => _store.ActiveVehicleProfileName ?? "";
 
@@ -464,16 +464,6 @@ public sealed class SteerAutoTuner
         }
         static string Roll(double shift, double gain) => TuneTexts.F(shift, 2) + " s / " + TuneTexts.F(gain * 100, 0) + " %";
 
-        var pit = _rough is { } p && p.WithPitRateDegS == now.PitRate ? _rough : null;
-        if (Allowed(Tuned.PitRate, Smart.PitMode && pit is { PitWants: true }, pit != null && SteerAutoGuard.PitRateOk(b, pit.PitRateDegS), F(b.PitRate, 1) + " °/s", F(pit?.PitRateDegS ?? 0, 1) + " °/s"))
-        {
-            var text = TuneTexts.Change(Tuned.PitRate, F(now.PitRate, 1) + " °/s", F(pit!.PitRateDegS, 1) + " °/s")
-                .ThenSay("({old} → {new} cm)", Words("old", F(pit.PitNowCm, 1)), Words("new", F(pit.PitOtherCm, 1)));
-            now.PitRate = pit.PitRateDegS;
-            Write(now);
-            return text;
-        }
-
         // the geometry only on a sensor zero known to be right: a zero error would be taken for its own
         bool zeroKnown = _was.Known && Math.Abs(reads) < leastZeroStep;
         int cpdNow = (int)Math.Round(now.Cpd);
@@ -809,7 +799,7 @@ public sealed class SteerAutoTuner
         ? _mpcUse.Matters
         : (Smart.Method != SteerMethod.Lqr && _mpcUse.Matters)
             || (Smart.Method != SteerMethod.Mpc && MethodUse.StyleMovesLqr((int)Math.Round(now), (int)Math.Round(next),
-                Smart.FirmHold && Smart.Method == SteerMethod.Hybrid, Math.Round(_deadTimeS, 1)));
+                Smart.Method == SteerMethod.Hybrid, Math.Round(_deadTimeS, 1)));
 
     private double Get(Tuned what) => what == Tuned.Style ? Smart.Calm : Smart.HorizonS;
     private void Set(Tuned what, double v)
@@ -904,7 +894,7 @@ public sealed class SteerAutoTuner
         var v = _store.Vehicle;
         var m = Smart;
         return SteerBaseline.From(_store).Save() + "|" + FormattableString.Invariant(
-            $"{v.Wheelbase};{v.AntennaHeight};{v.AntennaPivot};{v.AntennaOffset};{v.MaxSteerAngle};{_store.Ahrs.IsRollInvert};{_store.AutoSteer.InvertWas};{_store.AutoSteer.MaxPwm};{_store.Guidance.IsStanley};{m.Method};{m.Calm};{m.HorizonS};{m.AdaptiveLookAhead};{m.CalmSteering};{m.PlayCompensation};{m.FirmHold};{m.LineCentre};{m.TurnShare}");
+            $"{v.Wheelbase};{v.AntennaHeight};{v.AntennaPivot};{v.AntennaOffset};{v.MaxSteerAngle};{_store.Ahrs.IsRollInvert};{_store.AutoSteer.InvertWas};{_store.AutoSteer.MaxPwm};{_store.Guidance.IsStanley};{m.Method};{m.Calm};{m.HorizonS};{m.AdaptiveLookAhead}");
     }
 
     private bool ChangedByHand()

@@ -316,6 +316,7 @@ public class CodePathContinuityTests
         "RtkBase.txt", // the RTK base the field was last worked with (WorkWatchService): one line of the user's own place, kept out of the field file that is shared
         "SteerLearning.csv", // where the steering ran off the line on this field (SteerMemoryKeeper): this tractor's own, kept out of the shared field file
         ".RtkBridge.csv", // how well the RTK bridge did in its exams, beside the vehicle profile
+        ".Forward.csv", // where the tractor was left and which way it faced (ForwardMemory), beside the vehicle profile: this tractor's own place, never in a shared file
         "roads.bin", // the road map for navigation without internet (RoadNavigationService), in Navigation/ beside Fields/: no field's data
         "boundary-draft.txt", "boundary-draft-inner.txt", // a boundary still being driven, until it is finished (BoundaryDraftFiles): a power cut no longer costs the round
         "coverage_disp.bin", "coverage_detect.bin",

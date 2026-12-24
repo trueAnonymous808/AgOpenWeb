@@ -44,8 +44,8 @@ public sealed record SteerTuneReport(string Status, IReadOnlyList<string> Log, I
 }
 
 /// <summary>
-/// The smart steering functions, each switched on by the operator; all off (the default) the
-/// steering is exactly the one without them. Kept with the vehicle profile.
+/// The smart steering as the operator chooses it; what is better in every case is built in and has no
+/// switch here. Kept with the vehicle profile.
 /// </summary>
 public class SmartSteeringConfig : ObservableObject
 {
@@ -75,18 +75,6 @@ public class SmartSteeringConfig : ObservableObject
     /// <summary>Pure Pursuit's look-ahead worked out on every fix (curves, dead time, weaving), with a curve preview.</summary>
     public bool AdaptiveLookAhead { get => _adaptiveLookAhead; set => SetProperty(ref _adaptiveLookAhead, value); }
 
-    private bool _calmSteering;
-    /// <summary>Small wobbles of the angle smoothed, never faster than the wheels turn, a smaller dead zone when fast.</summary>
-    public bool CalmSteering { get => _calmSteering; set => SetProperty(ref _calmSteering, value); }
-
-    private bool _playCompensation;
-    /// <summary>The measured play of the steering made up for.</summary>
-    public bool PlayCompensation { get => _playCompensation; set => SetProperty(ref _playCompensation, value); }
-
-    private bool _fixSmoothing;
-    /// <summary>The position step of an RTK fix change worked off smoothly, the heading held by the IMU meanwhile.</summary>
-    public bool FixSmoothing { get => _fixSmoothing; set => SetProperty(ref _fixSmoothing, value); }
-
     private bool _autoTune;
     /// <summary>The steering values tuned by themselves while working, a small step at a time.</summary>
     public bool AutoTune { get => _autoTune; set => SetProperty(ref _autoTune, value); }
@@ -103,44 +91,7 @@ public class SmartSteeringConfig : ObservableObject
     /// <summary>The steering values from when <see cref="AutoTune"/> was switched on, as its service wrote them: the centre of its limits.</summary>
     public string TuneBaseline { get => _tuneBaseline; set => SetProperty(ref _tuneBaseline, value ?? string.Empty); }
 
-    private bool _lineCentre;
-    /// <summary>The steady distance the tractor runs beside the line learnt and taken out.</summary>
-    public bool LineCentre { get => _lineCentre; set => SetProperty(ref _lineCentre, value); }
-
-    private bool _turnShare;
-    /// <summary>The model steerings reckon with how much the tractor really turns at a wheel angle (soft ground).</summary>
-    public bool TurnShare { get => _turnShare; set => SetProperty(ref _turnShare, value); }
-
-    private bool _firmHold;
-    /// <summary>The hybrid holds the line more firmly, moving the wheels more.</summary>
-    public bool FirmHold { get => _firmHold; set => SetProperty(ref _firmHold, value); }
-
-    private bool _imuHeadingLead;
-    /// <summary>The antenna's sideways swing in turns taken off the GPS heading, worked out from the IMU's turn.</summary>
-    public bool ImuHeadingLead { get => _imuHeadingLead; set => SetProperty(ref _imuHeadingLead, value); }
-
-    private bool _tractorCheck;
-    /// <summary>A message when a part of the steering looks wrong (sensor, motor, play).</summary>
-    public bool TractorCheck { get => _tractorCheck; set => SetProperty(ref _tractorCheck, value); }
-
-    private bool _baseWatch;
-    /// <summary>A message when the field is worked with another RTK base than the last time.</summary>
-    public bool BaseWatch { get => _baseWatch; set => SetProperty(ref _baseWatch, value); }
-
-    private bool _frontCheck;
-    /// <summary>A front taken the wrong way round at the start is put right by the first quick drive (one antenna).</summary>
-    public bool FrontCheck { get => _frontCheck; set => SetProperty(ref _frontCheck, value); }
-
     private static double In(double v, double min, double max, double otherwise) => double.IsFinite(v) ? Math.Clamp(v, min, max) : otherwise;
-
-    private bool _pitMode;
-    /// <summary>For a moment after a rock the roll compensation did not take out, the angle changes only slowly.</summary>
-    public bool PitMode { get => _pitMode; set => SetProperty(ref _pitMode, value); }
-
-    public const double DefaultPitRateDegS = 4;
-    private double _pitRateDegS = DefaultPitRateDegS;
-    /// <summary>How fast the angle may change after such a rock (degrees a second).</summary>
-    public double PitRateDegS { get => _pitRateDegS; set => SetProperty(ref _pitRateDegS, In(value, 1, 15, DefaultPitRateDegS)); }
 
     private double _rollShiftS;
     /// <summary>The roll compensation's timing (s): + the roll reading arrives late. 0: as it comes.</summary>
@@ -174,10 +125,6 @@ public class SmartSteeringConfig : ObservableObject
     private string _toolTunes = string.Empty;
     /// <summary>This vehicle's steering values for each implement (ToolTunes' own text).</summary>
     public string ToolTunes { get => _toolTunes; set => SetProperty(ref _toolTunes, value ?? string.Empty); }
-
-    private bool _estimator;
-    /// <summary>The guidance steers from a position worked out from everything known: GPS, IMU, wheel angle and speed.</summary>
-    public bool Estimator { get => _estimator; set => SetProperty(ref _estimator, value); }
 
     private bool _rtkBridge;
     /// <summary>A lost RTK fix is carried on for a while by the speed and the heading.</summary>
@@ -232,10 +179,7 @@ public class SmartSteeringConfig : ObservableObject
         Method = SteerMethod.PurePursuit;
         Calm = DefaultCalm;
         HorizonS = DefaultHorizonS;
-        AdaptiveLookAhead = CalmSteering = PlayCompensation = FixSmoothing = false;
-        AutoTune = LineCentre = TurnShare = FirmHold = ImuHeadingLead = TractorCheck = BaseWatch = FrontCheck = false;
-        PitMode = FieldLearning = PerTool = Estimator = RtkBridge = false;
-        PitRateDegS = DefaultPitRateDegS;
+        AdaptiveLookAhead = AutoTune = FieldLearning = PerTool = RtkBridge = false;
         RollShiftS = 0;
         RollGain = WasLinMiddle = WasLinBig = 1;
         BridgeMaxS = DefaultBridgeMaxS;

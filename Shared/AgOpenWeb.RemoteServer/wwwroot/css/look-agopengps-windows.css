@@ -237,10 +237,10 @@ body.look-aog .aog-pic { display: flex; flex-direction: column; align-items: cen
 .look-aog .hub-colhdr { grid-column: 1 / -1; }
 .look-aog .hub-cur { color: #c05a00; font-size: 14px; font-weight: 700; }
 :root:not([data-theme="day"]) .look-aog .hub-cur { color: rgb(255,165,60); }
-.look-aog .hub-list { height: 290px; font-size: 17px; border-radius: 2px; }
+.look-aog .hub-list { height: 240px; font-size: 17px; border-radius: 2px; }
 .look-aog .hub-list option { padding: 8px; }
 .look-aog .hub-crud { grid-column: 2; grid-row: 2; flex-direction: column; gap: 8px; justify-content: space-between; }
-.look-aog .hub-crud .hub-cbtn { flex: 0 0 auto; width: 68px; height: 66px; padding: 0; font-size: 0; border: 0; background: center / 54px 54px no-repeat; }
+.look-aog .hub-crud .hub-cbtn { flex: 0 0 auto; width: 68px; height: 54px; padding: 0; font-size: 0; border: 0; background: center / 54px 54px no-repeat; }
 .look-aog .hub-cbtn[data-act="new"] { order: 1; background-image: url(/icons/AddNew.png) !important; }
 .look-aog .hub-cbtn[data-act="delete"] { background-image: url(/icons/Trash.png) !important; }
 .look-aog .hub-cbtn[data-act="rename"] { order: 2; background-image: url(/icons/FileEditName.png) !important; }
@@ -249,6 +249,7 @@ body.look-aog .aog-pic { display: flex; flex-direction: column; align-items: cen
 .look-aog .hub-prev { border-radius: 2px; }
 .look-aog .hub-config { height: 48px; font-size: 15px; display: flex; align-items: center; justify-content: center; gap: 10px; }
 .look-aog .hub-config::before { content: ""; width: 34px; height: 34px; background: url(/icons/Settings48.png) center / contain no-repeat; }
+.look-aog #vth-stick::before { background-image: url(/icons/FileCopy.png); }
 .look-aog .aog-imgbtn, .look-aog #vth-load { display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: auto; min-width: 96px; height: auto; padding: 4px 8px;
   border: 0; background: transparent; color: var(--text); font: 600 14px system-ui, sans-serif; cursor: pointer; }
 .look-aog .aog-imgbtn img, .look-aog #vth-load::after { width: 52px; height: 52px; margin: 0; }
@@ -267,7 +268,7 @@ body.look-aog .aog-pic { display: flex; flex-direction: column; align-items: cen
 .look-aog #fo-iso { order: 1; } .look-aog #fo-close { order: 2; } .look-aog #fo-kml { order: 3; } .look-aog #fo-drivein { order: 4; }
 .look-aog #fo-existing { order: 5; } .look-aog #fo-fields { order: 6; } .look-aog #fo-new { order: 7; } .look-aog #fo-resumelast { order: 8; }
 .look-aog #fo-agdownload { order: 9; } .look-aog #fo-agupload { order: 10; } .look-aog #fo-easydrive { order: 11; } .look-aog #fo-resumejob { order: 12; }
-.look-aog #fo-roadnav { order: 13; } .look-aog #fo-agapi { order: 14; }
+.look-aog #fo-roadnav { order: 13; } .look-aog #fo-agapi { order: 14; } .look-aog #fieldops .stk-open { order: 15; }
 .look-aog #fieldops #fo-easydrive { background: rgb(255,248,225); color: rgb(10,10,20); border-color: rgb(235,170,70); }
 :root:not([data-theme="day"]) .look-aog #fieldops .fo-btn img[src*="ISOXML"] { background: var(--tile); border-radius: 3px; }
 

@@ -44,6 +44,10 @@ public record GpsCycleResult
     /// degrees 0–90; NaN until measured, and while the heading isn't from the dual antenna.</summary>
     public double DualHeadingOffTravelDeg { get; init; } = double.NaN;
     public bool GpsValid { get; init; }
+    /// <summary>The RTK fix is lost now (RtkGuard); null while it is there or was never seen.</summary>
+    public RtkLost? RtkLost { get; init; }
+    /// <summary>The ways driven without RTK in this field; the same list while unchanged.</summary>
+    public IReadOnlyList<IReadOnlyList<Vec2>> NoRtkMarks { get; init; } = Array.Empty<IReadOnlyList<Vec2>>();
 
     // Tool position
     public double ToolEasting { get; init; }

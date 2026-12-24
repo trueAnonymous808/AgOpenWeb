@@ -1106,5 +1106,16 @@
   "Sentence": "Zin",
   "Set": "Instellen",
   "Status": "Status",
-  "{n} tool widths": "{n} werktuigbreedtes"
+  "{n} tool widths": "{n} werktuigbreedtes",
+  "Make of the machine": "Merk van de machine",
+  "Kind of tool": "Soort werktuig",
+  "Seed drill": "Zaaimachine",
+  "Row crop planter": "Precisiezaaimachine",
+  "Sprayer": "Veldspuit",
+  "Plough": "Ploeg",
+  "Cultivator": "Cultivator",
+  "Disc harrow": "Schijveneg",
+  "Fertiliser spreader": "Kunstmeststrooier",
+  "Mower": "Maaier",
+  "Combine header": "Maaibord van combine"
 }

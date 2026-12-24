@@ -144,6 +144,7 @@ public static class ToolProfileJsonService
                 IsSectionsNotZones = store.Tool.IsSectionsNotZones,
                 IsSectionOffWhenOut = store.Tool.IsSectionOffWhenOut,
                 IsSectionHalfIn = store.Tool.IsSectionHalfIn,
+                Look = store.Tool.Look,
                 KeepOnLine = store.Tool.KeepOnLine,
                 SlopeSlideCmPerDeg = store.Tool.SlopeSlideCmPerDeg,
                 IsHeadlandSectionControl = store.Tool.IsHeadlandSectionControl,
@@ -241,6 +242,7 @@ public static class ToolProfileJsonService
         store.Tool.IsSectionsNotZones = dto.Tool?.IsSectionsNotZones ?? true;
         store.Tool.IsSectionOffWhenOut = dto.Tool?.IsSectionOffWhenOut ?? true;
         store.Tool.IsSectionHalfIn = dto.Tool?.IsSectionHalfIn ?? false;
+        store.Tool.Look = dto.Tool?.Look ?? "";
         store.Tool.KeepOnLine = dto.Tool?.KeepOnLine ?? false;
         store.Tool.SlopeSlideCmPerDeg = dto.Tool?.SlopeSlideCmPerDeg ?? 0;
         store.Tool.IsHeadlandSectionControl = dto.Tool?.IsHeadlandSectionControl ?? true;
@@ -371,6 +373,7 @@ public static class ToolProfileJsonService
         public bool IsSectionsNotZones { get; set; }
         public bool IsSectionOffWhenOut { get; set; }
         public bool IsSectionHalfIn { get; set; }
+        public string? Look { get; set; }
         public bool KeepOnLine { get; set; }
         public double SlopeSlideCmPerDeg { get; set; }
         public bool IsHeadlandSectionControl { get; set; }

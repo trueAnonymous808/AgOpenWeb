@@ -113,6 +113,8 @@ public sealed class GpsPipelineService : IGpsPipelineService
     private double _driftE;
     private double _driftN;
     private bool _hasActiveField;
+    private readonly SmartSteering.RtkGuard _rtkGuard = new();
+    private LocalPlane? _guardPlane;   // the plane its marks are in
     // The UI's committed LocalPlane (State.Field.LocalPlane), pushed by SetLocalPlane whenever
     // it changes: field open, the cycle's own first-fix / re-anchor commits, field close.
     private LocalPlane? _committedLocalPlane;
@@ -680,20 +682,18 @@ public sealed class GpsPipelineService : IGpsPipelineService
         _poseStep.SetSimulator(simulatorEnabled);
         _poseStep.SetEngaged(autoSteerEngaged);
         _poseStep.SetStraight(Math.Abs(_autoSteerService.LastSteerData.ActualSteerAngle) < 5);
-        var (wheelsDeg, turningDeg) = _guidance.Smart.WheelsNow(pos.Speed * 3.6, _poseStep.Roll);
-        _poseStep.SetWheels(wheelsDeg, turningDeg);
+        _poseStep.SetWheels(_guidance.Smart.WheelsNow());
         _poseStep.Locate(data, ref pos, committedLocalPlane, hasActiveField, driftE, driftN,
             out LocalPlane? firstFixLocalPlane, out LocalPlane? replacementLocalPlane, out double replacementDistanceKm,
             out FarFromFieldWarning? farFromFieldWarning, out LocalPlane? headingPlane, out string? jumpNotice,
             out double antennaE, out double antennaN,
             out double driftedEasting, out double driftedNorthing, out double headingRad);
         _guidance.SetReverse(_poseStep.IsReverse);
-        _guidance.Smart.Rough = _poseStep.Rough;
-        _guidance.Smart.RawHeadingRad = _poseStep.RawHeadingRad;
         // what was learnt on this field, while the plane its places are in is the one in use
         var field = !simulatorEnabled && _configStore.SmartSteering.FieldLearning ? Memory!.Field : null;
         _guidance.SetField(field != null && ReferenceEquals(field.Plane, headingPlane) ? field.Learning : null, _poseStep.GoodData);
         _guidance.SetFix(simulatorEnabled, _poseStep.GoodData);
+        _guidance.Smart.Lean(data.ImuValid ? _poseStep.Roll : double.NaN);
         _guidance.Smart.LearnTurning(data.ImuValid ? data.ImuHeading : double.NaN, Math.Abs(pos.Speed), _poseStep.IsReverse, _poseStep.Roll);
         _autoSteerService.SetReverse(_poseStep.IsReverse); // deadzone is off in reverse (#110)
         _sectionControlService.IsReversing = _poseStep.IsReverse; // Auto sections off in reverse (#173)
@@ -818,7 +818,20 @@ public sealed class GpsPipelineService : IGpsPipelineService
 
         // RTK quality sounds.
         // (while the RTK bridge carries the position on the steering goes on; the alarm comes when it ends)
-        if (_autoSteerRules.CheckRtkQualityChange(_poseStep.Bridge.Active ? 4 : data.FixQuality) && autoSteerEngaged)
+        bool bridged = _poseStep.Bridge.Active;
+        if (simulatorEnabled) _rtkGuard.Reset();   // its fix quality is played with on purpose
+        else _rtkGuard.Update(Clock.Current.ElapsedSeconds(0, Clock.Current.GetTimestamp()), data.FixQuality, data.DifferentialAge);
+        if (!ReferenceEquals(headingPlane, _guardPlane))
+        {
+            _guardPlane = headingPlane;
+            _rtkGuard.Clear();
+        }
+        _rtkGuard.Mark(hasActiveField, bridged, driftedEasting, driftedNorthing);
+        // (RTK on corrections too old counts as lost too)
+        bool rtkNow = bridged || (data.FixQuality == 4 && (simulatorEnabled || data.DifferentialAge <= SmartSteering.RtkGuard.OldCorrectionS));
+        bool rtkStop = _autoSteerRules.CheckRtkQualityChange(rtkNow ? 4 : data.FixQuality == 4 ? 5 : data.FixQuality);
+        if (autoSteerEngaged && !rtkStop) rtkStop = _rtkGuard.ShouldDisengage(_configStore.Connections.RtkOffAfterS, bridged);
+        if (rtkStop && autoSteerEngaged)
         {
             // "Alarm stops AutoSteer" (#106) — same path as the boundary kickout.
             autoSteerEngaged = false;
@@ -857,9 +870,9 @@ public sealed class GpsPipelineService : IGpsPipelineService
         var steerSample = new SteerSample
         {
             T = smart.T,
-            Easting = _poseStep.RawEasting,
-            Northing = _poseStep.RawNorthing,
-            HeadingRad = _poseStep.RawHeadingRad,
+            Easting = driftedEasting,
+            Northing = driftedNorthing,
+            HeadingRad = headingRad,
             GpsHeadingRad = _poseStep.GpsHeadingRad,
             RollDeg = data.ImuValid ? _poseStep.Roll : double.NaN,
             OffLineM = crossTrackError,
@@ -890,7 +903,6 @@ public sealed class GpsPipelineService : IGpsPipelineService
             Simulator = simulatorEnabled,
             Rough = _poseStep.Rough.Report,
         };
-        _poseStep.Rough.OffLine(crossTrackError, steerSample.OnTrack && steerSample.SpeedKmh > 3 && steerSample.GoodData);
 
         // The immutable result: the one way out to the host loop.
         var result = new GpsCycleResult
@@ -909,6 +921,8 @@ public sealed class GpsPipelineService : IGpsPipelineService
             DifferentialAge = data.DifferentialAge,
             FixQuality = data.FixQuality,
             GpsValid = data.IsValid,
+            RtkLost = _rtkGuard.Shown(bridged, _poseStep.Bridge.ErrorCm),
+            NoRtkMarks = _rtkGuard.Marks,
             SentenceType = data.SentenceType,
             SentenceHeading = _poseStep.SentenceHeading,
             ImuValid = data.ImuValid,
