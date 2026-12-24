@@ -17,6 +17,7 @@ const [, invert] = fs.readFileSync(process.argv[2], 'utf8') && [0, m => { const 
 let pw = (e, n) => perspM[12] * (e - camE) + perspM[13] * (n - camN) + perspM[15];
 let w2s = (e, n) => { const x = e - camE, y = n - camN, w = pw(e, n); return [(perspM[0] * x + perspM[1] * y + perspM[3]) / w, (perspM[4] * x + perspM[5] * y + perspM[7]) / w]; };
 let s2w = () => ({ e: 5, n: 7 }), renderPose = () => pose, renderTool = () => toolAt;
+const ScreenView = { machine: (canvas, draw) => draw() }; // (js/screen-view.js: as solid as it is)
 let [drawGroundTextureSk, drawTramLinesSk, drawHitchSk, toolFootprintSk, vehicleSk, svennArrowSk] = ['ground', 'tram', 'hitch', 'foot', 'vehicle', 'arrow'].map(n => () => { calls.push(n); });
 const canvas = { getSaveCount: () => 1, restoreToCount() {}, drawPath() {}, drawRect() { calls.push('sky'); }, drawVertices() { calls.push('solid'); } };
 eval(fs.readFileSync(process.argv[2], 'utf8').replace(/  return \{ choose \};\s*\}\)\(\);\s*$/, 'globalThis.made = { tractor, harvester, articulated, bar, wheel, tool, MAKES, KINDS, looks: (v, t, type, front, own = []) => { profiles = { activeVehicle: v, activeTool: t }; config = { vehicle: { type, look: own[0] }, tool: { type: front ? 0 : 1, look: own[1] } }; choose(); return looks.join(); } }; })();'));

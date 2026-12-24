@@ -59,6 +59,9 @@ public sealed class StickTransfer
         }
     }
 
+    /// <summary>Where the sticks of this computer are (also for the program's update from a stick).</summary>
+    public IEnumerable<string> Roots() => _roots().Distinct().Where(Directory.Exists);
+
     public IReadOnlyList<Drive> Drives()
     {
         var found = new List<Drive>();

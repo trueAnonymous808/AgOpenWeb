@@ -189,7 +189,8 @@ public class DebugDumpService
         string filePrefix = "debug_dump",
         IReadOnlyList<string>? userAttachments = null,
         string? activeJobTaskName = null,
-        string? deviceInfo = null)
+        string? deviceInfo = null,
+        string? recordingsDirectory = null)
     {
         var timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
         var dumpDir = outputDirectory
@@ -280,6 +281,20 @@ public class DebugDumpService
         if (!string.IsNullOrEmpty(additionalNotes))
         {
             AddTextEntry(archive, "user_notes.txt", additionalNotes);
+        }
+
+        // 9a. The two newest recordings of the drives (Logging.DriveRecorder): the steering can be
+        // replayed from them. One may still be written, so it is read as far as it has got.
+        try
+        {
+            var recordings = new DirectoryInfo(recordingsDirectory ?? Path.Combine(AppDataRoot.Documents, "Recordings"));
+            if (recordings.Exists)
+                foreach (var file in recordings.GetFiles("*.csv").OrderByDescending(f => f.LastWriteTimeUtc).Take(2).Where(f => f.Length <= MaxRecordingBytes))
+                    AddFileEntry(archive, $"recordings/{file.Name}", file.FullName);
+        }
+        catch (Exception ex)
+        {
+            AddTextEntry(archive, "recordings_error.txt", ex.ToString());
         }
 
         // 10. User-attached files (screenshots, videos, logs, etc.)
@@ -537,6 +552,8 @@ public class DebugDumpService
 
     // Already compressed: deflating these again takes the most time in a dump (a field's
     // background image is several MB) and saves nothing.
+    private const long MaxRecordingBytes = 60L * 1024 * 1024; // (packed about a fifth of it)
+
     private static readonly HashSet<string> StoredExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         ".png", ".jpg", ".jpeg", ".webp", ".gif", ".zip", ".gz", ".mp4", ".mov", ".webm",
@@ -547,7 +564,7 @@ public class DebugDumpService
         var level = StoredExtensions.Contains(Path.GetExtension(path)) ? CompressionLevel.NoCompression : CompressionLevel.Optimal;
         var entry = archive.CreateEntry(name, level);
         using var entryStream = entry.Open();
-        using var fileStream = File.OpenRead(path);
+        using var fileStream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
         fileStream.CopyTo(entryStream);
     }
 

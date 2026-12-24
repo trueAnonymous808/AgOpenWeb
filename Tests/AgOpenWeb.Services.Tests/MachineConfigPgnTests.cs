@@ -259,7 +259,8 @@ public class MachineConfigPgnTests
         using var host = new UdpClient(hostPort);
         host.Send(pgn, pgn.Length, new IPEndPoint(IPAddress.Loopback, modulePort));
 
-        await Task.Delay(500);
+        // (as long as a busy computer needs)
+        for (int i = 0; i < 100 && machine.ReceivedPinConfigCount == 0; i++) await Task.Delay(50);
 
         Assert.That(machine.ReceivedPinConfigCount, Is.EqualTo(1));
         var pins = machine.LastPinConfig!.Value.PinAssignments;

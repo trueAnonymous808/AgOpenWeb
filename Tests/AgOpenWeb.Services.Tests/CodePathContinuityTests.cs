@@ -341,6 +341,8 @@ public class CodePathContinuityTests
         "BackPic.txt", "BackPic.png", "ActiveTrack.txt", "ABLines.txt",
         "environment.xml", // AgOpenGPS 6.8.2+ Environment/ (AgOpenGpsProfileImport)
         "DefaultEnvironment.xml", // the same on a fresh 6.8.2+ install, read when there is no environment.xml (as AgOpenGPS Settings.Load)
+        "recordings_error.txt", // in the bug report dump: why the recordings of the drives are not in it
+        "update-ready.json", "update-state.json", "agopenweb-win-x64.zip", // the program's own update (Update/ProgramFiles), beside the program: no field data
     };
 
     [Test]

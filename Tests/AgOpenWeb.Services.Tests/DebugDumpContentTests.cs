@@ -35,6 +35,28 @@ public class DebugDumpContentTests
     }
 
     [Test]
+    public void Dump_takes_the_two_newest_drive_recordings_also_the_one_being_written()
+    {
+        string folder = Path.Combine(_dir, "rec");
+        Directory.CreateDirectory(folder);
+        for (int i = 1; i <= 3; i++)
+        {
+            string path = Path.Combine(folder, $"drive{i}.csv");
+            File.WriteAllText(path, "line " + i);
+            File.SetLastWriteTimeUtc(path, new DateTime(2026, 1, i, 0, 0, 0, DateTimeKind.Utc));
+        }
+        using var writing = new FileStream(Path.Combine(folder, "drive3.csv"), FileMode.Open, FileAccess.Write, FileShare.Read);
+        var svc = Substitute.For<ISettingsService>();
+        svc.Settings.Returns(new AppSettings());
+        string zip = DebugDumpService.WriteDump(DebugDumpService.Capture(svc, RuntimeStateCapture.From(new ApplicationState()), new ConfigurationStore()),
+            outputDirectory: _dir, recordingsDirectory: folder);
+        using var a = ZipFile.OpenRead(zip);
+        Assert.That(a.Entries.Select(e => e.FullName).Where(n => n.StartsWith("recordings", StringComparison.Ordinal)),
+            Is.EqualTo(new[] { "recordings/drive3.csv", "recordings/drive2.csv" }));
+        Assert.That(new StreamReader(a.GetEntry("recordings/drive3.csv")!.Open()).ReadToEnd(), Is.EqualTo("line 3"));
+    }
+
+    [Test]
     public void Dump_includes_gps_dual_imu_and_autosteer_settings()
     {
         var store = new ConfigurationStore();

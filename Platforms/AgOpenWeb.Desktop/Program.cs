@@ -32,6 +32,18 @@ sealed class Program
             return;
         }
 
+        // A new version waiting beside the program (Help > Program update) takes its place now, before anything of it is
+        // running; the program then starts again with it. One that did not get running is taken back the same way.
+        if (AgOpenWeb.Services.Update.ProgramFiles.AtStart(AppContext.BaseDirectory, text => Console.WriteLine("[update] " + text)) && Environment.ProcessPath is { } program)
+        {
+            single.ReleaseMutex();
+            single.Dispose();
+            var again = new System.Diagnostics.ProcessStartInfo(program) { UseShellExecute = false };
+            foreach (string arg in args) again.ArgumentList.Add(arg);
+            System.Diagnostics.Process.Start(again);
+            return;
+        }
+
         // Mode selection. The backend is identical in both modes; only how it's hosted differs.
         // The UI is always the browser/WebView at http://<host>:5174 — there is no native UI.
         //   --headless → display-less daemon (force; systemd / Windows Service).

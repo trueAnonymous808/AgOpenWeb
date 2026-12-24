@@ -8,12 +8,13 @@ using AgOpenWeb.Services.Configurator;
 using AgOpenWeb.Services.Isobus;
 using AgOpenWeb.Services.Network;
 using AgOpenWeb.Services.Serial;
+using AgOpenWeb.Services.Update;
 
 namespace AgOpenWeb.RemoteWiring;
 
 /// <summary>
 /// AgIO's windows for the page (js/agio.js, over POST /agio): the module configurator, the ISOBUS task controller, the
-/// UDP monitor, the serial ports and their monitor. Looking is for every screen; doing something only for the one that holds control.
+/// UDP monitor, the serial ports and their monitor; and the program's own update (js/update.js). Looking is for every screen; doing something only for the one that holds control.
 /// </summary>
 public sealed class AgIoRemote
 {
@@ -21,17 +22,19 @@ public sealed class AgIoRemote
     private readonly TaskControllerProcess _isobus;
     private readonly UdpMonitor _monitor;
     private readonly SerialLinks _serial;
+    private readonly ProgramUpdate _update;
 
-    public AgIoRemote(ModuleConfigurator configurator, TaskControllerProcess isobus, UdpMonitor monitor, SerialLinks serial)
+    public AgIoRemote(ModuleConfigurator configurator, TaskControllerProcess isobus, UdpMonitor monitor, SerialLinks serial, ProgramUpdate update)
     {
         _configurator = configurator;
         _isobus = isobus;
         _monitor = monitor;
         _serial = serial;
+        _update = update;
     }
 
     /// <summary>What the page may ask without control.</summary>
-    public static bool OnlyLooks(string what) => what is "cfg.look" or "iso.look" or "udp.look" or "com.look";
+    public static bool OnlyLooks(string what) => what is "cfg.look" or "iso.look" or "udp.look" or "com.look" or "upd.look";
 
     /// <summary>The reply, or null when there is no such thing to do (or it cannot be done now).</summary>
     public object? Handle(string what, string arg)
@@ -50,6 +53,11 @@ public sealed class AgIoRemote
                 _isobus.Choose(p[0], p.Length > 1 && int.TryParse(p[1], NumberStyles.None, CultureInfo.InvariantCulture, out int c) ? c : 1);
                 return true;
             case "udp.look": return _monitor.Look(number, arg.EndsWith("|nmea", StringComparison.Ordinal));
+            case "upd.look": return _update.Look();
+            case "upd.check": return _update.Check();
+            case "upd.get": return _update.Get();
+            case "upd.stick": return _update.FromStick();
+            case "upd.drop": return _update.Drop();
             case "com.look": return _serial.Look();
             case "com.set":   // use|port|baud|on
                 string[] s = arg.Split('|');

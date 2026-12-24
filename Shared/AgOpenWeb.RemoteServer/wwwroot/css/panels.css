@@ -171,7 +171,7 @@
 /* − / + beside each slider; the value box takes a typed value (wireSliderNudge). */
 .as-valrow .as-nudge { flex: none; width: 38px; height: 38px; margin: 0 -6px; padding: 0; border: 1px solid var(--border);
   border-radius: 8px; background: rgba(var(--ov),0.08); color: var(--text); font: 700 20px system-ui, sans-serif;
-  cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
+  cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 .as-valrow .as-nudge:active { background: var(--sel); border-color: #4A90D9; }
 .as-valedit { cursor: text; }
 input.as-valbox { width: 80px; box-sizing: content-box; }
@@ -679,7 +679,7 @@ input.as-valbox { width: 80px; box-sizing: content-box; }
 .agio-win input { padding: 0 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-input); color: var(--text); }
 #ac-receiver { color: var(--text); font-size: 18px; } #ac-preset { flex: 3 1 0; } #ac-cmd { flex: 3 1 0; }
 .ac-prog { position: relative; height: 26px; margin: 10px 0 6px; border-radius: 5px; background: var(--bg-input); overflow: hidden; }
-#ac-bar { height: 100%; width: 0; background: #43802d; } #ac-status { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 8px; color: var(--text); font: 600 13px system-ui, sans-serif; white-space: nowrap; }
+#ac-bar, #pu-bar { height: 100%; width: 0; background: #43802d; } #ac-status { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 8px; color: var(--text); font: 600 13px system-ui, sans-serif; white-space: nowrap; }
 .agio-log { height: 130px; overflow-y: auto; padding: 6px 8px; border-radius: 6px; background: var(--bg-input); color: var(--text); font: 13px/1.45 ui-monospace, monospace; overflow-wrap: anywhere; }
 .agio-log.tall { height: min(48vh, 380px); }
 .am-row { display: grid; grid-template-columns: 16px minmax(110px, 1.1fr) minmax(0, 1.2fr) minmax(0, 1fr) 84px; gap: 4px 8px; align-items: center; margin: 6px 0; }
@@ -692,3 +692,12 @@ input.as-valbox { width: 80px; box-sizing: content-box; }
 .sa-colours { display: grid; grid-template-columns: minmax(0, 1fr) 72px 72px; gap: 8px; align-items: center; margin-bottom: 10px; font-size: 14px; }
 .sa-colours input { width: 72px; height: 40px; padding: 2px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-input); cursor: pointer; }
 .sa-colours button { grid-column: 1 / -1; }
+
+/* The program's own update (js/update.js). */
+#progupdate { width: min(560px, calc(100 * var(--vw) - 126px - var(--win-sal) - var(--win-sar))); }
+.pu-row { display: flex; justify-content: space-between; gap: 12px; padding: 6px 2px; font-size: 16px; } #pu-state { min-height: 34px; font-size: 14px; }
+#pu-notes { white-space: pre-wrap; max-height: 220px; }
+/* The screen's own brightness and the machine's opacity (js/screen-view.js). */
+.sv-rows { display: grid; grid-template-columns: auto minmax(0, 1fr) 52px; gap: 10px; align-items: center; margin-bottom: 10px; font-size: 14px; color: var(--text-2); }
+.sv-rows span { text-align: right; color: var(--text); }
+#screendim { position: fixed; inset: 0; z-index: 2147483000; background: #000; pointer-events: none; }

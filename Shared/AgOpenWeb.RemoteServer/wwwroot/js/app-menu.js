@@ -9,7 +9,7 @@
 // hotkeys/bug-report). Sub-panels are chain panels (replace the menu; Back reopens it).
 document.getElementById('ln-filemenu').addEventListener('pointerdown', e => {
   e.stopPropagation();
-  const anyOpen = ['filemenu', 'appsettings', 'language', 'viewsettings', 'logviewer', 'hotkeys', 'help', 'about', 'bugreport'].some(id => document.getElementById(id).classList.contains('open'));
+  const anyOpen = ['filemenu', 'appsettings', 'language', 'viewsettings', 'logviewer', 'hotkeys', 'help', 'progupdate', 'about', 'bugreport'].some(id => document.getElementById(id).classList.contains('open'));
   if (anyOpen) lnCloseAll(); else lnOpen('filemenu', 'ln-filemenu');
 });
 for (const b of document.querySelectorAll('.fm-back'))
@@ -146,7 +146,7 @@ function openExternal(url) {
   if (window.external && typeof window.external.sendMessage === 'function') window.external.sendMessage('open|' + url);
   else window.open(url, '_blank');
 }
-for (const b of document.querySelectorAll('#help .help-link'))
+for (const b of document.querySelectorAll('.help-link'))
   b.addEventListener('pointerdown', e => { e.stopPropagation(); openExternal(b.dataset.url); });
 
 // About

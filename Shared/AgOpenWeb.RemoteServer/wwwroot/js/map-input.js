@@ -78,6 +78,7 @@ addEventListener('touchend', e => {
   if (t) noteTouchEnd(e.timeStamp, t.clientX, t.clientY);
 }, true);
 addEventListener('pointerdown', e => {
+  if (e.heldPress) return; // a finger's press that waited for its release (touch-press.js)
   // Forget a pointer once it is caught pressing twice, so a lost release costs one press at most.
   const ghost = _pointersDown.delete(e.pointerId) || (e.pointerType === 'mouse' && _touchEnd
     && _touchEnd.ownPress && e.timeStamp - _touchEnd.t < GHOST_PRESS_MS

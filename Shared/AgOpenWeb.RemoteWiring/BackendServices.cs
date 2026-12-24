@@ -72,6 +72,8 @@ public static class BackendServices
         services.AddSingleton<AgOpenWeb.Services.Isobus.TaskControllerProcess>();
         services.AddSingleton<AgOpenWeb.Services.Network.UdpMonitor>();
         services.AddSingleton<AgOpenWeb.Services.Serial.SerialLinks>();
+        services.AddSingleton(_ => new AgOpenWeb.Services.Update.ProgramUpdate(AppContext.BaseDirectory,
+            System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version?.ToString() ?? "0.0.0.0", () => new AgOpenWeb.Services.Storage.StickTransfer("", "", "").Roots()));
         services.AddSingleton<AgIoRemote>();
         services.AddSingleton<ISettingsService, SettingsService>();
         services.AddSingleton<IPersistentStateService, PersistentStateService>();

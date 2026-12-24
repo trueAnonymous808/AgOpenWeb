@@ -78,13 +78,27 @@ function renderSkia(canvas, rp) {
 // the tablet. While the operator handles it (a press, a drag or pinch, the wheel, a key) and
 // shortly after, every frame is drawn, so panning and zooming stay smooth.
 const FRAME_CAP_FPS = 30, FULL_RATE_AFTER_INPUT_MS = 300;
-let _frameLast = 0, _fullRateUntil = 0;
+let _frameLast = 0, _fullRateUntil = 0, _inputAt = 0;
 function noteInput(e) {
   if (e.type === 'pointermove' && !e.buttons) return; // a hover is not handling the map
-  _fullRateUntil = performance.now() + FULL_RATE_AFTER_INPUT_MS;
+  _inputAt = performance.now();
+  _fullRateUntil = _inputAt + FULL_RATE_AFTER_INPUT_MS;
 }
 for (const t of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown'])
   addEventListener(t, noteInput, { capture: true, passive: true });
+// Standing, with nobody at the screen, the picture hardly changes: then the map is drawn five
+// times a second, which spares the battery. Moving off, a touch, a new line or another view of the
+// map is drawn at once.
+const STILL_KMH = 0.3, STILL_AFTER_INPUT_MS = 2000, STILL_DRAW_MS = 200;
+let _drawnAt = 0, _drawnOf = [];
+function mapIsDue(now) {
+  const of = [scene, config, skSurface, mapIsDay, pxPerM, pitch, cameraMode, vw, vh];
+  const still = lastTick && Math.abs(lastTick.speed) * 3.6 < STILL_KMH && now - _inputAt > STILL_AFTER_INPUT_MS
+    && of.every((v, i) => v === _drawnOf[i]);
+  if (still && now - _drawnAt < STILL_DRAW_MS) return false;
+  _drawnAt = now; _drawnOf = of;
+  return true;
+}
 let _overlayError = '';
 function skFrame(ts) {
   // rAF runs at the display's rate; a frame that comes too soon is skipped whole (map and DOM
@@ -110,7 +124,7 @@ function skFrame(ts) {
   noteCameraMs(performance.now() - _now);
   // Under a full card drawer the map isn't seen, so it isn't drawn (a tablet's battery); the
   // first frame after it opens draws from the latest state.
-  if (skSurface && !CardPane.coversMap) {
+  if (skSurface && !CardPane.coversMap && mapIsDue(_now)) {
     const _t0 = performance.now();
     try { renderSkia(skSurface.getCanvas(), rp); skSurface.flush(); noteDrawMs(performance.now() - _t0); }
     catch (e) { ckStatus = 'render err: ' + (e && e.message || e); }

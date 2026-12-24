@@ -16,12 +16,8 @@ function ckColor(s) {
 // recoloured here. Grid greys read on dark; dark-blue greys read on the light day field. One grid
 // colour: every line looks the same, as in AgOpenGPS (#496).
 const MAP_CLEAR = { night: '#000000', day: '#d7dee7' };
-const GRID_MINOR = { night: 'rgba(180,180,180,0.314)', day: 'rgba(80,92,110,0.33)' };
-function applyMapTheme() {
-  if (!CK || !SKP) return; // paints not built yet — buildSkPaints() re-applies on init
-  const k = mapIsDay ? 'day' : 'night';
-  SKP.gridMinor.setColor(ckColor(GRID_MINOR[k]));
-}
+// (by day the bare field is light and the drawn soil dark: each has a line that shows on it)
+const GRID_MINOR = { night: 'rgba(180,180,180,0.314)', day: 'rgba(80,92,110,0.33)', daySoil: 'rgba(255,255,255,0.38)' };
 // UI size (Screen & Alerts): the controls are zoomed by CSS (--ui-zoom), the map is not.
 // Anything that turns screen pixels into a zoomed element's left/top divides by uiZoom.
 // Engines differ: current Chromium and WebKit give a zoomed element's rects in screen
@@ -166,7 +162,6 @@ placeHud();
 function applyTheme(isDay) {
   mapIsDay = !!isDay;
   document.documentElement.setAttribute('data-theme', mapIsDay ? 'day' : 'night');
-  applyMapTheme();
   if (typeof ScreenColours !== 'undefined') ScreenColours.apply();
 }
 function buildSkPaints() {
@@ -240,5 +235,4 @@ function buildSkPaints() {
   SKP.sbLine.setStrokeJoin(CK.StrokeJoin.Miter);
   // Vehicle triangle in marker-local px (drawn under canvas translate+rotate).
   skTri = CK.Path.MakeFromSVGString('M 0 -14 L 9 11 L -9 11 Z');
-  applyMapTheme(); // sync grid colours if the theme arrived before paints were built
 }

@@ -611,7 +611,7 @@ public static class TrackFlows
         before = await op.Rig.ReadAsync(() => op.Rig.Vm.SavedTracks.Count);
         if (!await OpenQuickAbAsync(op)) return;
         if (!await op.TapAsync("[data-qab=drawCurve]", "Draw: Curve")) return;
-        var taps = new[] { (-20.0, -30.0), (-10.0, 0.0), (5.0, 25.0), (25.0, 45.0) };
+        var taps = new[] { (-20.0, -30.0), (-10.0, 0.0), (5.0, 25.0), (25.0, 35.0) }; // (clear of the Cancel button above the map)
         foreach (var (de, dn) in taps)
             if (!await op.TapMapAsync(me.E + de, me.N + dn, "a curve point")) return;
         if (!await op.TapAsync("#draw-finish", "Finish")) return;

@@ -127,7 +127,11 @@ internal sealed class BackendHost
         _host = host;
         _remoteServer = remoteServer;
         IsRunning = true;
+        // (a new version counts as good once it has run for a few seconds, or was closed in the usual way)
+        _ = Task.Delay(5000).ContinueWith(_ => UpdateIsGood());
     }
+
+    private static void UpdateIsGood() => AgOpenWeb.Services.Update.ProgramFiles.Started(AppContext.BaseDirectory);
 
     /// <summary>Blocks until the generic host lifetime signals shutdown (SIGTERM / Ctrl-C /
     /// systemd stop). Used by the console/systemd daemon; the launcher never calls this.</summary>
@@ -138,6 +142,7 @@ internal sealed class BackendHost
     /// Idempotent. After this the backend can be started again with a fresh instance.</summary>
     public async Task StopAsync()
     {
+        if (IsRunning) UpdateIsGood();
         if (_host is { } host)
         {
             try { await host.StopAsync(); } catch { /* a stop fault must not wedge the caller */ }

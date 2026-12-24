@@ -355,6 +355,17 @@
       <span>Text</span><input type="color" data-col="day.text"><input type="color" data-col="night.text">
       <button id="sa-colreset" class="sa-scale">Reset colours</button>
     </div>
+    <!-- How this screen shows the map (js/screen-view.js, kept by the browser). -->
+    <div class="cfg-label">Grid Direction</div>
+    <div class="sa-grid sa-uiscale">
+      <button class="sa-scale" id="sv-grid-line" title="Pressed again, the grid lies north again">Along the Line</button>
+      <button class="sa-scale" id="sv-grid-points" title="Pressed again, the grid lies north again">By 2 Points</button>
+    </div>
+    <div class="cfg-label">Screen</div>
+    <div class="sv-rows">
+      <label for="sv-bright">Brightness</label><input id="sv-bright" class="cfg-slider" type="range" min="30" max="100" step="5"><span id="sv-bright-v"></span>
+      <label for="sv-solid">Machine opacity</label><input id="sv-solid" class="cfg-slider" type="range" min="30" max="100" step="5"><span id="sv-solid-v"></span>
+    </div>
     <div class="cfg-label">UI Size</div>
     <div class="sa-grid sa-uiscale">
       <button class="sa-scale" data-scale="100">100%</button>
@@ -1936,8 +1947,20 @@
     <button class="fo-btn help-link" data-url="https://docs.agopenweb.org/">Documentation</button>
     <button class="fo-btn help-link" data-url="https://github.com/AgOpenGPS-Official/AgOpenWeb">GitHub Repository</button>
     <button class="fo-btn help-link" data-url="https://github.com/AgOpenGPS-Official/AgOpenWeb/discussions">Discussions / Forum</button>
-    <button class="fo-btn help-link" data-url="https://github.com/trueAnonymous808/AgOpenWeb/releases">Check for Updates</button>
+    <button class="fo-btn" id="help-update">Check for Updates</button>
     <button class="fo-btn help-link" data-url="https://www.youtube.com/results?search_query=AgOpenGPS">YouTube Tutorials</button>
+  </div>
+  <!-- The program's own update (js/update.js). -->
+  <div id="progupdate" class="ln-panel fm-panel agio-win">
+    <div class="ln-hdr"><button class="ln-x fm-back" title="Back">←</button><span class="ln-hdr-title">Program update</span><button class="ln-x ln-closex" title="Close">✕</button></div>
+    <div class="pu-row"><span>This version</span><b id="pu-here" translate="no"></b></div>
+    <div class="pu-row"><span>Newest version</span><b id="pu-new" translate="no"></b></div>
+    <div id="pu-state" class="sa-hint"></div>
+    <div class="ac-prog"><div id="pu-bar"></div></div>
+    <div class="ac-row"><button id="pu-check" class="cfg-act">Look for a new version</button><button id="pu-get" class="cfg-act ac-go">Download</button>
+      <button id="pu-stick" class="cfg-act">From a USB stick</button><button id="pu-drop" class="cfg-act">Keep the present version</button></div>
+    <pre id="pu-notes" class="agio-log" translate="no" hidden></pre>
+    <button class="fo-btn help-link" data-url="https://github.com/trueAnonymous808/AgOpenWeb/releases">All versions on the internet</button>
   </div>
   <!-- About. -->
   <div id="about" class="ln-panel fm-panel">
@@ -2372,6 +2395,7 @@
   <script src="/js/look.js"></script>
   <script src="/js/right-buttons.js"></script>
   <script src="/js/map-input.js"></script>
+  <script src="/js/touch-press.js"></script>
   <script src="/js/sim-bar.js"></script>
   <script src="/js/dialogs.js"></script>
   <script src="/js/osk.js"></script>
@@ -2401,6 +2425,8 @@
   <script src="/js/ground-look.js"></script>
   <script src="/js/stick.js"></script>
   <script src="/js/agio.js"></script>
+  <script src="/js/update.js"></script>
+  <script src="/js/screen-view.js"></script>
   <script src="/js/machines.js"></script>
   <script src="/js/frame.js"></script>
 </body>

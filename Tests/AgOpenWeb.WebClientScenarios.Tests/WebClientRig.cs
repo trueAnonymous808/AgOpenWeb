@@ -219,6 +219,7 @@ public sealed class WebClientRig : IAsyncDisposable
         services.AddSingleton<AgOpenWeb.Services.Serial.SerialLinks>();
         // Two serial ports nobody has anything on: never the computer's own.
         services.AddSingleton(new AgOpenWeb.Services.Configurator.HostSerialPorts(() => ["COM3", "COM7"], _ => false, (_, _) => new QuietPort()));
+        services.AddSingleton(_ => new AgOpenWeb.Services.Update.ProgramUpdate(AppContext.BaseDirectory, "26.1.0.0", () => []));
         services.AddSingleton<AgIoRemote>();
         services.AddSingleton<MainViewModel>(); // one per backend: it subscribes to the singletons it shows
         services.AddTransient<ConfigurationViewModel>();

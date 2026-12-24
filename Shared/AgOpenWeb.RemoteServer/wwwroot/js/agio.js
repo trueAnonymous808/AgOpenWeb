@@ -266,5 +266,5 @@ const AgIo = (() => {
   $('nio-ntrip').addEventListener('pointerdown', e => { e.stopPropagation(); openNtripSettings(); });
   $('nio-gpsdata').addEventListener('pointerdown', e => { e.stopPropagation(); lnOpen('systemdata', 'ln-network', renderSystemData); });
   $('nio-log').addEventListener('pointerdown', e => { e.stopPropagation(); logViewerParent = 'networkio'; lnOpen('logviewer', 'ln-network', renderLogViewer); });
-  return { host };
+  return { host, ask };
 })();

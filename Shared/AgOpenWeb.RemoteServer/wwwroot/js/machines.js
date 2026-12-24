@@ -425,7 +425,7 @@ const Machines = (() => {
   // The arrow in front lies on the field: the machine hides it, not the other way round.
   svennArrowSk = (canvas, p) => { if (!shown()) flat[3](canvas, p); };
   toolFootprintSk = canvas => { if (shown()) flat[3](canvas, renderPose()); else flat[1](canvas); };
-  vehicleSk = (canvas, p) => { if (!shown() || !tried(canvas, () => machine(canvas, p))) flat[2](canvas, p); };
+  vehicleSk = (canvas, p) => ScreenView.machine(canvas, () => { if (!shown() || !tried(canvas, () => machine(canvas, p))) flat[2](canvas, p); });
   implementKind = kind;
   return { choose };
 })();

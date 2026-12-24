@@ -462,8 +462,13 @@ function drawGridSk(canvas) {
   let halfW = (vw / 2) / pxPerM, halfH = (vh / 2) / pxPerM;
   halfW = Math.max(halfW, 180); halfH = Math.max(halfH, 180); // see far enough under tilt
   if (mapRotation !== 0) { const d = Math.hypot(halfW, halfH); halfW = d; halfH = d; } // cover rotated corners
-  const minE = Math.max(camE - halfW, -G), maxE = Math.min(camE + halfW, G);
-  const minN = Math.max(camN - halfH, -G), maxN = Math.min(camN + halfH, G);
+  // The grid may lie along a line (js/screen-view.js): then it is counted along and across it.
+  const lies = ScreenView.grid, turned = lies.heading !== 0;
+  if (turned) { const d = Math.hypot(halfW, halfH); halfW = d; halfH = d; }
+  const c = Math.cos(lies.heading), s = Math.sin(lies.heading), dE = camE - lies.e, dN = camN - lies.n;
+  const midE = turned ? dE * c - dN * s : camE, midN = turned ? dE * s + dN * c : camN;
+  const minE = Math.max(midE - halfW, -G), maxE = Math.min(midE + halfW, G);
+  const minN = Math.max(midN - halfH, -G), maxN = Math.min(midN + halfH, G);
   if (minE >= maxE || minN >= maxN) return;
   const toolW = toolWidthM() || 1; // no tool width: plain metres
   // Spacing = tool-width × niceStep125(viewSpan / (toolW·30)).
@@ -474,11 +479,13 @@ function drawGridSk(canvas) {
   // camera.) Every line is 1 CSS px wide at any zoom, as AgOpenGPS's 1 px grid: the width is one
   // pixel in world metres (1 / pxPerM), with no metre floor, so zooming in doesn't thicken it (#496).
   SKP.gridMinor.setStrokeWidth(1 / pxPerM);
+  SKP.gridMinor.setColor(ckColor(GRID_MINOR[!mapIsDay ? 'night' : disp.fieldTextureVisible ? 'daySoil' : 'day']));
   canvas.save();
   canvas.concat(perspM);
-  const line = (e1, n1, e2, n2) => {
-    const c = clipNear(e1, n1, e2, n2); // returns WORLD coords
-    if (c) canvas.drawLine(c[0] - camE, c[1] - camN, c[2] - camE, c[3] - camN, SKP.gridMinor); // camera-relative
+  const toE = (u, v) => turned ? lies.e + u * c + v * s : u, toN = (u, v) => turned ? lies.n - u * s + v * c : v;
+  const line = (u1, v1, u2, v2) => {
+    const p = clipNear(toE(u1, v1), toN(u1, v1), toE(u2, v2), toN(u2, v2)); // returns WORLD coords
+    if (p) canvas.drawLine(p[0] - camE, p[1] - camN, p[2] - camE, p[3] - camN, SKP.gridMinor); // camera-relative
   };
   for (let k = Math.ceil(minE / spacing); k * spacing <= maxE; k++)
     line(k * spacing, minN, k * spacing, maxN);
