@@ -92,7 +92,7 @@ for (const t of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown'])
 const STILL_KMH = 0.3, STILL_AFTER_INPUT_MS = 2000, STILL_DRAW_MS = 200;
 let _drawnAt = 0, _drawnOf = [];
 function mapIsDue(now) {
-  const of = [scene, config, skSurface, mapIsDay, pxPerM, pitch, cameraMode, vw, vh];
+  const of = [scene, config, skSurface, mapIsDay, pxPerM, pitch, cameraMode, viewTurn, vw, vh];
   const still = lastTick && Math.abs(lastTick.speed) * 3.6 < STILL_KMH && now - _inputAt > STILL_AFTER_INPUT_MS
     && of.every((v, i) => v === _drawnOf[i]);
   if (still && now - _drawnAt < STILL_DRAW_MS) return false;

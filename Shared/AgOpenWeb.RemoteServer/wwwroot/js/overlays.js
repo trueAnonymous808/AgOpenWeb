@@ -401,7 +401,7 @@ SB.fixBtn.addEventListener('pointerdown', e => {
 function closePopups() {
   if (SB.modPop) SB.modPop.style.display = 'none';
   if (SB.gpsCard) SB.gpsCard.style.display = 'none';
-  document.getElementById('sb-fieldcard').style.display = 'none';
+  if (!FC.pinned) FC.card.style.display = 'none';
   // Close bottom-nav flyouts on any outside click (clicks inside #bottomnav
   // stopPropagation, so they don't reach here).
   const ff = document.getElementById('bn-flyout-flags'), af = document.getElementById('bn-flyout-ab');
@@ -424,18 +424,28 @@ const FC = {
   time: document.getElementById('fc-time'), overlap: document.getElementById('fc-overlap'),
   actual: document.getElementById('fc-actual'), actRemain: document.getElementById('fc-actremain'),
   rate: document.getElementById('fc-rate'), tripArea: document.getElementById('fc-triparea'),
-  tripDist: document.getElementById('fc-tripdist'),
+  tripDist: document.getElementById('fc-tripdist'), button: document.getElementById('sb-stats'),
+  pinned: false,     // by the button: stays while the work goes on, as AgOpenGPS's window
 };
-SB.rot.addEventListener('pointerdown', e => {
+try { FC.pinned = localStorage.getItem('fieldcard.open') === '1'; } catch (_) {}
+function toggleFieldCard(e, pin) {
   e.stopPropagation();
   if (!scene || !scene.hasField) return;
   const show = FC.card.style.display !== 'block';
+  FC.pinned = show && pin;
+  try { localStorage.setItem('fieldcard.open', FC.pinned ? '1' : '0'); } catch (_) {}
   FC.card.style.display = show ? 'block' : 'none';
   if (show) { SB.gpsCard.style.display = 'none'; renderFieldCard(); }
-});
+}
+SB.rot.addEventListener('pointerdown', e => toggleFieldCard(e, false));
+FC.button.addEventListener('pointerdown', e => toggleFieldCard(e, true));
 FC.card.addEventListener('pointerdown', e => e.stopPropagation());
 FC.reset.addEventListener('pointerdown', e => { e.preventDefault(); transport.send('fielddata.resetTrip'); });
 function renderFieldCard() {
+  const open = !!(scene && scene.hasField);
+  FC.button.hidden = !open;
+  if (open && FC.pinned && SB.gpsCard.style.display !== 'block') FC.card.style.display = 'block';
+  FC.button.classList.toggle('on', FC.card.style.display === 'block');
   if (FC.card.style.display !== 'block') return;
   const s = statusBar, fd = s && s.fieldData;
   if (!fd || !scene || !scene.hasField) { FC.card.style.display = 'none'; return; }

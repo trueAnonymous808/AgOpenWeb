@@ -1229,6 +1229,8 @@ public sealed class GpsPipelineService : IGpsPipelineService
     public const string PastEndOfCurveReason = "AutoSteer disengaged - past end of curve";
     /// <summary>Why AutoSteer went off with the contour on and no strip beside the tractor.</summary>
     public static readonly string NoContourReason = OperatorText.Say("AutoSteer disengaged - no contour strip to follow").Wire;
+    /// <summary>Why AutoSteer went off where there is no pass to follow.</summary>
+    public static readonly string NoLineReason = OperatorText.Say("AutoSteer disengaged - no line to follow").Wire;
     public const string RecordedPathEndReason = "AutoSteer disengaged - end of the recorded path";
 
     /// <summary>The lift byte for a tool at this pose (HeadlandStep), reversing as the cycle last saw it.</summary>

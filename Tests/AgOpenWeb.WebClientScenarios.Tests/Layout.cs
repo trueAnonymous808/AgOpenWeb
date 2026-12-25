@@ -40,7 +40,7 @@ public static class Layout
     public static readonly (string Group, string Selector)[] Bars =
     {
         ("status bar", "#statusbar"), ("left nav", "#leftnav"), ("right nav", "#rightnav"),
-        ("bottom nav", "#bottomnav"), ("section bar", "#sectionbar"), ("camera pad", "#campad"),
+        ("bottom nav", "#bottomnav"), ("section bar", "#sectionbar"), ("camera pad", "#campad"), ("zoom", "#mapzoom"),
     };
 
     /// <summary>The readouts an operator glances at: role, speed, fix, field and job line.</summary>

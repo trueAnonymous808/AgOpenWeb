@@ -142,6 +142,10 @@ internal sealed class GuidanceStep
     /// leaves one fix without a line and goes on after it.</summary>
     public const int ContourLostFixes = 3;
     private int _contourLostFixes;
+
+    /// <summary>AutoSteer on where there is no pass goes off after this long, as AgOpenGPS's CNoLineWatch: a line being built takes a moment.</summary>
+    public const double NoLineHoldS = 1.0;
+    private double _noLineSinceS = double.NaN;
     public void SetReverse(bool isReverse) => _guidanceWorking.IsReverse = isReverse;
 
     /// <summary>
@@ -329,6 +333,7 @@ internal sealed class GuidanceStep
         diagPathAnchorB = 0;
         diagTurnPathCount = 0;
         diagAntiTangentGuardFired = false;
+        bool noLineNow = false;
 
         if (contourOn)
         {
@@ -438,6 +443,14 @@ internal sealed class GuidanceStep
                     // there is no line (PGN 254's no-line distance), as AgOpenGPS does.
                     statusMessage = noLine.statusMessage;
                     _autoSteerService.UpdateGuidanceResults(0, NoLineDistance);
+                    if (double.IsNaN(_noLineSinceS)) _noLineSinceS = _smart.Seconds;
+                    noLineNow = true;
+                    if (_smart.Seconds - _noLineSinceS >= NoLineHoldS)
+                    {
+                        autoSteerEngaged = false;
+                        autoSteerDisengaged = true;
+                        disengageReason = GpsPipelineService.NoLineReason;
+                    }
                 }
                 else if (guidanceResult is { atEnd: true } && !(youTurnEnabled && youTurnPath is { Count: > 0 }))
                 {
@@ -471,6 +484,7 @@ internal sealed class GuidanceStep
             // Stanley has no look-ahead target, so no goal marker (#99).
             hasGoal = hasGuidance && !_configStore.Guidance.IsStanley;
         }
+        if (!noLineNow || !autoSteerEngaged) _noLineSinceS = double.NaN;
         _smart.End();
         _implement.End(_smart.Seconds);
         if (!contourOn && !autoSteerEngaged && hasTrack && !noPassOffset)

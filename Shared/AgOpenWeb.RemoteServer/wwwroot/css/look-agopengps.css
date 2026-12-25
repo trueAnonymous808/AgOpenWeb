@@ -22,7 +22,7 @@ body.look-aog { --bar-w: 72px;
 .look-aog #statusbar > .sb-mods-wrap { order: 5; }
 .look-aog #statusbar > .sb-hdg-wrap { order: 6; }
 .look-aog #statusbar > .sb-speed-wrap { order: 7; }
-.look-aog #statusbar > #sb-look { order: 8; }
+.look-aog #statusbar > :is(#sb-stats, #sb-look) { order: 8; }
 .look-aog #statusbar > #sb-fs { order: 9; }
 .look-aog.fs-on #sb-role { margin-left: 0; }
 .look-aog.fs-on #statusbar > .sb-left { margin-left: 75px; }
@@ -203,8 +203,10 @@ body.look-aog :where(.dlg-btn, .fj-primary, .fj-danger, .hub-danger, .nio-tbtn, 
 :root[data-theme="day"] .look-aog #sb-gpscard .gc-ll { color: #7a5600; }
 :root[data-theme="day"] .look-aog #sb-fieldcard .gc-ll { color: #0b4f8a; }
 .look-aog #fc-reset, .look-aog #sim-launch { background: var(--btn); color: var(--btn-text); border: 1px solid var(--btn-line); border-radius: 4px; }
-.look-aog #campad button { background: var(--btn); color: var(--btn-text); border: 1px solid var(--btn-line); border-radius: 4px; }
-.look-aog #campad .cp-center:not(.free) { background: var(--chosen); color: var(--chosen-text); }
+.look-aog #mapzoom { right: calc(var(--sar) + var(--bar-w) + 12px); }
+.look-aog #campad .cp-center.turned { background: #c77a12; color: #fff; }
+.look-aog :is(#campad, #mapzoom) button { background: var(--btn); color: var(--btn-text); border: 1px solid var(--btn-line); border-radius: 4px; }
+.look-aog #campad .cp-center:not(.free, .turned) { background: var(--chosen); color: var(--chosen-text); }
 
 /* Drawing on the map: the prompt and its buttons. */
 .look-aog #maptap-hint { background: var(--frame); color: var(--text); border: 2px solid var(--btn-line); border-radius: 4px; }
@@ -261,3 +263,16 @@ body.look-aog :where(.dlg-btn, .fj-primary, .fj-danger, .hub-danger, .nio-tbtn, 
 .look-aog #wz-roll-deg, .look-aog #wz-roll-bar ~ circle { fill: var(--text); }
 .look-aog .bp-offin { background: var(--bg-input); color: var(--text); }
 .look-aog .bm-lhdr { background: var(--frame); color: var(--text); }
+
+/* A phone. Lying: the zoom in a row at the left, clear of the roll gauge. Upright: the top bar keeps the fix, who
+   is in control, the modules' light, the speed and the buttons. */
+@media (max-height: 480px) {
+  .look-aog #mapzoom { right: auto; left: calc(var(--sal) + var(--bar-w) + 12px); flex-direction: row; }
+  .look-aog #mapzoom button { width: 44px; height: 44px; }
+}
+@media (max-width: 560px) {
+  .look-aog #statusbar { gap: 4px; }
+  .look-aog #statusbar :is(#sb-age, #sb-hz, #sb-rot, #sb-pause, .sb-hdg-wrap, #sb-look) { display: none; }
+  .look-aog #statusbar > .sb-left { flex: 0 0 auto; }
+  .look-aog #sb-modbtn { font-size: 0; }
+}

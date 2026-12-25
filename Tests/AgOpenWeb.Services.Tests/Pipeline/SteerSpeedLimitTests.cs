@@ -7,6 +7,7 @@ using System.Reflection;
 using AgOpenWeb.Models;
 using AgOpenWeb.Models.Base;
 using AgOpenWeb.Models.Configuration;
+using AgOpenWeb.Models.Guidance;
 using AgOpenWeb.Models.Pipeline;
 using AgOpenWeb.Models.State;
 using AgOpenWeb.Services;
@@ -166,6 +167,34 @@ public class SteerSpeedLimitTests
         Drive(8);
         Assert.That(Last.AutoSteerDisengagedThisCycle, Is.True);
         Assert.That(Last.DisengageReason, Is.EqualTo(GpsPipelineService.NoContourReason));
+    }
+
+    [Test]
+    public void WhereThereIsNoPass_AutoSteerGoesOff_AfterASecond()
+    {
+        // inside a bend of 10 m radius with a 6 m tool the second pass is not there (AgOpenGPS: CNoLineWatch)
+        var points = Enumerable.Range(0, 61).Select(i => new Vec3(10 * Math.Sin(i * 0.05), 10 * Math.Cos(i * 0.05), 0)).ToList();
+        var bend = new AgOpenWeb.Models.Track.Track { Name = "Bend", Type = AgOpenWeb.Models.Track.TrackType.Curve, Points = CurveProcessing.CalculateHeadings(points), IsVisible = true, IsActive = true };
+        int pass = CurveProcessing.CreateOffsetCurve(bend.Points, 12).Count == 0 ? 2 : -2;
+        var clock = new AgOpenWeb.Models.Timing.TestClock();
+        var before = AgOpenWeb.Models.Timing.Clock.Current;
+        try
+        {
+            AgOpenWeb.Models.Timing.Clock.Set(clock);
+            _pipeline.SetActiveTrack(bend, pass, 0);
+            Engage(min: 0, max: 0);
+            for (int i = 0; i < 9; i++)
+            {
+                Drive(8);
+                Assert.That(Last.AutoSteerDisengagedThisCycle, Is.False, $"a line being built takes a moment ({i * 0.1:0.0} s)");
+                clock.Advance(TimeSpan.FromMilliseconds(100));
+            }
+            clock.Advance(TimeSpan.FromMilliseconds(300));
+            Drive(8);
+            Assert.That(Last.AutoSteerDisengagedThisCycle, Is.True);
+            Assert.That(Last.DisengageReason, Is.EqualTo(GpsPipelineService.NoLineReason));
+        }
+        finally { AgOpenWeb.Models.Timing.Clock.Set(before); }
     }
 
     [Test]

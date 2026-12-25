@@ -213,7 +213,7 @@ const AogWindows = (() => {
     onPress($('vm-tiltdown'), () => { pitch = Math.min(MAX_PITCH, pitch + PITCH_STEP); });
     onPress($('vm-tiltup'), () => { pitch = Math.max(0, pitch - PITCH_STEP); });
     const view = (mode, tilt) => () => {
-      cameraMode = mode; pitch = tilt;
+      cameraMode = mode; pitch = tilt; viewTurn = 0;
       const rp = renderPose(); if (rp) { camE = rp.e; camN = rp.n; }
       renderCampad();
     };

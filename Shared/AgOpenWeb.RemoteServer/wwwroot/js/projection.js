@@ -75,7 +75,8 @@ function clipNear(e1, n1, e2, n2) {
 // Map-mode auto-pan: keep the vehicle inside a centred safe zone, smoothing the
 // camera toward it (snap if it leaves the viewport); rotation 0 in Map mode. World units; rotation 0.
 function applyAutoPan(rp) {
-  const viewHalfW = (vw / 2) / pxPerM, viewHalfH = (vh / 2) / pxPerM;
+  let viewHalfW = (vw / 2) / pxPerM, viewHalfH = (vh / 2) / pxPerM;
+  if (viewTurn !== 0) viewHalfW = viewHalfH = Math.min(viewHalfW, viewHalfH); // (turned: the sides are not the map's any more)
   const relE = rp.e - camE, relN = rp.n - camN;
   if (Math.abs(relE) > viewHalfW || Math.abs(relN) > viewHalfH) { camE = rp.e; camN = rp.n; return; }
   const safeW = viewHalfW * AUTO_PAN_SAFE, safeH = viewHalfH * AUTO_PAN_SAFE;
@@ -86,14 +87,17 @@ function applyAutoPan(rp) {
 }
 // Per-frame camera update (run once, from skFrame()): apply the follow mode (camera
 // position + map rotation), precompute the screen rotation, rebuild perspM.
+let _modeRotation = 0; // the rotation the mode asks for, without viewTurn
 function updateCamera() {
   const rp = renderPose(); // interpolated pose (position + heading both smooth now)
-  let target = mapRotation; // Free (mode 2): hold rotation
+  let target = _modeRotation; // Free (mode 2): hold rotation
   if (rp) {
     if (cameraMode === 0) { camE = rp.e; camN = rp.n; target = 0; }                // NorthUp
     else if (cameraMode === 1) { camE = rp.e; camN = rp.n; target = -rp.heading; } // HeadingUp
     else if (cameraMode === 3) { target = 0; applyAutoPan(rp); }                   // Map
   } else if (cameraMode !== 2) target = 0;
+  _modeRotation = target;
+  target -= viewTurn; // (looking to the right: what is ahead goes to the left)
   // Ease toward the target along the shortest angular path — turns the 10 Hz heading
   // steps (HeadingUp) into continuous rotation. Adaptive alpha: heavy damping for small
   // errors (line-holding dither) → no map wobble; responsive for large errors → crisp turns.

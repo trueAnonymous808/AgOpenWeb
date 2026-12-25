@@ -293,6 +293,8 @@ let camE = 0, camN = 0;
 // AgOpenGPS (#730); the host's saved mode (view.save) replaces it on connect.
 let cameraMode = 1;
 let mapRotation = 0;          // radians the map is rotated (−heading in HeadingUp)
+let viewTurn = 0;             // radians the view is turned to the right by hand, on top of the mode's own rotation (js/hud-tools.js)
+const TURN_STEP = 15 * Math.PI / 180;
 let _cosRR = 1, _sinRR = 0;   // cos/sin of the screen rotation (−mapRotation), per frame
 const AUTO_PAN_SAFE = 0.65, AUTO_PAN_SMOOTH = 0.15;
 // Map-rotation easing (HeadingUp). ADAPTIVE: heavily damp SMALL heading errors so the

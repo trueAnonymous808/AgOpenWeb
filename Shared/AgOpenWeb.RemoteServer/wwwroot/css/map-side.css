@@ -35,11 +35,15 @@
 #rollgauge { filter: drop-shadow(0 1px 2px #000); margin-right: -32px; }
 #campad { display: grid; grid-template-columns: 44px 44px 44px; grid-template-rows: 44px 44px 44px;
   gap: 2px; pointer-events: auto; }
-#campad button { border: 0; cursor: pointer; color: var(--text-2); font: 700 20px system-ui, sans-serif;
+/* Zoom, at the map's top right beside the column of buttons. */
+#mapzoom { position: fixed; top: calc(var(--bar-bottom) + 12px); right: calc(96px + var(--sar)); display: flex; flex-direction: column; gap: 10px; z-index: 5; }
+#campad button, #mapzoom button { border: 0; cursor: pointer; color: var(--text-2); font: 700 20px system-ui, sans-serif;
   background: var(--chip-bg); -webkit-user-select: none; user-select: none; }
-#campad button:active { background: #4A90D9; }
+#mapzoom button { width: 52px; height: 52px; padding: 0; border-radius: 8px; font-size: 32px; line-height: 1; }
+#campad button:active, #mapzoom button:active { background: #4A90D9; }
 .cp-up { grid-row: 1; grid-column: 2; } .cp-left { grid-row: 2; grid-column: 1; }
 .cp-center { grid-row: 2; grid-column: 2; background: #4A90D9; color: #fff; font-size: 15px; font-weight: 700; }
+#campad .cp-center.turned { background: #c77a12; color: #fff; }
 .cp-center.free { background: var(--chip-bg); }
 .cp-right { grid-row: 2; grid-column: 3; } .cp-down { grid-row: 3; grid-column: 2; }
 #clock { position: fixed; right: calc(16px + var(--sar)); bottom: calc(16px + var(--sab)); color: var(--text-2);

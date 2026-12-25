@@ -18,12 +18,13 @@ function renderCampad() {
   if (!cpMode) return;
   cpMode.textContent = camModeLabel();          // H / N / M / C
   cpMode.classList.toggle('free', cameraMode === 2);
+  cpMode.classList.toggle('turned', Math.abs(Math.sin(viewTurn / 2)) > 0.01);
 }
 // Camera pad drives the client-owned camera (pitch / zoom / follow) — no host commands.
 (function wireCampad() {
   const pad = document.getElementById('campad');
   if (!pad) return;
-  pad.addEventListener('pointerdown', e => e.stopPropagation()); // don't pan the map
+  for (const box of [pad, document.getElementById('mapzoom')]) box.addEventListener('pointerdown', e => e.stopPropagation()); // don't pan the map
   // Bind on POINTERDOWN, not click: a touch web view doesn't reliably fire
   // `click`, so these camera buttons — notably the mode/heading cycle — did nothing when tapped
   // on the launcher build (issue #56). pointerdown is the same event the rest of the touch UI
@@ -34,8 +35,14 @@ function renderCampad() {
   });
   document.getElementById('cp-zoomin').addEventListener('pointerdown', () => { pxPerM = Math.min(200, pxPerM * 1.2); });
   document.getElementById('cp-zoomout').addEventListener('pointerdown', () => { pxPerM = Math.max(0.2, pxPerM * 0.83); });
-  // Center: cycle the four modes H → N → M → C → H; recenter on follow modes.
+  // Looking to the side: the map turns about the machine and goes on following it.
+  document.getElementById('cp-turnleft').addEventListener('pointerdown', () => { viewTurn -= TURN_STEP; });
+  document.getElementById('cp-turnright').addEventListener('pointerdown', () => { viewTurn += TURN_STEP; });
+  // Center: a turned view goes back to straight ahead first; then it cycles the four modes
+  // H → N → M → C → H; recenter on follow modes.
   document.getElementById('cp-mode').addEventListener('pointerdown', () => {
+    if (Math.abs(Math.sin(viewTurn / 2)) > 0.01) { viewTurn = 0; return; }
+    viewTurn = 0;
     cameraMode = cameraMode === 1 ? 0 : cameraMode === 0 ? 3 : cameraMode === 3 ? 2 : 1;
     if (cameraMode !== 2) { const rp = renderPose(); if (rp) { camE = rp.e; camN = rp.n; } }
   });

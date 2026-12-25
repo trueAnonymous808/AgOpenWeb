@@ -2171,5 +2171,8 @@
   "Pressed again, the grid lies north again": "Újra megnyomva a rács ismét észak felé áll",
   "Tap the first point of the grid line": "Koppints a rácsvonal első pontjára",
   "Tap the second point of the grid line": "Koppints a rácsvonal második pontjára",
-  "Smart features": "Okos funkciók"
+  "Smart features": "Okos funkciók",
+  "Turn the view to the left": "A nézet fordítása balra",
+  "Turn the view to the right": "A nézet fordítása jobbra",
+  "AutoSteer disengaged - no line to follow": "Az automata kormányzás kikapcsolt – nincs követhető vonal"
 }
