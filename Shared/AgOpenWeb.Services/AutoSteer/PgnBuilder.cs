@@ -868,13 +868,13 @@ public static class PgnBuilder
         // when the GPS sentence carries no IMU heading. Little-endian: low byte first
         short headingRaw = (short)(data[7] | (data[8] << 8));
         double imuHeading = headingRaw * 0.1;
-        bool hasImuHeading = headingRaw != 9999;
+        bool hasImuHeading = Math.Abs(imuHeading) <= 720;
 
         // Parse IMU roll (signed int16, roll * 0.1; 8888 = no IMU). AgOpenGPS uses it
         // when the GPS sentence carries no roll (#353). Little-endian: low byte first
         short rollRaw = (short)(data[9] | (data[10] << 8));
         double imuRoll = rollRaw * 0.1;
-        bool hasImuRoll = rollRaw != 8888;
+        bool hasImuRoll = Math.Abs(imuRoll) <= 180;   // (more than any roll: none, as 8888 is)
 
         // Parse switch status byte (byte 11)
         // Bit 0: Work switch (INVERTED: 1=OFF, 0=ON)
@@ -930,7 +930,7 @@ public static class PgnBuilder
             return false;
         headingDegrees = (short)(data[5] | (data[6] << 8)) * 0.1;
         rollDegrees = (short)(data[7] | (data[8] << 8)) * 0.1;
-        return true;
+        return Math.Abs(headingDegrees) <= 720 && Math.Abs(rollDegrees) <= 180;   // (9999 and 8888: no IMU)
     }
 
     #endregion

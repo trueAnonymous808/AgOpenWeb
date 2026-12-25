@@ -76,6 +76,35 @@ public class DamagedSentenceTests
     }
 
     [Test]
+    public void A_module_packet_of_any_bytes_is_taken_without_an_exception_and_gives_no_impossible_angle()
+    {
+        var rnd = new Random(7);
+        int[] pgns = { 253, 250, 211, 178, 221, 240 };
+        var summary = new AgOpenWeb.Services.SmartSteering.ImuSummary();
+        for (int i = 0; i < 200_000; i++)
+        {
+            var d = new byte[rnd.Next(6, 40)];
+            rnd.NextBytes(d);
+            d[0] = 0x80; d[1] = 0x81;
+            d[3] = (byte)pgns[rnd.Next(pgns.Length)];
+            if (d[3] == 240) d[2] = AgOpenWeb.Services.Isobus.IsobusTaskControllerService.TaskControllerSource;
+            if (rnd.Next(2) == 0) d[4] = (byte)(d.Length - 6);
+            string bytes = Convert.ToHexString(d);
+            if (AgOpenWeb.Services.AutoSteer.PgnBuilder.TryParseSteerData(d, out var steer))
+            {
+                if (steer.HasImuRoll) Assert.That(Math.Abs(steer.ImuRoll), Is.LessThanOrEqualTo(180), bytes);
+                if (steer.HasImuHeading) Assert.That(Math.Abs(steer.ImuHeading), Is.LessThanOrEqualTo(720), bytes);
+            }
+            if (AgOpenWeb.Services.AutoSteer.PgnBuilder.TryParseImuData(d, out double heading, out double roll))
+                Assert.That(Math.Abs(roll) <= 180 && Math.Abs(heading) <= 720, bytes);
+            AgOpenWeb.Services.AutoSteer.PgnBuilder.TryParseSensorData(d, out _);
+            AgOpenWeb.Services.AutoSteer.AutoSteerService.TryParseHardwareMessage(d, out _, out _, out _);
+            AgOpenWeb.Services.Isobus.IsobusTaskControllerService.TryParseHeartbeat(d, out _, out _, out _, out _);
+            if (d[3] == 178) summary.Parse(d, i);
+        }
+    }
+
+    [Test]
     public void Anything_at_all_is_taken_without_an_exception()
     {
         var rnd = new Random(5);
