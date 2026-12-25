@@ -37,7 +37,8 @@ public sealed class SensorGuard
         _lowest = double.IsNaN(_lowest) ? readingDeg : Math.Min(_lowest, readingDeg);
         _highest = double.IsNaN(_highest) ? readingDeg : Math.Max(_highest, readingDeg);
     }
-    private bool HasSensor => _highest - _lowest > MovesDeg;
+    /// <summary>The angle was seen to move: there is a sensor behind it.</summary>
+    public bool HasSensor => _highest - _lowest > MovesDeg;
 
     // the reading stands still, far from the angle asked for, and not at the wheels' stop: nothing follows
     private const double NotFollowingDeg = 8, NotFollowingS = 1.5, MovingMs = 0.3;

@@ -191,6 +191,7 @@ internal sealed class SmartSteeringStep
         _moduleHere = !simulator && (DateTime.UtcNow - _autoSteer.LastSteerDataUtc).TotalSeconds < ModuleStaleS;
         _wheelsFree = steer.SteerSwitchActive;   // the module says it does not steer now
         _wheelsReading = _moduleHere ? steer.ActualSteerAngle : double.IsNaN(_sentDeg) ? 0 : _sentDeg;
+        if (_moduleHere) _guard.Seen(_wheelsReading);
         _wheels = _simulator ? _wheelsReading : _wheelsReading * WasLinearity.Factor(_wheelsReading, Config.WasLinMiddle, Config.WasLinBig);
         FollowZero();
     }
@@ -265,7 +266,6 @@ internal sealed class SmartSteeringStep
     /// <param name="headingRad">By the IMU or two antennas; NaN: from the fixes only, which says too little.</param>
     public string? SensorWrong(bool steering, double headingRad, double speedMs)
     {
-        if (_moduleHere) _guard.Seen(_wheelsReading);
         if (steering && _moduleHere && !_wheelsFree && !double.IsNaN(_sentDeg))
             return _guard.NotFollowing(_t, _wheelsReading, _sentDeg, speedMs) ? NotFollowingReason
                 : _guard.Step(_t, _wheels + _offsetDeg, _sentDeg + _offsetDeg, headingRad, speedMs, WheelbaseM) ? WheelSensorReason : null;
@@ -567,9 +567,10 @@ internal sealed class SmartSteeringStep
     /// <summary>
     /// Whether the model drives the U-turns: with every method, half as far beside the path as Pure Pursuit. Not where Pure
     /// Pursuit or Stanley was given a U-turn compensation of its own: that setting stays the driver's. And not without the
-    /// wheels' angle from the module: the plan starts from where they stand.
+    /// wheels' angle from the module: the plan starts from where they stand (a module without a sensor says 0 for ever, and the
+    /// wheels were turned on past the arc, to the stop and back: a whole loop beside the fence).
     /// </summary>
-    internal bool TurnsByModel => (_simulator || _moduleHere) && (ModelSteers || _store.Guidance.UTurnCompensation == 1);
+    internal bool TurnsByModel => (_simulator || _moduleHere && _guard.HasSensor) && (ModelSteers || _store.Guidance.UTurnCompensation == 1);
 
     // The path from where the tractor is on. A turn crosses itself or runs back beside its own beginning, so the place is
     // looked for only a little way on from the last one, and never where the path runs the other way.

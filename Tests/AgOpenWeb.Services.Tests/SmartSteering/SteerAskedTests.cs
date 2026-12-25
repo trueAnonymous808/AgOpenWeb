@@ -105,6 +105,19 @@ public class SteerAskedTests
     }
 
     [Test]
+    public void The_model_drives_a_turn_only_where_the_wheels_angle_is_known()
+    {
+        for (int i = 0; i < 20; i++) Fix(-30);
+        Assert.That(_step.TurnsByModel, Is.False, "always 0: a module without a sensor");
+        _wheels = -4;
+        Fix(-30);
+        Assert.That(_step.TurnsByModel, Is.True);
+        _wheels = 0;
+        Fix(0);
+        Assert.That(_step.TurnsByModel, Is.True, "straight again: the sensor is still there");
+    }
+
+    [Test]
     public void Steering_the_angles_sent_are_kept()
     {
         double t = 0;
