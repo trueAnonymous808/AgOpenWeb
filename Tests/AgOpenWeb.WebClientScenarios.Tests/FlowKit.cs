@@ -574,8 +574,8 @@ public static class FlowFields
         string file = await WriteKmlAsync(op.Rig, slot, name, shape);
         await op.PlaceAsync(At(slot, 20, 30), 0);
         if (!await op.OpenMenuAsync("ln-fieldops", "fieldops", "Field Operations")) return false;
-        if (!await op.TapAsync("#fo-fields", "Fields and Jobs")) return false;
-        if (!await op.WaitOpenAsync("fieldsandjobs")) { op.S.Harness("Fields and Jobs did not open"); return false; }
+        if (!await op.TapAsync("#fo-fields", "Fields")) return false;
+        if (!await op.WaitOpenAsync("fieldsandjobs")) { op.S.Harness("Fields did not open"); return false; }
         if (!await op.TapAsync("#fj-kml", "From KML")) return false;
         if (!await op.WaitOpenAsync("kmlimport")) { op.S.Harness("From KML did not open"); return false; }
         // The Import folder is listed when the picker opens (and every 3 s while it stays open).
@@ -614,8 +614,8 @@ public static class FlowFields
     public static async Task<bool> OpenFieldOnlyAsync(FlowOp op, string name)
     {
         if (!await op.OpenMenuAsync("ln-fieldops", "fieldops", "Field Operations")) return false;
-        if (!await op.TapAsync("#fo-fields", "Fields and Jobs")) return false;
-        if (!await op.WaitOpenAsync("fieldsandjobs")) { op.S.Harness("Fields and Jobs did not open"); return false; }
+        if (!await op.TapAsync("#fo-fields", "Fields")) return false;
+        if (!await op.WaitOpenAsync("fieldsandjobs")) { op.S.Harness("Fields did not open"); return false; }
         if (!await op.SeeAsync($"[...document.querySelectorAll('#fj-fieldlist .fj-frow .fj-fname')].some(r => r.textContent === {JsonSerializer.Serialize(name)})", 5000))
         {
             var rows = await op.RowsAsync("#fj-fieldlist .fj-frow");

@@ -21,6 +21,7 @@
   <link rel="stylesheet" href="/css/tool-panels.css">
   <link rel="stylesheet" href="/css/look-agopengps.css">
   <link rel="stylesheet" href="/css/look-agopengps-windows.css">
+  <link rel="stylesheet" href="/css/windows.css">
   <link rel="stylesheet" href="/css/icons-night.css">
   <link rel="stylesheet" href="/css/phone.css">
 </head>
@@ -465,6 +466,7 @@
       <button class="cfg-tab active" data-way="to">Copy to the stick</button>
       <button class="cfg-tab" data-way="from">Copy from the stick</button>
     </div>
+    <div class="wn-none" id="stk-none" hidden><img src="/icons/FileCopy.png" alt=""><b>No USB stick found</b><span>Plug one into the computer, then tap Look again.</span></div>
     <div class="stk-from">
       <select id="stk-drive" class="cfg-sel" translate="no"></select>
       <select id="stk-source" class="cfg-sel" translate="no"></select>
@@ -1285,12 +1287,12 @@
   <div id="ntripprofiles" class="ln-panel nio-ntmodal">
     <div class="ln-hdr"><button class="ln-x" id="nt-back" title="Back">←</button><span class="ln-hdr-title">NTRIP Profiles</span><button class="ln-x ln-closex" id="nt-x" title="Close">✕</button></div>
     <div class="nio-nttoolbar">
-      <button id="nt-add" class="nio-tbtn" title="Add New Profile">+</button>
-      <button id="nt-edit" class="nio-tbtn" title="Edit Selected Profile">⚙</button>
-      <button id="nt-del" class="nio-tbtn nio-tbtn-x" title="Delete Selected Profile">✕</button>
+      <button id="nt-add" class="nio-tbtn" title="Add New Profile">New</button>
+      <button id="nt-edit" class="nio-tbtn" title="Edit Selected Profile">Edit</button>
+      <button id="nt-del" class="nio-tbtn nio-tbtn-x" title="Delete Selected Profile">Delete</button>
       <span class="nio-tbsep"></span>
       <button id="nt-use" class="nio-tbtn nio-tbtn-use" title="Connect with the Selected Profile">Use</button>
-      <button id="nt-default" class="nio-tbtn nio-tbtn-star" title="Set as Default Profile">★</button>
+      <button id="nt-default" class="nio-tbtn nio-tbtn-star" title="Set as Default Profile">Default</button>
     </div>
     <div class="nio-nthead"><span>Profile Name</span><span>Caster</span><span>Default</span></div>
     <div id="nt-list" class="nio-ntlist"></div>
@@ -1323,7 +1325,7 @@
         </div>
         <button id="nte-here" class="cfg-act cfg-actwide">Where the tractor is now</button>
       </div>
-      <div class="cfg-label" style="margin-top:12px">Fallback service (optional)</div>
+      <details class="wn-more" id="nte-fb"><summary>Fallback service (optional)</summary>
       <div class="sa-hint">Used when the main service fails. Only with "One profile + fallback". Leave the host empty for none.</div>
       <div class="nio-fld"><label>Host</label><input class="cfg-num nio-tx" id="nte-fb-host" placeholder="e.g., rtk2go.com"></div>
       <div class="nio-row2">
@@ -1342,14 +1344,14 @@
       <label class="nio-cklbl"><input type="checkbox" id="nte-fb-auto"> Switch to the fallback by itself when the main service fails</label>
       <div class="nio-fld" style="margin-top:6px"><label>After this many failed attempts</label><input class="cfg-num nio-tx" id="nte-fb-after" type="number" min="1" max="20" placeholder="2"></div>
       <div class="sa-hint">A wrong login or mount point switches at once. Going back to the main service is always your choice.</div>
-      <div class="cfg-label" style="margin-top:6px">Associated Fields</div>
+      </details>
+      <details class="wn-more" id="nte-perfield"><summary>Associated Fields</summary>
       <div id="nte-fields" class="nio-fieldlist"></div>
       <div class="sa-hint">Fields not selected will use the default profile (if set). Only with "Profile per field".</div>
+      </details>
       <label class="nio-cklbl"><input type="checkbox" id="nte-auto"> Auto-connect when associated field is loaded</label>
       <label class="nio-cklbl"><input type="checkbox" id="nte-default"> Set as default profile (for fields without specific association)</label>
-      <div class="sw-btns" style="margin-top:14px; justify-content:flex-end">
-        <button id="nte-save" class="sw-b sw-blue" style="flex:none; padding:9px 22px">Save Profile</button>
-      </div>
+      <button id="nte-save" class="cfg-act cfg-actwide fj-primary">Save Profile</button>
   </div>
   <!-- Field Operations — fly-out launcher (field/job lifecycle). -->
   <div id="fieldops" class="ln-panel fo-panel">
@@ -1359,9 +1361,9 @@
       <button class="fo-btn aog-only" id="fo-kml"><img class="fo-ic" src="/icons/GoogleEarth.png">From KML</button>
       <button class="fo-btn aog-only" id="fo-existing"><img class="fo-ic" src="/icons/FileExisting.png">From Existing</button>
       <button class="fo-btn aog-only" id="fo-new"><img class="fo-ic" src="/icons/FileNew.png">New Field</button>
-      <button class="fo-btn" id="fo-fields"><img class="fo-ic" src="/icons/FileOpen.png">Fields and Jobs</button>
+      <button class="fo-btn" id="fo-fields"><img class="fo-ic" src="/icons/FileOpen.png">Fields</button>
       <button class="fo-btn" id="fo-resumelast"><img class="fo-ic" src="/icons/FilePrevious.png">Resume Last Job</button>
-      <button class="fo-btn" id="fo-resumejob"><img class="fo-ic" src="/icons/FilePrevious.png">Resume Job</button>
+      <button class="fo-btn" id="fo-resumejob"><img class="fo-ic" src="/icons/JobActive.png">Jobs</button>
       <button class="fo-btn stk-open"><img class="fo-ic" src="/icons/FileCopy.png">USB stick</button>
       <button class="fo-btn" id="fo-drivein"><img class="fo-ic" src="/icons/AutoManualIsAuto.png">Drive In</button>
       <button class="fo-btn" id="fo-easydrive"><img class="fo-ic" src="/icons/SteerDriveOn.png">Easy Drive</button>
@@ -1376,40 +1378,17 @@
     </div>
     <div class="fo-pill" id="fo-current" style="display:none"></div>
   </div>
-  <!-- Fields and Jobs — chain sub-panel (replaces Field Operations): Fields table | Jobs+new-job form | Creation. -->
+  <!-- Fields: the ones made here or brought in, without the work done on them (that is Jobs). -->
   <div id="fieldsandjobs" class="ln-panel fj-panel">
-    <div class="ln-hdr"><button class="ln-x" id="fj-back" title="Back">←</button><span class="ln-hdr-title">Fields and Jobs</span><button class="ln-x ln-closex" id="fj-x" title="Close">✕</button></div>
+    <div class="ln-hdr"><button class="ln-x" id="fj-back" title="Back">←</button><span class="ln-hdr-title">Fields</span><button class="ln-x ln-closex" id="fj-x" title="Close">✕</button></div>
     <div class="fj-cols">
       <div class="fj-col">
-        <div class="cfg-label">Fields</div>
-        <div class="fj-fhead"><span>Name</span><span>Dist (<span class="u" data-unit="km"></span>)</span><span>Area (<span class="u" data-unit="ha"></span>)</span></div>
+        <input class="cfg-num fj-tx fj-find" id="fj-find" type="search" placeholder="Search for a field" autocomplete="off" hidden>
         <div id="fj-fieldlist" class="fj-list"></div>
+        <button class="cfg-act cfg-actwide fj-primary" id="fj-newjob">Start a job on this field</button>
         <div class="fj-btnrow">
           <button class="cfg-act" id="fj-openonly">Open Field Only</button>
           <button class="cfg-act fj-danger" id="fj-deletefield">Delete Field</button>
-        </div>
-      </div>
-      <div class="fj-col">
-        <div id="fj-empty" class="fj-empty">Pick a field on the left to start or resume a job.</div>
-        <div id="fj-jobside" style="display:none">
-          <div class="cfg-label">Jobs</div>
-          <div id="fj-joblist" class="fj-list fj-joblist"></div>
-          <div class="cfg-label">New Job — Work Type</div>
-          <input class="cfg-num fj-tx" id="fj-worktype" list="fj-wtlist" autocomplete="off">
-          <datalist id="fj-wtlist"></datalist>
-          <div class="fj-noteshdr"><span class="cfg-label">Notes</span><button class="cfg-act fj-mini" id="fj-uselast">Use Last</button></div>
-          <textarea class="fj-notes" id="fj-notes"></textarea>
-          <div class="cfg-label">Job name</div>
-          <div class="fj-namerow">
-            <input class="cfg-num fj-tx" id="fj-taskname">
-            <button class="cfg-act fj-mini" id="fj-date">Date</button>
-            <button class="cfg-act fj-mini" id="fj-time">Time</button>
-          </div>
-          <div class="fj-btnrow fj-jbtns">
-            <button class="cfg-act" id="fj-resumejob">Resume Job</button>
-            <button class="cfg-act fj-primary" id="fj-startjob">Start New Job</button>
-            <button class="cfg-act fj-danger" id="fj-deletejob">Delete Job</button>
-          </div>
         </div>
       </div>
       <div class="fj-col fj-creation">
@@ -1421,7 +1400,25 @@
       </div>
     </div>
   </div>
-  <!-- New Field — chain sub-panel (replaces Fields and Jobs). -->
+  <!-- A new job: the field it is on and a name after it. -->
+  <div id="newjob" class="ln-panel wk-panel">
+    <div class="ln-hdr"><button class="ln-x" id="nj-back" title="Back">←</button><span class="ln-hdr-title">Start New Job</span><button class="ln-x ln-closex" title="Close">✕</button></div>
+    <div class="cfg-label">Field</div>
+    <select class="cfg-num fj-tx" id="nj-field" translate="no"></select>
+    <div class="cfg-label">What are you doing?</div>
+    <div class="nj-types" id="nj-types"></div>
+    <div class="cfg-label">Job name (after the field's)</div>
+    <input class="cfg-num fj-tx" id="fj-taskname" autocomplete="off">
+    <details class="nj-more" id="nj-more"><summary id="nj-moreopen">Other work, notes</summary>
+      <div class="cfg-label">Work type</div>
+      <input class="cfg-num fj-tx" id="fj-worktype" autocomplete="off">
+      <div class="fj-noteshdr"><span class="cfg-label">Notes</span><button class="cfg-act fj-mini" id="fj-uselast">Use Last</button></div>
+      <textarea class="fj-notes" id="fj-notes"></textarea>
+    </details>
+    <div class="wk-name" id="nj-full" translate="no"></div>
+    <button class="cfg-act cfg-actwide fj-primary" id="fj-startjob">Start New Job</button>
+  </div>
+  <!-- New Field — chain sub-panel (replaces Fields). -->
   <div id="newfield" class="ln-panel nf-panel">
     <div class="ln-hdr"><button class="ln-x" id="nf-back" title="Back">←</button><span class="ln-hdr-title">New Field</span><button class="ln-x ln-closex" title="Close">✕</button></div>
     <div class="cfg-label">Field name</div>
@@ -1452,20 +1449,26 @@
   <!-- From ISO-XML — import a TASKDATA.xml folder from Documents/AgOpenWeb/Import. -->
   <div id="isoimport" class="ln-panel nf-panel">
     <div class="ln-hdr"><button class="ln-x" id="iso-back" title="Back">←</button><span class="ln-hdr-title">From ISO-XML</span><button class="ln-x ln-closex" title="Close">✕</button></div>
-    <div class="cfg-label">ISO-XML source (Documents/AgOpenWeb/Import)</div>
-    <select class="cfg-sel fj-tx" id="iso-file"></select>
-    <div class="cfg-label" style="margin-top:8px">New field name</div>
-    <input class="cfg-num fj-tx" id="iso-name" placeholder="Field name">
-    <button class="cfg-act cfg-actwide fj-primary" id="iso-create" style="margin-top:14px">Create Field</button>
+    <div class="wn-none" id="iso-none"><img src="/icons/FileOpen.png" alt=""><b>No file to import yet</b><span>Copy it into this folder of the computer, it appears here by itself:</span><code translate="no">Documents/AgOpenWeb/Import</code></div>
+    <div id="iso-form">
+      <div class="cfg-label">Which file?</div>
+      <select class="cfg-sel fj-tx" id="iso-file" translate="no"></select>
+      <div class="cfg-label">New field name</div>
+      <input class="cfg-num fj-tx" id="iso-name" placeholder="Field name">
+      <button class="cfg-act cfg-actwide fj-primary" id="iso-create">Create Field</button>
+    </div>
   </div>
   <!-- From KML — import a .kml/.kmz from Documents/AgOpenWeb/Import. -->
   <div id="kmlimport" class="ln-panel nf-panel">
     <div class="ln-hdr"><button class="ln-x" id="kml-back" title="Back">←</button><span class="ln-hdr-title">From KML</span><button class="ln-x ln-closex" title="Close">✕</button></div>
-    <div class="cfg-label">KML file (Documents/AgOpenWeb/Import)</div>
-    <select class="cfg-sel fj-tx" id="kml-file"></select>
-    <div class="cfg-label" style="margin-top:8px">New field name</div>
-    <input class="cfg-num fj-tx" id="kml-name" placeholder="Field name">
-    <button class="cfg-act cfg-actwide fj-primary" id="kml-create" style="margin-top:14px">Create Field</button>
+    <div class="wn-none" id="kml-none"><img src="/icons/FileOpen.png" alt=""><b>No file to import yet</b><span>Copy it into this folder of the computer, it appears here by itself:</span><code translate="no">Documents/AgOpenWeb/Import</code></div>
+    <div id="kml-form">
+      <div class="cfg-label">Which file?</div>
+      <select class="cfg-sel fj-tx" id="kml-file" translate="no"></select>
+      <div class="cfg-label">New field name</div>
+      <input class="cfg-num fj-tx" id="kml-name" placeholder="Field name">
+      <button class="cfg-act cfg-actwide fj-primary" id="kml-create">Create Field</button>
+    </div>
   </div>
   <!-- Easy Drive: guidance at once with a width and a distance; nothing is kept. -->
   <div id="easydrive" class="ln-panel fo-panel">
@@ -1480,7 +1483,7 @@
   <!-- Road navigation (js/road-nav.js): where to go by road while no field is open. -->
   <div id="roadnav" class="ln-panel fo-panel">
     <div class="ln-hdr"><button class="ln-x" id="nv-back" title="Back">←</button><span class="ln-hdr-title">Road navigation</span><button class="ln-x ln-closex" title="Close">✕</button></div>
-    <div class="sa-hint" id="nv-closed" hidden>Close the field first: road navigation works without one.</div>
+    <div class="wn-none" id="nv-closed" hidden><img src="/icons/FileOpen.png" alt=""><span>Close the field first: road navigation works without one.</span></div>
     <div id="nv-body">
       <div class="nv-find"><input class="cfg-num fj-tx" id="nv-text" type="text" placeholder="Address, or latitude, longitude" autocomplete="off"><button class="cfg-act" id="nv-find">Search</button></div>
       <div class="nv-two"><button class="cfg-act" id="nv-fields">Saved field</button><button class="cfg-act" id="nv-point">Point on the map</button></div>
@@ -1490,20 +1493,22 @@
       <div class="ln-seg cfg-seg-full" id="nv-map"><button class="ln-segbtn" data-map="street">Street map</button><button class="ln-segbtn" data-map="satellite">Aerial</button><button class="ln-segbtn" data-map="none">None</button></div>
       <div class="sa-hint" id="nv-roads"></div>
       <button class="cfg-act cfg-actwide" id="nv-getmap">Download road map</button>
-      <div class="cfg-label" style="margin-top:12px">AutoSteer on the route (experimental)</div>
+      <details class="wn-more" id="nv-more"><summary>AutoSteer on the route (experimental)</summary>
       <div class="rc-row"><span>Allow for this trip</span><button class="rc-tgl" id="nv-steering">Off</button></div>
       <div class="rc-row"><span>Right of the middle, road (<span class="u" data-unit="m"></span>)</span><input class="cfg-num" id="nv-roadoff" data-unit="m" type="number" min="-5" max="5" step="0.25"></div>
       <div class="rc-row"><span>Right of the middle, field track (<span class="u" data-unit="m"></span>)</span><input class="cfg-num" id="nv-trackoff" data-unit="m" type="number" min="-5" max="5" step="0.25"></div>
+      </details>
     </div>
   </div>
   <!-- The bar while navigating: the next turn, what is left, AutoSteer on the route. A tap opens the panel. -->
   <div id="roadbar"><svg id="rb-arrow" viewBox="0 0 48 48" aria-hidden="true"></svg><div><div id="rb-1" translate="no"></div><div id="rb-2" translate="no"></div><div id="rb-3" translate="no"></div></div></div>
   <div id="map-credit" translate="no"></div>
-  <!-- Resume Job — cross-field recent-job picker. -->
-  <div id="resumejob" class="ln-panel fo-panel">
-    <div class="ln-hdr"><button class="ln-x" id="rj-back" title="Back">←</button><span class="ln-hdr-title">Resume Job</span><button class="ln-x ln-closex" title="Close">✕</button></div>
-    <div class="cfg-label">Recent jobs (all fields)</div>
-    <div id="rj-list" class="fj-list" style="max-height:360px"></div>
+  <!-- Jobs: the work started on any field, the last one opened first. A tap carries it on. -->
+  <div id="resumejob" class="ln-panel wk-panel">
+    <div class="ln-hdr"><button class="ln-x" id="rj-back" title="Back">←</button><span class="ln-hdr-title">Jobs</span><button class="ln-x ln-closex" title="Close">✕</button></div>
+    <button class="cfg-act cfg-actwide fj-primary" id="rj-new">Start New Job</button>
+    <div class="cfg-label" id="rj-hint">Tap a job to carry it on</div>
+    <div id="rj-list" class="fj-list"></div>
   </div>
   <!-- AgShare API/Settings — chain sub-panel. -->
   <div id="agsettings" class="ln-panel nf-panel">
@@ -1512,7 +1517,7 @@
     <input class="cfg-num fj-tx" id="ag-server" placeholder="https://agshare.agopengps.com">
     <div class="cfg-label" style="margin-top:8px">API Key</div>
     <input class="cfg-num fj-tx" id="ag-key" type="password" placeholder="(not set)">
-    <div style="margin-top:10px"><button class="cfg-tgl" id="ag-enabled" data-keep-label>Enabled</button></div>
+    <button class="cfg-tgl wn-wide" id="ag-enabled" data-keep-label>Enabled</button>
     <div class="nio-testrow" style="margin-top:10px">
       <button class="sw-b sw-grey" id="ag-test" style="flex:none;padding:8px 16px">Test Connection</button>
       <span class="sa-hint" id="ag-teststatus"></span>
@@ -1607,8 +1612,8 @@
     </div>
     <div class="rc-rows">
       <div class="rc-row"><span>Invert roll</span><button class="rc-tgl" id="rc-invert">Off</button></div>
-      <div class="rc-row"><span>Zero Roll</span><button class="fo-btn rc-zerobtn" id="rc-zero">Zero Roll</button></div>
       <div class="rc-row"><span>Roll Zero Offset</span><span id="rc-offset" class="rc-ro">—</span></div>
+      <button class="cfg-act cfg-actwide" id="rc-zero">Zero Roll</button>
     </div>
   </div>
   <!-- Track gap wizard (js/track-gap.js): a line driven both ways, the gap measured, the antenna's
@@ -1908,7 +1913,7 @@
        tapping one imports it as the field boundary (first polygon = outer, rest = inner). -->
   <div id="kmlboundary" class="ln-panel fm-panel">
     <div class="ln-hdr"><button class="ln-x" id="kb-back" title="Back">←</button><span class="ln-hdr-title">Import KML Boundary</span><button class="ln-x ln-closex" title="Close">✕</button></div>
-    <div class="fb-sublbl">KML/KMZ files in Documents/AgOpenWeb/Import</div>
+    <div class="wn-none" id="kb-none"><img src="/icons/FileOpen.png" alt=""><b>No file to import yet</b><span>Copy it into this folder of the computer, it appears here by itself:</span><code translate="no">Documents/AgOpenWeb/Import</code></div>
     <div id="kb-list" class="trk-list"></div>
   </div>
   <!-- App Settings — units + device toggles + app directories. -->
@@ -1922,8 +1927,7 @@
       <button class="sa-tgl as-tgl" data-key="display.startFullscreen">Start Fullscreen</button>
       <button class="sa-tgl as-tgl" data-key="display.elevationLogEnabled">Elevation Log</button>
     </div>
-    <div class="cfg-label" style="margin-top:10px">App Directories</div>
-    <div id="as-dirs" class="as-dirs"></div>
+    <details class="wn-more"><summary>App Directories</summary><div id="as-dirs" class="as-dirs"></div></details>
   </div>
   <!-- Language picker. -->
   <div id="language" class="ln-panel fm-panel">

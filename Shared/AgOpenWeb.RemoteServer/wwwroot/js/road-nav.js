@@ -182,12 +182,12 @@ function nvRow(list, name, distance, act) {
   row.addEventListener('click', act);
   list.appendChild(row);
 }
-let _nvListKey = '';
+let _nvListKey = '', _nvPhase = '';
 function renderRoadNavPanel() {
   const s = roadNav, free = s.free !== false, going = s.phase !== 'idle';
   nvEl('nv-closed').hidden = free;
   nvEl('nv-body').hidden = !free;
-  nvEl('nv-stop').disabled = !going;
+  nvEl('nv-stop').hidden = !going;
   nvEl('nv-find').disabled = !!s.searching;
   nvEl('nv-find').textContent = s.searching ? tr('Searching…') : tr('Search');
   nvEl('nv-fields').classList.toggle('active', nvListFields);
@@ -198,6 +198,7 @@ function renderRoadNavPanel() {
   nvEl('nv-getmap').disabled = s.mb != null;
   const steer = nvEl('nv-steering');
   steer.disabled = s.phase !== 'drive';
+  if (_nvPhase !== s.phase) { _nvPhase = s.phase; nvEl('nv-more').open = s.phase === 'drive'; } // can be allowed only on the way
   steer.classList.toggle('on', !!s.steer);
   steer.textContent = s.steer ? tr('On') : tr('Off');
   for (const [id, v] of [['nv-roadoff', s.roadOffset], ['nv-trackoff', s.trackOffset]])

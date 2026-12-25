@@ -77,7 +77,9 @@ Boundary frame's last byte). Test: `BoundaryRecorderPageTests`.
 
 The styles follow the same areas: `css/base.css` (safe areas, the map's area, the theme
 palette), `map-hud.css`, `panels.css`, `dialogs.css`, `map-side.css`, `cards.css`,
-`tool-panels.css`. `index.html` starts with a contents comment for the markup.
+`tool-panels.css`. `windows.css` sizes the small windows for a finger (add a new one to its
+list): 50 px rows, one main button (`fj-primary`), `wn-none` for "nothing there yet" with what to
+do, `wn-more` for what is seldom needed. `index.html` starts with a contents comment for the markup.
 
 Each file starts with a line saying what it holds. To find where something is handled, search
 for the element's `id` or the command id (`transport.send('…`) across `js/`.

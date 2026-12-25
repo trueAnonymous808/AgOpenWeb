@@ -39,6 +39,7 @@ body > :not(#ck, #maptap-ab, #ab-dot-labels, script) { zoom: var(--ui-zoom); }
    red/yellow + white-on-accent text) stay literal — they read on both themes.
    Driven by config.display.isDayMode (see applyTheme() in js/skia-setup.js). */
 :root {
+  color-scheme: dark; /* scroll bars, tick boxes and lists too */
   --text: #f0f4fb;          /* primary text */
   --text-2: #cfe3ff;        /* secondary text / labels / values */
   --text-muted: #9fb3cc;    /* muted text / captions / keys */
@@ -58,6 +59,7 @@ body > :not(#ck, #maptap-ab, #ab-dot-labels, script) { zoom: var(--ui-zoom); }
   --flyout-bg: rgba(13,16,23,0.98);  /* AB flyout */
 }
 :root[data-theme="day"] {
+  color-scheme: light;
   --text: #0e1726;
   --text-2: #1f2f45;
   --text-muted: #47596f;

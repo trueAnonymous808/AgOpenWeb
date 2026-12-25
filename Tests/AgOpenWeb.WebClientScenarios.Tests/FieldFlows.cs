@@ -107,18 +107,39 @@ public static class FieldFlows
     private static async Task<bool> FieldsAndJobsAsync(FlowOp op, string? field)
     {
         if (!await op.OpenMenuAsync("ln-fieldops", "fieldops", "Field Operations")) return false;
-        if (!await op.TapAsync("#fo-fields", "Fields and Jobs")) return false;
-        if (!await op.WaitOpenAsync("fieldsandjobs")) { op.S.Harness("Fields and Jobs did not open"); return false; }
+        if (!await op.TapAsync("#fo-fields", "Fields")) return false;
+        if (!await op.WaitOpenAsync("fieldsandjobs")) { op.S.Harness("Fields did not open"); return false; }
         if (field == null) return true;
         if (!await op.SeeAsync($"[...document.querySelectorAll('#fj-fieldlist .fj-frow .fj-fname')].some(r => r.textContent === {JsonSerializer.Serialize(field)})", 5000))
         { op.S.Problem(Severity.Bug, "FLOW-FIELD-NOT-LISTED", $"'{field}' is not in the field list"); return false; }
         return await op.TapRowAsync("#fj-fieldlist .fj-frow", field, $"the field '{field}'");
     }
 
+    private static async Task<bool> JobsAsync(FlowOp op)
+    {
+        if (!await op.OpenMenuAsync("ln-fieldops", "fieldops", "Field Operations")) return false;
+        if (!await op.TapAsync("#fo-resumejob", "Jobs")) return false;
+        if (await op.WaitOpenAsync("resumejob")) return true;
+        op.S.Problem(Severity.Bug, "FLOW-MENU-DID-NOT-OPEN", "Jobs did not open");
+        return false;
+    }
+
+    /// <summary>The bin of the job's row in Jobs.</summary>
+    private static async Task<bool> TapDeleteJobAsync(FlowOp op)
+    {
+        if (!await JobsAsync(op)) return false;
+        int i = (await op.RowsAsync("#rj-list .fj-jrow")).FindIndex(r => r.Contains(Job, StringComparison.Ordinal));
+        if (i < 0) { op.S.Problem(Severity.Bug, "FLOW-ROW-MISSING", $"no job '{Job}' in Jobs"); return false; }
+        return await op.TapAsync(FlowOp.F($"#rj-list .fj-jrow:nth-of-type({i + 1}) .wk-del"), "Delete Job");
+    }
+
     private static async Task<bool> StartJobOnAsync(FlowOp op, string field, string task, string workType)
     {
         if (!await FieldsAndJobsAsync(op, field)) return false;
+        if (!await op.TapAsync("#fj-newjob", "Start a job on this field")) return false;
+        if (!await op.WaitOpenAsync("newjob")) { op.S.Problem(Severity.Bug, "FLOW-MENU-DID-NOT-OPEN", "Start New Job did not open"); return false; }
         if (!await op.TypeAsync("#fj-taskname", task, "Task name")) return false;
+        if (!await op.TapAsync("#nj-moreopen", "Other work, notes")) return false;
         if (!await op.TypeAsync("#fj-worktype", workType, "Work type")) return false;
         if (!await op.TapAsync("#fj-startjob", "Start Job")) return false;
         if (await op.HostAsync(() => op.Rig.Vm.IsFieldOpen && op.Rig.Vm.CurrentFieldName == field && op.Rig.Vm.CurrentJobTaskName == task && !op.Rig.State.UI.IsBusy, 15000)) return true;
@@ -134,8 +155,8 @@ public static class FieldFlows
         if (!await CloseOpenFieldAsync(op, "discard")) return false;
         if (!Directory.Exists(Path.Combine(op.FieldDir(Field), "jobs", Job))) { op.S.Note($"skipped: no job '{Job}' to work with (see F1)"); return false; }
         if (!await op.OpenMenuAsync("ln-fieldops", "fieldops", "Field Operations")) return false;
-        if (!await op.TapAsync("#fo-resumejob", "Resume Job")) return false;
-        if (!await op.WaitOpenAsync("resumejob")) { op.S.Problem(Severity.Bug, "FLOW-MENU-DID-NOT-OPEN", "Resume Job did not open"); return false; }
+        if (!await op.TapAsync("#fo-resumejob", "Jobs")) return false;
+        if (!await op.WaitOpenAsync("resumejob")) { op.S.Problem(Severity.Bug, "FLOW-MENU-DID-NOT-OPEN", "Jobs did not open"); return false; }
         if (!await op.TapRowAsync("#rj-list .fj-jrow", Job, $"the job '{Job}'")) return false;
         if (await op.HostAsync(() => op.Rig.Vm.CurrentJobTaskName == Job && !op.Rig.State.UI.IsBusy, 15000)) return true;
         op.S.Problem(Severity.Bug, "RESUME-JOB-FAILED", $"Resume Job › '{Job}': open '{await op.Rig.ReadAsync(() => op.Rig.Vm.CurrentFieldName)}' / '{await JobAsync(op)}'");
@@ -216,11 +237,11 @@ public static class FieldFlows
         if (asked) op.S.Note("the job's coverage on disk not judged: Save put it in a new job");
         else if (tiles > 0) op.S.Ok($"the job's coverage is on disk (under jobs/{Job}/coverage)");
         else op.S.Problem(Severity.Bug, "COVERAGE-NOT-SAVED", $"no coverage files under jobs/{Job}/coverage after Close");
-        if (!await FieldsAndJobsAsync(op, Field)) return;
-        var rows = await op.RowsAsync("#fj-joblist .fj-jrow");
+        if (!await JobsAsync(op)) return;
+        var rows = await op.RowsAsync("#rj-list .fj-jrow");
         var row = rows.FirstOrDefault(r => r.Contains(Job, StringComparison.Ordinal));
         // The rows carry their Last opened dates: in the steps, not the checks.
-        op.S.Step($"the field's jobs: {string.Join(" | ", rows)}");
+        op.S.Step($"the jobs: {string.Join(" | ", rows)}");
         if (row != null && row.Contains("In progress", StringComparison.Ordinal)) op.S.Ok("the job is listed In progress");
         else op.S.Problem(Severity.Inconsistency, "JOB-LIST-STALE", $"'{Job}' is not listed In progress after Close");
         await op.Screen.EvalAsync<bool>("() => { lnCloseAll(); return true; }");
@@ -254,8 +275,8 @@ public static class FieldFlows
         double before = await CoveredAsync(op);
         if (!await FlowFields.CloseFieldAsync(op, "save")) { op.S.Problem(Severity.Bug, "FIELD-NOT-CLOSED", "Close did not close the field"); return; }
         if (!await op.OpenMenuAsync("ln-fieldops", "fieldops", "Field Operations")) return;
-        if (!await op.TapAsync("#fo-resumejob", "Resume Job")) return;
-        if (!await op.WaitOpenAsync("resumejob")) { op.S.Problem(Severity.Bug, "FLOW-MENU-DID-NOT-OPEN", "Resume Job did not open"); return; }
+        if (!await op.TapAsync("#fo-resumejob", "Jobs")) return;
+        if (!await op.WaitOpenAsync("resumejob")) { op.S.Problem(Severity.Bug, "FLOW-MENU-DID-NOT-OPEN", "Jobs did not open"); return; }
         var rows = await op.RowsAsync("#rj-list .fj-jrow");
         op.S.Step($"Resume Job lists: {string.Join(" | ", rows)}");
         if (!await op.TapRowAsync("#rj-list .fj-jrow", Job, $"the job '{Job}'")) return;
@@ -574,10 +595,8 @@ public static class FieldFlows
         else { op.S.Problem(Severity.Bug, "OPEN-FIELD-DELETED", "Delete Field deleted the field that is open"); return; }
 
         // Careless: the open job.
-        if (!await FieldsAndJobsAsync(op, Field)) return;
-        if (!await op.TapRowAsync("#fj-joblist .fj-jrow", Job, $"the job '{Job}'")) return;
         await op.ToldAsync(); op.HostSaid();
-        if (!await op.TapAsync("#fj-deletejob", "Delete Job")) return;
+        if (!await TapDeleteJobAsync(op)) return;
         if (!await op.ConfirmAsync(true, "Delete Job")) return;
         await Task.Delay(600);
         said = TrackFlows.Said(await op.ToldAsync(), op.HostSaid());
@@ -589,16 +608,12 @@ public static class FieldFlows
         // Closed: Cancel keeps, Confirm deletes.
         await op.Screen.EvalAsync<bool>("() => { lnCloseAll(); return true; }");
         if (!await FlowFields.CloseFieldAsync(op, "save")) return;
-        if (!await FieldsAndJobsAsync(op, Field)) return;
-        if (!await op.TapRowAsync("#fj-joblist .fj-jrow", Job, $"the job '{Job}'")) return;
-        if (!await op.TapAsync("#fj-deletejob", "Delete Job")) return;
+        if (!await TapDeleteJobAsync(op)) return;
         if (!await op.ConfirmAsync(false, "Delete Job")) return;
         await Task.Delay(400);
         if (Directory.Exists(Path.Combine(op.FieldDir(Field), "jobs", Job))) op.S.Ok("Delete Job, Cancel: kept");
         else { op.S.Problem(Severity.Bug, "DELETE-CANCEL-DELETED", "Delete Job then Cancel deleted the job"); return; }
-        if (!await FieldsAndJobsAsync(op, Field)) return;
-        if (!await op.TapRowAsync("#fj-joblist .fj-jrow", Job, $"the job '{Job}'")) return;
-        if (!await op.TapAsync("#fj-deletejob", "Delete Job")) return;
+        if (!await TapDeleteJobAsync(op)) return;
         if (!await op.ConfirmAsync(true, "Delete Job")) return;
         bool gone = false;
         for (int k = 0; k < 15 && !gone; k++) { gone = !Directory.Exists(Path.Combine(op.FieldDir(Field), "jobs", Job)); if (!gone) await Task.Delay(200); }

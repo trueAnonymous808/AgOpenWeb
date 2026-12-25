@@ -37,7 +37,7 @@ const Stick = (() => {
       drive.value = reply.drive || '';
       from.replaceChildren(...(reply.sources || []).map(s => new Option(title(s), s.id)));
       from.value = (reply.sources || []).some(s => s.id === old) ? old : reply.sources && reply.sources.length ? reply.sources[0].id : '';
-      if (!reply.drive) say(tr('No USB stick found: plug one in, then Look again'));
+      if (!reply.drive) say('');
       else if (way === 'from' && !reply.sources.length) say(tr('Nothing on the stick that can be copied'));
       else if (!keep) say('');
     }
@@ -48,6 +48,8 @@ const Stick = (() => {
 
   function show() {
     for (const b of document.querySelectorAll('#stick .cfg-tab')) b.classList.toggle('active', b.dataset.way === way);
+    const none = !!list && !list.drive && !busy;
+    $('stk-none').hidden = !none; $('stk-lists').hidden = !list || none; $('stk-copy').hidden = !list || none;
     $('stk-drive').hidden = !list || list.drives.length < 2;
     $('stk-source').hidden = way === 'to' || !list || !list.sources || !list.sources.length;
     $('stk-lists').replaceChildren(...Object.keys(KINDS).map(kind => {

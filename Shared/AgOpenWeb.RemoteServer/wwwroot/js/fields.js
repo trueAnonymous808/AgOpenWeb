@@ -4,12 +4,13 @@
 //
 // Field Operations (fields and jobs), AgShare.
 
-// ---- Field Operations — field/job lifecycle. Fly-out launches the
-// Fields-and-Jobs chain panel (fields table + jobs + new-job form) and New Field.
+// ---- Field Operations — field/job lifecycle. The fields and the work done on them are two lists: Fields is the
+// store of what was made here or brought in, Jobs what was started, shown as the field's name and the job's. On disk
+// a job stays in its field's folder (jobs/<name>/).
 // Reads ride the FieldOps frame; writes are field.* commands (host-driven via the real
 // StartWorkSessionDialogViewModel); deletes confirm client-side.
 const JOB_STATUS = [tr('In progress'), tr('Done'), tr('Abandoned')];
-let fjSelField = null, fjSelJob = null;
+let fjSelField = null;
 
 // Field Operations fly-out: status pill + Close gating from the live scene/status.
 function renderFieldOps() {
@@ -27,7 +28,7 @@ function renderFieldOps() {
 }
 document.getElementById('fo-fields').addEventListener('pointerdown', e => { e.stopPropagation(); openFieldsAndJobs(); });
 document.getElementById('fo-resumelast').addEventListener('pointerdown', e => { e.stopPropagation(); transport.send('field.resumeLast'); lnCloseAll(); });
-document.getElementById('fo-resumejob').addEventListener('pointerdown', e => { e.stopPropagation(); openResumeJob(); });
+document.getElementById('fo-resumejob').addEventListener('pointerdown', e => { e.stopPropagation(); openJobs(); });
 // Drive In (AgOpenGPS FormJob "In Field"): one field within 0.5 km opens directly;
 // 2+ come back as a Drive Pick frame (#109). The host broadcasts it, so only the
 // browser that just pressed Drive In shows the list.
@@ -85,74 +86,108 @@ document.getElementById('ed-start').addEventListener('pointerdown', e => {
   lnCloseAll();
 });
 
-// Fields-and-Jobs chain panel.
+// The Fields panel.
 function openFieldsAndJobs() {
   if (fieldOps && !fjSelField)
     fjSelField = fieldOps.activeField || (fieldOps.fields[0] && fieldOps.fields[0].name) || null;
   lnOpen('fieldsandjobs', 'ln-fieldops', renderFieldsAndJobs);
 }
 document.getElementById('fj-back').addEventListener('pointerdown', e => { e.stopPropagation(); lnOpen('fieldops', 'ln-fieldops', renderFieldOps); });
-function fjJobsArr() { return fieldOps ? fieldOps.jobs.filter(j => j.fieldName === fjSelField) : []; }
 function renderFieldsAndJobs() {
-  const fl = document.getElementById('fj-fieldlist'); fl.innerHTML = '';
-  for (const f of (fieldOps ? fieldOps.fields : [])) {
+  const fl = document.getElementById('fj-fieldlist'), all = fieldOps ? fieldOps.fields : [], find = document.getElementById('fj-find');
+  find.hidden = all.length < 8;
+  const want = find.hidden ? '' : plainName(find.value), at = fl.scrollTop;
+  fl.innerHTML = all.length ? '' : '<div class="fj-empty">No fields yet.</div>';
+  for (const f of all.filter(f => plainName(f.name).includes(want))) {
     const row = document.createElement('div');
     row.className = 'fj-frow' + (f.name === fjSelField ? ' sel' : '');
-    row.innerHTML = '<span class="fj-fname"></span><span class="fj-fnum"></span><span class="fj-fnum"></span>';
+    row.innerHTML = '<span class="fj-fname" translate="no"></span><span class="fj-fnum"></span><span class="fj-fnum"></span>';
     row.querySelector('.fj-fname').textContent = f.name;
     const nums = row.querySelectorAll('.fj-fnum');
-    nums[0].textContent = f.hasDistance ? toDisplayUnit(f.distanceKm, 'km').toFixed(1) : '—';
-    nums[1].textContent = toDisplayUnit(f.areaHa, 'ha').toFixed(1);
-    row.addEventListener('pointerdown', ev => { ev.stopPropagation(); fjSelField = f.name; fjSelJob = null; renderFieldsAndJobs(); });
+    nums[0].textContent = f.hasDistance ? fmtUnit(f.distanceKm, 'km', 1) : '';
+    nums[1].textContent = f.areaHa > 0 ? fmtUnit(f.areaHa, 'ha', 1) : '';   // no boundary, no area
+    row.addEventListener('pointerdown', ev => { ev.stopPropagation(); fjSelField = f.name; renderFieldsAndJobs(); });
     fl.appendChild(row);
   }
-  const sel = !!fjSelField;
-  document.getElementById('fj-jobside').style.display = sel ? 'block' : 'none';
-  document.getElementById('fj-empty').style.display = sel ? 'none' : 'block';
-  if (sel) {
-    const jl = document.getElementById('fj-joblist'); jl.innerHTML = '';
-    for (const j of fjJobsArr()) {
-      const row = document.createElement('div');
-      row.className = 'fj-jrow' + (j.taskName === fjSelJob ? ' sel' : '');
-      row.innerHTML = '<div class="fj-jtop"><span class="fj-jname"></span><span class="fj-jwt"></span><span class="fj-jst"></span></div><div class="fj-jsub"></div>';
-      row.querySelector('.fj-jname').textContent = j.taskName;
-      row.querySelector('.fj-jwt').textContent = j.workType;
-      row.querySelector('.fj-jst').textContent = JOB_STATUS[j.status] || '';
-      row.querySelector('.fj-jsub').textContent = tr('Last opened: {date}', { date: j.lastOpened });
-      row.addEventListener('pointerdown', ev => { ev.stopPropagation(); fjSelJob = j.taskName; renderFieldsAndJobs(); });
-      jl.appendChild(row);
-    }
-    const dl = document.getElementById('fj-wtlist'); dl.innerHTML = '';
-    for (const w of (fieldOps ? fieldOps.workTypes : [])) { const o = document.createElement('option'); o.value = w; dl.appendChild(o); }
-    const tn = document.getElementById('fj-taskname');
-    if (!tn.value && document.activeElement !== tn) tn.value = isoDate();
-  }
+  fl.scrollTop = at;
+  for (const id of ['fj-newjob', 'fj-openonly', 'fj-deletefield']) document.getElementById(id).disabled = !fjSelField;
 }
+// Found without its accents or capitals too.
+const plainName = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+document.getElementById('fj-find').addEventListener('input', renderFieldsAndJobs);
 function isoDate() { const d = new Date(), p = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
 function isoTime() { const d = new Date(), p = n => String(n).padStart(2, '0'); return p(d.getHours()) + '-' + p(d.getMinutes()); }
-// New-job form helpers
-document.getElementById('fj-uselast').addEventListener('pointerdown', e => { e.stopPropagation(); const j = fjJobsArr()[0]; if (j) document.getElementById('fj-notes').value = j.notes; });
-document.getElementById('fj-date').addEventListener('pointerdown', e => { e.stopPropagation(); const tn = document.getElementById('fj-taskname'); tn.value = (tn.value ? tn.value + '_' : '') + isoDate(); });
-document.getElementById('fj-time').addEventListener('pointerdown', e => { e.stopPropagation(); const tn = document.getElementById('fj-taskname'); tn.value = (tn.value ? tn.value + '_' : '') + isoTime(); });
+// The work types the host starts with, in the operator's language; a job keeps them as the host names them.
+const WORK_TYPES = { seeding: tr('Seeding'), spraying: tr('Spraying'), fertilizing: tr('Fertilizing'), cultivating: tr('Cultivating'), tillage: tr('Tillage'), harvesting: tr('Harvesting'), imported: tr('Imported') };
+const workTypeName = w => WORK_TYPES[w] ? I18n.text(WORK_TYPES[w]) : w;
+// A new job, from the Fields panel on the field chosen there, or from Jobs on the open or the nearest one.
+let njFrom = null;
+function openNewJob(field, from) {
+  njFrom = from; njNamed = false;
+  lnOpen('newjob', 'ln-fieldops', () => {
+    const sel = document.getElementById('nj-field'), names = (fieldOps ? fieldOps.fields : []).map(f => f.name);
+    fillSelect(sel, names);
+    const at = [field, fieldOps && fieldOps.activeField].find(n => names.includes(n)) || names[0];
+    if (at) sel.value = at;
+    for (const id of ['fj-worktype', 'fj-notes']) document.getElementById(id).value = '';
+    document.getElementById('nj-more').open = false;
+    const box = document.getElementById('nj-types'); box.innerHTML = '';
+    for (const w of (fieldOps ? fieldOps.workTypes : []).filter(w => w !== 'imported').slice(0, 9)) {
+      const b = document.createElement('button');
+      b.className = 'cfg-act nj-type'; b.dataset.type = w; b.textContent = workTypeName(w);
+      b.addEventListener('pointerdown', ev => { ev.stopPropagation(); setWorkType(njType === w ? '' : w); });
+      box.appendChild(b);
+    }
+    setWorkType('');
+  });
+}
+// The type is part of the name until the operator writes one: "Seeding 2026-12-25".
+let njNamed = false, njType = '';
+function setWorkType(w) {
+  document.getElementById('fj-worktype').value = '';
+  njType = w; nameFromType();
+}
+function nameFromType() {
+  const w = njType;
+  for (const b of document.querySelectorAll('.nj-type')) b.classList.toggle('active', b.dataset.type === w);
+  if (!njNamed) document.getElementById('fj-taskname').value = (w ? workTypeName(w) + ' ' : '') + isoDate();
+  renderNewJobName();
+}
+document.getElementById('fj-worktype').addEventListener('input', e => { njType = e.target.value.trim(); nameFromType(); });
+const jobLabel = (field, task) => field + ' – ' + task;
+function renderNewJobName() {
+  const field = document.getElementById('nj-field').value, task = document.getElementById('fj-taskname').value.trim();
+  document.getElementById('nj-full').textContent = field ? jobLabel(field, task || isoDate()) : '';
+  document.getElementById('fj-startjob').disabled = !field;
+}
+document.getElementById('nj-field').addEventListener('change', renderNewJobName);
+document.getElementById('fj-taskname').addEventListener('input', e => { njNamed = !!e.target.value.trim(); renderNewJobName(); });
+document.getElementById('nj-back').addEventListener('pointerdown', e => { e.stopPropagation(); (njFrom || openJobs)(); });
+document.getElementById('fj-newjob').addEventListener('pointerdown', e => { e.stopPropagation(); if (fjSelField) openNewJob(fjSelField, openFieldsAndJobs); });
+document.getElementById('rj-new').addEventListener('pointerdown', e => {
+  e.stopPropagation();
+  if (fieldOps && fieldOps.fields.length) openNewJob(null, openJobs);
+  else showToast(tr('Make or bring in a field first'));
+});
+document.getElementById('fj-uselast').addEventListener('pointerdown', e => {
+  e.stopPropagation();
+  const field = document.getElementById('nj-field').value, j = fieldOps && fieldOps.jobs.find(x => x.fieldName === field);
+  if (j) document.getElementById('fj-notes').value = j.notes;
+});
 // Footer actions
 document.getElementById('fj-openonly').addEventListener('pointerdown', e => { e.stopPropagation(); if (fjSelField) { transport.send('field.openOnly|' + fjSelField); lnCloseAll(); } });
 document.getElementById('fj-deletefield').addEventListener('pointerdown', e => {
   e.stopPropagation(); if (!fjSelField) return;
-  showConfirm(tr('Delete Field'), tr("Delete field '{name}' and all its jobs?", { name: fjSelField }), () => { transport.send('field.deleteField|' + fjSelField); fjSelField = null; fjSelJob = null; });
+  showConfirm(tr('Delete Field'), tr("Delete field '{name}' and all its jobs?", { name: fjSelField }), () => { transport.send('field.deleteField|' + fjSelField); fjSelField = null; });
 });
-document.getElementById('fj-resumejob').addEventListener('pointerdown', e => { e.stopPropagation(); if (fjSelField && fjSelJob) { transport.send('field.resumeJob|' + fjSelField + '\t' + fjSelJob); lnCloseAll(); } });
 document.getElementById('fj-startjob').addEventListener('pointerdown', e => {
-  e.stopPropagation(); if (!fjSelField) return;
-  const wt = document.getElementById('fj-worktype').value.trim();
+  e.stopPropagation();
+  const field = document.getElementById('nj-field').value; if (!field) return;
+  const wt = njType;
   const notes = document.getElementById('fj-notes').value;
   const task = document.getElementById('fj-taskname').value.trim();
-  transport.send('field.startJob|' + [fjSelField, wt, notes, task].join('\t'));
+  transport.send('field.startJob|' + [field, wt, notes, task].join('\t'));
   lnCloseAll();
-});
-document.getElementById('fj-deletejob').addEventListener('pointerdown', e => {
-  e.stopPropagation(); if (!fjSelField || !fjSelJob) return;
-  const job = fjSelJob;
-  showConfirm(tr('Delete Job'), tr("Delete job '{job}' from field '{field}'?", { job, field: fjSelField }), () => { transport.send('field.deleteJob|' + fjSelField + '\t' + job); fjSelJob = null; });
 });
 // New Field chain panel (Creation column)
 document.getElementById('fj-newfield').addEventListener('pointerdown', e => { e.stopPropagation(); lnOpen('newfield', 'ln-fieldops', () => { document.getElementById('nf-name').value = ''; renderNewField(); }); });
@@ -188,6 +223,20 @@ function fillSelect(sel, items) {
   for (const it of items) { const o = document.createElement('option'); o.value = it; o.textContent = it; sel.appendChild(o); }
   if (items.includes(prev)) sel.value = prev;
 }
+// The files of the Import folder: with none of them the window says where they go. The field gets the file's name till another is typed.
+let importedName = '';
+function fillImport(kind, files) {
+  const none = !files || !files.length, $ = part => document.getElementById(kind + '-' + part);
+  $('none').hidden = !none; $('form').hidden = none;
+  fillSelect($('file'), files || []);
+  nameFromFile(kind);
+}
+function nameFromFile(kind) {
+  const box = document.getElementById(kind + '-name'), file = document.getElementById(kind + '-file').value;
+  if (document.activeElement === box || (box.value && box.value !== importedName)) return;
+  box.value = importedName = file.split(/[\\/]/).pop().replace(/\.(kml|kmz|xml|zip)$/i, '');
+}
+for (const kind of ['iso', 'kml']) document.getElementById(kind + '-file').addEventListener('change', () => nameFromFile(kind));
 
 // From Existing — clone a field (source + new name + copy toggles).
 document.getElementById('fe-back').addEventListener('pointerdown', e => { e.stopPropagation(); openFieldsAndJobs(); });
@@ -214,8 +263,9 @@ document.getElementById('fe-create').addEventListener('pointerdown', e => {
 // From ISO-XML / From KML — import a field from a file in the Import folder.
 function openImport(panelId, selId, fileArr) {
   lnOpen(panelId, 'ln-fieldops', () => {
-    fillSelect(document.getElementById(selId), fieldOps ? fieldOps[fileArr] : []);
-    document.getElementById(panelId === 'isoimport' ? 'iso-name' : 'kml-name').value = '';
+    const kind = panelId === 'isoimport' ? 'iso' : 'kml';
+    document.getElementById(kind + '-name').value = '';
+    fillImport(kind, fieldOps ? fieldOps[fileArr] : []);
   });
   scanImportFolder(); // the list comes back in the FieldOps frame (wizards.js refills it)
 }
@@ -236,22 +286,29 @@ document.getElementById('kml-create').addEventListener('pointerdown', e => {
   transport.send('field.fromKml|' + file + '\t' + name); fjSelField = name; openFieldsAndJobs();
 });
 
-// Cross-field Resume Job picker (all jobs, recency order from the host).
-function openResumeJob() { lnOpen('resumejob', 'ln-fieldops', renderResumeJob); }
+// The Jobs panel: the work on every field, in the host's order (the last opened first).
+function openJobs() { lnOpen('resumejob', 'ln-fieldops', renderJobs); }
 document.getElementById('rj-back').addEventListener('pointerdown', e => { e.stopPropagation(); lnOpen('fieldops', 'ln-fieldops', renderFieldOps); });
-function renderResumeJob() {
-  const list = document.getElementById('rj-list'); list.innerHTML = '';
-  const jobs = fieldOps ? fieldOps.jobs : [];
-  if (!jobs.length) { list.innerHTML = '<div class="fj-empty">No jobs yet.</div>'; return; }
+function renderJobs() {
+  const list = document.getElementById('rj-list'), jobs = fieldOps ? fieldOps.jobs : [];
+  document.getElementById('rj-hint').hidden = !jobs.length;
+  list.innerHTML = jobs.length ? '' : '<div class="fj-empty">No jobs yet.</div>';
   for (const j of jobs) {
     const row = document.createElement('div');
-    row.className = 'fj-jrow';
-    row.innerHTML = '<div class="fj-jtop"><span class="fj-jname"></span><span class="fj-jwt"></span><span class="fj-jst"></span></div><div class="fj-jsub"></div>';
+    row.className = 'fj-jrow wk-row';
+    row.innerHTML = '<div class="wk-text"><div class="wk-name" translate="no"><span class="wk-field"></span> – <span class="fj-jname"></span></div>'
+      + '<div class="fj-jsub"><span class="fj-jst"></span> <span class="fj-jwt"></span> <span class="wk-when"></span></div></div>'
+      + '<button class="wk-del" title="Delete Job" aria-label="Delete Job"><img src="/icons/Trash.png" alt=""></button>';
+    row.querySelector('.wk-field').textContent = j.fieldName;
     row.querySelector('.fj-jname').textContent = j.taskName;
-    row.querySelector('.fj-jwt').textContent = j.fieldName;
+    row.querySelector('.fj-jwt').textContent = workTypeName(j.workType);
     row.querySelector('.fj-jst').textContent = JOB_STATUS[j.status] || '';
-    row.querySelector('.fj-jsub').textContent = tr('Last opened: {date}', { date: j.lastOpened });
+    row.querySelector('.wk-when').textContent = tr('Last opened: {date}', { date: j.lastOpened });
     row.addEventListener('pointerdown', ev => { ev.stopPropagation(); transport.send('field.resumeJob|' + j.fieldName + '\t' + j.taskName); lnCloseAll(); });
+    row.querySelector('.wk-del').addEventListener('pointerdown', ev => {
+      ev.stopPropagation();
+      showConfirm(tr('Delete Job'), tr("Delete job '{job}' from field '{field}'?", { job: j.taskName, field: j.fieldName }), () => transport.send('field.deleteJob|' + j.fieldName + '\t' + j.taskName));
+    });
     list.appendChild(row);
   }
 }

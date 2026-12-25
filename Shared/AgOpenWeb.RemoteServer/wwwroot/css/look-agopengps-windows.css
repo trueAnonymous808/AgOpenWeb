@@ -276,14 +276,13 @@ body.look-aog .aog-pic { display: flex; flex-direction: column; align-items: cen
 .look-aog #fieldops #fo-easydrive { background: var(--warm); color: var(--tile-text); border-color: rgb(235,170,70); }
 
 /* Lists of fields (FormFieldExisting): large rows with lines between them. */
-.look-aog #fieldsandjobs { width: min(1000px, calc(100 * var(--vw) - 2 * var(--bar-w) - 48px)); max-width: none; }
+.look-aog #fieldsandjobs { width: min(820px, calc(100 * var(--vw) - 2 * var(--bar-w) - 48px)); max-width: none; }
 .look-aog .fj-fhead { background: transparent; color: var(--text); font-size: 15px; padding: 4px 10px; }
 .look-aog :is(.fj-frow, .fj-jrow, .trk-row, .bm-row, .nio-ntrow) { border-bottom: 1px solid var(--btn-line); }
 .look-aog :is(.fj-frow, .fj-jrow) { padding-block: 11px; }
 .look-aog :is(.fj-fname, .fj-jname) { font-size: 16px; }
 .look-aog .fj-fnum { font: 600 14px system-ui, sans-serif; }
 .look-aog .fj-list { border-radius: 2px; border-color: var(--btn-line); max-height: 340px; }
-.look-aog .fj-joblist { max-height: 200px; }
 .look-aog .fj-btnrow .cfg-act { min-height: 48px; }
 /* A new field's name (FormFieldDir): pale blue, the date and the time added by a tap. */
 .look-aog .nf-panel { width: 440px; }

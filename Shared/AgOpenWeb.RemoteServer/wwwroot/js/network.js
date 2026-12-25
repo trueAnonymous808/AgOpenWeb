@@ -478,7 +478,9 @@ function renderNtripList() {
   const list = document.getElementById('nt-list');
   list.innerHTML = '';
   const profs = ntripProfiles ? ntripProfiles.profiles : [];
+  for (const id of ['nt-edit', 'nt-del', 'nt-use', 'nt-default']) document.getElementById(id).disabled = !profs.length;
   if (!profs.length) { list.innerHTML = '<div style="padding:18px;color:#8294ab;text-align:center">No profiles</div>'; return; }
+  if (!selectedNtProfile()) ntSelId = (profs.find(ntripProfileInUse) || profs[0]).id;
   for (const p of profs) {
     const row = document.createElement('div');
     row.className = 'nio-ntrow' + (p.id === ntSelId ? ' sel' : '');
@@ -510,7 +512,7 @@ function openNtripEditor(p) {
     ? { id: p.id, associatedFields: (p.associatedFields || []).slice() }
     : { id: '', associatedFields: [] };
   document.getElementById('nte-title').textContent = p ? tr('Edit NTRIP Profile') : tr('New NTRIP Profile');
-  document.getElementById('nte-name').value = p ? p.name : 'New Profile';
+  document.getElementById('nte-name').value = p ? p.name : I18n.text(tr('New Profile'));
   document.getElementById('nte-host').value = p ? p.casterHost : '';
   document.getElementById('nte-port').value = p ? p.casterPort : 2101;
   document.getElementById('nte-mount').value = p ? p.mountPoint : '';
@@ -525,6 +527,7 @@ function openNtripEditor(p) {
   showNteFixed();
   const fb = p && p.fallback;
   document.getElementById('nte-fb-host').value = fb ? fb.host : '';
+  document.getElementById('nte-fb').open = !!(fb && fb.host);
   document.getElementById('nte-fb-port').value = fb ? fb.port : 2101;
   document.getElementById('nte-fb-mount').value = fb ? fb.mount : '';
   document.getElementById('nte-fb-user').value = fb ? fb.username : '';

@@ -1,0 +1,148 @@
+/* The small windows (lists, forms, one question each), sized for a finger in a moving cab: rows and boxes of
+   50 px, letters that can be read at arm's length, one plain main button at the bottom. In both looks; the
+   menus and the large configuration windows have their own sizes. Before css/phone.css, which makes them as wide as the phone. */
+.ln-panel:is(#stick, #isoimport, #kmlimport, #easydrive, #roadnav, #fromexisting, #newfield, #agsettings, #agupload, #agdownload, #importtracks,
+  #kmlboundary, #fieldbuilder, #recpath, #rollcorr, #trackgap, #appsettings, #language, #hotkeys, #ntripsettings, #ntripprofiles, #ntripeditor, #smartwas,
+  #bugreport, #progupdate, #about, #agiocfg, #agioiso, #agiocom, #agioudp, #logviewer, #newjob, #resumejob) {
+  --row: 50px;
+  width: 560px; box-sizing: border-box;
+  & :is(.cfg-label, .rp-saverow label, .fb-sublbl) { margin: 14px 0 6px; font-size: 15px; color: var(--text); }
+  & > .ln-hdr + .cfg-label, & :is(.rp-tabbody, .fb-pane, #kml-form, #iso-form, details) > .cfg-label:first-child { margin-top: 0; }
+  & :is(.sa-hint, .sw-info) { font-size: 14px; line-height: 1.4; color: var(--text-2); }
+  & :is(.cfg-num, .cfg-sel, .cfg-isel, .nio-tx, .of-input, #ac-cmd, #am-freq) { height: var(--row); padding: 0 12px; font-size: 18px; }
+  & :is(input.fj-tx, .nio-tx) { font-family: system-ui, sans-serif; }
+  & .fj-notes { padding: 10px 12px; font-size: 16px; }
+  & :is(.cfg-act, .cfg-tab, .ln-segbtn, .cfg-tgl, .sa-tgl, .sw-b, .stk-all, .fb-act, .fb-tab, .rp-tab, .lang-btn, .log-filt, .fo-btn) { min-height: var(--row); height: auto; padding: 6px 12px; font-size: 16px; line-height: 1.2; }
+  & :is(.ln-savebtn, .fj-primary) { min-height: 58px; height: auto; margin-top: 16px; font-size: 18px; border-width: 2px; border-color: #2e9e4f; }
+  /* The other buttons beside or under it stay quieter. */
+  & :is(.cfg-actwide:not(.fj-primary), .wn-wide) { width: 100%; margin-top: 10px; }
+  & :is(.cfg-tabs, .ln-seg, .log-filts) { display: flex; width: 100%; box-sizing: border-box; gap: 6px; border: 0; border-radius: 0; overflow: visible; margin-bottom: 12px; }
+  & :is(.cfg-tabs, .ln-seg, .log-filts) > button { flex: 1 1 0; min-width: 0; justify-content: center; border: 1px solid var(--btn-line, var(--border)); border-radius: 6px; }
+  & :is(.fj-list, .trk-list, .nio-ntlist, .stk-list, .agio-list, .nio-fieldlist, .lang-list) { border: 1px solid var(--btn-line, var(--border)); border-radius: 6px; }
+  & :is(.fj-list, .nio-fieldlist):empty { display: none; }
+  & :is(.fj-jrow, .fj-frow, .fb-trkrow, .fb-hlrow, .agu-row, .nio-ntrow, .hk-row, .nio-fieldlist label, .stk-list label) { min-height: var(--row); box-sizing: border-box; padding: 8px 12px; }
+  & :is(.agu-name, .fj-jname, .fb-tname, .fb-hlname, .nt-name, .hk-label, .nio-fieldlist label) { font-size: 17px; }
+  & :is(.nt-mount, .nt-caster, .fj-jwt, .fj-fnum, .agu-bd, .fb-hlmeta, .fj-jsub) { font-size: 14px; }
+  & input[type="checkbox"] { flex: none; width: 26px; height: 26px; margin: 0; accent-color: #2e9e4f; }
+  & :is(.nio-cklbl, .nio-bcrow) { min-height: var(--row); margin: 8px 0 0; gap: 12px; font-size: 16px; }
+  & :is(.nio-mod, .nio-ntstatus) { font-size: 16px; }
+  & .nio-fld { margin-bottom: 12px; }
+  & .nio-fld label { font-size: 15px; color: var(--text); }
+  & .rc-row { min-height: var(--row); font-size: 16px; color: var(--text); border-bottom: 1px solid var(--border); }
+  & .rc-row .cfg-num { width: 110px; flex: none; }
+  & .rc-tgl { flex: none; min-width: 100px; height: 44px; font-size: 16px; }
+  & .rc-ro { font-size: 19px; font-weight: 700; color: var(--text); }
+  & .fj-empty { padding: 28px 12px; font-size: 16px; color: var(--text-2); }
+}
+
+/* Nothing there yet: said large, with what to do about it. */
+.wn-none { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 18px 12px; text-align: center; color: var(--text); font: 500 16px/1.4 system-ui, sans-serif; }
+.wn-none[hidden] { display: none; }
+.wn-none img { width: 64px; height: 64px; }
+.wn-none b { font-size: 19px; }
+.wn-none code { padding: 6px 12px; border-radius: 6px; background: var(--bg-input); font-size: 16px; overflow-wrap: anywhere; }
+/* What is seldom needed, folded away. */
+.wn-more { margin-top: 12px; border: 1px solid var(--btn-line, var(--border)); border-radius: 6px; padding: 0 12px; }
+.wn-more[open] { padding-bottom: 12px; }
+.wn-more > summary { padding: 14px 0; color: var(--text); font: 600 16px/1.3 system-ui, sans-serif; cursor: pointer; }
+
+/* What is on or off carries a small switch: a button beside it that does something at once has none. */
+.ln-panel :is(#ag-enabled, #agu-public, #agd-force, .as-tgl) { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.ln-panel :is(#ag-enabled, #agu-public, #agd-force, .as-tgl)::before { content: ""; flex: none; width: 40px; height: 22px; border-radius: 11px;
+  background: radial-gradient(circle at 11px 11px, #fff 8px, transparent 9px) #7b8494; }
+.ln-panel :is(#ag-enabled, #agu-public, #agd-force, .as-tgl).active::before { background: radial-gradient(circle at 29px 11px, #fff 8px, transparent 9px) #1c7a3c; }
+
+/* Questions, and what the windows of readings show */
+.dlg-card { max-width: 440px; }
+.dlg-card.dlg-wide { max-width: 520px; }
+.dlg-msg { font-size: 17px; }
+.dlg-btn { min-height: 52px; font-size: 16px; }
+.dlg-label { font-size: 15px; color: var(--text); }
+.dlg-input { height: 50px; font-size: 18px; }
+.dp-row { min-height: 52px; }
+#dlg-quickab .dlg-sub { margin: 8px 0 4px; }
+#dlg-quickab .dlg-mode { min-height: 70px; }
+#dlg-tracks.open { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+#dlg-tracks .trk-head { font-size: 14px; }
+#dlg-tracks .trk-row { min-height: 50px; }
+#dlg-tracks .trk-name { font-size: 17px; }
+#dlg-tracks .trk-vis { width: 26px; height: 26px; }
+#dlg-tracks .trk-row, #dlg-tracks .trk-head { grid-template-columns: 34px minmax(0, 1fr) 80px 60px; }
+#dlg-tracks .trk-head span:first-child { grid-column: 1 / 3; }
+.dp-name { font-size: 17px; }
+#viewsettings :is(.vs-k, .vs-v) { font-size: 14px; }
+#viewsettings .vs-group { font-size: 15px; }
+
+.ln-panel:is(#rollcorr, #about) { width: 420px; }
+.ln-panel:is(#stick, #agiocfg, #agioiso, #agiocom, #agioudp, #logviewer) { width: 780px; }
+/* USB stick */
+#stick .hub-foot { gap: 12px; }
+#stick #stk-lists[hidden] { display: none; }
+#stick #stk-copy { min-width: 240px; }
+#stick .stk-from:not(:has(select:not([hidden]))) #stk-again { margin: 0 auto; }
+#stick .stk-list small { font-size: 14px; }
+/* AgShare */
+.agu-tools { flex-wrap: wrap; }
+.agu-tools > button { flex: 1 1 0; }
+.agu-name { overflow-wrap: anywhere; }
+:root[data-theme="day"] .agu-bd.ok { color: #12692f; }
+:root[data-theme="day"] .agu-bd.no { color: #a32a1c; }
+.ln-panel:is(#agdownload, #trackgap) :is(.fj-btnrow, .tg-foot) > button { margin-top: 0; }
+/* Road navigation */
+#roadnav .nv-find .cfg-act { min-width: 110px; }
+#roadnav .cfg-act.active { font-weight: 700; }
+/* NTRIP profiles: the buttons say what they do */
+#ntripprofiles .nio-nttoolbar { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin-bottom: 12px; background: none; }
+#ntripprofiles .nio-tbtn { flex: 1 1 auto; width: auto; min-height: 50px; height: auto; padding: 4px 6px; font: 600 15px/1.2 system-ui, sans-serif; }
+#ntripprofiles .nio-tbtn:disabled { opacity: 0.4; }
+#ntripprofiles .nio-tbsep { display: none; }
+#ntripprofiles #nt-use { border: 2px solid #2e9e4f; font-weight: 700; }
+#ntripprofiles :is(.nio-nthead, .nio-ntrow) { grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr) auto; gap: 8px; }
+#ntripprofiles .nio-nthead { font-size: 14px; }
+/* Languages, keys, folders */
+#language .lang-list { max-height: none; padding: 8px; gap: 8px; }
+#hotkeys .hk-list { max-height: none; margin: 12px 0; }
+#hotkeys .hk-key { min-width: 90px; height: 42px; font-size: 17px; }
+#appsettings .sa-grid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+#appsettings .sa-tgl { min-height: 58px; justify-content: center; text-align: center; }
+#appsettings .as-dirname { font-size: 15px; }
+#appsettings .as-dirpath { font-size: 13px; color: var(--text-2); }
+/* Smart WAS */
+#smartwas .sw-status { font-size: 17px; }
+#smartwas .sw-cardtitle { font-size: 15px; color: var(--text); }
+#smartwas .sw-row { padding: 6px 0; }
+#smartwas .sw-row :is(.k, .v) { font-size: 16px; }
+#smartwas .sw-b:disabled { opacity: 0.45; }
+/* Beside these the map is tapped or watched while driving: they leave it room. */
+.ln-panel:is(#fieldbuilder, #recpath, #trackgap) { width: 360px; }
+#smartwas.ln-panel { width: 420px; }
+/* Lines, headland and tramlines; the recorded path */
+#fieldbuilder .trk-list { min-height: 150px; }
+#fieldbuilder .fb-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
+#fieldbuilder .fb-actions > :is(#fb-trk-deleteall, #fb-hl-deleteall) { grid-column: span 2; }
+#recpath .rp-iconbtn { flex: 1; min-height: 92px; font-size: 16px; }
+#recpath .rp-iconbtn img { width: 46px; height: 46px; }
+#recpath .rp-info { font-size: 15px; color: var(--text-2); }
+#recpath .rp-saverow { flex-wrap: wrap; }
+#recpath .rp-del { min-width: 48px; min-height: 44px; font-size: 22px; }
+#about .ab-desc { font-size: 15px; color: var(--text-2); }
+#logviewer .log-row { font-size: 13px; }
+/* The fields: the same sizes in a wider window */
+#fieldsandjobs .fj-primary { border: 2px solid #2e9e4f; font-size: 18px; }
+#fieldsandjobs :is(.fj-btnrow .cfg-act, .fj-crbtn) { font-size: 15px; }
+#fieldsandjobs .cfg-label { font-size: 15px; color: var(--text); }
+@media (max-width: 560px) {
+  .ln-panel:is(#logviewer, #agioudp, #agiocom, #agiocfg, #progupdate) :is(.log-filts, .ac-row) { flex-wrap: wrap; }
+  .ln-panel:is(#logviewer, #agioudp, #agiocom, #agiocfg, #progupdate) :is(.log-filts, .ac-row) > * { flex: 1 1 auto; }
+  .ln-panel:is(#agiocom, #agiocfg) .ac-row > :is(select, input) { flex: 1 1 60%; }
+  #logviewer .log-filts > button { flex: 1 1 auto; }
+  #agiocfg .ac-cols { grid-template-columns: minmax(0, 1fr); }
+  #agiocfg .agio-list { height: 26vh; }
+  #smartwas .sw-btns { flex-wrap: wrap; }
+  #smartwas .sw-b { flex: 1 1 40%; }
+  .ln-panel:is(#newjob, #fromexisting) :is(.nj-types, .fe-toggles) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #stick #stk-lists { grid-template-columns: minmax(0, 1fr); }
+  #stick .stk-list { height: auto; max-height: 40vh; }
+  #stick .hub-foot { flex-direction: column; align-items: stretch; }
+  #stick #stk-copy { width: 100%; }
+}

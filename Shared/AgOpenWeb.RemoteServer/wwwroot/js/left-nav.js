@@ -11,7 +11,7 @@
 // to ConfigurationStore). Grows one entry per sub-phase.
 // Navigation: top-level buttons open a panel; sub-panels (vehicle/tool config) are
 // reached from the hub and carry a Back button. One panel open at a time.
-const LN_NAV_PANELS = ['viewmenu', 'settingsmenu', 'screenalerts', 'tools', 'rollcorr', 'trackgap', 'fieldtools', 'fieldbuilder', 'offsetfix', 'importtracks', 'recpath', 'boundarymenu', 'boundaryplayer', 'kmlboundary', 'vehtoolhub', 'stick', 'vehiclecfg', 'toolcfg', 'autosteercfg', 'networkio', 'agiocfg', 'agioiso', 'agioudp', 'agiocom', 'ntripsettings', 'systemdata', 'ntripprofiles', 'ntripeditor', 'smartwas', 'fieldops', 'fieldsandjobs', 'newfield', 'fromexisting', 'isoimport', 'kmlimport', 'easydrive', 'roadnav', 'resumejob', 'agsettings', 'agupload', 'agdownload', 'filemenu', 'appsettings', 'language', 'viewsettings', 'logviewer', 'hotkeys', 'help', 'progupdate', 'about', 'bugreport'];
+const LN_NAV_PANELS = ['viewmenu', 'settingsmenu', 'screenalerts', 'tools', 'rollcorr', 'trackgap', 'fieldtools', 'fieldbuilder', 'offsetfix', 'importtracks', 'recpath', 'boundarymenu', 'boundaryplayer', 'kmlboundary', 'vehtoolhub', 'stick', 'vehiclecfg', 'toolcfg', 'autosteercfg', 'networkio', 'agiocfg', 'agioiso', 'agioudp', 'agiocom', 'ntripsettings', 'systemdata', 'ntripprofiles', 'ntripeditor', 'smartwas', 'fieldops', 'fieldsandjobs', 'newfield', 'fromexisting', 'isoimport', 'kmlimport', 'easydrive', 'roadnav', 'resumejob', 'newjob', 'agsettings', 'agupload', 'agdownload', 'filemenu', 'appsettings', 'language', 'viewsettings', 'logviewer', 'hotkeys', 'help', 'progupdate', 'about', 'bugreport'];
 // Watch-the-tractor panels opt OUT of the light-dismiss scrim — the map must stay
 // interactive (pan/zoom to follow the tractor while capturing). They close only via
 // the header (Back / ✕).
@@ -44,7 +44,7 @@ function lnCloseAll() {
 // Panels that show fields, jobs, tracks or profiles from disk. The host reads those lists when
 // they change, not in its loop (#604); opening one asks it to read them again, which also shows
 // a folder copied in by hand. (The Import folder's pickers ask with import.scan, #603.)
-const LIST_PANELS = new Set(['fieldops', 'roadnav', 'fieldsandjobs', 'newfield', 'fromexisting', 'resumejob',
+const LIST_PANELS = new Set(['fieldops', 'roadnav', 'fieldsandjobs', 'newfield', 'fromexisting', 'resumejob', 'newjob',
   'agupload', 'agdownload', 'importtracks', 'ntripprofiles', 'ntripeditor', 'vehtoolhub']);
 function lnOpen(panelId, navBtnId, onOpen) {
   // Opening a menu leaves an AB line being drawn on the map, like Esc (#399).
@@ -91,7 +91,7 @@ document.getElementById('ln-network').addEventListener('pointerdown', e => {
 });
 document.getElementById('ln-fieldops').addEventListener('pointerdown', e => {
   e.stopPropagation();
-  const anyOpen = ['fieldops', 'fieldsandjobs', 'newfield'].some(id => document.getElementById(id).classList.contains('open'));
+  const anyOpen = ['fieldops', 'fieldsandjobs', 'newfield', 'resumejob', 'newjob'].some(id => document.getElementById(id).classList.contains('open'));
   if (anyOpen) lnCloseAll(); else lnOpen('fieldops', 'ln-fieldops', renderFieldOps);
 });
 document.getElementById('ln-tools').addEventListener('pointerdown', e => {

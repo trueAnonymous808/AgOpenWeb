@@ -357,9 +357,34 @@ input.as-valbox { width: 80px; box-sizing: content-box; }
 .fo-ic { width: 22px; height: 22px; object-fit: contain; flex: none; }
 .fo-pill { margin-top: 12px; background: #1E8449; color: #fff; border-radius: 6px; padding: 7px 12px;
   font: 600 13px system-ui, sans-serif; }
-/* Fields and Jobs — three columns. */
-.fj-panel { width: 900px; }
-.fj-cols { display: grid; grid-template-columns: 1.1fr 1.4fr auto; gap: 16px; }
+/* Fields, Jobs and a new job. */
+.fj-panel { width: 700px; }
+.fj-find { margin-bottom: 8px; height: 44px; padding: 0 12px; }
+#fj-fieldlist { border-top: 1px solid var(--border); border-radius: 6px; max-height: 340px; }
+#fj-fieldlist .fj-frow { grid-template-columns: minmax(0, 1fr) auto 76px; min-height: 48px; align-items: center; box-sizing: border-box; }
+#fj-fieldlist .fj-fname { font-size: 16px; white-space: normal; overflow-wrap: anywhere; }
+#fieldsandjobs .fj-btnrow .cfg-act { flex: 1; min-height: 48px; }
+#fieldsandjobs #fj-openonly { flex: 2; }
+#fieldsandjobs .fj-danger { background: transparent; color: var(--text); border: 1px solid #b54430; }
+:is(#fieldsandjobs, .wk-panel) .fj-primary { min-height: 56px; font-size: 17px; }
+.nj-types { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.nj-type { min-height: 50px; font-size: 15px; overflow-wrap: anywhere; }
+.nj-type.active { background: var(--sel); outline: 2px solid var(--text); }
+.wk-panel .fj-tx { height: 46px; font-size: 17px; }
+.nj-more { margin-top: 10px; }
+.nj-more summary { padding: 12px 4px; color: var(--text-2); font: 600 14px system-ui, sans-serif; cursor: pointer; }
+.wk-panel { width: 520px; }
+.wk-panel #rj-list { max-height: 420px; border-top: 1px solid var(--border); border-radius: 6px; }
+.wk-panel :is(.cfg-label, .fj-primary) { margin-top: 10px; }
+.wk-name { color: var(--text); font: 600 15px/1.3 system-ui, sans-serif; overflow-wrap: anywhere; }
+#nj-full { margin-top: 12px; text-align: center; }
+.wk-row { display: flex; align-items: center; gap: 10px; }
+.wk-text { flex: 1; min-width: 0; }
+.wk-row .fj-jname { font: inherit; }
+.wk-del { flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 8px; background: transparent; cursor: pointer; }
+.wk-del img { width: 26px; height: 26px; vertical-align: middle; pointer-events: none; }
+#fj-newjob { margin-top: 10px; }
+.fj-cols { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; }
 .fj-col { min-width: 0; }
 .fj-creation { min-width: 150px; }
 .fj-fhead { display: grid; grid-template-columns: 1fr 70px 70px; padding: 8px 10px; gap: 6px;
@@ -368,7 +393,6 @@ input.as-valbox { width: 80px; box-sizing: content-box; }
 .fj-fhead span:not(:first-child) { text-align: right; }
 .fj-list { border: 1px solid var(--border); border-top: 0; border-radius: 0 0 6px 6px;
   max-height: 280px; overflow: auto; }
-.fj-joblist { border-radius: 6px; border-top: 1px solid var(--border); max-height: 200px; margin-bottom: 4px; }
 .fj-frow { display: grid; grid-template-columns: 1fr 70px 70px; gap: 6px; padding: 9px 10px; cursor: pointer;
   border-bottom: 1px solid rgba(var(--ov),0.04); }
 .fj-frow:hover { background: rgba(var(--ov),0.06); }

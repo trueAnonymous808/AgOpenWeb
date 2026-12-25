@@ -10,7 +10,7 @@
 | 7.3 | **From ISO-XML** | | | |
 | 7.4 | **From KML** | | | |
 | 7.5 | **Open Field Only** | | | |
-| 7.6 | **Start New Job**; **Resume Job**; **Resume Last Job**; **Delete Job** | | | |
+| 7.6 | **Fields**: Start a job on this field, its type and name; **Jobs**: resume by a tap, delete by the bin; **Resume Last Job** | | | |
 | 7.7 | **Delete Field** | | | |
 | 7.8 | The field list: distance and area, sorting | | | |
 | 7.9 | **Close the field**: the unsaved-coverage question; the map cleared (image, coverage, tram) | | | |

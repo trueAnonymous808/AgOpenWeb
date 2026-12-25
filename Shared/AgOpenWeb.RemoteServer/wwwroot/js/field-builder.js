@@ -361,7 +361,7 @@ document.getElementById('kb-back').addEventListener('pointerdown', e => { e.stop
 function renderKmlBoundary() {
   const list = document.getElementById('kb-list'); list.innerHTML = '';
   const files = (fieldOps && fieldOps.kmlFiles) || [];
-  if (!files.length) { list.innerHTML = '<div class="trk-empty">No KML/KMZ files in the Import folder.</div>'; return; }
+  list.hidden = !files.length; document.getElementById('kb-none').hidden = !!files.length;
   for (const f of files) {
     const row = document.createElement('div'); row.className = 'fb-trkrow';
     row.innerHTML = '<span class="fb-dot"></span><span class="fb-tname"></span>';

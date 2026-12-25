@@ -162,8 +162,8 @@ public static class BoundaryFlows
         // The tractor at the new field's place; whatever field is open closes for the new one.
         await op.PlaceAsync(FlowFields.At(Slot, 30, 10), 0);
         if (!await op.OpenMenuAsync("ln-fieldops", "fieldops", "Field Operations")) return;
-        if (!await op.TapAsync("#fo-fields", "Fields and Jobs")) return;
-        if (!await op.WaitOpenAsync("fieldsandjobs")) { op.S.Harness("Fields and Jobs did not open"); return; }
+        if (!await op.TapAsync("#fo-fields", "Fields")) return;
+        if (!await op.WaitOpenAsync("fieldsandjobs")) { op.S.Harness("Fields did not open"); return; }
         if (!await op.TapAsync("#fj-newfield", "New Field")) return;
         if (!await op.WaitOpenAsync("newfield")) { op.S.Problem(Severity.Bug, "FLOW-MENU-DID-NOT-OPEN", "New Field did not open"); return; }
         string pos = await op.PageAsync<string>("() => document.getElementById('nf-pos').textContent");
