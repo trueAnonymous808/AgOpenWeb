@@ -70,7 +70,7 @@ window.RemoteTransport = {
     window.addEventListener('offline', () => note('the device is offline'));
     window.addEventListener('online', () => note('the device is online'));
 
-    const TYPE = { SCENE: 1, TICK: 2, COVERAGE_INIT: 3, COVERAGE_CELLS: 4, STATUS: 5, CONTROL_STATE: 6, HELLO: 7, CONFIG: 8, PROFILES: 9, WIZARD: 10, NTRIP_PROFILES: 11, FIELD_OPS: 12, AGSHARE: 13, APP_INFO: 14, FIELD_TOOLS: 15, RECORDED_PATH: 16, BOUNDARY: 17, SOUND: 18, PONG: 19, COVERAGE_EDGE: 20, VIEW_PREFS: 21, PROMPT: 22, TOAST: 23, DRIVE_PICK: 24, HW_MSG: 25, VT: 26, VT_IMAGE: 27, NTRIP_MOUNTPOINTS: 28, WEB_CARDS: 29, ROAD_NAV: 30 };
+    const TYPE = { SCENE: 1, TICK: 2, COVERAGE_INIT: 3, COVERAGE_CELLS: 4, STATUS: 5, CONTROL_STATE: 6, HELLO: 7, CONFIG: 8, PROFILES: 9, WIZARD: 10, NTRIP_PROFILES: 11, FIELD_OPS: 12, AGSHARE: 13, APP_INFO: 14, FIELD_TOOLS: 15, RECORDED_PATH: 16, BOUNDARY: 17, SOUND: 18, PONG: 19, COVERAGE_EDGE: 20, VIEW_PREFS: 21, PROMPT: 22, TOAST: 23, DRIVE_PICK: 24, HW_MSG: 25, VT: 26, VT_IMAGE: 27, NTRIP_MOUNTPOINTS: 28, WEB_CARDS: 29, ROAD_NAV: 30, WORK_TRAIL: 31 };
     const td = new TextDecoder();
 
     function decode(buffer) {
@@ -506,6 +506,13 @@ window.RemoteTransport = {
           // view over `buffer` would throw on the alignment requirement).
           const cells = new Int32Array(buffer.slice(o, o + n * 4));
           handlers.onCoverageCells && handlers.onCoverageCells({ cells });
+          break;
+        }
+        case TYPE.WORK_TRAIL: {
+          // The way the implement went: strips of [left e, left n, right e, right n], and how far their left edge is from its middle.
+          const strips = [];
+          for (let k = i32(); k > 0; k--) { const left = f32(), n = i32(); strips.push({ left, pairs: new Float32Array(buffer.slice(o, o + n * 16)) }); o += n * 16; }
+          handlers.onWorkTrail && handlers.onWorkTrail(strips);
           break;
         }
         case TYPE.SOUND: {

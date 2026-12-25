@@ -320,6 +320,7 @@ public class CodePathContinuityTests
         "roads.bin", // the road map for navigation without internet (RoadNavigationService), in Navigation/ beside Fields/: no field's data
         "boundary-draft.txt", "boundary-draft-inner.txt", // a boundary still being driven, until it is finished (BoundaryDraftFiles): a power cut no longer costs the round
         "coverage_disp.bin", "coverage_detect.bin",
+        "work-trail.bin", // the way the implement went (Coverage/WorkTrail), beside the coverage's tiles: the rows of the work are drawn along it after the job is opened again
         // App data
         "appsettings.json", "appstate.json", "configuration.json", "runtime_state.json",
         "active_profile_name.txt", "user_notes.txt", "agshare.txt", "turn_path.json",
@@ -343,6 +344,7 @@ public class CodePathContinuityTests
         "DefaultEnvironment.xml", // the same on a fresh 6.8.2+ install, read when there is no environment.xml (as AgOpenGPS Settings.Load)
         "recordings_error.txt", // in the bug report dump: why the recordings of the drives are not in it
         "update-ready.json", "update-state.json", "agopenweb-win-x64.zip", // the program's own update (Update/ProgramFiles), beside the program: no field data
+        "version.txt", // which AOG-TaskController it is (Isobus/TaskControllerFiles), beside that program: no field data
     };
 
     [Test]

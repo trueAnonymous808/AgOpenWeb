@@ -66,6 +66,11 @@ internal sealed class UTurnStep
     // only on the on→off edge.
     private bool _youTurnWasEnabled;
 
+    private readonly TurnGround _ground = new();
+
+    /// <summary>The field the turns are made in: longer than the field itself where the operator lets them over its boundary.</summary>
+    public Boundary? Ground(Boundary? boundary, Models.Track.Track? track) => _ground.For(boundary, track, _configStore.Guidance);
+
     // Synthetic headland for the no-headland-but-has-boundary workflow.
     // Computed once per (boundary, UTurnRadius, UTurnDistanceFromBoundary)
     // tuple by insetting the outer boundary so an auto-uturn arc's apex
@@ -316,7 +321,7 @@ internal sealed class UTurnStep
     private double OpeningTurnRoom()
     {
         var g = _configStore.Guidance;
-        return 2 * g.UTurnRadius + Math.Max(0, g.UTurnDistanceFromBoundary);
+        return 2 * g.UTurnRadius + g.UTurnInset;
     }
 
     // The U-turn's field for a curve whose ends face each other, kept until the track, its
@@ -355,7 +360,7 @@ internal sealed class UTurnStep
         // pass outside the "in-turn-bounds" polygon and it would never arm; the turn radius
         // is accounted for by MoveTurnInsideTurnLine fitting the arc, not by pre-insetting
         // this line.
-        double inset = guidanceConfig.UTurnDistanceFromBoundary;
+        double inset = guidanceConfig.UTurnInset;
         double configKey = inset;
 
         if (ReferenceEquals(boundary, _syntheticHeadlandSourceBoundary)

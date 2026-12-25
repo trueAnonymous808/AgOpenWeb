@@ -48,6 +48,8 @@ public sealed class AgIoRemote
             case "iso.look": return _isobus.Look(number);
             case "iso.start": _isobus.Start(); return true;
             case "iso.stop": _isobus.Stop(); return true;
+            case "iso.check": _isobus.Check(); return true;
+            case "iso.update": _isobus.Update(); return true;
             case "iso.choose":
                 string[] p = arg.Split('|', 2);
                 _isobus.Choose(p[0], p.Length > 1 && int.TryParse(p[1], NumberStyles.None, CultureInfo.InvariantCulture, out int c) ? c : 1);

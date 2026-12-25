@@ -145,7 +145,7 @@ public partial class YouTurnCreationService
             ? boundary!.OuterBoundary!.Points.Select(p => new Vec2(p.Easting, p.Northing)).ToList()
             : null;
         ToolGeometry toolGeom = hardOuter ? BuildToolGeometry(config) : default;
-        double clearanceMargin = Math.Max(0.0, config.Guidance.UTurnDistanceFromBoundary);
+        double clearanceMargin = config.Guidance.UTurnInset;
 
         // Diagnostic: one line per turn build to see whether the clearance path is
         // armed at runtime and with what geometry (note actualWidth vs storedWidth).
@@ -399,7 +399,7 @@ public partial class YouTurnCreationService
 
         var outerPolygon = boundary.OuterBoundary.Points.Select(p => new Vec2(p.Easting, p.Northing)).ToList();
         var swept = ImplementSweptPath.Compute(path, BuildToolGeometry(config));
-        double margin = Math.Max(0.0, config.Guidance.UTurnDistanceFromBoundary);
+        double margin = config.Guidance.UTurnInset;
         var clearance = TurnClearance.Evaluate(swept, outerPolygon, TurnClearance.KeepSide.Inside, margin);
         intrusion = clearance.MaxIntrusion;
         return clearance.IsClear;
@@ -443,7 +443,7 @@ public partial class YouTurnCreationService
         // Base setback, plus any extra the clearance loop asked for to pull the
         // turn further inside a hard boundary. Seated back along the pass (wall), the turn lines stay
         // where they are and the turn area ends at the wall, the extra setback before the pass's end.
-        double distanceFromBoundary = config.Guidance.UTurnDistanceFromBoundary + (wall == null ? extraInwardSetback : 0.0);
+        double distanceFromBoundary = config.Guidance.UTurnInset + (wall == null ? extraInwardSetback : 0.0);
         List<Vec2>? turnBoundaryVec2;
         if (distanceFromBoundary > 0.1)
             turnBoundaryVec2 = _polygonOffsetService.CreateInwardOffset(outerPoints, distanceFromBoundary);
@@ -766,7 +766,7 @@ public partial class YouTurnCreationService
         double headlandBoundaryEasting = currentPosition.Easting + Math.Sin(travelHeading) * distToHeadland;
         double headlandBoundaryNorthing = currentPosition.Northing + Math.Cos(travelHeading) * distToHeadland;
 
-        double distanceFromBoundary = config.Guidance.UTurnDistanceFromBoundary;
+        double distanceFromBoundary = config.Guidance.UTurnInset;
 
         // #289 F4: Compute the actual distance from the headland crossing to the outer
         // boundary along the travel heading, instead of assuming headlandDistance (the

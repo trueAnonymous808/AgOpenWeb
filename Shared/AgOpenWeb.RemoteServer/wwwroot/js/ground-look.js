@@ -9,22 +9,34 @@
 //
 // One small shader does it, on a noise tile made once here. Each place that is painted remembers how far it was from the
 // middle of the implement and which way that went (the grid `ways`, coarser than the coverage's), so rows follow a curve.
-// Coverage that came from the host as a whole (a page loaded again) has no such memory: its rows run along the track.
+// Coverage that came from the host as a whole (a page loaded again) brings that memory with it as strips (WorkTrail.cs);
+// where there is none (a job of an older version), the rows run along the track.
 const GroundLook = (() => {
   const SPAN = 64, SIDE = 512, REACH = 32;    // metres after which the noise repeats; the tile's pixels; m either side of the implement
   const MAX_WAYS = 2048;                      // the grid's largest side: 16 MB
   // ground and work: dark, light, rows [spacing m, relief]; work also: plants in the rows [colour, share, half width m],
   // specks [colour, share], swath [colour, share] in the middle, wheel tracks (share)
   const SOIL = [[104, 78, 54], [138, 106, 76]], CROP = [[62, 98, 40], [96, 136, 56]];
+  const STUBBLE = [[134, 116, 76], [176, 154, 104]];
   const KINDS = {
-    till: { ground: [[134, 116, 76], [176, 154, 104]], gRow: [0.5, 0.10], work: [[58, 41, 29], [98, 72, 50]], row: [0.6, 0.34] },
+    till: { ground: STUBBLE, gRow: [0.5, 0.10], work: [[58, 41, 29], [98, 72, 50]], row: [0.6, 0.34] },
     seed: { ground: SOIL, gRow: [0.6, 0.12], work: [[60, 43, 31], [88, 65, 46]], row: [0.5, 0.16], plant: [[96, 158, 58], 0.85, 0.10], track: 0.35 },
     plant: { ground: SOIL, gRow: [0.6, 0.12], work: [[60, 43, 31], [88, 65, 46]], row: [0.75, 0.2], plant: [[88, 152, 54], 0.9, 0.13], track: 0.3 },
     spray: { ground: CROP, gRow: [0.5, 0.16], work: [[14, 74, 66], [34, 122, 104]], row: [0.5, 0.16], speck: [[150, 206, 196], 0.55], track: 0.85 },
     spread: { ground: CROP, gRow: [0.5, 0.16], work: [[38, 78, 30], [62, 104, 42]], row: [0.5, 0.16], speck: [[238, 236, 222], 0.9], track: 0.85 },
     mow: { ground: [[50, 100, 34], [84, 142, 52]], gRow: [0.5, 0.04], work: [[132, 156, 78], [164, 184, 104]], row: [1.5, 0.12], swath: [[92, 128, 56], 0.8] },
-    cut: { ground: [[186, 150, 70], [222, 188, 100]], gRow: [0.4, 0.08], work: [[118, 98, 62], [150, 128, 84]], row: [0.4, 0.2], swath: [[206, 184, 122], 0.85] } };
-  const OF = { general: 'till', plough: 'till', cultivator: 'till', disc: 'till', seeder: 'seed', planter: 'plant', sprayer: 'spray', spreader: 'spread', mower: 'mow', header: 'cut' };
+    cut: { ground: [[186, 150, 70], [222, 188, 100]], gRow: [0.4, 0.08], work: [[118, 98, 62], [150, 128, 84]], row: [0.4, 0.2], swath: [[206, 184, 122], 0.85] },
+    // furrow slices, dark and coarse; ridges with bare tops; a crop with the soil loosened between its rows; wet dark strips; straw and clods; chopped straw; hay in one swath
+    plough: { ground: STUBBLE, gRow: [0.5, 0.10], work: [[46, 32, 23], [92, 66, 46]], row: [0.45, 0.6] },
+    ridge: { ground: SOIL, gRow: [0.6, 0.12], work: [[56, 40, 29], [104, 78, 55]], row: [0.75, 0.62] },
+    weed: { ground: CROP, gRow: [0.5, 0.16], work: [[84, 62, 43], [116, 88, 62]], row: [0.5, 0.2], plant: [[84, 146, 54], 1, 0.13], track: 0.4 },
+    slurry: { ground: STUBBLE, gRow: [0.5, 0.10], work: [[44, 36, 24], [104, 84, 54]], row: [0.3, 0.45], track: 0.7 },
+    manure: { ground: STUBBLE, gRow: [0.5, 0.10], work: [[82, 62, 38], [126, 100, 62]], row: [0.5, 0.08], speck: [[52, 34, 20], 0.95], track: 0.6 },
+    mulch: { ground: STUBBLE, gRow: [0.5, 0.16], work: [[150, 128, 84], [190, 168, 116]], row: [0.5, 0.05], speck: [[216, 198, 146], 0.8] },
+    rake: { ground: [[132, 156, 78], [164, 184, 104]], gRow: [1.5, 0.12], work: [[104, 140, 60], [136, 166, 82]], row: [0.4, 0.06], swath: [[96, 118, 56], 0.95] },
+    bale: { ground: [[186, 150, 70], [222, 188, 100]], gRow: [0.4, 0.08], work: [[150, 124, 74], [184, 156, 98]], row: [0.4, 0.14], track: 0.4 } };
+  const OF = { general: 'till', plough: 'plough', cultivator: 'till', subsoiler: 'till', disc: 'till', seedbed: 'till', powerharrow: 'till', tiller: 'till', striptill: 'till', roller: 'till', seeder: 'seed', planter: 'plant',
+    potato: 'ridge', weeder: 'weed', hoe: 'weed', sprayer: 'spray', spreader: 'spread', slurry: 'slurry', manure: 'manure', mower: 'mow', mulcher: 'mulch', rake: 'rake', baler: 'bale', header: 'cut', corn: 'cut', lifter: 'till' };
   const GRASS = [[58, 84, 44], [80, 110, 58]];
 
   const COMMON = `
@@ -62,9 +74,13 @@ const GroundLook = (() => {
       float2 p = h.xy / h.z;
       // the painted cells' steps are rounded off: the edge runs where half of what lies round a place is painted
       float2 q = float2(p.x - grid.x, grid.y - p.y) / grid.z;
-      float4 c = float4(cov.eval(q)) * 0.36 + 0.16 * (float4(cov.eval(q + float2(0.7, 0.3))) + float4(cov.eval(q + float2(-0.3, 0.7)))
-        + float4(cov.eval(q + float2(-0.7, -0.3))) + float4(cov.eval(q + float2(0.3, -0.7))));
-      float px = size / h.z, soft = clamp(px / grid.z * 0.7, 0.05, 0.45), mask = smoothstep(0.5 - soft, 0.5 + soft, c.a);
+      // (four looks round the place, for the rounding and for the edge's line; far off, where a pixel is wider than a cell, one does for the first)
+      float px = size / h.z, wide = 2.2 * px / grid.z, near = max(wide, 0.76);
+      float4 c = float4(cov.eval(q)), a = float4(cov.eval(q + float2(0.92, 0.4) * near)), b = float4(cov.eval(q + float2(-0.4, 0.92) * near)),
+        d1 = float4(cov.eval(q + float2(-0.92, -0.4) * near)), d2 = float4(cov.eval(q + float2(0.4, -0.92) * near));
+      float inner = min(min(a.a, b.a), min(d1.a, d2.a));
+      if (wide < 1.5) c = c * 0.36 + 0.16 * (a + b + d1 + d2);
+      float soft = clamp(px / grid.z * 0.7, 0.05, 0.45), mask = smoothstep(0.5 - soft, 0.5 + soft, c.a);
       if (mask <= 0.0) return half4(0.0);
       if (plain > 0.0) {                                                              // one even colour, a shade stronger along its edge
         float3 even = c.rgb / c.a;
@@ -96,13 +112,19 @@ const GroundLook = (() => {
       col *= light;
       if (tint > 0.0) col = mix(col, float3(c.rgb / max(c.a, 0.01)) * (0.7 + 0.3 * light), tint);
       // the edge of the work is lined in the coverage's colour: what is done has to be seen at a glance
-      float2 e = float2(2.2 * px / grid.z, 0.0);
-      float inner = min(min(float(cov.eval(q + e.xy).a), float(cov.eval(q - e.xy).a)), min(float(cov.eval(q + e.yx).a), float(cov.eval(q - e.yx).a)));
       col = mix(col, float3(c.rgb / max(c.a, 0.01)) * (0.35 + 0.65 * light), 0.75 * (1.0 - smoothstep(0.2, 0.8, inner)));
       return half4(half3(col), 1.0) * half(mask);
     }`;
 
-  let effects = null, broken = false, noiseImg = null, noiseShader = null, paint = null, ways = null, stamps = [], waysPaint = null;
+  // A strip's piece into the grid `ways`: for each cell how far its middle is from the implement's, and the way it went.
+  const WAY = `
+    uniform float2 from; uniform float2 right; uniform float left; uniform float cell; uniform float turn;
+    half4 main(float2 at) {
+      float v = floor(clamp((left + dot((at - from) * float2(cell, -cell), right) + 32.0) / 64.0, 0.0, 1.0) * 65535.0 + 0.5), high = floor(v / 256.0);
+      return half4(half(high / 255.0), half((v - high * 256.0) / 255.0), half(turn), 1.0);
+    }`;
+
+  let effects = null, broken = false, noiseImg = null, noiseShader = null, paint = null, ways = null, stamps = [], waysPaint = null, strips = [], wayPaint = null;
   const tool = () => OF[implementKind()] || 'till';
   const on = () => !broken && !!CK && !!CK.RuntimeEffect && !!config && !!config.display && !!perspM;
 
@@ -134,15 +156,15 @@ const GroundLook = (() => {
     if (effects) return true;
     try {
       const say = e => console.error('Ground look: ' + e);
-      const ground = CK.RuntimeEffect.Make(GROUND, say), work = CK.RuntimeEffect.Make(WORK, say);
-      if (!ground || !work) { broken = true; return false; }
+      const ground = CK.RuntimeEffect.Make(GROUND, say), work = CK.RuntimeEffect.Make(WORK, say), way = CK.RuntimeEffect.Make(WAY, say);
+      if (!ground || !work || !way) { broken = true; return false; }
       const info = { width: SIDE, height: SIDE, colorType: CK.ColorType.RGBA_8888, alphaType: CK.AlphaType.Opaque, colorSpace: CK.ColorSpace.SRGB };
       noiseImg = CK.MakeImage(info, makeNoise(), SIDE * 4);
       const mips = noiseImg.makeCopyWithDefaultMipmaps();
       noiseImg.delete(); noiseImg = mips;
       noiseShader = noiseImg.makeShaderOptions(CK.TileMode.Repeat, CK.TileMode.Repeat, CK.FilterMode.Linear, CK.MipmapMode.Linear);
       paint = new CK.Paint(); paint.setAntiAlias(false);
-      effects = { ground, work };
+      effects = { ground, work, way };
     } catch (e) { broken = true; console.error('Ground look', e); return false; }
     return true;
   }
@@ -183,7 +205,8 @@ const GroundLook = (() => {
     finally { paint.setShader(null); shader.delete(); if (path) path.delete(); }
   }
   // Rings on the ground as one outline on the screen, cut where they pass behind the camera.
-  function outline(rings) {
+  // With `round`, what lies outside them on the screen instead (filled even-odd).
+  function outline(rings, round) {
     const m = perspM, NEAR = 1, cmds = [];
     const w = p => m[12] * p[0] + m[13] * p[1] + m[15];
     for (const ring of rings) {
@@ -197,7 +220,9 @@ const GroundLook = (() => {
       }
       if (!first) cmds.push(CK.CLOSE_VERB);
     }
-    return cmds.length ? CK.Path.MakeFromCmds(cmds) : null;
+    if (!cmds.length) return null;
+    if (round) cmds.push(CK.MOVE_VERB, 0, 0, CK.LINE_VERB, vw, 0, CK.LINE_VERB, vw, vh, CK.LINE_VERB, 0, vh, CK.CLOSE_VERB);
+    return CK.Path.MakeFromCmds(cmds);
   }
 
   // ---- the ground: the field inside its boundary, grass round it ----
@@ -206,9 +231,12 @@ const GroundLook = (() => {
     const look = KINDS[tool()], rings = ((scene && scene.boundaries) || []).filter(r => r.length > 2);
     const paintWith = (colours, row, path) => fill(canvas, effects.ground.makeShaderWithChildren(common(look, colours, row), [noiseShader]), path);
     if (!rings.length) { paintWith(look.ground, look.gRow, null); return true; }
-    paintWith(GRASS, [1, 0], null);
-    const field = outline(rings.map(r => drawnPts(r).map(p => [p.e - camE, p.n - camN])));
-    if (!field) return true;
+    // Grass only where the field is not: what is painted over costs as much as what is seen.
+    const near = rings.map(r => drawnPts(r).map(p => [p.e - camE, p.n - camN])), round = outline(near, true);
+    if (round) round.setFillType(CK.FillType.EvenOdd);
+    paintWith(GRASS, [1, 0], round);
+    if (!round) return true;
+    const field = outline(near);
     field.setFillType(CK.FillType.EvenOdd);   // what lies inside the field and is not of it (a pond, a wood) stays grass
     paint.setAntiAlias(true);
     try { paintWith(look.ground, look.gRow, field); } finally { paint.setAntiAlias(false); }
@@ -216,7 +244,7 @@ const GroundLook = (() => {
   }
 
   // ---- the memory of the way the implement went ----
-  function reset() { if (ways) { ways.surface.delete(); if (ways.shader) { ways.shader.delete(); ways.image.delete(); } } ways = null; stamps = []; }
+  function reset() { if (ways) { ways.surface.delete(); if (ways.shader) { ways.shader.delete(); ways.image.delete(); } } ways = null; stamps = []; strips = []; }
   function waysFor(c) {
     const E1 = c.originE + c.width * c.cellSize, N1 = c.originN + c.height * c.cellSize;
     if (ways && c.originE >= ways.e0 - 1e-6 && c.originN >= ways.n0 - 1e-6 && E1 <= ways.e0 + ways.w * ways.cell + 1e-6 && N1 <= ways.n0 + ways.h * ways.cell + 1e-6) return ways;
@@ -234,7 +262,7 @@ const GroundLook = (() => {
       surface.getCanvas().drawImageOptions(image, Math.round((ways.e0 - e0) / cell), Math.round((n0 + h * cell - ways.n0 - ways.h * cell) / cell), CK.FilterMode.Nearest, CK.MipmapMode.None, null);
       image.delete();
     }
-    const kept = stamps; reset(); stamps = kept;
+    const kept = [stamps, strips]; reset(); [stamps, strips] = kept;
     return ways = { surface, e0, n0, w, h, cell, dirty: true, image: null, shader: null };
   }
   /** Cells the implement just painted: [x, y, colour] triples of the coverage grid. */
@@ -243,8 +271,42 @@ const GroundLook = (() => {
     stamps.push({ cells, e: t.e, n: t.n, h: t.heading, e0: cov.originE, n0: cov.originN, cs: cov.cellSize });
     if (stamps.length > 4000) stamps.shift();
   }
+  /** The way the implement went before this page was there (WorkTrail.cs), oldest first. */
+  function trail(list) { strips = list.map(s => ({ ...s, at: 0 })); }
+  const TRAIL_MS = 5;       // of a frame at most: a big field's strips come over some frames
+  function follow(g) {
+    if (!strips.length) return;
+    letGo(g);
+    const sk = g.surface.getCanvas(), until = performance.now() + TRAIL_MS, grow = 0.75 * g.cell, X = e => (e - g.e0) / g.cell, Y = n => g.h - (n - g.n0) / g.cell;
+    if (!wayPaint) { wayPaint = new CK.Paint(); wayPaint.setAntiAlias(false); wayPaint.setBlendMode(CK.BlendMode.Src); }
+    let done = 0;
+    for (const s of strips) {
+      const p = s.pairs;
+      for (; s.at + 7 < p.length; s.at += 4) {
+        if (performance.now() > until) { strips.splice(0, done); g.surface.flush(); g.dirty = true; return; }
+        const i = s.at, [a, b, c, d, e, f, u, v] = p.subarray(i, i + 8), w = Math.hypot(c - a + u - e, d - b + v - f);
+        if (w < 0.01) continue;
+        const x = (c - a + u - e) / w, y = (d - b + v - f) / w, go = [-y * grow, x * grow], out = [x * grow, y * grow];   // (a little over its edges: the cells there too)
+        const path = CK.Path.MakeFromCmds([CK.MOVE_VERB, X(a - out[0] - go[0]), Y(b - out[1] - go[1]), CK.LINE_VERB, X(c + out[0] - go[0]), Y(d + out[1] - go[1]),
+          CK.LINE_VERB, X(u + out[0] + go[0]), Y(v + out[1] + go[1]), CK.LINE_VERB, X(e - out[0] + go[0]), Y(f - out[1] + go[1]), CK.CLOSE_VERB]);
+        const turn = Math.round(rest(Math.atan2(-y, x), 2 * Math.PI) / (2 * Math.PI) * 255) / 255;
+        const shader = effects.way.makeShader([X((a + e) / 2), Y((b + f) / 2), x, y, s.left, g.cell, turn]);
+        wayPaint.setShader(shader); sk.drawPath(path, wayPaint); wayPaint.setShader(null);
+        shader.delete(); path.delete();
+      }
+      done++;
+    }
+    strips = [];
+    g.surface.flush();
+    g.dirty = true;
+  }
+  // A picture of the grid that is still held when the grid is drawn on makes the GPU copy the whole of it first.
+  function letGo(g) { if (g.shader) { g.shader.delete(); g.image.delete(); g.shader = g.image = null; } }
   function remember(g) {
+    follow(g);
+    if (strips.length) return;      // what is painted now lies over what was there before
     if (!stamps.length) return;
+    letGo(g);
     const sk = g.surface.getCanvas();
     if (!waysPaint) { waysPaint = new CK.Paint(); waysPaint.setAntiAlias(false); waysPaint.setBlendMode(CK.BlendMode.Src); }
     for (const b of stamps) {
@@ -272,7 +334,7 @@ const GroundLook = (() => {
     if (g) {
       remember(g);
       if (g.dirty || !g.shader) {
-        if (g.shader) { g.shader.delete(); g.image.delete(); }
+        letGo(g);
         g.image = g.surface.makeImageSnapshot();
         g.shader = g.image.makeShaderOptions(CK.TileMode.Decal, CK.TileMode.Decal, CK.FilterMode.Nearest, CK.MipmapMode.None);
         g.dirty = false;
@@ -291,10 +353,12 @@ const GroundLook = (() => {
     const uniforms = [...common(look, look.work, look.row), x0, y1, cov.cellSize, 0,
       ...(g ? [g.e0 - camE, g.n0 + g.h * g.cell - camN, g.cell, 1] : [0, 0, 1, 0]),
       ...rgb(plant[0]), plant[1], plant[2], ...rgb(speck[0]), speck[1], ...rgb(swath[0]), swath[1],
-      ((v && v.trackWidth) || 1.8) / 2, 0.22, look.track || 0, t && t.isMultiColoredSections ? 0.45 : 0, look.plant ? 0.05 : 0.2, config.display.realisticWork ? 0 : mapIsDay ? 0.8 : 0.62];
+      ((v && v.trackWidth) || 1.8) / 2, 0.22, look.track || 0, t && t.isMultiColoredSections ? 0.45 : 0, look.plant ? 0.05 : 0.2, config.display.realisticWork && !MapLoad.plain() ? 0 : mapIsDay ? 0.8 : 0.62];
     fill(canvas, effects.work.makeShaderWithChildren(uniforms, [noiseShader, cov.lookShader, g ? g.shader : noiseShader]), area);
     return true;
   }
   const safe = f => (...a) => { try { return f(...a); } catch (e) { broken = true; console.error('Ground look', e); return false; } };
-  return { ground: safe(ground), coverage: safe(coverage), painted: safe(painted), reset: safe(reset), on: () => on() && !!effects, KINDS, OF };
+  // The coverage is about to be drawn on (js/map-layers.js): its picture is let go here too.
+  function release(c) { if (c.lookShader) c.lookShader.delete(); c.lookShader = c.lookOf = null; }
+  return { eye, release: safe(release), ground: safe(ground), coverage: safe(coverage), painted: safe(painted), trail: safe(trail), reset: safe(reset), on: () => on() && !!effects, KINDS, OF };
 })();

@@ -10,9 +10,7 @@ using System.IO.Compression;
 using System.Linq;
 using System.Net.Http;
 using System.Runtime.InteropServices;
-using System.Security.Cryptography;
 using System.Text.Json;
-using System.Threading;
 using System.Threading.Tasks;
 
 namespace AgOpenWeb.Services.Update;
@@ -50,7 +48,7 @@ public sealed class ProgramUpdate
         _program = program;
         Version = version.Split('+', '-')[0];
         _sticks = sticks;
-        _web = web ?? NewClient;
+        _web = web ?? ReleaseFile.NewClient;
         _package = package ?? PackageHere();
         _can = _package != null && (can ?? CanChange(program));
     }
@@ -127,28 +125,7 @@ public sealed class ProgramUpdate
     private async Task DownloadAsync(Release release, string file)
     {
         using var web = _web();
-        using var reply = await web.GetAsync(release.Url, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
-        reply.EnsureSuccessStatusCode();
-        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        long got = 0;
-        await using (var from = await reply.Content.ReadAsStreamAsync().ConfigureAwait(false))
-        await using (var to = File.Create(file))
-        {
-            var part = new byte[128 * 1024];
-            while (true)
-            {
-                using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(60));   // (for each piece: a slow line may take long)
-                int n = await from.ReadAsync(part, patience.Token).ConfigureAwait(false);
-                if (n == 0) break;
-                got += n;
-                if (got > release.Size) break;
-                hash.AppendData(part, 0, n);
-                await to.WriteAsync(part.AsMemory(0, n)).ConfigureAwait(false);
-                lock (_lock) _progress = (double)got / release.Size;
-            }
-        }
-        if (got != release.Size || !string.Equals(Convert.ToHexString(hash.GetHashAndReset()), release.Sha256, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("The download is damaged: nothing was changed");
+        await ReleaseFile.DownloadAsync(web, release.Url!, release.Size, release.Sha256, file, p => { lock (_lock) _progress = p; }).ConfigureAwait(false);
     }
 
     // the program's files of the package into the folder beside the program
@@ -216,12 +193,5 @@ public sealed class ProgramUpdate
             return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
-    }
-
-    private static HttpClient NewClient()
-    {
-        var web = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
-        web.DefaultRequestHeaders.UserAgent.ParseAdd("AgOpenWeb");
-        return web;
     }
 }

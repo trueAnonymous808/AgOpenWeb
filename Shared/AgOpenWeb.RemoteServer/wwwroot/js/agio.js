@@ -26,7 +26,7 @@ const AgIo = (() => {
     tr('Not sent: the baud rate to the module must stay as it is'), tr('Sending'), tr('Writing'), tr('Making room on the module'),
     tr('Checking and installing on the module'), tr('Installing: do not switch off for 30 seconds'), tr('Done: the Teensy starts the new firmware'),
     tr('Waiting for the Teensy bootloader (press the button on the Teensy if it does not come)'), tr('No Teensy in bootloader mode found on USB'),
-    tr('AOG-TaskController is not installed'), tr('Stopped: the module keeps its firmware (nothing was installed)'),
+    tr('AOG-TaskController is not installed'), tr('The new version was not installed'), tr('Stopped: the module keeps its firmware (nothing was installed)'),
     tr('A piece was not confirmed - the module keeps its firmware'), tr('The module refused'), tr('No network to the module'),
     tr('autosteer is on or the tractor is moving - stop and switch autosteer off first (nothing was changed)')];
   function host(line) {
@@ -122,7 +122,13 @@ const AgIo = (() => {
 
   // ---- ISOBUS ----
   const iso = {
-    panel: 'agioiso', next: 0, adapters: [],
+    panel: 'agioiso', next: 0, adapters: [], offer: false,
+    // Each time the window is opened: is there a newer one? Then it is asked once.
+    opened() { iso.offer = iHoldControl; if (iHoldControl) ask('iso.check'); },
+    update(s) {
+      showConfirm(tr('ISOBUS'), tr('There is a new AOG-TaskController: {newest} (here: {version}). Download and install it?', { newest: s.newest, version: s.version || '–' })
+        + (s.running ? '\n' + T(tr('It stops while it is changed, and the implement\'s section control with it.')) : ''), () => act('iso.update'));
+    },
     async look() {
       const s = await ask('iso.look', iso.next);
       if (!s) return;
@@ -130,13 +136,19 @@ const AgIo = (() => {
       addLines($('ai-log'), s.log.map(l => host(l)), false);
       iso.next = s.next;
       iso.adapters = s.adapters;
+      iso.last = s;
+      if (iso.offer && s.isNewer && !s.update && iHoldControl) { iso.offer = false; iso.update(s); }
+      $('ai-version').textContent = s.update === 'downloading' ? T(tr('Downloading...')) + ' ' + Math.round(s.progress * 100) + '%'
+        : s.update === 'installing' ? tr('Installing: Windows may ask for permission on the computer itself')
+        : s.updateError ? T(s.updateError) : s.version ? tr('Version {version}', { version: s.version }) : '';
+      $('ai-update').hidden = !s.isNewer; $('ai-update').disabled = !!s.update || !iHoldControl;
       $('ai-get').hidden = s.installed;
       $('ai-get-text').textContent = s.supported ? tr('AOG-TaskController is not installed. Download it from:') : tr('AOG-TaskController runs on a computer, not on this device.');
       $('ai-use').hidden = !s.installed;
       options($('ai-adapter'), s.adapters.map(a => [a.name, a.name]));
       if (document.activeElement !== $('ai-adapter')) $('ai-adapter').value = s.adapter;
       const channels = (s.adapters.find(a => a.name === s.adapter) || { channels: 1 }).channels;
-      options($('ai-channel'), Array.from({ length: channels }, (_, i) => [i + 1, String(i + 1)]));
+      options($('ai-channel'), Array.from({ length: channels }, (_, i) => [i + 1, s.adapter === 'SocketCAN' ? 'can' + i : String(i + 1)]));
       if (document.activeElement !== $('ai-channel')) $('ai-channel').value = s.channel;
       $('ai-adapter').disabled = $('ai-channel').disabled = s.running || !iHoldControl;
       $('ai-start').hidden = s.running; $('ai-stop').hidden = !s.running;
@@ -147,6 +159,7 @@ const AgIo = (() => {
   };
   $('ai-start').addEventListener('pointerdown', e => { e.stopPropagation(); act('iso.start'); });
   $('ai-stop').addEventListener('pointerdown', e => { e.stopPropagation(); act('iso.stop'); });
+  $('ai-update').addEventListener('pointerdown', e => { e.stopPropagation(); if (iso.last && !$('ai-update').disabled) iso.update(iso.last); });
   $('ai-adapter').onchange = () => { $('ai-adapter').blur(); act('iso.choose', $('ai-adapter').value + '|1'); };
   $('ai-channel').onchange = () => { $('ai-channel').blur(); act('iso.choose', $('ai-adapter').value + '|' + $('ai-channel').value); };
 
@@ -254,7 +267,7 @@ const AgIo = (() => {
 
   // ---- opening and looking ----
   let now = null, looking = false;
-  function open(w) { now = w; lnOpen(w.panel, 'ln-network', () => w.look()); }
+  function open(w) { now = w; if (w.opened) w.opened(); lnOpen(w.panel, 'ln-network', () => w.look()); }
   setInterval(async () => {
     if (!now || looking) return;
     if (!$(now.panel).classList.contains('open')) { now = null; return; }

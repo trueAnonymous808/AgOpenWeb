@@ -765,7 +765,7 @@ function renderRightNav() {
 // as AgOpenGPS's button, so the direction can still be swapped then (#693). Turn type comes
 // from config (Omega / Sagitta); distance honours the metric/imperial unit like the headland HUD.
 const UTI = {
-  root: document.getElementById('uturn-indicator'),
+  root: document.getElementById('uturn-indicator'), move: document.getElementById('uti-moveval'),
   arrow: document.getElementById('uti-arrow'),
   dist: document.getElementById('uti-distval'),
   typePath: document.getElementById('uti-typepath'),
@@ -780,6 +780,20 @@ const UTURN_GLYPH = {
   1: 'M9 34 L9 22 A11 11 0 0 1 31 22 L31 34',  // K-turn — squared/tighter inverted-U
   2: 'M15 34 A9 9 0 1 1 25 34',                 // Keyhole — loop centred over a narrow neck
 };
+// All turns moved further in or out by a tap, over the boundary too (uturn.distanceFromBoundary, negative there).
+const UTURN_MOVE_M = 0.5, UTURN_MOST_OVER_M = 30;
+let uturnSave = 0;
+let uturnMoved = null;      // what was asked for, until the host's own comes back
+const uturnFromBoundary = () => uturnMoved && performance.now() < uturnMoved.until ? uturnMoved.at : (config && config.uturn ? config.uturn.distanceFromBoundary : 0);
+UTI.root && UTI.root.querySelectorAll('.uti-move button').forEach(b => b.addEventListener('click', e => {
+  e.stopPropagation();
+  if (!config || !config.uturn) return;
+  const at = Math.min(100, Math.max(-UTURN_MOST_OVER_M, Math.round((uturnFromBoundary() + b.dataset.move * UTURN_MOVE_M) * 10) / 10));
+  uturnMoved = { at, until: performance.now() + 1500 };
+  cfgSend('uturn.distanceFromBoundary', at);
+  clearTimeout(uturnSave); uturnSave = setTimeout(saveProfile, 2500);   // kept, as when a settings window is closed
+  renderUTurnIndicator();
+}));
 const UTURN_NEAR_M = 20;   // from here on the distance shows orange, as in AgOpenGPS
 function renderUTurnIndicator() {
   if (!UTI.root) return;
@@ -796,6 +810,9 @@ function renderUTurnIndicator() {
   UTI.root.classList.toggle('near', planned && !out && op.distToTrigger <= UTURN_NEAR_M);
   UTI.dist.textContent = planned ? fmtUnit(op.distToTrigger, 'm', 0) : '—';
   UTI.arrow.classList.toggle('left', !!op.turnLeft);
+  const from = uturnFromBoundary();
+  UTI.move.textContent = fmtUnit(from, 'm', 1);
+  UTI.move.classList.toggle('over', from < 0);
   const style = (config && config.uturn && config.uturn.style) || 0;
   UTI.typePath.setAttribute('d', UTURN_GLYPH[style] || UTURN_GLYPH[0]);
 }

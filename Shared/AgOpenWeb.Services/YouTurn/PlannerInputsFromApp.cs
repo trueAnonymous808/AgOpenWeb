@@ -52,6 +52,6 @@ public static class PlannerInputsFromApp
             new PlannerField(fence, outer.IsHard || config.Guidance.UTurnToolInside, obstacles, workArea),
             new PlannerTrack(track.Points.ToList(), track.IsClosed, track.NoPassOffset, nudge, track.IsPivot),
             new PlannerRig(RigGeometry.Geometry(config.Vehicle, config.Tool, width), width - config.Tool.Overlap),
-            new TurnSettings(guidance.UTurnRadius, guidance.UTurnDistanceFromBoundary, guidance.MaxTurnLength));
+            new TurnSettings(guidance.UTurnRadius, guidance.UTurnInset, guidance.MaxTurnLength));
     }
 }

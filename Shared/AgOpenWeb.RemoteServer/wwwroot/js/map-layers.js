@@ -227,6 +227,9 @@ function drawCoverageSk(canvas) {
     // GPU render target: draw only the aged pending NEW cells onto it, then snapshot (a GPU
     // texture COW — cheap). No whole-texture upload, so no regular per-rebuild stutter.
     if (cov.pending.length && cov.pending[0].t <= cutoff) {
+      // Its last picture goes first: one still held makes the GPU copy the whole field's coverage (tens of MB) before each stroke.
+      GroundLook.release(cov);
+      if (cov.skImg) { cov.skImg.delete(); cov.skImg = null; }
       const sk = cov.surface.getCanvas(), paint = cov.covPaint, H = cov.height;
       let lastRgb = -1, drained = 0, budget = COV_DRAIN_BUDGET, until = 0;
       const stopAt = performance.now() + COV_DRAIN_MS;

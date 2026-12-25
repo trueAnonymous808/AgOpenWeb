@@ -247,6 +247,11 @@
       <path id="uti-typepath" d="M9 34 L9 22 A11 11 0 0 1 31 22 L31 34" fill="none"
             stroke="#5FE85A" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>
+    <div class="uti-move">
+      <button data-move="1" title="Turn further in" aria-label="Turn further in"><svg viewBox="0 0 40 40"><path d="M7 7H33M20 33V15M12.5 25.5L20 33L27.5 25.5"/></svg></button>
+      <span id="uti-moveval" title="Distance from boundary"></span>
+      <button data-move="-1" title="Turn further out, over the boundary too" aria-label="Turn further out, over the boundary too"><svg viewBox="0 0 40 40"><path d="M7 21H15M25 21H33M20 35V7M12.5 14.5L20 7L27.5 14.5"/></svg></button>
+    </div>
   </div>
   <!-- Transparent light-dismiss scrim for open chain panels (unified nav model). -->
   <div id="ln-scrim" class="ln-scrim"></div>
@@ -727,7 +732,7 @@
         <div class="vc-diagrow"><img src="/icons/ConU_UturnLength.png" class="vc-diag" alt=""><div class="vc-fieldcol"><label>Extension (<span class="u" data-unit="m"></span>)</label><input class="cfg-num" data-unit="m" data-key="uturn.extension" type="number" step="0.1"></div></div>
         <div class="vc-diagrow"><img src="/icons/ConU_UturnSmooth.png" class="vc-diag" alt=""><div class="vc-fieldcol"><label>Smoothing</label><input class="cfg-num" data-key="uturn.smoothing" type="number" step="1"></div></div>
         <div class="vc-diagrow"><img src="/icons/ConU_UturnRadius.png" class="vc-diag" alt=""><div class="vc-fieldcol"><label>Radius (<span class="u" data-unit="m"></span>)</label><input class="cfg-num" data-unit="m" data-key="uturn.radius" type="number" step="0.1"></div></div>
-        <div class="vc-diagrow"><img src="/icons/ConU_UturnDistance.png" class="vc-diag" alt=""><div class="vc-fieldcol"><label>Distance from boundary (<span class="u" data-unit="m"></span>)</label><input class="cfg-num" data-unit="m" data-key="uturn.distanceFromBoundary" type="number" min="0" step="0.1"></div></div>
+        <div class="vc-diagrow"><img src="/icons/ConU_UturnDistance.png" class="vc-diag" alt=""><div class="vc-fieldcol"><label>Distance from boundary (<span class="u" data-unit="m"></span>)</label><input class="cfg-num" data-unit="m" data-key="uturn.distanceFromBoundary" type="number" min="-30" step="0.1"><div class="as-hint">Less than 0: the turns may go that far over the boundary</div></div></div>
         <div class="vc-diagrow fs-planner"><img src="/icons/ConU_UturnLength.png" class="vc-diag" alt=""><div class="vc-fieldcol"><label>Max Turn Length (<span class="u" data-unit="m"></span>)</label><input class="cfg-num" data-unit="m" data-key="uturn.maxTurnLength" type="number" min="10" step="10"></div></div>
         <div class="as-card"><div class="as-togcard"><label>Implement inside in turns</label><button class="cfg-tgl" data-key="uturn.toolInside">Off</button></div><div class="as-hint">The turn starts earlier, so the implement does not swing over the boundary</div></div>
         <div class="as-card"><div class="as-togcard"><label>Show the implement's way</label><button class="cfg-tgl" data-key="uturn.preview">Off</button></div><div class="as-hint">On the map, along the planned turn: red when it leaves the field</div></div>
@@ -1151,6 +1156,7 @@
         <button id="ai-start" class="cfg-act ac-go">Start</button><button id="ai-stop" class="cfg-act">Stop</button>
       </div>
       <div class="nio-ntriprow"><span class="nio-dot" id="ai-dot"></span><span class="nio-mod" id="ai-state"></span></div>
+      <div class="nio-ntriprow" id="ai-verrow"><span id="ai-version"></span><button id="ai-update" class="cfg-act" hidden>Update</button></div>
       <div class="sa-hint">Left running, it starts again with the program.</div>
       <div id="ai-log" class="agio-log tall" translate="no"></div>
     </div>

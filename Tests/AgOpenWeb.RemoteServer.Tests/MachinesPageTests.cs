@@ -41,7 +41,8 @@ public class MachinesPageTests
             Assert.That(List("bad"), Is.EqualTo(new[] { "solid Error: broken" }), "only the error the test makes itself");
             Assert.That(List("ways"), Is.EqualTo(new[] { "tram,sky,arrow,solid" }));
             Assert.That(r.GetProperty("many").GetBoolean(), Is.True);
-            Assert.That(List("names"), Is.EqualTo(new[] { "fendt,plough", "johndeere,sprayer", "newholland,seeder", "aog,general", "case,disc", "claas,header",
+            Assert.That(List("names"), Is.EqualTo(new[] { "fendt,plough", "johndeere,sprayer", "newholland,seeder", "aog,general", "case,disc", "steyr,cultivator", "steyr,spreader", "steyr,corn", "steyr,powerharrow",
+                "steyr,subsoiler", "steyr,planter", "steyr,mulcher", "claas,header",
                 "valtra,mower", "fendt,plough" }));
             Assert.That(List("makes"), Is.EqualTo(MachineLooks.Vehicles), "the host knows the page's makes");
             Assert.That(List("kinds"), Is.EqualTo(MachineLooks.Tools), "the host knows the page's kinds");

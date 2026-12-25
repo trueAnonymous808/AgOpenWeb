@@ -362,6 +362,7 @@ function clientDiagReport() {
   if (_ftSlowest) put('slowest', _ftSlowest.text + '; ' + Math.round((Date.now() - _ftSlowest.at) / 60000) + ' min ago');
   put('canvas', ckcv.width + 'x' + ckcv.height);
   put('dpr', (window.devicePixelRatio || 1).toFixed(2) + (dpr !== (window.devicePixelRatio || 1) ? ' (drawn at ' + dpr + ')' : ''));
+  put('mapLoad', MapLoad.report());
   put('screen', screen.width + 'x' + screen.height);
   put('window', innerWidth + 'x' + innerHeight + (navigator.standalone === true ? ', Home Screen app' : ''));
   put('skia', ckStatus);

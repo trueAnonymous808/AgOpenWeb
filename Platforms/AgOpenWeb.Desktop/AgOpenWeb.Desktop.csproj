@@ -74,6 +74,18 @@
     <ProjectReference Include="..\..\Shared\AgOpenWeb.RemoteWiring\AgOpenWeb.RemoteWiring.csproj" />
   </ItemGroup>
 
+  <!-- AOG-TaskController, the ISOBUS task controller of the computer published for, into taskcontroller/
+       beside the program (TaskControllerFiles). A program of its own, GPL-3.0: ThirdParty/AOG-TaskController. -->
+  <PropertyGroup>
+    <TaskControllerDir>$(MSBuildThisFileDirectory)../../ThirdParty/AOG-TaskController/</TaskControllerDir>
+    <TaskControllerFor Condition="$(RuntimeIdentifier.StartsWith('win-'))">win-x64</TaskControllerFor>
+    <TaskControllerFor Condition="'$(RuntimeIdentifier)' == 'linux-x64' Or '$(RuntimeIdentifier)' == 'linux-arm64'">$(RuntimeIdentifier)</TaskControllerFor>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(TaskControllerFor)' != ''">
+    <None Include="$(TaskControllerDir)$(TaskControllerFor)/*;$(TaskControllerDir)LICENSE;$(TaskControllerDir)README.md;$(TaskControllerDir)version.txt"
+          Link="taskcontroller/%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- The ISOBUS virtual terminal (VT card): see Shared/AgOpenWeb.VirtualTerminal. -->
   <ItemGroup>
     <ProjectReference Include="..\..\Shared\AgOpenWeb.VirtualTerminal\AgOpenWeb.VirtualTerminal.csproj" />

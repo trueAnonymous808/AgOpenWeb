@@ -22,8 +22,9 @@ let mapL = 0, mapR = 0;
 // recreateSkSurface) to avoid a temporal-dead-zone ReferenceError.
 let CK = null, skSurface = null, skTri = null, SKP = null;
 let grCtx = null; // WebGL GrDirectContext — hoisted so the coverage render target shares it
+let dprCap = 1.5; // finer than this can't be told on a map in a cab, and each pixel is computed; MapLoad (js/frame.js) lowers it
 function resize() {
-  dpr = Math.min(window.devicePixelRatio || 1, 2); // cap: 3× phones don't need 9× fill
+  dpr = Math.min(window.devicePixelRatio || 1, dprCap);
   vw = Math.max(1, innerWidth - mapL - mapR); vh = innerHeight;
   ckcv.width = Math.round(vw * dpr);
   ckcv.height = Math.round(vh * dpr);
@@ -456,6 +457,7 @@ const transport = RemoteTransport.create({
     cov.pending.push({ cells: msg.cells, t: performance.now() });
     if (tick) GroundLook.painted(msg.cells, tick.tool);
   },
+  onWorkTrail(strips) { GroundLook.trail(strips); },
   onCoverageEdge(polylines) { coverageEdges = polylines; }, // crisp worked-area perimeter (~2 Hz)
   onStatusBar(s) { statusBar = s; syncUnits(); if (typeof applySimBarVisible === 'function') applySimBarVisible(); syncUnsavedCov(); syncDualHeadingWarning(s); syncGpsLost(s); syncRtkLost(s); },
   onConfig(c) { config = c; configDirty = true; applyTheme(c && c.display && c.display.isDayMode); applyUiScale(c && c.display && c.display.uiScale); },

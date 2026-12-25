@@ -9,61 +9,68 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Runtime.Versioning;
+using System.Threading.Tasks;
 using AgOpenWeb.Services.Interfaces;
 using Microsoft.Extensions.Logging;
-using Microsoft.Win32;
 
 namespace AgOpenWeb.Services.Isobus;
 
 /// <summary>
-/// AgIO's ISOBUS window without the window: starts and stops AOG-TaskController (a program of its own, installed apart)
+/// AgIO's ISOBUS window without the window: starts and stops AOG-TaskController (a program of its own that comes with this one, <see cref="TaskControllerFiles"/>)
 /// with the CAN adapter chosen, and keeps what it writes. Switched on, it is started again with the app.
 /// </summary>
 public sealed class TaskControllerProcess : IDisposable
 {
     public const string DownloadPage = "https://github.com/GwnDaan/AOG-TaskController";
-    private const string ProgramName = "AOG-TaskController";
+    private const string ProgramName = TaskControllerFiles.ProgramName;
     private const int KeptLines = 1000;
 
-    /// <summary>The CAN adapters it knows and how many channels each has.</summary>
-    public static readonly IReadOnlyList<(string Name, int Channels)> Adapters = new[]
+    private const string SocketCan = "SocketCAN";
+
+    // The CAN adapters it knows and how many channels each has. On Linux the system drives them all: channel 1 is can0.
+    private static readonly IReadOnlyList<(string Name, int Channels)> OnWindows = new[]
     {
         ("PEAK-PCAN", 16), ("InnoMaker-USB2CAN", 2), ("Rusoku-TouCAN", 16), ("SYS-TEC-USB2CAN", 2),
     };
+    private static readonly IReadOnlyList<(string Name, int Channels)> OnLinux = new[] { (SocketCan, 4) };
 
     private readonly ISettingsService _settings;
     private readonly ILogger? _logger;
-    private readonly Func<string?> _find;
+    private readonly TaskControllerFiles _files;
+    private readonly IReadOnlyList<(string Name, int Channels)> _adapters;
     private readonly object _sync = new();
     private readonly List<string> _log = new();
     private int _firstLine;
     private Process? _process;
 
-    public TaskControllerProcess(ISettingsService settings, ILogger<TaskControllerProcess>? logger = null) : this(settings, logger, FindProgram) { }
+    public TaskControllerProcess(ISettingsService settings, ILogger<TaskControllerProcess>? logger = null) : this(settings, logger, new TaskControllerFiles(), OperatingSystem.IsLinux()) { }
 
-    internal TaskControllerProcess(ISettingsService settings, ILogger? logger, Func<string?> find)
+    internal TaskControllerProcess(ISettingsService settings, ILogger? logger, TaskControllerFiles files, bool linux)
     {
         _settings = settings;
         _logger = logger;
-        _find = find;
+        _files = files;
+        _adapters = linux ? OnLinux : OnWindows;
     }
 
     /// <summary>Programs can be started here (not on a phone or tablet).</summary>
     public static bool Supported => OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() || (OperatingSystem.IsLinux() && !OperatingSystem.IsAndroid());
 
     public sealed record Adapter(string Name, int Channels);
-    public sealed record State(bool Supported, bool Installed, bool Running, string Adapter, int Channel, IReadOnlyList<Adapter> Adapters, IReadOnlyList<string> Log, int Next);
+    public sealed record State(bool Supported, bool Installed, bool Running, string Adapter, int Channel, IReadOnlyList<Adapter> Adapters, IReadOnlyList<string> Log, int Next,
+        string? Version, string? Newest, bool IsNewer, string Update, double Progress, string? UpdateError);
 
     public State Look(int from)
     {
-        bool installed = Supported && _find() != null;
+        var here = Supported ? _files.Find() : null;
+        var files = _files.Look(here);
         var (adapter, channel) = Chosen();
         lock (_sync)
         {
             int skip = Math.Clamp(from - _firstLine, 0, _log.Count);
-            return new State(Supported, installed, Running, adapter, channel, Adapters.Select(a => new Adapter(a.Name, a.Channels)).ToList(),
-                _log.Skip(skip).ToList(), _firstLine + _log.Count);
+            return new State(Supported, here != null, Running, adapter, channel, _adapters.Select(a => new Adapter(a.Name, a.Channels)).ToList(),
+                _log.Skip(skip).ToList(), _firstLine + _log.Count,
+                files.Version, files.Newest, files.IsNewer, files.State, files.Progress, files.Error);
         }
     }
 
@@ -73,19 +80,30 @@ public sealed class TaskControllerProcess : IDisposable
     private (string Adapter, int Channel) Chosen()
     {
         var s = _settings.Settings;
-        var a = Adapters.FirstOrDefault(x => x.Name == s.IsobusAdapter);
-        if (a.Name is null) a = Adapters[0];
+        var a = _adapters.FirstOrDefault(x => x.Name == s.IsobusAdapter);
+        if (a.Name is null) a = _adapters[0];
         return (a.Name, Math.Clamp(s.IsobusChannel, 1, a.Channels));
     }
 
     /// <summary>The adapter and its channel (from 1); not while it runs.</summary>
     public void Choose(string adapter, int channel)
     {
-        if (Running || !Adapters.Any(a => a.Name == adapter)) return;
+        if (Running || !_adapters.Any(a => a.Name == adapter)) return;
         _settings.Settings.IsobusAdapter = adapter;
         _settings.Settings.IsobusChannel = channel;
         _settings.Settings.IsobusChannel = Chosen().Channel;
         _settings.Save();
+    }
+
+    /// <summary>Looks whether there is a newer AOG-TaskController (the window was opened).</summary>
+    public Task Check() => Supported ? _files.Check() : Task.CompletedTask;
+
+    /// <summary>Gets the newer one. What runs is stopped for the change and started again after it.</summary>
+    public Task Update()
+    {
+        if (!Supported) return Task.CompletedTask;
+        bool ran = false;
+        return _files.Get(() => { ran = Running; End(); }, () => { if (ran) Start(); });
     }
 
     /// <summary>With the app: only when it was left switched on.</summary>
@@ -94,7 +112,7 @@ public sealed class TaskControllerProcess : IDisposable
     public void Start()
     {
         if (!Supported || Running) return;
-        if (_find() is not { } path) { Log("AOG-TaskController is not installed"); return; }
+        if (_files.Find()?.Path is not { } path) { Log("AOG-TaskController is not installed"); return; }
         try
         {
             // one that was left running holds the CAN adapter
@@ -113,7 +131,7 @@ public sealed class TaskControllerProcess : IDisposable
                 RedirectStandardError = true,   // unread, a full error pipe would stop it
                 CreateNoWindow = true,
             };
-            foreach (string a in new[] { "--can_adapter=" + adapter, "--can_channel=" + channel.ToString(CultureInfo.InvariantCulture), "--log_level=debug", "--log2file" })
+            foreach (string a in new[] { "--can_adapter=" + adapter, "--can_channel=" + (adapter == SocketCan ? "can" + (channel - 1).ToString(CultureInfo.InvariantCulture) : channel.ToString(CultureInfo.InvariantCulture)), "--log_level=debug", "--log2file" })
                 start.ArgumentList.Add(a);
             var p = new Process { StartInfo = start, EnableRaisingEvents = true };
             p.OutputDataReceived += (_, e) => Log(e.Data);
@@ -174,30 +192,5 @@ public sealed class TaskControllerProcess : IDisposable
             _log.RemoveAt(0);
             _firstLine++;
         }
-    }
-
-    private static string? FindProgram()
-    {
-        if (OperatingSystem.IsWindows()) return FindWindows();
-        // elsewhere: on the search path or where programs built by hand go
-        foreach (string dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator).Append("/usr/local/bin").Append("/opt/AOG-TaskController/bin"))
-            if (dir.Length > 0 && File.Exists(Path.Combine(dir, ProgramName))) return Path.Combine(dir, ProgramName);
-        return null;
-    }
-
-    [SupportedOSPlatform("windows")]
-    private static string? FindWindows()
-    {
-        foreach (RegistryView view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
-        {
-            using RegistryKey root = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, view);
-            using RegistryKey? key = root.OpenSubKey(@"SOFTWARE\AOG-TaskController");
-            if (key?.GetValue("")?.ToString() is { Length: > 0 } dir)
-            {
-                string exe = Path.Combine(dir, "bin", ProgramName + ".exe");
-                if (File.Exists(exe)) return exe;
-            }
-        }
-        return null;
     }
 }

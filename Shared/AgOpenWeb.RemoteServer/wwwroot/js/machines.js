@@ -18,7 +18,7 @@ const Machines = (() => {
   const FROM = 0.15, LOWER = 0.09, STEEPER = 70 / 65;       // radians of tilt; part of the height; 65° looks as 70°
   const LIGHT = [-0.42, -0.36, 0.83], SHADE = [0.5, 0.43];  // where the light comes from; where a shadow falls, for each metre of height
   const GREEN = [58, 146, 52], DARK = [44, 47, 51], TYRE = [34, 35, 37], LUG = [58, 59, 61], RIM = [214, 208, 190], ROOF = [226, 229, 226];
-  const GLASS = [112, 156, 182], STEEL = [120, 126, 132], LAMP = [255, 244, 200], RED = [214, 40, 30], AMBER = [255, 150, 20], HOPPER = [196, 60, 44];
+  const GLASS = [112, 156, 182], STEEL = [120, 126, 132], LAMP = [255, 244, 200], RED = [214, 40, 30], AMBER = [255, 150, 20], HOPPER = [58, 104, 164];
   // The usual colours and lines of each make; drawn here from simple shapes, without anybody's sign. nose: how
   // far the bonnet falls to the front; front: the front wheel against the rear one; low: the bonnet's height.
   const make = (body, rim, roof, more = {}) => ({ body, rim, roof, nose: 0.1, low: 1, front: 0.71, stripe: null, combine: body, ...more });
@@ -102,166 +102,404 @@ const Machines = (() => {
   const mix = (a, b, u) => a.map((v, i) => v + (b[i] - v) * u);
   const box = (x0, x1, y0, y1, z0, z1, colour, marks) => block([x0, x1, y0, y1], [x0, x1, y0, y1], z0, z1, colour, marks);
   // A bar between two points, `w` wide and `high`.
-  function bar(p, q, w, colour, high = w) {
-    const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, x = (q[1] - p[1]) / l * w / 2, y = -(q[0] - p[0]) / l * w / 2, h = high / 2;
-    const at = [[p, -1, -1], [p, 1, -1], [q, 1, -1], [q, -1, -1], [p, -1, 1], [p, 1, 1], [q, 1, 1], [q, -1, 1]].map(([o, s, u]) => [o[0] + s * x, o[1] + s * y, o[2] + u * h]);
+  const bar = (p, q, w, colour, high = w) => { const z = (o, by) => [o[0], o[1], o[2] + by * high / 2]; return leaf(z(p, -1), z(q, -1), z(p, 1), z(q, 1), w, colour); };
+  // A plate `w` thick that stands on the line p-q and ends above in the line r-s, which runs the same way.
+  function leaf(p, q, r, s, w, colour, put = o => o) {
+    const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, x = (q[1] - p[1]) / l * w / 2, y = -(q[0] - p[0]) / l * w / 2;
+    const at = [[p, -1], [p, 1], [q, 1], [q, -1], [r, -1], [r, 1], [s, 1], [s, -1]].map(([o, k]) => put([o[0] + k * x, o[1] + k * y, o[2]]));
     const of = i => [Math.min(...at.map(a => a[i])), Math.max(...at.map(a => a[i]))];
-    return { box: [...of(0), ...of(1), ...of(2)], faces: [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7], [4, 5, 6, 7]].map(f => ({ at: f.map(i => at[i]), colour, on: [] })) };
+    return { box: [...of(0), ...of(1), ...of(2)], faces: [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7], [4, 5, 6, 7], [3, 2, 1, 0]].map(f => ({ at: f.map(i => at[i]), colour, on: [] })) };
   }
   // A wheel on its axle at (x, y): `turned` in radians to the right, `rolled` in metres. Discs, rollers and reels are wheels too.
-  function wheel(x, y, r, w, turned = 0, rolled = 0, { rim = RIM, teeth = 22, z = r, tread = [LUG, TYRE], face = TYRE } = {}) {
-    const c = Math.cos(turned), s = Math.sin(turned), put = (u, v, z) => [x + u * c + v * s, y - u * s + v * c, z], h = w / 2, faces = [];
-    const ring = (u, k, turn, count = teeth) => Array.from({ length: count }, (_, i) => { const a = (i / count) * 2 * Math.PI * turn + rolled / r; return put(u, Math.sin(a) * r * k, z + Math.cos(a) * r * k); });
-    const out = ring(h, 1, 1), into = ring(-h, 1, 1), n = teeth;
-    for (let i = 0; i < n; i++) faces.push({ at: [out[i], out[(i + 1) % n], into[(i + 1) % n], into[i]], colour: tread[i % 2], on: [] });
-    for (const side of [1, -1]) faces.push({ at: ring(side * h, 1, -side), colour: face, on: rim ? [{ at: ring(side * h, 0.62, -side, 16), colour: rim }, { at: ring(side * h, 0.24, -side, 6), colour: STEEL }] : [] });
+  // With a rim it is a tyre: round shoulders, lugs to the left and the right in turn.
+  function wheel(x, y, r, w, turned = 0, rolled = 0, { rim = RIM, teeth = 20, z = r, tread = [LUG, TYRE], face = TYRE } = {}) {
+    const c = Math.cos(turned), s = Math.sin(turned), put = (u, v, z) => [x + u * c + v * s, y - u * s + v * c, z], h = w / 2, faces = [], n = teeth;
+    const ring = (u, k, turn, count = n) => Array.from({ length: count }, (_, i) => { const a = (i / count) * 2 * Math.PI * turn + rolled / r; return put(u, Math.sin(a) * r * k, z + Math.cos(a) * r * k); });
+    const strip = (out, into, shift, two = tread) => { for (let i = 0; i < n; i++) faces.push({ at: [out[i], out[(i + 1) % n], into[(i + 1) % n], into[i]], colour: two[(i + shift) % 2], on: [] }); };
+    if (rim) {
+      const edge = [shade(tread[0], 0.85), tread[1]], [a, b, m, d, e] = [ring(h, 0.88, 1), ring(h * 0.76, 1, 1), ring(0, 1, 1), ring(-h * 0.76, 1, 1), ring(-h, 0.88, 1)];
+      strip(b, m, 0); strip(m, d, 1); strip(a, b, 0, edge); strip(d, e, 1, edge);
+      for (const side of [1, -1]) faces.push({ at: ring(side * h, 0.88, -side), colour: face, on: [[0.6, rim, 16], [0.5, shade(rim, 0.78), 16], [0.3, rim, 10], [0.17, STEEL, 6]].map(([k, colour, count]) => ({ at: ring(side * h, k, -side, count), colour })) });
+    } else {
+      strip(ring(h, 1, 1), ring(-h, 1, 1), 0);
+      for (const side of [1, -1]) faces.push({ at: ring(side * h, 1, -side), colour: face, on: [] });
+    }
     const a = Math.abs(h * c) + Math.abs(r * s), b = Math.abs(h * s) + Math.abs(r * c);
     return { box: [x - a, x + a, y - b, y + b, z - r, z + r], faces, round: true };
   }
-  const windows = [[0.07, 0.93, 0.06, 0.94, GLASS]], pair = (f, ...a) => [f(-1, ...a), f(1, ...a)];
-  const cab = (x, y0, y1, z0, z1, k, roof) => [
-    block([-x, x, y0, y1], [-x * 0.92, x * 0.92, y0 + 0.08 * k, y1 - 0.12 * k], z0, z1, DARK, { front: windows, back: windows, side: windows }),
-    block([-x * 1.08, x * 1.08, y0 - 0.08 * k, y1 + 0.12 * k], [-x, x, y0, y1], z1, z1 + 0.2 * k, roof, { front: [[0.06, 0.2, 0.2, 0.8, LAMP], [0.8, 0.94, 0.2, 0.8, LAMP]], back: [[0.06, 0.2, 0.2, 0.8, LAMP], [0.8, 0.94, 0.2, 0.8, LAMP]] }),
-    box(-x * 0.9, -x * 0.7, y0 + 0.1 * k, y0 + 0.26 * k, z1 + 0.2 * k, z1 + 0.38 * k, AMBER),
-    box(-0.12 * k, 0.12 * k, (y0 + y1) / 2 - 0.12 * k, (y0 + y1) / 2 + 0.12 * k, z1 + 0.2 * k, z1 + 0.29 * k, [250, 250, 250])];
+  // Several small things painted as one, in the order given: nothing else may stand between them.
+  function group(parts) {
+    const of = (i, f) => f(...parts.map(p => p.box[i]));
+    return { box: [of(0, Math.min), of(1, Math.max), of(2, Math.min), of(3, Math.max), of(4, Math.min), of(5, Math.max)], faces: parts.flatMap(p => p.faces), parts };
+  }
+  const pair = (f, ...a) => [f(-1, ...a), f(1, ...a)];
+  const lamps = (n, v0, v1, c = LAMP) => Array.from({ length: n }, (_, i) => { const u = n > 1 ? 0.06 + i * 0.76 / (n - 1) : 0.44; return [u, u + 0.12, v0, v1, c]; });
+  const slats = (n, u0, u1, v0, v1, c) => Array.from({ length: n }, (_, i) => { const d = (v1 - v0) / n; return [u0, u1, v0 + i * d, v0 + (i + 0.55) * d, c]; });
+  function cab(x, y0, y1, z0, z1, k, roof) {
+    const pane = [[0.05, 0.95, 0.05, 0.95, GLASS], [0.05, 0.95, 0.72, 0.95, shade(GLASS, 0.82)]];
+    // Two panes at each side: the door before, the quarter window behind; a shine runs over the windscreen.
+    const right = [[0.05, 0.36, 0.26, 0.94, GLASS], [0.42, 0.95, 0.04, 0.94, GLASS], [0.44, 0.5, 0.3, 0.42, BLACK]], left = right.map(([a, b, c, d, e]) => [1 - b, 1 - a, c, d, e]), high = z1 + 0.1 * k;
+    return [
+      block([-x, x, y0, y1], [-x * 0.9, x * 0.9, y0 + 0.08 * k, y1 - 0.14 * k], z0, z1, DARK, { front: [...pane, [0.6, 0.72, 0.05, 0.72, shade(GLASS, 1.12)]], back: pane, right, left }),
+      block([-x * 1.04, x * 1.04, y0 - 0.06 * k, y1 + 0.14 * k], [-x * 1.06, x * 1.06, y0 - 0.08 * k, y1 + 0.12 * k], z1 + 0.001, high, DARK, { front: lamps(4, 0.12, 0.88), back: [...lamps(1, 0, 0), [0.06, 0.2, 0.12, 0.88, LAMP], [0.8, 0.94, 0.12, 0.88, LAMP]].slice(1) }),
+      block([-x * 1.06, x * 1.06, y0 - 0.08 * k, y1 + 0.12 * k], [-x * 0.9, x * 0.9, y0 + 0.06 * k, y1 - 0.06 * k], high + 0.001, high + 0.13 * k, roof, { top: [[0.2, 0.8, 0.14, 0.42, shade(roof, 0.88)]] }),
+      wheel(-x * 0.78, y0 + 0.2 * k, 0.07 * k, 0.12 * k, 0, 0, { rim: null, teeth: 6, z: high + 0.2 * k, tread: [AMBER, shade(AMBER, 0.85)], face: AMBER }),
+      block([-0.15 * k, 0.15 * k, y1 - 0.42 * k, y1 - 0.12 * k], [-0.1 * k, 0.1 * k, y1 - 0.37 * k, y1 - 0.17 * k], high + 0.131 * k, high + 0.23 * k, [250, 250, 250]),
+      ...pair(s => group([bar([s * x, y1 - 0.1 * k, z1 - 0.12 * k], [s * x * 1.32, y1 + 0.02 * k, z1 - 0.12 * k], 0.04 * k, DARK), box(s * x * 1.38 - 0.09 * k, s * x * 1.38 + 0.09 * k, y1 - 0.02 * k, y1 + 0.05 * k, z1 - 0.6 * k, z1 - 0.1 * k, DARK, { back: [[0.12, 0.88, 0.08, 0.92, SILVER]] })])),
+    ];
+  }
+  // A mudguard over a wheel at y: down behind it, level above it and down before it; `lit`: with a red lamp behind.
+  function guard(l, r, y, R, k, colour, lit) {
+    const z = 2 * R + 0.03, t = 0.07 * k, low = 1.62 * R;
+    return [block([l, r, y - 1.1 * R, y - 1.02 * R], [l, r, y - 0.62 * R - t, y - 0.6 * R], low, z + t * 0.6, colour, lit ? { back: [l + r < 0 ? [0.08, 0.36, 0.12, 0.6, RED] : [0.64, 0.92, 0.12, 0.6, RED], l + r < 0 ? [0.4, 0.56, 0.12, 0.6, AMBER] : [0.44, 0.6, 0.12, 0.6, AMBER]] } : {}),
+      box(l, r, y - 0.6 * R + 0.002, y + 0.52 * R, z, z + t, colour),
+      block([l, r, y + 0.92 * R, y + R], [l, r, y + 0.522 * R, y + 0.54 * R + t], low + 0.1 * R, z + t * 0.6, colour)];
+  }
+  const steps = (l, r, y0, y1, z0, z1, n) => group(Array.from({ length: n }, (_, i) => box(l, r, y0, y1, z0 + i * (z1 - z0) / n, z0 + i * (z1 - z0) / n + 0.05, DARK, { top: [[0.1, 0.9, 0.2, 0.8, STEEL]] })));
+  // A bonnet: upright sides, then slanting ones up to the ridge, which falls to the front.
+  function bonnet(x, y0, y1, z0, z1, k, m) {
+    const fall = m.nose * k, mid = z1 - Math.max(0.2 * k, fall + 0.07 * k), dark = shade(m.body, 0.8), stripe = m.stripe ? [[0.01, 0.99, 0.02, 0.16, m.stripe]] : [];
+    const vents = (a, b) => [[a, b, 0.3, 0.88, DARK], ...slats(4, a + 0.02, b - 0.02, 0.36, 0.86, LUG)];
+    return [
+      block([-0.44 * x, 0.44 * x, y0, y1], [-0.44 * x, 0.44 * x, y0, y1 - 0.05 * k], z0, mid, m.body, { front: [[0.12, 0.88, 0.04, 0.96, DARK], ...slats(4, 0.17, 0.83, 0.08, 0.74, LUG), [0.02, 0.26, 0.74, 0.98, LAMP], [0.74, 0.98, 0.74, 0.98, LAMP]], right: [...vents(0.52, 0.9), [0.47, 0.475, 0.16, 1, dark], ...stripe], left: [...vents(0.1, 0.48), [0.525, 0.53, 0.16, 1, dark], ...stripe] }),
+      block([-0.44 * x, 0.44 * x, y0, y1 - 0.05 * k], [-0.3 * x, 0.3 * x, y0, y1 - 0.14 * k], mid + 0.001, z1, m.body, { fall, front: [[0.3, 0.7, 0.15, 0.75, DARK]], top: [[0.2, 0.8, 0.66, 0.92, DARK], [0.48, 0.52, 0.05, 0.6, dark]] })];
+  }
   const limit = (v, a, b) => Math.max(a, Math.min(b, v));
 
   // The pieces of a machine, in groups along its length: { pieces, y, turned } from front to back, each
   // turned about the machine's middle; between two of them is a plane across at y.
   function tractor(tw, wb, steer, rolled, m = MAKES.aog) {
-    const k = limit(wb / 2.7, 0.6, 1.5), R = 0.93 * k, F = R * m.front, rim = { rim: m.rim }, w = limit(tw * 0.29, 0.3, 0.8), x = limit((tw - w) / 2 / 0.68, 0.6 * k, 1.3 * k), nose = wb + 0.75 * k, deck = Math.max(0.98 * k, F + 0.3 * k), top = Math.max(1.72 * k * m.low, deck + 0.6 * k), side = m.stripe ? [[0.02, 0.98, 0.02, 0.14, m.stripe]] : [];
+    const k = limit(wb / 2.7, 0.6, 1.5), R = 0.93 * k, F = R * m.front, rim = { rim: m.rim }, w = limit(tw * 0.29, 0.3, 0.8), x = limit((tw - w) / 2 / 0.68, 0.6 * k, 1.3 * k), nose = wb + 0.75 * k, deck = Math.max(0.98 * k, F + 0.3 * k), top = Math.max(1.72 * k * m.low, deck + 0.6 * k);
+    const y0 = R + 0.1 * k, y1 = wb - F - 0.12 * k, in0 = 0.29 * x, out = (tw - w * 0.3) / 2;       // the room between the wheels: a tank and the steps
     return [{ pieces: [
       ...pair(s => wheel(s * tw / 2, 0, R, w, 0, rolled, rim)), ...pair(s => wheel(s * tw / 2, wb, F, w * 0.8, steer, rolled, rim)),
+      box(-tw / 2 + w * 0.5, tw / 2 - w * 0.5, -0.13 * k, 0.13 * k, R - 0.14 * k, R + 0.12 * k, DARK),
       box(-tw / 2 + w * 0.5, tw / 2 - w * 0.5, wb - 0.1 * k, wb + 0.1 * k, F - 0.12 * k, F + 0.05 * k, STEEL),
-      box(-0.27 * x, 0.27 * x, -0.55 * k, nose - 0.05 * k, F + 0.06 * k, deck, DARK),
-      box(-0.33 * x, 0.33 * x, nose, nose + 0.28 * k, 0.55 * k, 1.02 * k, DARK),
-      block([-0.44 * x, 0.44 * x, 0.76 * k, nose], [-0.37 * x, 0.37 * x, 0.76 * k, nose - 0.1 * k], deck + 0.01, top, m.body,
-        { fall: m.nose * k, front: [[0.2, 0.8, 0.08, 0.62, DARK], [0.06, 0.34, 0.68, 0.88, LAMP], [0.66, 0.94, 0.68, 0.88, LAMP]], side: [[0.3, 0.75, 0.24, 0.62, DARK], ...side], top: [[0.44, 0.56, 0.05, 0.95, shade(m.body, 0.8)]] }),
-      box(0.4 * x, 0.5 * x, 0.92 * k, 1.04 * k, top + 0.01, 2.6 * k, STEEL),
-      box(-0.62 * x, 0.62 * x, -0.72 * k, 0.74 * k, deck + 0.01, 1.45 * k, m.body, { back: [[0.3, 0.7, 0.1, 0.8, DARK]] }),
+      box(-0.27 * x, 0.27 * x, -0.55 * k, nose - 0.05 * k, F + 0.06 * k, deck, DARK, { back: [[0.36, 0.64, 0.1, 0.42, STEEL]] }),
+      box(-0.33 * x, 0.33 * x, nose, nose + 0.3 * k, 0.5 * k, 0.98 * k, DARK, { front: Array.from({ length: 6 }, (_, i) => [0.06 + i * 0.15, 0.17 + i * 0.15, 0.08, 0.92, LUG]), top: Array.from({ length: 6 }, (_, i) => [0.06 + i * 0.15, 0.17 + i * 0.15, 0.08, 0.92, LUG]) }),
+      ...bonnet(x, 0.76 * k, nose, deck + 0.01, top, k, m),
+      // the exhaust on the right, the way of the air on the left
+      box(0.45 * x, 0.55 * x, 0.86 * k, 0.98 * k, deck + 0.2 * k, 2.1 * k, STEEL), block([0.46 * x, 0.54 * x, 0.88 * k, 0.96 * k], [0.46 * x, 0.54 * x, 0.8 * k, 0.88 * k], 2.1 * k + 0.001, 2.55 * k, DARK),
+      box(-0.62 * x, 0.62 * x, -0.72 * k, 0.74 * k, deck + 0.01, 1.45 * k, m.body, { back: [[0.3, 0.7, 0.1, 0.8, DARK], [0.36, 0.46, 0.3, 0.6, STEEL], [0.54, 0.64, 0.3, 0.6, STEEL]] }),
       ...cab(0.68 * x, -0.74 * k, 0.74 * k, 1.46 * k, 2.6 * k, k, m.roof),
-      ...pair(s => { const a = s * 0.7 * x, b = s * (tw + w) / 2, l = Math.min(a, b), r = Math.max(a, b); return block([l, r, -0.88 * R, 0.8 * R], [l, r, -0.6 * R, 0.62 * R], 2 * R + 0.03, 2 * R + 0.2 * k, m.body, { back: [s < 0 ? [0.08, 0.42, 0.2, 0.85, RED] : [0.58, 0.92, 0.2, 0.85, RED]] }); }),
+      ...(y1 - y0 > 0.2 * k && out - in0 > 0.15 ? [block([in0, out, y0, y1], [in0, out, y0, y1], 0.52 * k, deck - 0.02, DARK, { right: [[0.08, 0.92, 0.12, 0.88, LUG]] }), steps(-out, -in0, y0, y0 + Math.min(0.45 * k, y1 - y0), 0.42 * k, deck + 0.05, 3)] : []),
+      ...pair(s => { const a = s * 0.7 * x, b = s * (tw + w) / 2; return guard(Math.min(a, b), Math.max(a, b), 0, R, k, m.body, true); }).flat(),
+      ...pair(s => block([s * tw / 2 - w * 0.4, s * tw / 2 + w * 0.4, wb - 0.7 * F, wb + 0.4 * F], [s * tw / 2 - w * 0.4, s * tw / 2 + w * 0.4, wb - 0.6 * F, wb + 0.34 * F], 2 * F + 0.05 * k, 2 * F + 0.1 * k, DARK)),
     ] }];
   }
   function harvester(tw, wb, steer, rolled, m = MAKES.aog) {
-    const rim = { rim: m.rim }, green = m.combine, stripe = m.stripe ? [[0.02, 0.98, 0.76, 0.88, m.stripe]] : [];
-    const k = limit(wb / 3.6, 0.6, 1.4), R = 0.95 * k, r = 0.6 * k, w = limit(tw * 0.26, 0.35, 0.9), x = (tw - w) / 2 - 0.05, X = (tw + w) / 2, b = -wb - 1.3 * k;
+    const rim = { rim: m.rim }, green = m.combine, dark = shade(green, 0.84), stripe = m.stripe ? [[0.02, 0.98, 0.78, 0.88, m.stripe]] : [];
+    const k = limit(wb / 3.6, 0.6, 1.4), R = 0.95 * k, r = 0.6 * k, w = limit(tw * 0.26, 0.35, 0.9), x = (tw - w) / 2 - 0.05, X = (tw + w) / 2, b = -wb - 1.3 * k, C = Math.min(0.85 * k, X);
+    const line = u => [u, u + 0.006, 0.06, 0.94, shade(green, 0.62)], doors = [[0.05, 0.3, 0.1, 0.7, dark], ...slats(5, 0.08, 0.27, 0.2, 0.62, DARK), line(0.33), line(0.62)];
     return [{ pieces: [
       ...pair(s => wheel(s * tw / 2, 0, R, w, 0, rolled, rim)), ...pair(s => wheel(s * tw / 2 * 0.95, -wb, r, w * 0.65, -steer, rolled, rim)),
       box(-tw / 2 + w * 0.3, tw / 2 - w * 0.3, -wb - 0.12 * k, -wb + 0.12 * k, r - 0.1 * k, r + 0.1 * k, STEEL),
-      box(-x, x, -wb + r + 0.15, 0.9 * k, 0.6 * k, 1.95 * k, DARK),
-      block([-0.8 * x, 0.8 * x, b, -wb + r], [-0.8 * x, 0.8 * x, b - 0.2 * k, -wb + r], 1.25 * k, 1.95 * k, DARK),
-      block([-X, X, b + 0.1 * k, -0.35 * k], [-X, X, b + 0.35 * k, -0.35 * k], 1.96 * k, 3.05 * k, green,
-        { back: [[0.25, 0.75, 0.15, 0.75, DARK], [0.03, 0.12, 0.15, 0.45, RED], [0.88, 0.97, 0.15, 0.45, RED]], side: [[0.08, 0.55, 0.15, 0.7, shade(green, 0.84)], ...stripe] }),
-      block([-0.62 * X, 0.7 * X, -0.68 * wb, -0.5 * k], [-0.8 * X, 0.88 * X, -0.74 * wb, -0.4 * k], 3.06 * k, 3.5 * k, DARK, { top: [[0.08, 0.92, 0.08, 0.92, [222, 178, 72]]] }),
-      bar([-0.93 * X, -0.5 * k, 3.25 * k], [-0.93 * X, b + 0.1 * k, 3.25 * k], 0.34 * k, green),
-      box(-x, x, -0.33 * k, 1.4 * k, 1.96 * k, 2.1 * k, green),
-      ...cab(Math.min(0.85 * k, X), -0.2 * k, 1.35 * k, 2.11 * k, 3.35 * k, k, m.roof),
+      box(-x, x, -wb + r + 0.15, 0.9 * k, 0.6 * k, 1.95 * k, DARK, { side: [[0.1, 0.45, 0.25, 0.8, LUG], [0.5, 0.62, 0.2, 0.85, STEEL]] }),
+      // the straw goes out here
+      block([-0.8 * x, 0.8 * x, b, -wb + r], [-0.8 * x, 0.8 * x, b - 0.2 * k, -wb + r], 1.25 * k, 1.95 * k, DARK, { back: slats(5, 0.06, 0.94, 0.08, 0.92, LUG) }),
+      // the way of the crop from the header up to the drum
+      block([-0.55 * k, 0.55 * k, 0.91 * k, 1.75 * k], [-0.55 * k, 0.55 * k, 0.91 * k, 1.2 * k], 0.45 * k, 1.5 * k, dark, { front: [[0.1, 0.9, 0.08, 0.92, DARK]] }),
+      block([-X, X, b + 0.1 * k, -0.35 * k], [-X, X, b + 0.35 * k, -0.35 * k], 1.96 * k, 2.8 * k, green,
+        { back: [[0.25, 0.75, 0.1, 0.9, DARK], ...slats(5, 0.28, 0.72, 0.16, 0.86, LUG), [0.03, 0.12, 0.1, 0.45, RED], [0.88, 0.97, 0.1, 0.45, RED], [0.03, 0.12, 0.5, 0.7, AMBER], [0.88, 0.97, 0.5, 0.7, AMBER]], right: [...doors, ...stripe], left: [...doors.map(([u, v, ...q]) => [1 - v, 1 - u, ...q]), ...stripe] }),
+      block([-X, X, b + 0.35 * k, -0.35 * k], [-0.86 * X, 0.86 * X, b + 0.55 * k, -0.4 * k], 2.801 * k, 3.05 * k, green, { top: [[0.3, 0.8, 0.05, 0.24, DARK], ...slats(4, 0.32, 0.78, 0.07, 0.23, LUG)] }),
+      block([-0.62 * X, 0.7 * X, -0.68 * wb, -0.5 * k], [-0.8 * X, 0.88 * X, -0.74 * wb, -0.42 * k], 3.06 * k, 3.5 * k, DARK, { top: [[0.05, 0.95, 0.05, 0.95, [206, 160, 58]], [0.18, 0.82, 0.18, 0.82, [226, 184, 80]], [0.34, 0.66, 0.34, 0.66, [238, 200, 100]]] }),
+      // the pipe that empties the tank, folded back
+      group([bar([-0.93 * X, b + 0.05 * k, 3.28 * k], [-0.93 * X, -0.55 * k, 3.28 * k], 0.3 * k, green), box(-1.02 * X, -0.84 * X, b - 0.14 * k, b + 0.04 * k, 2.95 * k, 3.4 * k, DARK)]),
+      box(-x, x, -0.33 * k, 1.4 * k, 1.96 * k, 2.1 * k, dark),
+      ...(X - C > 0.12 ? [steps(-X, -C - 0.02, 0.95 * R + 0.1, 0.95 * R + 0.5 * k, 0.55 * k, 2 * k, 5), box(-X, -X + 0.04, -0.2 * k, 1.35 * k, 2.55 * k, 2.6 * k, YELLOW)] : []),
+      ...cab(C, -0.2 * k, 1.35 * k, 2.11 * k, 3.35 * k, k, m.roof),
     ] }];
   }
   function articulated(tw, wb, steer, rolled, m = MAKES.aog) {
-    const rim = { rim: m.rim }, side = m.stripe ? [[0.02, 0.98, 0.02, 0.14, m.stripe]] : [];
-    const k = limit(wb / 3.6, 0.6, 1.5), R = 0.95 * k, w = limit(tw * 0.27, 0.35, 0.75), a = wb / 2, x = limit((tw - w) / 2 / 0.68, 0.6 * k, 1.3 * k), nose = a + 1.75 * k;
-    const wheels = y => [...pair(s => wheel(s * tw / 2, y, R, w, 0, rolled, rim)), ...pair(s => wheel(s * (tw / 2 + w * 1.12), y, R, w, 0, rolled, rim))];
+    const rim = { rim: m.rim };
+    const k = limit(wb / 3.6, 0.6, 1.5), R = 0.95 * k, w = limit(tw * 0.27, 0.35, 0.75), a = wb / 2, x = limit((tw - w) / 2 / 0.68, 0.6 * k, 1.3 * k), nose = a + 1.75 * k, far = tw / 2 + w * 1.6;
+    const wheels = y => [...pair(s => wheel(s * tw / 2, y, R, w, 0, rolled, rim)), ...pair(s => wheel(s * (tw / 2 + w * 1.12), y, R, w, 0, rolled, rim)), box(-tw / 2 + w * 0.5, tw / 2 - w * 0.5, y - 0.15 * k, y + 0.15 * k, R - 0.18 * k, R + 0.08 * k, DARK)];
     return [
       { turned: steer / 2, pieces: [...wheels(a),
         box(-0.4 * x, 0.4 * x, 0.1, nose - 0.1 * k, 0.7 * k, 1.2 * k, DARK),
-        block([-0.52 * x, 0.52 * x, a - 0.05 * k, nose], [-0.45 * x, 0.45 * x, a - 0.05 * k, nose - 0.12 * k], 1.21 * k, 2.15 * k, m.body,
-          { fall: m.nose * k, front: [[0.15, 0.85, 0.08, 0.62, DARK], [0.06, 0.3, 0.68, 0.88, LAMP], [0.7, 0.94, 0.68, 0.88, LAMP]], side: [[0.35, 0.8, 0.24, 0.62, DARK], ...side], top: [[0.44, 0.56, 0.05, 0.95, shade(m.body, 0.8)]] }),
-        box(0.5 * x, 0.6 * x, a + 0.1 * k, a + 0.24 * k, 2.16 * k, 3 * k, STEEL),
-        box(-0.66 * x, 0.66 * x, 0.12, a - 0.06 * k, 1.21 * k, 1.75 * k, m.body),
+        box(-0.4 * x, 0.4 * x, nose - 0.05 * k, nose + 0.2 * k, 0.6 * k, 1.15 * k, DARK, { front: slats(3, 0.06, 0.94, 0.1, 0.9, LUG) }),
+        ...bonnet(1.18 * x, a - 0.05 * k, nose, 1.21 * k, 2.15 * k, k, m),
+        box(0.55 * x, 0.66 * x, a + 0.1 * k, a + 0.24 * k, 1.9 * k, 2.5 * k, STEEL), block([0.56 * x, 0.65 * x, a + 0.12 * k, a + 0.22 * k], [0.56 * x, 0.65 * x, a + 0.02 * k, a + 0.12 * k], 2.501 * k, 3 * k, DARK),
+        box(-0.66 * x, 0.66 * x, 0.12, a - 0.06 * k, 1.21 * k, 1.75 * k, m.body, { side: [[0.06, 0.94, 0.08, 0.3, DARK]] }),
+        steps(-0.98 * x, -0.67 * x, 0.14, 0.14 + 0.4 * k, 0.55 * k, 1.75 * k, 4),
+        ...pair(s => block([s > 0 ? 0.53 * x : -far, s > 0 ? far : -0.53 * x, a - 0.62 * R, a + 0.62 * R], [s > 0 ? 0.53 * x : -far, s > 0 ? far : -0.53 * x, a - 0.55 * R, a + 0.55 * R], 2 * R + 0.03, 2 * R + 0.1 * k, DARK)),
         ...cab(0.72 * x, 0.1, a - 0.08 * k, 1.76 * k, 2.95 * k, k, m.roof)] },
       { y: 0, turned: -steer / 2, pieces: [...wheels(-a),
-        box(-0.4 * x, 0.4 * x, -a - 1.1 * k, -0.1, 0.7 * k, 1.2 * k, DARK),
-        block([-0.62 * x, 0.62 * x, -a - 0.95 * k, -0.25 * k], [-0.55 * x, 0.55 * x, -a - 0.8 * k, -0.3 * k], 1.21 * k, 1.9 * k, m.body, { back: [[0.05, 0.2, 0.3, 0.7, RED], [0.8, 0.95, 0.3, 0.7, RED], [0.3, 0.7, 0.15, 0.85, DARK]] }),
-        ...pair(s => { const l = s > 0 ? 0.68 * x : -tw / 2 - w * 1.6, r = s > 0 ? tw / 2 + w * 1.6 : -0.68 * x; return box(l, r, -a - 0.7 * R, -a + 0.7 * R, 2 * R + 0.03, 2 * R + 0.12 * k, m.body); })] }];
+        box(-0.16 * x, 0.16 * x, -0.1, 0.09, 0.8 * k, 1.1 * k, STEEL),           // the joint
+        box(-0.4 * x, 0.4 * x, -a - 1.1 * k, -0.1, 0.7 * k, 1.2 * k, DARK, { back: [[0.36, 0.64, 0.1, 0.5, STEEL]] }),
+        block([-0.62 * x, 0.62 * x, -a - 0.95 * k, -0.25 * k], [-0.55 * x, 0.55 * x, -a - 0.8 * k, -0.3 * k], 1.21 * k, 1.9 * k, m.body, { back: [[0.05, 0.2, 0.3, 0.7, RED], [0.8, 0.95, 0.3, 0.7, RED], [0.3, 0.7, 0.15, 0.85, DARK]], side: [[0.1, 0.9, 0.2, 0.5, DARK]], top: [[0.12, 0.88, 0.1, 0.9, shade(m.body, 0.86)], [0.2, 0.8, 0.5, 0.8, DARK]] }),
+        ...pair(s => guard(s > 0 ? 0.64 * x : -far, s > 0 ? far : -0.64 * x, -a, R, k, m.body, true)).flat()] }];
   }
 
   // The tool, held by the hitch. Whatever kind it is, each section's part has the colour of its state, at the
   // place it has on the flat map (which reaches a metre before and behind the tool's own point).
-  const KINDS = ['general', 'seeder', 'planter', 'sprayer', 'plough', 'cultivator', 'disc', 'spreader', 'mower', 'header'];
-  function tool(mount, spans, colours, hitch, high, rolled, kind = 'general') {
+  const KINDS = ['general', 'plough', 'cultivator', 'subsoiler', 'disc', 'seedbed', 'powerharrow', 'tiller', 'striptill', 'roller', 'seeder', 'planter', 'potato', 'weeder', 'hoe',
+    'sprayer', 'spreader', 'slurry', 'manure', 'mower', 'mulcher', 'rake', 'baler', 'header', 'corn', 'lifter'];
+  // Those that bring a frame, and pulled ones a body and wheels, of their own.
+  const OWN = ['plough', 'spreader', 'sprayer', 'slurry', 'manure', 'baler', 'lifter', 'rake'];
+  const FRAME = [44, 84, 138], TANK = [70, 120, 84], SOILY = [96, 74, 54], TINE = [150, 154, 160];
+  function tool(mount, spans, colours, hitch, high, rolled, kind = 'general', turned = 1) {
     const lo = Math.min(...spans.map(s => s.left)), hi = Math.max(...spans.map(s => s.right)), wide = hi - lo, mid = (lo + hi) / 2;
     // Written for a tool behind the machine; before it, front and back change places.
     const side = mount === 0 ? -1 : 1, span = (a, b) => side > 0 ? [a, b] : [-b, -a], pieces = [], add = (...p) => pieces.push(...p);
     const at = (x0, x1, y0, y1, z0, z1, c, marks) => box(x0, x1, ...span(y0, y1), z0, z1, c, marks);
+    const lean = (x0, x1, b, t, z0, z1, c, marks) => block([x0, x1, ...span(...b)], [x0, x1, ...span(...t)], z0, z1, c, marks);
     const bright = p => { p.bright = true; return p; };
     const parts = spans.map((s, i) => [s.left + 0.04, s.right - 0.04, colours[i] || colours[-1]]).filter(([l, r]) => r - l > 0.02);
-    // Things in a row, about `each` metres apart but no more than `most` of them: [x, colour of the section there].
-    const row = (each, most) => { const n = limit(Math.round(wide / each), 1, most); return Array.from({ length: n }, (_, i) => { const x = lo + (i + 0.5) * wide / n, s = parts.find(([l, r]) => x >= l - 0.05 && x <= r + 0.05); return [x, s ? s[2] : colours[-1], wide / n]; }); };
-    // What stands on its feet, as one piece: the eye is always higher, so the body comes last.
-    const stands = (l, r, y0, y1, z0, z1, c, slope, feet = [[0.1, 0.35], [-0.4, -0.15]]) => {
-      const inset = Math.min(0.12, (r - l) / 4), [a, b] = span(y0, y1), body = block([l, r, a, b], [l + inset / 2, r - inset / 2, a + slope, b - slope], z0, z1, c);
-      const under = feet.flatMap(([u, v]) => box(l + inset, r - inset, ...(u < 0 ? [b + u, b + v] : [a + u, a + v]), 0, z0 - 0.01, STEEL).faces.slice(0, 4));
-      return { box: [l, r, a, b, 0, z1], faces: [...under, ...body.faces.slice(0, 5)], bright: true };
+    const each = f => { for (const [l, r, c] of parts) add(bright(f(l, r, c))); };
+    // Things in a row, about `apart` metres from each other but no more than `most` of them: [x, colour of the section there, room].
+    const row = (apart, most) => { const n = limit(Math.round(wide / apart), 1, most); return Array.from({ length: n }, (_, i) => { const x = lo + (i + 0.5) * wide / n, s = parts.find(([l, r]) => x >= l - 0.05 && x <= r + 0.05); return [x, s ? s[2] : colours[-1], wide / n]; }); };
+    const pulled = mount >= 2, long = Math.hypot(hitch[0], hitch[1]), room = pulled && long > 3 && hitch[1] > 2.8, half = Math.min(wide * 0.3, 1.5), ends = [lo + 0.06, hi - 0.06];
+    const disc = (x, y, r, turn = 0, w = 0.05) => wheel(x, side * y, r, w, side * turn, rolled, { rim: null, teeth: 14, tread: [STEEL, TINE], face: SILVER });
+    const small = (x, y, r, w) => wheel(x, side * y, r, w, 0, rolled, { rim: RIM, teeth: 12 });
+    // Stiff tines that come down from the beam at y, and bend forward to the share.
+    const tines = (y, z, apart, most, shift = 0, thick = 0.035) => { for (const [x0, , e] of row(apart, most)) { const x = limit(x0 + shift * e, ends[0], ends[1]); add(group([lean(x - thick, x + thick, [y - 0.17, y - 0.09], [y - 0.04, y + 0.05], z * 0.45, z, DARK), lean(x - thick, x + thick, [y + 0.02, y + 0.1], [y - 0.17, y - 0.09], 0.08, z * 0.45 - 0.001, DARK), lean(x - thick * 2.6, x + thick * 2.6, [y - 0.04, y + 0.16], [y - 0.02, y + 0.08], 0, 0.079, TINE)])); } };
+    // Thin ones, of spring steel.
+    const comb = (y, z, apart, most, shift = 0, back = 0.2) => { add(group(row(apart, most).map(([x0, , e]) => { const x = limit(x0 + shift * e, ends[0], ends[1]); return lean(x - 0.014, x + 0.014, [y - back, y - back + 0.03], [y, y + 0.03], 0, z, TINE); }))); };
+    // A roller of rings under a beam, held by an arm at each end.
+    const packer = (y, r = 0.27, apart = 0.3) => {
+      for (const [x, , e] of row(apart, 22)) add(wheel(x, side * y, r, e * 0.72, 0, rolled, { rim: null, teeth: 12, tread: [LUG, TYRE], face: DARK }));
+      add(at(lo, hi, y - 0.05, y + 0.05, 2 * r + 0.06, 2 * r + 0.16, FRAME), ...pair(s => bar([mid + s * wide * 0.32, side * (y + 0.05), 2 * r + 0.12], [mid + s * wide * 0.32, side * (y + 0.62), 2 * r + 0.12], 0.08, FRAME)));
     };
-    const roller = y => add(wheel(mid, side * y, 0.24, wide * 0.98, 0, rolled, { rim: null, teeth: 12, tread: [STEEL, DARK], face: DARK }));
-    const long = Math.hypot(hitch[0], hitch[1]), pulled = mount >= 2, room = pulled && long > 3 && hitch[1] > 2.8, half = Math.min(wide * 0.3, 1.5);
-    let frame = 0.15, height = 0.62, box0 = kind === 'general' || kind === 'seeder';      // where the frame is; whether it carries a hopper
+    const cage = (y, r = 0.2) => add(wheel(mid, side * y, r, wide * 0.98, 0, rolled, { rim: null, teeth: 12, tread: [STEEL, DARK], face: DARK }), ...pair(s => at(mid + s * wide * 0.4 - 0.04, mid + s * wide * 0.4 + 0.04, y - 0.03, y + 0.6, 2 * r + 0.03, 2 * r + 0.1, FRAME)));
+    // What lies on the ground where the thrown stuff falls.
+    const thrown = () => each((l, r, c) => at(l, r, -0.9, -0.1, 0.01, 0.06, c));
+    // Two wheels, or four one behind the other, under a body of its own.
+    const axle = (y, r, w, out, two) => { for (const o of two ? [-r * 1.06, r * 1.06] : [0]) add(...pair(s => wheel(mid + s * out, side * (y + o), r, w, 0, rolled))); add(at(mid - out + w / 2, mid + out - w / 2, y - 0.08, y + 0.08, r - 0.08, r + 0.08, DARK)); };
+    const gearbox = (y0, y1, z0, z1) => add(lean(mid - 0.22, mid + 0.22, [y0, y1], [y0 + 0.06, y1 - 0.06], z0, z1, DARK), at(mid - 0.05, mid + 0.05, y1, y1 + 0.35, z0 + 0.06, z0 + 0.16, YELLOW));
+    let from = 2, low = 0.5, tall = 0.75, box0 = false;      // where the drawbar begins; the height of the frame; whether it carries a hopper
 
     if (kind === 'planter') {
-      // A unit for each row, with its seed box and its wheel.
-      for (const [x, c, each] of row(0.75, 24)) { const w = Math.min(0.2, each * 0.34); add(bright(at(x - w, x + w, -0.42, 0.1, 0.5, 0.98, c)), at(x - w * 0.5, x + w * 0.5, -0.4, 0.05, 0.12, 0.49, DARK), wheel(x, side * -0.72, 0.24, w * 0.8, 0, rolled, { rim: null, teeth: 10 })); }
+      // A unit for each row: its seed box with a lid, the coulter with a wheel at its side, and the wheel that closes the slit.
+      for (const [x, c, e] of row(0.75, 22)) {
+        const w = Math.min(0.2, e * 0.34);
+        add(bright(lean(x - w * 0.8, x + w * 0.8, [-0.34, 0.02], [-0.4, 0.1], 0.6, 0.98, c)), at(x - w, x + w, -0.42, 0.12, 0.981, 1.04, DARK), lean(x - w * 0.35, x + w * 0.35, [-0.55, 0.12], [-0.4, 0.12], 0.3, 0.59, DARK), disc(x, -0.12, 0.2, 0, 0.03),
+          small(x + w * 0.62, -0.25, 0.2, w * 0.5), wheel(x, side * -0.72, 0.16, w * 0.7, 0, rolled, { rim: null, teeth: 10 }));
+      }
+      box0 = wide > 2;
+    } else if (kind === 'potato') {
+      // One hopper before the ridges it makes, a pair of discs at each.
+      each((l, r, c) => lean(l, r, [-0.95, -0.2], [-0.72, -0.4], 0.12, 0.42, c));
+      for (const [x, , e] of row(0.75, 12)) add(disc(x - e * 0.4, 0, 0.24, 0.5), disc(x + e * 0.4, 0, 0.24, -0.5), at(x - 0.1, x + 0.1, -0.2, 0.12, 0.44, 0.95, DARK));
+      if (!pulled) add(lean(lo + 0.05, hi - 0.05, [-0.1, 0.35], [-0.45, 0.5], 0.96, 1.65, FRAME, { back: [[0.04, 0.96, 0.72, 0.86, WHITE]] }), lean(lo + 0.12, hi - 0.12, [-0.3, 0.35], [-0.3, 0.35], 1.651, 1.72, [170, 134, 82]));
+      box0 = true;
     } else if (kind === 'sprayer') {
-      // A boom at the height of the crop, with its nozzles.
-      frame = 0.2; height = 0.8;
-      for (const [l, r, c] of parts) add(bright(at(l, r, -0.16, 0.12, 0.72, 0.92, c)));
-      for (const [x] of row(1, 40)) add(at(x - 0.04, x + 0.04, -0.06, 0.02, 0.52, 0.71, DARK));
-      add(at(lo * 0.94 + mid * 0.06, hi * 0.94 + mid * 0.06, -0.06, 0.02, 1.16, 1.24, STEEL), at(mid - 0.6, mid + 0.6, -0.1, 0.1, 1.25, 1.7, DARK));
-      const [y0, y1] = room ? [0.62, 2.7] : [0.45, 1.2], w = room ? 0.95 : 0.8, z = room ? 0.95 : 0.8;
-      if (room || !pulled) add(block([mid - w * 0.8, mid + w * 0.8, ...span(y0, y1)], [mid - w, mid + w, ...span(y0, y1)], z, z + 0.55, WHITE, { back: [[0.1, 0.9, 0.3, 0.5, [60, 130, 70]]], side: [[0.1, 0.9, 0.3, 0.5, [60, 130, 70]]] }),
-        block([mid - w, mid + w, ...span(y0, y1)], [mid - w * 0.7, mid + w * 0.7, ...span(y0 + 0.1, y1 - 0.1)], z + 0.56, z + 0.95, WHITE), at(mid - 0.2, mid + 0.2, y0 + 0.3, y0 + 0.65, z + 0.96, z + 1.05, BLACK));
-      if (room) add(...pair(s => wheel(mid + s * 1.2, 1.6, 0.72, 0.36, 0, rolled)), at(mid - 0.7, mid + 0.7, 0.62, 2.7, 0.7, 0.93, DARK));
+      // A boom at the height of the crop: its sections with their nozzles under a lattice.
+      each((l, r, c) => at(l, r, -0.12, 0.08, 0.74, 0.88, c));
+      add(group(row(0.5, 48).map(([x]) => at(x - 0.025, x + 0.025, -0.05, 0.01, 0.62, 0.735, BLACK))));
+      const ribs = row(1.2, 24), a = lo * 0.95 + mid * 0.05, b = hi * 0.95 + mid * 0.05;
+      add(at(a, b, -0.05, 0.01, 1.2, 1.27, SILVER), group(ribs.flatMap(([x, , e], i) => { const u = limit(x - e / 2, a, b), v = limit(x + e / 2, a, b), z = i % 2 ? [0.9, 1.19] : [1.19, 0.9]; return [bar([u, side * -0.02, z[0]], [v, side * -0.02, z[1]], 0.04, SILVER)]; })));
+      add(...pair(s => at(mid + s * 0.5 - 0.05, mid + s * 0.5 + 0.05, 0.12, 0.24, 0.6, 1.75, DARK)), at(mid - 0.55, mid + 0.55, 0.12, 0.24, 1.76, 1.86, DARK), at(mid - 0.55, mid + 0.55, 0.12, 0.24, 0.92, 1, DARK));
+      const [y0, y1] = room ? [0.62, 2.7] : [0.42, 1.15], w = room ? 0.95 : 0.85, z = room ? 0.98 : 0.7, green = [60, 130, 70], stripe = { back: [[0.08, 0.92, 0.3, 0.45, green]], side: [[0.06, 0.94, 0.3, 0.45, green], [0.47, 0.51, 0.5, 0.95, STEEL]] };
+      if (room || !pulled) add(lean(mid - w * 0.84, mid + w * 0.84, [y0 + 0.06, y1 - 0.06], [y0, y1], z, z + 0.2, WHITE), lean(mid - w, mid + w, [y0, y1], [y0, y1], z + 0.201, z + 0.62, WHITE, stripe),
+        block([mid - w, mid + w, ...span(y0, y1)], [mid - w * 0.72, mid + w * 0.72, ...span(y0 + 0.12, y1 - 0.1)], z + 0.621, z + 0.95, WHITE), wheel(mid, side * (y0 + y1) / 2, 0.2, 0.12, 0, 0, { rim: null, teeth: 8, z: z + 1.0, tread: [BLACK, DARK], face: BLACK }));
+      if (room) { axle(1.6, 0.75, 0.4, 1.2); add(at(mid - 0.6, mid + 0.6, 0.62, 2.75, 0.84, 0.97, DARK), ...pair(s => at(mid + s * 1.2 - 0.24, mid + s * 1.2 + 0.24, 1.05, 2.15, 1.55, 1.6, DARK))); }
+      from = 2.75;
     } else if (kind === 'plough') {
-      // The bodies one behind the other along a slanting beam.
-      const all = row(0.42, 9), n = all.length, deep = Math.min(0.62 * n, 4), y = i => 0.35 - deep * (n > 1 ? i / (n - 1) : 0);
-      frame = 0.5;
-      all.forEach(([x, c, each], i) => { const p = [x + each * 0.4, side * (y(i) + 0.1), 0.36], q = [x - each * 0.45, side * (y(i) - 0.42), 0.36]; add(bright(bar(p, q, 0.1, c, 0.7))); });
-      add(bar([all[0][0], side * (y(0) + 0.2), 0.86], [all[n - 1][0], side * (y(n - 1) - 0.2), 0.86], 0.16, DARK), bar([mid, side * 0.62, 0.55], [all[0][0], side * (y(0) + 0.3), 0.72], 0.12, DARK), wheel(lo - 0.2, side * (y(n - 1) + 0.2), 0.32, 0.18, 0, rolled));
+      // A reversible plough: the bodies that work, each behind and beside the one before it, and over the beam the other
+      // set, for the way back. `turned`: the soil goes to the right (1) or to the left (-1); the first body is on that side.
+      const all = row(0.42, 9), n = all.length, deep = Math.min(0.72 * n, 4.6), z = 0.98, k = Math.min(all[0][2], 0.55), legs = [], ahead = side > 0 ? 0.02 : deep * (n - 1) / n + 0.35;     // before the machine it still faces forward
+      if (turned > 0) all.reverse();
+      all.forEach(([x, c], i) => {
+        const y = ahead - deep * i / n, move = ([a, b, h], u, up) => [a + turned * 0.5 * u, b + 0.87 * u, h + up];        // (u: along the way the plate looks)
+        const p = [x - turned * k * 0.55, y + 0.1, 0.02], q = [x + turned * k * 0.5, y - 0.45, 0.02], p1 = move(p, -0.13, 0.32), q1 = move(q, -0.13, 0.32), q2 = mix(p1, q1, 1.22);
+        const leg = move(mix(p1, q1, 0.4), -0.17, 0), over = o => [2 * leg[0] - o[0], o[1], 2 * z - o[2]];
+        legs.push(leg);
+        // The mouldboard in two plates, which lean back and then curl over, with the share before its foot.
+        const body = (colour, share, put) => [leaf(p, q, p1, q1, 0.05, colour, put), leaf(move(p1, 0, 0.01), move(q1, 0, 0.01), move(p1, 0.12, 0.32), move(q2, 0.12, 0.32), 0.05, colour, put),
+          leaf(move(p, 0.13, -0.01), move(mix(p, q, 0.8), 0.13, -0.01), move(p, 0.06, 0.09), move(mix(p, q, 0.8), 0.06, 0.09), 0.05, share, put)];
+        add(...body(c, SILVER).map(bright), ...body(STEEL, SILVER, over));
+        for (const [a, b] of [[0.3, z - 0.1], [z + 0.1, 2 * z - 0.3]]) add(box(leg[0] - 0.045, leg[0] + 0.045, leg[1] - 0.06, leg[1] + 0.06, a, b, DARK));
+      });
+      const first = legs[0], last = legs[n - 1], end = n > 1 ? mix(first, last, 1 + 0.16 / (n - 1)) : [first[0] - turned * 0.1, first[1] - 0.2], w = last[0] - turned * (k * 0.55 + 0.42), wy = last[1] + 0.12;
+      add(bar([...first.slice(0, 2), z], [...end.slice(0, 2), z], 0.17, FRAME), side > 0 ? bar([mid, 0.42, z], [first[0], first[1] + 0.12, z], 0.15, FRAME) : bar([mid, -0.42, z], [last[0], last[1] - 0.12, z], 0.15, FRAME),
+        at(mid - 0.45, mid + 0.45, 0.5, 0.75, 0.5, 0.64, DARK), at(mid - 0.17, mid + 0.17, 0.5, 0.72, 0.65, 1.3, DARK),
+        // the wheel that keeps the depth, on the land not yet ploughed
+        wheel(w, wy, 0.32, 0.2, 0, rolled), box(w + turned * 0.19 - 0.04, w + turned * 0.19 + 0.04, wy - 0.05, wy + 0.05, 0.28, z - 0.08, DARK), bar([w + turned * 0.15, wy, z], [last[0] - turned * 0.1, wy, z], 0.1, DARK));
+      if (room) add(bar([mid, 2, 0.6], [mid, 0.75, 0.6], 0.18, DARK));
     } else if (kind === 'cultivator') {
-      // Beams across with their tines, and a roller behind.
-      for (const [l, r, c] of parts) add({ box: [l, r, ...span(-0.86, 0.02), 0.5, 0.66], bright: true, faces: [-0.05, -0.42, -0.79].flatMap(y => at(l, r, y - 0.07, y + 0.07, 0.5, 0.66, c).faces) });
-      [-0.05, -0.42, -0.79].forEach((y, k) => { for (const [x, , each] of row(0.8, 14)) add(at(x + (k - 1) * each / 3 - 0.035, x + (k - 1) * each / 3 + 0.035, y - 0.05, y + 0.05, 0, 0.49, STEEL)); });
-      roller(-1.2);
+      // Three beams with stiff tines, discs that level behind them, and a packer.
+      [0, -0.42, -0.84].forEach((y, k) => { each((l, r, c) => at(l, r, y - 0.06, y + 0.06, 0.6, 0.74, c)); tines(y, 0.59, 0.85, 12, (k - 1) / 3); });
+      add(...pair(s => at(mid + s * wide * 0.3 - 0.05, mid + s * wide * 0.3 + 0.05, -1.5, 0.15, 0.75, 0.83, FRAME)));
+      for (const [x, , ] of row(0.6, 12)) add(disc(x, -1.16, 0.2, x < mid ? 0.35 : -0.35));
+      packer(-1.6, 0.26);
+      tall = 0.74; low = 0.58;
+    } else if (kind === 'subsoiler') {
+      // A few strong legs that reach deep, set in a V, and a roller with teeth.
+      const all = row(0.75, 9), n = all.length;
+      each((l, r, c) => at(l, r, -0.14, 0.1, 0.78, 0.98, c));
+      all.forEach(([x], i) => { const y = -0.75 * Math.abs(n > 1 ? 2 * i / (n - 1) - 1 : 0); add(bar([x, side * -0.02, 0.9], [x, side * (y - 0.16), 0.9], 0.13, FRAME), group([lean(x - 0.05, x + 0.05, [y - 0.06, y + 0.2], [y - 0.3, y - 0.04], 0.05, 0.83, DARK), lean(x - 0.16, x + 0.16, [y - 0.05, y + 0.34], [y - 0.05, y + 0.24], 0, 0.049, TINE)])); });
+      cage(-1.35, 0.24); add(...pair(s => bar([mid + s * wide * 0.4, side * -0.1, 0.72], [mid + s * wide * 0.4, side * -0.85, 0.6], 0.09, FRAME)));
+      low = 0.76; tall = 0.98;
     } else if (kind === 'disc') {
-      for (const [l, r, c] of parts) for (const y of [-0.05, -0.75]) add(bright(at(l, r, y - 0.1, y + 0.1, 0.62, 0.78, c)));
-      [[-0.05, 0.3], [-0.75, -0.3]].forEach(([y, turned]) => { for (const [x] of row(0.45, 16)) add(wheel(x, side * y, 0.3, 0.05, turned, rolled, { rim: null, teeth: 14, tread: [STEEL, STEEL], face: SILVER })); });
-      roller(-1.3);
+      // Two rows of hollow discs that look to different sides, each on its own arm, and a packer.
+      for (const [y, turn] of [[0, 0.32], [-0.72, -0.32]]) { each((l, r, c) => at(l, r, y - 0.07, y + 0.07, 0.68, 0.82, c)); for (const [x] of row(0.42, 18)) add(group([lean(x - 0.03, x + 0.03, [y - 0.24, y - 0.16], [y - 0.05, y + 0.03], 0.36, 0.67, DARK)]), disc(x, y - 0.2, 0.29, turn)); }
+      add(...pair(s => at(mid + s * wide * 0.3 - 0.05, mid + s * wide * 0.3 + 0.05, -1.35, 0.15, 0.83, 0.91, FRAME)));
+      packer(-1.45, 0.28);
+      low = 0.62; tall = 0.82;
+    } else if (kind === 'seedbed') {
+      // Light and shallow: a board that levels, many spring tines, and two crumbling rollers.
+      add(lean(lo, hi, [0.02, 0.06], [-0.04, 0], 0.04, 0.4, SOILY));
+      [-0.18, -0.42, -0.66, -0.9].forEach((y, k) => { each((l, r, c) => at(l, r, y - 0.035, y + 0.035, 0.46, 0.54, c)); comb(y, 0.45, 0.4, 24, (k - 1.5) / 4, -0.1); });
+      add(...pair(s => at(mid + s * wide * 0.3 - 0.04, mid + s * wide * 0.3 + 0.04, -1.2, 0.15, 0.55, 0.62, FRAME)));
+      cage(-1.18, 0.17); cage(-1.55, 0.14);
+      low = 0.45; tall = 0.62;
+    } else if (kind === 'powerharrow') {
+      // The trough with the gears, under it the pairs of tines that turn, a board and a packer.
+      each((l, r, c) => lean(l, r, [-0.42, 0.06], [-0.34, -0.02], 0.36, 0.58, c));
+      for (const [x, , e] of row(0.28, 24)) { const a = rolled * 6 + x * 5, u = Math.cos(a) * e * 0.4, v = Math.sin(a) * e * 0.4; add(group([1, -1].map(s => box(x + s * u - 0.02, x + s * u + 0.02, side * -0.18 + s * v - 0.02, side * -0.18 + s * v + 0.02, 0, 0.35, TINE)))); }
+      add(...pair(s => at(mid + s * (wide / 2 + 0.03) - 0.02, mid + s * (wide / 2 + 0.03) + 0.02, -0.55, 0.1, 0.05, 0.45, FRAME)), at(lo, hi, -0.62, -0.58, 0.04, 0.34, SOILY));
+      gearbox(-0.36, 0.05, 0.59, 0.95); packer(-1, 0.25);
+      low = 0.6; tall = 0.78;
+    } else if (kind === 'tiller') {
+      // The rotor under a rounded hood, with the flap behind.
+      each((l, r, c) => block([l, r, ...span(-0.6, 0.12)], [l, r, ...span(-0.45, -0.02)], 0.55, 0.78, c));
+      add(wheel(mid, side * -0.22, 0.26, wide * 0.96, 0, rolled * 3, { rim: null, teeth: 14, z: 0.27, tread: [TINE, SOILY], face: DARK }), lean(lo, hi, [-1, -0.96], [-0.64, -0.6], 0.05, 0.54, FRAME), ...pair(s => at(mid + s * (wide / 2 + 0.04) - 0.03, mid + s * (wide / 2 + 0.04) + 0.03, -0.62, 0.14, 0, 0.66, FRAME)));
+      gearbox(-0.42, 0, 0.79, 1.08);
+      low = 0.6; tall = 0.76;
+    } else if (kind === 'striptill') {
+      // For each row a disc that cuts, stars that clear, a tine and two discs that heap up; the land between is left alone.
+      for (const [x, c, e] of row(0.75, 18)) { const w = Math.min(0.13, e * 0.25); add(bright(at(x - w, x + w, -0.5, 0.1, 0.56, 0.74, c)), disc(x, -0.02, 0.27), group([lean(x - 0.03, x + 0.03, [-0.4, -0.3], [-0.52, -0.42], 0.02, 0.55, DARK)]), disc(x - w * 1.3, -0.68, 0.2, -0.4), disc(x + w * 1.3, -0.68, 0.2, 0.4), wheel(x, side * -1.05, 0.17, w * 1.8, 0, rolled, { rim: null, teeth: 10, tread: [STEEL, DARK], face: DARK })); }
+      box0 = true;
+    } else if (kind === 'roller') {
+      // Rings side by side the whole width, their beam over them.
+      for (const [x, , e] of row(0.22, 40)) add(wheel(x, side * -0.35, 0.29, e * 0.8, 0, rolled, { rim: null, teeth: 14, tread: [TINE, STEEL], face: STEEL }));
+      each((l, r, c) => at(l, r, -0.42, -0.28, 0.66, 0.8, c));
+      add(...pair(s => at(mid + s * wide * 0.3 - 0.05, mid + s * wide * 0.3 + 0.05, -0.3, 0.16, 0.81, 0.89, FRAME)), ...pair(s => at(mid + s * (wide / 2 + 0.03) - 0.03, mid + s * (wide / 2 + 0.03) + 0.03, -0.42, -0.28, 0.25, 0.8, FRAME)));
+      low = 0.6; tall = 0.8;
+    } else if (kind === 'weeder') {
+      // Rows of long thin tines that comb through the crop.
+      [0, -0.3, -0.6, -0.9].forEach((y, k) => { each((l, r, c) => at(l, r, y - 0.03, y + 0.03, 0.62, 0.69, c)); comb(y, 0.61, 0.25, 40, (k - 1.5) / 4, 0.24); });
+      add(...pair(s => at(mid + s * wide * 0.3 - 0.035, mid + s * wide * 0.3 + 0.035, -0.95, 0.15, 0.7, 0.77, FRAME)), ...pair(s => small(mid + s * wide * 0.36, 0.35, 0.22, 0.14)));
+      low = 0.62; tall = 0.76;
+    } else if (kind === 'hoe') {
+      // Between the rows of the crop: a unit on its own wheel, with three shares; a camera looks at the rows.
+      for (const [x, c, e] of row(0.6, 20)) {
+        const w = Math.min(0.11, e * 0.22);
+        add(bright(at(x - w * 0.6, x + w * 0.6, -0.85, -0.1, 0.42, 0.54, c)), group([at(x - 0.03, x + 0.03, -0.1, 0.15, 0.46, 0.5, DARK), at(x - 0.03, x + 0.03, -0.1, 0.15, 0.6, 0.64, DARK), at(x - 0.04, x + 0.04, -0.12, -0.08, 0.42, 0.68, DARK)]), small(x, -0.12, 0.17, w * 0.9),
+          group([[-0.5, 0], [-0.75, -1], [-0.75, 1]].flatMap(([y, s]) => [at(x + s * w - 0.015, x + s * w + 0.015, y - 0.02, y + 0.02, 0.05, 0.41, STEEL), lean(x + s * w - 0.09, x + s * w + 0.09, [y - 0.06, y + 0.1], [y - 0.02, y + 0.02], 0, 0.049, TINE)])));
+      }
+      add(at(mid - 0.05, mid + 0.05, 0.2, 0.3, 0.8, 1.35, DARK), at(mid - 0.09, mid + 0.09, 0.05, 0.31, 1.351, 1.47, WHITE));
     } else if (kind === 'spreader') {
       // One hopper; what it throws is far wider: the sections lie on the ground.
-      height = 0.55; const [a, b] = room ? [0.5, 2.3] : [0.2, 1.1], w = room ? 1.1 : 0.9;
-      for (const [l, r, c] of parts) add(bright(at(l, r, -0.9, -0.1, 0.01, 0.06, c)));
-      add(...pair(s => wheel(mid + s * 0.38, side * 0.05, 0.28, 0.02, 0, rolled, { rim: null, teeth: 10, z: 0.4, tread: [STEEL, STEEL], face: STEEL })), at(mid - 0.5, mid + 0.5, a, b, 0.65, 0.82, DARK),
-        block([mid - w * 0.45, mid + w * 0.45, ...span(a + 0.2, b - 0.2)], [mid - w, mid + w, ...span(a, b)], 0.83, 1.6, [226, 120, 30], { back: [[0.15, 0.85, 0.6, 0.8, WHITE]] }), at(mid - w, mid + w, a, b, 1.61, 1.68, WHITE));
-      if (room) add(...pair(s => wheel(mid + s * 0.95, 1.4, 0.4, 0.3, 0, rolled)));
+      const [a, b] = room ? [0.5, 2.3] : [0.2, 1.05], w = room ? 1.1 : 1.0, orange = [226, 120, 30];
+      thrown();
+      add(...pair(s => wheel(mid + s * 0.38, side * -0.02, 0.27, 0.02, 0, rolled, { rim: null, teeth: 10, z: 0.4, tread: [STEEL, STEEL], face: STEEL })), at(mid - 0.62, mid + 0.62, a - 0.1, b, 0.65, 0.8, DARK),
+        ...pair(s => block([mid + s * w * 0.42 - 0.16, mid + s * w * 0.42 + 0.16, ...span(a + 0.12, b - 0.2)], [mid + s * w * 0.5 - w * 0.49, mid + s * w * 0.5 + w * 0.49, ...span(a, b)], 0.801, 1.3, orange)),
+        at(mid - w, mid + w, a, b, 1.301, 1.62, orange, { back: [[0.12, 0.88, 0.3, 0.7, WHITE], [0.02, 0.09, 0.3, 0.7, RED], [0.91, 0.98, 0.3, 0.7, RED]], side: [[0.1, 0.9, 0.35, 0.65, WHITE]] }), at(mid - w, mid + w, a, b, 1.621, 1.68, DARK, { top: [[0.04, 0.96, 0.06, 0.94, [236, 234, 224]]] }));
+      if (room) axle(1.4, 0.55, 0.35, 1.0);
+      from = 2.35; low = 0.43; tall = 0.57;
+    } else if (kind === 'slurry') {
+      // The tank on its wheels, and behind it the hoses that lay it down between the plants.
+      each((l, r, c) => at(l, r, -0.1, 0.1, 0.72, 0.9, c));
+      add(group(row(0.3, 40).map(([x]) => lean(x - 0.03, x + 0.03, [-0.5, -0.42], [-0.06, 0.02], 0.02, 0.71, BLACK))), at(mid - 0.3, mid + 0.3, 0.11, 0.4, 0.75, 1.15, DARK), wheel(mid, side * 0.02, 0.22, 0.3, 0, 0, { rim: null, teeth: 12, z: 1.15, tread: [STEEL, DARK], face: STEEL }));
+      if (room) {
+        const y1 = Math.min(hitch[1] - 0.9, 4.2), l = y1 - 0.6, r = 0.85, c = 0.6 + l / 2;
+        add(wheel(mid, side * c, r, l, Math.PI / 2, 0, { rim: null, teeth: 20, z: 1.75, tread: [TANK, TANK], face: shade(TANK, 0.85) }), at(mid - 0.5, mid + 0.5, 0.6, y1 + 0.1, 0.8, 0.95, DARK), at(mid - 0.2, mid + 0.2, c - 0.2, c + 0.2, 2.6, 2.7, DARK));
+        axle(c - 0.1, 0.6, 0.45, 1.05, l > 2.6);
+        from = y1;
+      }
+    } else if (kind === 'manure') {
+      // A deep box on wheels, with upright beaters behind; what it throws lies on the ground.
+      thrown();
+      const [a, b] = room ? [0.4, Math.min(hitch[1] - 0.9, 4.4)] : [0.25, 1], w = room ? 1.05 : 0.85, z = room ? 0.95 : 0.6;
+      add(at(mid - w * 0.8, mid + w * 0.8, a, b, z - 0.14, z, DARK), block([mid - w * 0.85, mid + w * 0.85, ...span(a, b)], [mid - w, mid + w, ...span(a, b)], z + 0.001, z + 0.95, FRAME, { side: Array.from({ length: 5 }, (_, i) => [0.08 + i * 0.2, 0.11 + i * 0.2, 0, 1, shade(FRAME, 0.7)]), top: [[0.05, 0.95, 0.04, 0.96, SOILY], [0.15, 0.85, 0.1, 0.9, shade(SOILY, 0.8)]] }),
+        ...[-0.66, -0.22, 0.22, 0.66].map(s => at(mid + s * w - 0.12, mid + s * w + 0.12, a - 0.28, a - 0.06, z, z + 1.05, STEEL, { back: slats(5, 0, 1, 0.02, 0.98, DARK), side: slats(5, 0, 1, 0.02, 0.98, DARK) })), at(mid - w, mid + w, a - 0.3, a - 0.04, z + 1.051, z + 1.13, FRAME));
+      if (room) axle((a + b) / 2, 0.62, 0.45, 1.3, b - a > 2.8);
+      from = b; low = 0.4; tall = 0.55;
     } else if (kind === 'mower') {
-      for (const [l, r, c] of parts) add(bright(block([l, r, ...span(-0.95, 0.12)], [l + 0.05, r - 0.05, ...span(-0.7, -0.05)], 0.12, 0.52, c)));
-      add(at(mid - 0.25, mid + 0.25, -0.55, -0.15, 0.53, 0.72, DARK), wheel(lo - 0.18, side * -0.5, 0.3, 0.2, 0, rolled));
-      frame = 0.16;
-    } else if (kind === 'header') {
-      // The cutting table of a combine, with its reel before it and the dividers at both ends.
-      for (const [l, r, c] of parts) add(bright(block([l, r, ...span(-1, 0.12)], [l, r, ...span(-0.15, 0.12)], 0.08, 0.6, c)));
-      add(wheel(mid, side * -0.75, 0.42, wide * 0.94, 0, rolled, { rim: null, teeth: 8, z: 1.05, tread: [YELLOW, DARK], face: DARK }), at(lo, hi, -0.1, 0.12, 0.61, 1.15, DARK),
-        ...pair(s => { const x = s < 0 ? lo - 0.1 : hi + 0.1; return block([x - 0.07, x + 0.07, ...span(-1.6, 0.12)], [x - 0.04, x + 0.04, ...span(-0.6, 0.12)], 0.05, 0.85, STEEL); }));
-    } else for (const [l, r, c] of parts) add(kind === 'seeder' ? stands(l, r, -0.75, 0.13, 0.3, 0.55, c, 0.08) : stands(l, r, -1, 0.13, 0.32, 0.78, c, 0.12));
-
-    if (kind === 'seeder') {
-      for (const [l, r] of parts) add(at(l, r, -1, -0.92, 0.02, 0.4, DARK));     // the harrow behind
-      if (!room) { add(block([lo + wide * 0.06, hi - wide * 0.06, ...span(-0.42, 0.02)], [lo + wide * 0.03, hi - wide * 0.03, ...span(-0.6, 0.12)], 0.6, 1.2, HOPPER, { back: [[0.05, 0.95, 0.55, 0.75, WHITE]], front: [[0.05, 0.95, 0.55, 0.75, WHITE]] }), at(lo + wide * 0.03, hi - wide * 0.03, -0.6, 0.12, 1.21, 1.28, DARK)); }
+      // Discs under a cover with a cloth round it, that lays the grass in a swath.
+      each((l, r, c) => block([l, r, ...span(-0.92, 0.1)], [l + 0.04, r - 0.04, ...span(-0.72, -0.08)], 0.36, 0.56, c));
+      add(at(lo, hi, -0.95, 0.12, 0.08, 0.355, DARK, { back: slats(9, 0, 1, 0, 1, DARK), side: [[0.1, 0.9, 0, 0.9, LUG]] }), ...pair(s => at(mid + s * wide * 0.28 - 0.06, mid + s * wide * 0.28 + 0.06, -0.5, 0.15, 0.561, 0.66, FRAME)));
+      gearbox(-0.5, -0.12, 0.57, 0.8);
+      low = 0.56; tall = 0.72;
+    } else if (kind === 'mulcher') {
+      // A steel hood over the flails, and the roller it runs on.
+      each((l, r, c) => block([l, r, ...span(-0.62, 0.12)], [l, r, ...span(-0.4, -0.06)], 0.5, 0.74, c));
+      add(at(lo, hi, -0.62, 0.12, 0.12, 0.499, FRAME, { front: slats(1, 0.02, 0.98, 0, 0.4, DARK) }), ...pair(s => at(mid + s * (wide / 2 + 0.04) - 0.03, mid + s * (wide / 2 + 0.04) + 0.03, -0.75, 0.14, 0.03, 0.62, FRAME)));
+      gearbox(-0.4, 0, 0.75, 1.05); cage(-0.85, 0.12);
+      low = 0.55; tall = 0.7;
+    } else if (kind === 'rake') {
+      // Rotors with arms, on a beam; the tines hang from the arms' ends.
+      const all = row(3.2, 8);
+      each((l, r, c) => at(l, r, -0.08, 0.08, 0.86, 0.98, c));
+      for (const [x, , e] of all) {
+        const R = Math.min(e * 0.52, 1.7), arms = Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5 + rolled * 0.8, p = [x + Math.cos(a) * R, side * -0.05 + Math.sin(a) * R]; return [bar([x, side * -0.05, 0.6], [...p, 0.52], 0.05, SILVER), bar([p[0], p[1], 0.26], [p[0] + Math.sin(a) * 0.22, p[1] - Math.cos(a) * 0.22, 0.26], 0.03, YELLOW, 0.46)]; }).flat();
+        add(group(arms), at(x - 0.14, x + 0.14, -0.19, 0.09, 0.62, 0.85, DARK), ...pair(s => small(x + s * 0.3, -0.05, 0.18, 0.14)));
+      }
+      if (pulled) add(bar([mid, side * 0.1, 0.92], [mid, side * (room ? 2 : 0.4), 0.7], 0.16, FRAME));
+      low = 0.86; tall = 0.98;
+    } else if (kind === 'baler') {
+      // The pick-up, and behind it the round chamber where the bale is made.
+      const w = limit(wide * 0.36, 0.55, 0.75), r = 0.8;
+      each((l, r, c) => at(l, r, 0.02, 0.18, 0.5, 0.62, c));
+      add(wheel(mid, side * 0.02, 0.2, wide * 0.94, 0, rolled * 2, { rim: null, teeth: 12, z: 0.24, tread: [TINE, DARK], face: DARK }));
+      add(wheel(mid, side * -1.25, r, w * 2, 0, 0, { rim: null, teeth: 18, z: 1.3, tread: [FRAME, FRAME], face: shade(FRAME, 0.86) }), lean(mid - w, mid + w, [-0.46, 0.1], [-0.46, -0.1], 0.72, 1.95, FRAME, { front: [[0.1, 0.9, 0.2, 0.6, DARK]], side: [[0.1, 0.9, 0.4, 0.6, WHITE]] }), ...pair(s => wheel(mid + s * (w + 0.26), side * -1.25, 0.55, 0.42, 0, rolled)));
+      add(bar([mid, side * 0.1, 0.8], [mid, side * (room ? 2 : 0.42), 0.66], 0.2, DARK));
+      low = 0.62; tall = 0.76;
+    } else if (kind === 'lifter') {
+      // Potatoes or beet: a share and discs at each row, the web that sieves, and a bunker at the side when it is pulled.
+      each((l, r, c) => at(l, r, -0.3, -0.12, 0.52, 0.68, c));
+      for (const [x, , e] of row(0.6, 12)) add(disc(x - e * 0.32, 0.02, 0.27, 0.2), disc(x + e * 0.32, 0.02, 0.27, -0.2), group([lean(x - e * 0.22, x + e * 0.22, [-0.1, 0.2], [-0.3, -0.02], 0, 0.16, TINE)]));
+      const back = room ? -1.4 : -1.1;
+      add(lean(lo + 0.05, hi - 0.05, [back, -0.32], [back, back + 0.12], 0.3, 0.95, DARK, { front: slats(8, 0.03, 0.97, 0.04, 0.96, TINE) }), ...pair(s => lean(mid + s * wide / 2 - 0.03, mid + s * wide / 2 + 0.03, [back, -0.2], [back, back + 0.25], 0.25, 1.1, FRAME)));
+      if (room) { add(at(mid - 0.55, mid + 0.55, 0.45, 2.3, 0.85, 0.99, DARK), block([mid - 0.7, mid + 0.7, 0.5, 2.2], [mid - 1.05, mid + 1.05, 0.4, 2.3], 0.991, 1.95, FRAME, { side: [[0.08, 0.92, 0.55, 0.75, WHITE]], back: [[0.08, 0.92, 0.55, 0.75, WHITE]], top: [[0.05, 0.95, 0.05, 0.95, [170, 134, 82]], [0.2, 0.8, 0.2, 0.8, [188, 152, 98]]] })); axle(1.35, 0.55, 0.45, 1.0); }
+      from = 2.35; low = 0.7; tall = 0.84;
+    } else if (kind === 'header' || kind === 'corn') {
+      // The cutting table of a combine.
+      const table = shade(FRAME, 1.1);
+      if (kind === 'header') {
+        // The reel turns over the knife: six bats between two stars.
+        each((l, r, c) => block([l, r, ...span(-1, -0.12)], [l, r, ...span(-0.5, -0.12)], 0.08, 0.3, c));
+        const y = side * -0.8, spin = rolled * 1.4, z = 1.02, bats = Array.from({ length: 6 }, (_, i) => [y + Math.sin(i * Math.PI / 3 + spin) * 0.42, z + Math.cos(i * Math.PI / 3 + spin) * 0.42]);
+        add(wheel(mid, side * -0.32, 0.17, wide * 0.96, 0, rolled, { rim: null, teeth: 10, z: 0.48, tread: [SILVER, STEEL], face: DARK }), box(lo + 0.05, hi - 0.05, y - 0.03, y + 0.03, z - 0.03, z + 0.03, DARK));
+        for (const [u, v] of bats) add(box(lo + 0.05, hi - 0.05, u - 0.03, u + 0.03, v - 0.025, v + 0.025, YELLOW), group(row(0.35, 30).map(([x]) => box(x - 0.012, x + 0.012, u - 0.012, u + 0.012, v - 0.2, v - 0.03, STEEL))));
+        for (const x of [lo + 0.05, hi - 0.05]) for (let i = 0; i < 3; i++) add(bar([x, bats[i][0], bats[i][1]], [x, bats[i + 3][0] + 1e-4, bats[i + 3][1]], 0.03, YELLOW, 0.05));
+      } else {
+        // Maize: a snout between each two rows, the rollers that pull the stalks down under them.
+        each((l, r, c) => at(l, r, -0.45, -0.12, 0.3, 0.62, c));
+        const n = limit(Math.round(wide / 0.75), 1, 24), e = wide / n;
+        for (let i = 0; i <= n; i++) { const x = lo + i * e, w = Math.min(e * 0.36, 0.27); add(block([x - w * 0.9, x + w * 0.9, ...span(-0.95, -0.46)], [x - w * 0.6, x + w * 0.6, ...span(-0.9, -0.46)], 0.22, 0.6, table), side > 0 ? block([x - w * 0.9, x + w * 0.9, -1.75, -0.951], [x - w * 0.12, x + w * 0.12, -1, -0.951], 0.1, 0.56, YELLOW) : block([x - w * 0.9, x + w * 0.9, 0.951, 1.75], [x - w * 0.12, x + w * 0.12, 0.951, 1], 0.1, 0.56, YELLOW)); }
+      }
+      add(at(lo, hi, -0.115, 0.1, 0.1, 1.05, table, { front: [[0.02, 0.98, 0.1, 0.9, shade(table, 0.8)]], back: [[0.02, 0.98, 0.1, 0.9, shade(table, 0.8)]] }));
+      if (kind === 'header') add(...pair(s => { const x = s < 0 ? lo - 0.08 : hi + 0.08; return block([x - 0.06, x + 0.06, ...span(-1.6, 0.1)], [x - 0.05, x + 0.05, ...span(-0.6, 0.1)], 0.05, 0.8, table); }));
+    } else if (kind === 'seeder') {
+      // Coulters close to each other under the sections, and a harrow that covers the seed.
+      each((l, r, c) => lean(l, r, [-0.44, 0.1], [-0.34, 0.02], 0.44, 0.6, c));
+      for (const [x] of row(0.15 * Math.max(1, wide / 3), 24)) add(disc(x, -0.02, 0.17, 0.12), group([lean(x - 0.018, x + 0.018, [-0.42, -0.34], [-0.28, -0.2], 0.06, 0.43, DARK)]), wheel(x, side * -0.58, 0.13, 0.05, 0, rolled, { rim: null, teeth: 10 }));
+      add(at(lo, hi, -0.86, -0.8, 0.44, 0.5, FRAME), ...pair(s => at(mid + s * wide * 0.38 - 0.03, mid + s * wide * 0.38 + 0.03, -0.8, -0.3, 0.61, 0.66, FRAME))); comb(-0.84, 0.43, 0.2, 40);
+      if (!room) {
+        const a = lo + wide * 0.04, b = hi - wide * 0.04;
+        add(block([a, b, ...span(-0.36, 0.02)], [a, b, ...span(-0.56, 0.12)], 0.68, 1.05, HOPPER), at(a, b, -0.56, 0.12, 1.051, 1.25, HOPPER, { back: [[0.05, 0.95, 0.3, 0.75, WHITE]], front: [[0.05, 0.95, 0.3, 0.75, WHITE]] }), at(a - 0.02, b + 0.02, -0.58, 0.14, 1.251, 1.32, DARK, { top: [[0.02, 0.98, 0.44, 0.54, LUG]] }));
+      }
+      box0 = true;
+    } else {
+      // What stands on its feet, as one piece: the eye is always higher, so the body comes last.
+      for (const [l, r, c] of parts) {
+        const inset = Math.min(0.12, (r - l) / 4), [a, b] = span(-1, 0.13), body = block([l, r, a, b], [l + inset / 2, r - inset / 2, a + 0.12, b - 0.12], 0.32, 0.78, c);
+        const under = [[0.1, 0.35], [-0.4, -0.15]].flatMap(([u, v]) => box(l + inset, r - inset, ...(u < 0 ? [b + u, b + v] : [a + u, a + v]), 0, 0.31, STEEL).faces.slice(0, 4));
+        add({ box: [l, r, a, b, 0, 0.78], faces: [...under, ...body.faces.slice(0, 5)], bright: true });
+      }
+      box0 = true;
     }
-    const [f0, f1] = span(frame, frame + 0.25), slim = kind === 'plough' || kind === 'spreader' || kind === 'sprayer';
-    if (slim) add(box(mid - 0.45, mid + 0.45, f0, f1, height - 0.12, height + 0.02, DARK)); else add(box(lo, hi, f0, f1, 0.5, 0.75, DARK));
+    const slim = OWN.includes(kind), [f0, f1] = span(0.15, 0.4);
+    if (!slim) add(box(lo, hi, f0, f1, low, tall, FRAME));
+    else if (kind !== 'plough' && !(room && kind !== 'rake' && kind !== 'baler')) add(box(mid - 0.45, mid + 0.45, f0, f1, low, tall, DARK));
     if (pulled) {
       // Pulled: a tongue to the hitch, and wheels and a hopper where there is room for them.
-      add(bar([mid, room ? (kind === 'sprayer' ? 2.75 : kind === 'spreader' ? 2.35 : 2) : f1, 0.6], [hitch[0], hitch[1], 0.6], 0.18, DARK));
+      add(bar([mid, room ? from : f1, 0.6], [hitch[0], hitch[1], 0.6], 0.16, DARK));
+      if (room) add(at(hitch[0] - 0.32, hitch[0] - 0.24, hitch[1] - 0.75, hitch[1] - 0.67, 0.05, 0.85, STEEL));      // the stand
       if (room && !slim) {
-        add(box(mid - half * 0.7, mid + half * 0.7, 0.42, 1.98, 0.62, 0.8, DARK), ...pair(s => wheel(mid + s * (half * 0.7 + 0.22), 1.2, 0.4, 0.3, 0, rolled)));
-        if (box0) add(block([mid - half * 0.6, mid + half * 0.6, 0.6, 1.7], [mid - half, mid + half, 0.42, 1.9], 0.82, 1.75, HOPPER, { back: [[0.1, 0.9, 0.62, 0.8, ROOF]] }), block([mid - half, mid + half, 0.42, 1.9], [mid - half * 0.85, mid + half * 0.85, 0.6, 1.7], 1.76, 1.9, DARK));
+        add(...pair(s => bar([mid + s * half * 0.6, 0.4, 0.66], [mid + s * 0.12, 2, 0.62], 0.13, FRAME)), ...pair(s => wheel(mid + s * (half * 0.7 + 0.24), 1.2, 0.46, 0.34, 0, rolled)), box(mid - half * 0.7, mid + half * 0.7, 1.1, 1.3, 0.4, 0.52, DARK));
+        if (box0) add(box(mid - half * 0.55, mid + half * 0.55, 0.55, 1.75, 0.75, 0.86, DARK), block([mid - half * 0.5, mid + half * 0.5, 0.7, 1.6], [mid - half, mid + half, 0.42, 1.9], 0.861, 1.4, HOPPER), box(mid - half, mid + half, 0.42, 1.9, 1.401, 1.75, HOPPER, { back: [[0.06, 0.94, 0.3, 0.7, ROOF]], side: [[0.06, 0.94, 0.3, 0.7, ROOF]] }), block([mid - half, mid + half, 0.42, 1.9], [mid - half * 0.85, mid + half * 0.85, 0.6, 1.7], 1.751, 1.88, DARK));
       }
-      if (room && kind === 'plough') add(bar([mid, 2, 0.6], [mid, f1, 0.6], 0.18, DARK));
     } else {
-      for (const h of high) add(bar([mid + (h[0] < hitch[0] ? -0.4 : 0.4), side > 0 ? f1 : f0, 0.65], h, 0.12, STEEL));
-      if (!slim && !(kind === 'seeder') && kind !== 'header') { const [m0, m1] = span(frame + 0.02, frame + 0.23); add(box(mid - 0.45, mid + 0.45, m0, m1, 0.76, 1.25, DARK)); }
+      for (const h of high) add(bar([mid + (h[0] < hitch[0] ? -0.4 : 0.4), side > 0 ? f1 : f0, 0.65], h, 0.1, STEEL));
+      if (!OWN.includes(kind) && kind !== 'header' && kind !== 'corn' && kind !== 'seeder' && kind !== 'potato') {
+        // the tower the upper link holds
+        add(...pair(s => lean(mid + s * 0.36 - 0.05, mid + s * 0.36 + 0.05, [0.2, 0.36], [0.24, 0.36], tall + 0.001, 1.22, FRAME)), at(mid - 0.41, mid + 0.41, 0.24, 0.36, 1.221, 1.32, FRAME));
+        if (Math.abs(hitch[1]) > 0.5) add(bar([mid, side * 0.37, 1.24], [hitch[0], hitch[1], 1.2], 0.06, STEEL));
+      }
     }
     return pieces;
   }
@@ -270,8 +508,16 @@ const Machines = (() => {
   // Chosen for each vehicle and implement profile, or read from the names they have.
   const WORDS = { case: /\bcase|magnum|puma\b|optum|maxxum|quadtrac|steiger/, challenger: /challenger/, claas: /claas|arion|axion|lexion|xerion/, deutz: /deutz|agrotron/, fendt: /fendt|vario/, holder: /\bholder\b/, jcb: /jcb|fastrac/,
     johndeere: /john ?deere|\bjd\b|\bdeere/, kubota: /kubota/, landini: /landini|landpower|powerfarm/, massey: /massey|ferguson|\bmf\b/, newholland: /new ?holland|\bnh\b/, same: /\bsame\b/, steyr: /steyr/, ursus: /ursus/, valtra: /valtra|valmet/ };
-  const TOOLS = { sprayer: /spray|permetez|spritze|pulv[eé]ris|pulveriz|opryskiwacz|post[rř]ikova/, planter: /planter|szemenk|kukoric|einzelkorn|monosem|optima|tempo/, spreader: /spread|m[uű]tr[aá]gya|streuer|[eé]pandeur|rozsiewacz/, seeder: /seed|drill|vet[oő]|s[aä]e?mas|semoir|siewnik|sembrad|semin/,
-    plough: /plou?gh?\b|plow|\beke|pflug|charrue|p[lł]ug|arado|aratro/, disc: /\bdis[ck]|t[aá]rcs|scheiben|disque|talerz/, cultivator: /cultiv|kultiv|grubber|chisel|g?ruber|lazit/, mower: /mow|kasza|m[aä]h|fauch|kosiark/, header: /header|v[aá]g[oó]asztal|schneidwerk/ };
+  // (the first that fits: what is said more exactly stands before what is said in general)
+  const TOOLS = { sprayer: /spray|permetez|spritze|pulv[eé]ris|pulveriz|opryskiwacz|post[rř]ikova/,
+    lifter: /(potato|beet|burgony|r[eé]pa|kartoffel|r[uü]ben).*(harvest|lift|digg|kisz|bet|rod)|\blifter|roder\b/, potato: /potato|burgony|kartoffel|ziemnia|brambor/,
+    corn: /corn head|(kukoric|corn|mais).*(adapter|header|cs[oő]t[oö]r|pfl[uü]cker|vorsatz)|cs[oő]t[oö]r/, header: /header|v[aá]g[oó]asztal|schneidwerk/,
+    slurry: /slurry|h[ií]gtr[aá]gy|tr[aá]gyal|g[uü]lle|lisier|gnojow/, manure: /manure|muck|szervestr|ist[aá]ll[oó]tr|\bmist|fumier|obornik/,
+    planter: /planter|szemenk|kukoric|einzelkorn|monosem|optima|tempo/, spreader: /spread|m[uű]tr[aá]gya|streuer|[eé]pandeur|rozsiewacz/, seeder: /seed ?drill|seeder|seeding|\bdrill|vet[oő]|s[aä]e?mas|semoir|siewnik|sembrad|semin/,
+    plough: /plou?gh?\b|plow|\beke|pflug|charrue|p[lł]ug|arado|aratro/, striptill: /strip ?-?till/, tiller: /rotavat|rotary till|talajmar|bodenfr[aä]s|\bfr[aä]se|\btiller/, powerharrow: /power ?harrow|rotary harrow|forg[oó]boron|kreiselegge|herse rotative|\bdrillstar/,
+    subsoiler: /subsoil|laz[ií]t|tiefenl|ripper|d[eé]compact|g[lł][eę]bosz/, seedbed: /seed ?bed|kombin[aá]tor|kompaktor|compactor|saatbett|mag[aá]gy/, disc: /\bdis[ck]|t[aá]rcs|scheiben|disque|talerz/, weeder: /weeder|gyomf[eé]s|striegel|tine harrow/, hoe: /\bhoe|sork[oö]zm|\bhacke|hackger|bineuse/,
+    cultivator: /cultiv|kultiv|grubber|chisel|g?ruber/, mulcher: /mulch|sz[aá]rz[uú]|flail|topper/, rake: /\brake|rendk|rendsodr|rendk[eé]pz|rendter|schwader|tedder|wender/, baler: /\bbal(er|ing)|b[aá]l[aá]z|\bpresse/,
+    mower: /mow|kasza|m[aä]h|fauch|kosiark/, roller: /\broller|\bhenger|walze|rouleau|\bwa[lł]\b/ };
   const named = (words, name) => Object.keys(words).find(k => words[k].test(String(name || '').toLowerCase().replace(/_/g, ' ')));
   let looks = ['aog', 'general'], auto = looks, menuKey = '';
   // What is being done: the kind of tool, or for a tool of no said kind what the job is called ("Spraying").
@@ -293,8 +539,10 @@ const Machines = (() => {
   addEventListener('languagechange-app', () => { menuKey = ''; choose(); });
   const NAMES = { aog: 'AgOpenGPS', case: 'Case IH', challenger: 'Challenger', claas: 'Claas', deutz: 'Deutz-Fahr', fendt: 'Fendt', holder: 'Holder', jcb: 'JCB', johndeere: 'John Deere',
     kubota: 'Kubota', landini: 'Landini', massey: 'Massey Ferguson', newholland: 'New Holland', same: 'Same', steyr: 'Steyr', ursus: 'Ursus', valtra: 'Valtra' };
-  const SORTS = { general: tr('General'), seeder: tr('Seed drill'), planter: tr('Row crop planter'), sprayer: tr('Sprayer'), plough: tr('Plough'), cultivator: tr('Cultivator'),
-    disc: tr('Disc harrow'), spreader: tr('Fertiliser spreader'), mower: tr('Mower'), header: tr('Combine header') };
+  const SORTS = { general: tr('General'), plough: tr('Plough'), cultivator: tr('Cultivator'), subsoiler: tr('Subsoiler'), disc: tr('Disc harrow'), seedbed: tr('Seedbed cultivator'), powerharrow: tr('Power harrow'),
+    tiller: tr('Rotary tiller'), striptill: tr('Strip-till'), roller: tr('Roller'), seeder: tr('Seed drill'), planter: tr('Row crop planter'), potato: tr('Potato planter'), weeder: tr('Tine weeder'), hoe: tr('Row crop hoe'),
+    sprayer: tr('Sprayer'), spreader: tr('Fertiliser spreader'), slurry: tr('Slurry tanker'), manure: tr('Manure spreader'), mower: tr('Mower'), mulcher: tr('Mulcher'), rake: tr('Rake'), baler: tr('Baler'),
+    header: tr('Combine header'), corn: tr('Corn header'), lifter: tr('Root crop harvester') };
   // As AgOpenGPS's brands: a picture and a name for each, the make drawn on the type of machine that is chosen.
   function menu() {
     const type = limit(config.vehicle.type | 0, 0, 2);
@@ -319,7 +567,7 @@ const Machines = (() => {
   const seen = new IntersectionObserver(list => { for (const { target, isIntersecting } of list) if (isIntersecting) { seen.unobserve(target); target.drawIt(); } });
   function implement(kind) {
     const spans = Array.from({ length: 6 }, (_, i) => ({ left: i * 0.7 - 2.1, right: i * 0.7 - 1.4 })), colours = [[78, 168, 62]]; colours[-1] = colours[0];
-    const front = kind === 'header', pulled = !front && kind !== 'mower' && kind !== 'plough', y = front ? -1.2 : pulled ? 3.6 : 1.2;
+    const front = kind === 'header' || kind === 'corn', pulled = !front && !['mower', 'mulcher', 'plough', 'subsoiler', 'powerharrow', 'tiller', 'weeder', 'hoe'].includes(kind), y = front ? -1.2 : pulled ? 3.6 : 1.2;
     return { eye: front ? [6, 9, 6] : kind === 'plough' ? [-8, -7, 6] : [6, -9, 6], groups: [{ pieces: tool(front ? 0 : pulled ? 2 : 1, spans, colours, [0, y], [[-0.42, y, 0.8], [0.42, y, 0.8]], 0, kind) }] };
   }
   // The same solids on a small canvas of their own, seen from `eye`, as large as fits.
@@ -366,25 +614,49 @@ const Machines = (() => {
     rest.forEach(visit);
     return out;
   }
-  // A place of its own on the field: from its metres to those round the camera, and back.
+  // A place of its own on the field: from its metres to those round the camera, and back; `s` and `c` of its heading.
   function frame(e, n, heading) {
     const s = Math.sin(heading), c = Math.cos(heading), de = e - camE, dn = n - camN;
-    return { put: p => [de + p[0] * c + p[1] * s, dn - p[0] * s + p[1] * c, p[2]], back: q => [(q[0] - de) * c - (q[1] - dn) * s, (q[0] - de) * s + (q[1] - dn) * c, q[2]] };
+    return { s, c, de, dn, put: p => [de + p[0] * c + p[1] * s, dn - p[0] * s + p[1] * c, p[2]], back: q => [(q[0] - de) * c - (q[1] - dn) * s, (q[0] - de) * s + (q[1] - dn) * c, q[2]] };
   }
-  const screen = q => { const m = perspM, w = m[12] * q[0] + m[13] * q[1] + m[14] * q[2] + m[15]; return w < 1 ? null : [(m[0] * q[0] + m[1] * q[1] + m[2] * q[2] + m[3]) / w, (m[4] * q[0] + m[5] * q[1] + m[6] * q[2] + m[7]) / w]; };
   function hull(points) {
     points.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
     const half = list => { const h = []; for (const p of list) { while (h.length > 1 && (h[h.length - 1][0] - h[h.length - 2][0]) * (p[1] - h[h.length - 2][1]) - (h[h.length - 1][1] - h[h.length - 2][1]) * (p[0] - h[h.length - 2][0]) <= 0) h.pop(); h.push(p); } h.pop(); return h; };
     return [...half(points), ...half([...points].reverse())];
   }
+  // What stays the same from one frame to the next, made ready once: the sides in the order they are painted, each with the way
+  // it looks, and the outlines of the shadows on the ground. A frame then only turns away what looks away and projects the rest.
+  function solidOf(pieces, eye, place) {
+    const faces = [], shades = [], sx = SHADE[0] * place.c - SHADE[1] * place.s, sy = SHADE[0] * place.s + SHADE[1] * place.c;
+    for (const piece of sorted(pieces, eye)) for (const f of piece.faces) {
+      const a = f.at[0], b = f.at[1], d = f.at[f.at.length - 1], u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
+      const x = u[1] * v[2] - u[2] * v[1], y = u[2] * v[0] - u[0] * v[2], z = u[0] * v[1] - u[1] * v[0], l = Math.hypot(x, y, z);
+      if (l) faces.push({ at: f.at, colour: f.colour, on: f.on, x: x / l, y: y / l, z: z / l, k: (x * a[0] + y * a[1] + z * a[2]) / l, bright: piece.bright });
+    }
+    for (const { box: b } of pieces) {
+      if (b[5] - b[4] < 0.15 && b[1] - b[0] < 0.4) continue;
+      const at = [];
+      for (const x of [b[0], b[1]]) for (const y of [b[2], b[3]]) for (const z of [b[4], b[5]]) at.push([x + sx * z, y + sy * z]);
+      shades.push(hull(at));
+    }
+    return { faces, shades };
+  }
+  // From the metres of a frame to the screen: [x, y, z, 1] of each row.
+  function lens(f) {
+    const m = perspM, row = i => [m[i] * f.c - m[i + 1] * f.s, m[i] * f.s + m[i + 1] * f.c, m[i + 2], m[i] * f.de + m[i + 1] * f.dn + m[i + 3]];
+    return [row(0), row(4), row(12)];
+  }
   let shadow = null, colour = null;
   function shadows(canvas, groups, solid = 1) {
     const cmds = [];
-    for (const g of groups) for (const { box: b } of g.pieces) {
-      if (b[5] - b[4] < 0.15 && b[1] - b[0] < 0.4) continue;
-      const at = [];
-      for (const x of [b[0], b[1]]) for (const y of [b[2], b[3]]) for (const z of [b[4], b[5]]) { const q = g.frame.put([x, y, z]), s = screen([q[0] + SHADE[0] * z, q[1] + SHADE[1] * z, 0]); if (!s) return; at.push(s); }
-      hull(at).forEach((s, i) => cmds.push(i ? CK.LINE_VERB : CK.MOVE_VERB, s[0], s[1])); cmds.push(CK.CLOSE_VERB);
+    for (const g of groups) {
+      const [X, Y, W] = lens(g.frame);
+      for (const ring of g.solid.shades) for (let i = 0; i <= ring.length; i++) {
+        if (i === ring.length) { cmds.push(CK.CLOSE_VERB); break; }
+        const [x, y] = ring[i], w = W[0] * x + W[1] * y + W[3];
+        if (w < 1) return;
+        cmds.push(i ? CK.LINE_VERB : CK.MOVE_VERB, (X[0] * x + X[1] * y + X[3]) / w, (Y[0] * x + Y[1] * y + Y[3]) / w);
+      }
     }
     const path = cmds.length && CK.Path.MakeFromCmds(cmds);
     if (!path) return;
@@ -392,24 +664,35 @@ const Machines = (() => {
     shadow.setAlphaf(0.38 * solid);
     canvas.drawPath(path, shadow); path.delete();
   }
+  // (as many corners as were ever needed at once; kept, so that nothing is thrown away with each frame)
+  let xy = new Float32Array(24000), rgb = new Uint32Array(12000), px = new Float32Array(64);
   function paint(canvas, groups, eye) {
-    const xy = [], rgb = [], night = mapIsDay ? 1 : 0.86;
+    const night = mapIsDay ? 1 : 0.86;
+    let n = 0, X, Y, W;
     const fan = (at, c, lit) => {
+      const count = at.length;
+      for (let i = 0; i < count; i++) {
+        const p = at[i], w = W[0] * p[0] + W[1] * p[1] + W[2] * p[2] + W[3];
+        if (w < 1) return false;
+        px[i * 2] = (X[0] * p[0] + X[1] * p[1] + X[2] * p[2] + X[3]) / w; px[i * 2 + 1] = (Y[0] * p[0] + Y[1] * p[1] + Y[2] * p[2] + Y[3]) / w;
+      }
+      if (n + count * 3 > rgb.length) { const a = xy, b = rgb; xy = new Float32Array(a.length * 2); xy.set(a); rgb = new Uint32Array(b.length * 2); rgb.set(b); }
       const v = (0xff000000 | (Math.min(255, c[0] * lit) << 16) | (Math.min(255, c[1] * lit) << 8) | Math.min(255, c[2] * lit)) >>> 0;
-      for (let i = 2; i < at.length; i++) { xy.push(...at[0], ...at[i - 1], ...at[i]); rgb.push(v, v, v); }
+      for (let i = 2; i < count; i++) for (const k of [0, i - 1, i]) { xy[n * 2] = px[k * 2]; xy[n * 2 + 1] = px[k * 2 + 1]; rgb[n++] = v; }
+      return true;
     };
-    for (const g of groups) for (const piece of sorted(g.pieces, g.frame.back(eye))) for (const f of piece.faces) {
-      const q = f.at.map(g.frame.put), [a, b, c] = q, d = q[q.length - 1];
-      const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], nn = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...nn);
-      if (!l || nn[0] * (eye[0] - a[0]) + nn[1] * (eye[1] - a[1]) + nn[2] * (eye[2] - a[2]) <= 0) continue;
-      const light = Math.max(0, (nn[0] * LIGHT[0] + nn[1] * LIGHT[1] + nn[2] * LIGHT[2]) / l), lit = (piece.bright ? 0.78 + 0.26 * light : 0.62 + 0.48 * light) * night, at = q.map(screen);
-      if (at.includes(null)) continue;
-      fan(at, f.colour, lit);
-      for (const m of f.on) { const on = m.at.map(p => screen(g.frame.put(p))); if (!on.includes(null)) fan(on, m.colour, m.colour === LAMP || m.colour === RED ? 1 : lit); }
+    for (const g of groups) {
+      const f = g.frame, [ex, ey, ez] = f.back(eye), lx = LIGHT[0] * f.c - LIGHT[1] * f.s, ly = LIGHT[0] * f.s + LIGHT[1] * f.c;
+      [X, Y, W] = lens(f);
+      for (const q of g.solid.faces) {
+        if (q.x * ex + q.y * ey + q.z * ez <= q.k) continue;       // it looks away
+        const light = Math.max(0, q.x * lx + q.y * ly + q.z * LIGHT[2]), lit = (q.bright ? 0.78 + 0.26 * light : 0.62 + 0.48 * light) * night;
+        if (fan(q.at, q.colour, lit)) for (const m of q.on) fan(m.at, m.colour, m.colour === LAMP || m.colour === RED ? 1 : lit);
+      }
     }
-    if (!xy.length) return;
+    if (!n) return;
     if (!colour) { colour = new CK.Paint(); colour.setAntiAlias(true); }
-    const mesh = CK.MakeVertices(CK.VertexMode.Triangles, xy, null, new Uint32Array(rgb), null, true);
+    const mesh = CK.MakeVertices(CK.VertexMode.Triangles, xy.subarray(0, n * 2), null, rgb.subarray(0, n), null, true);
     canvas.drawVertices(mesh, CK.BlendMode.Dst, colour); mesh.delete();
   }
 
@@ -426,27 +709,60 @@ const Machines = (() => {
     return r.way;
   }
 
+  // A reversible plough throws the soil to where the last pass lies: seen as it is set in, from where it was lifted.
+  const soil = { side: 1, down: false, e: 0, n: 0, known: false };
+  function thrown(t, wide) {
+    const down = !!(tick && tick.sections && tick.sections.some(s => s > 0 && s < 4)), e = t.e, n = t.n;
+    if (down && !soil.down && soil.known) {
+      const beside = (soil.e - e) * Math.cos(t.heading) - (soil.n - n) * Math.sin(t.heading);
+      if (Math.abs(beside) > wide * 0.4 && Math.abs(beside) < wide * 3) soil.side = Math.sign(beside);
+    }
+    soil.down = down;
+    if (down) { soil.e = e; soil.n = n; soil.known = true; }
+    return soil.side;
+  }
+
+  const REBUILD_MS = 60, built = new Map();
   let tints = null;
   function machine(canvas, p) {
     const veh = config && config.vehicle, tw = veh && veh.trackWidth, wb = veh && veh.wheelbase;
     if (!(tw > 0.3 && wb > 0.5)) return false;
     const i = perspMInv, eye = [i[2] / i[14], i[6] / i[14], i[10] / i[14]], steer = (tick && tick.vehicleSteerAngle || 0) * Math.PI / 180, way = rolled(p);
     const [brand, sort] = config.look || looks;     // (config.look: another machine than the own one is drawn)
-    const own = frame(p.e, p.n, p.heading), at = own.back(eye), kind = [tractor, harvester, articulated][limit(veh.type | 0, 0, 2)];
+    const own = frame(p.e, p.n, p.heading), at = own.back(eye), t = renderTool(), spans = scene && scene.toolSections, held = t && (t.e || t.n) && spans && spans.length;
+    if (held && !tints) { tints = SKP.sectionFill.map(f => [...f.getColor()].slice(0, 3).map(v => v * 255)); tints[-1] = tints[5]; }
+    const mount = (config.tool && config.tool.type) | 0, end = mount === 0 ? (veh.type === 1 ? 0.95 : wb + 0.8) : veh.type === 1 ? -wb - 1 : veh.type === 2 ? -wb / 2 - 1.1 : -0.55;
+    const place = held && frame(t.e, t.n, t.heading), local = (x, y, z) => place.back(own.put([x, y, z]));
+    const told = held && (tick && (tick.hitchE || tick.hitchN) ? place.back([tick.hitchE - camE, tick.hitchN - camN, 0]) : local(0, end, 0));
+    const side = held && sort === 'plough' && !config.look ? thrown(t, spans[spans.length - 1].right - spans[0].left) : 1;
+    // Built again at once when the machine is another one or a section switches; for what moves on it (the wheels, the hitch, the
+    // side it is seen from) some times a second.
+    const slot = config.look ? 'other ' + brand + sort : 'own', was = built.get(slot), now = performance.now(), round = (v, by) => Math.round(v / by), wheels = config.vehicle.type | 0;
+    const of = [brand, sort, wheels, tw, wb, mount, side, held ? spans : null, held && tick ? String(tick.sections) : ''];
+    const moving = [round(steer, 0.01), round(way, 0.02), round(p.heading, 0.01), ...at.map(v => round(v, 0.3)), ...(held ? [round(told[0], 0.02), round(told[1], 0.02), round(t.heading - p.heading, 0.01)] : [])];
+    const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+    let made = was;
+    if (!was || !same(was.of, of) || (now - was.time >= REBUILD_MS && !same(was.moving, moving))) {
+      const parts = [tractor, harvester, articulated][limit(wheels, 0, 2)](tw, wb, steer, way, MAKES[brand] || MAKES.aog).map(g => {
+        const f = frame(p.e, p.n, p.heading + (g.turned || 0));
+        return { y: g.y, turned: g.turned || 0, solid: solidOf(g.pieces, f.back(eye), f) };
+      });
+      let tooled = null;
+      if (held) {
+        const shades = (tick && tick.sections || []).map(s => tints[s] || tints[5]); shades[-1] = tints[5];
+        tooled = solidOf(tool(mount, spans, shades, told, [local(-tw * 0.22, end, 0.8), local(tw * 0.22, end, 0.8)], way, KINDS.includes(sort) ? sort : 'general', side), place.back(eye), place);
+      }
+      if (built.size > 12) built.clear();
+      built.set(slot, made = { of, moving, time: now, parts, tooled });
+    }
     // Each group behind or before the next one, by the side of the plane between them on which the eye is.
     let groups = [], implement = null;
-    for (const g of kind(tw, wb, steer, way, MAKES[brand] || MAKES.aog)) {
-      const made = { pieces: g.pieces, frame: frame(p.e, p.n, p.heading + (g.turned || 0)) };
-      if (g.y !== undefined && at[1] < g.y) groups.push(made); else groups.unshift(made);
+    for (const g of made.parts) {
+      const one = { solid: g.solid, frame: frame(p.e, p.n, p.heading + g.turned) };
+      if (g.y !== undefined && at[1] < g.y) groups.push(one); else groups.unshift(one);
     }
-    const t = renderTool(), spans = scene && scene.toolSections;
-    if (t && (t.e || t.n) && spans && spans.length) {
-      if (!tints) { tints = SKP.sectionFill.map(f => [...f.getColor()].slice(0, 3).map(v => v * 255)); tints[-1] = tints[5]; }
-      const mount = (config.tool && config.tool.type) | 0, place = frame(t.e, t.n, t.heading), local = (x, y, z) => place.back(own.put([x, y, z]));
-      const end = mount === 0 ? (veh.type === 1 ? 0.95 : wb + 0.8) : veh.type === 1 ? -wb - 1 : veh.type === 2 ? -wb / 2 - 1.1 : -0.55;
-      const told = tick && (tick.hitchE || tick.hitchN) ? place.back([tick.hitchE - camE, tick.hitchN - camN, 0]) : local(0, end, 0);
-      const shades = (tick && tick.sections || []).map(s => tints[s] || tints[5]); shades[-1] = tints[5];
-      implement = { pieces: tool(mount, spans, shades, told, [local(-tw * 0.22, end, 0.8), local(tw * 0.22, end, 0.8)], way, KINDS.includes(sort) ? sort : 'general'), frame: place };
+    if (made.tooled) {
+      implement = { solid: made.tooled, frame: place };
       if (at[1] < end === (mount !== 0)) groups.push(implement); else groups.unshift(implement);
     }
     const [body, work] = [ScreenView.opacity('solid'), ScreenView.opacity('tool')];

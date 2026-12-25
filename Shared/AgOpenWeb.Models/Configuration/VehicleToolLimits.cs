@@ -74,11 +74,10 @@ public static class VehicleToolLimits
         // U-turn, AgOpenGPS's U-turn settings (ConfigModule): the radius box starts at 2 m
         // (nudYouTurnRadius), the distance from the boundary at 0 (nudTurnDistanceFromBoundary sets no
         // Minimum), both up to the NumericUpDown's 100; the extension steps from 3 to 50
-        // (btnDistanceDn/Up). A negative distance put the turn line outside the fence
-        // (GetOrComputeSyntheticHeadland uses it as it is), and every turn with it.
+        // (btnDistanceDn/Up). Ours goes below 0: the turns may go that far over the boundary (TurnGround).
         ["uturn.radius"] = new(2, 100, Unit.Metre, "U-turn radius"),
         ["uturn.extension"] = new(3, 50, Unit.Metre, "U-turn extension"),
-        ["uturn.distanceFromBoundary"] = new(0, 100, Unit.Metre, "Distance from boundary"),
+        ["uturn.distanceFromBoundary"] = new(-GuidanceConfig.MostUTurnOverBoundary, 100, Unit.Metre, "Distance from boundary"),
         // The shortest U-turn is half a circle at the smallest radius (2 m): some 6 m; 10 km is no turn at all.
         ["uturn.maxTurnLength"] = new(10, 10000, Unit.Metre, "Max Turn Length"),
         // AutoSteer: the panel's and the wizard's boxes (config.set|autosteer.*).

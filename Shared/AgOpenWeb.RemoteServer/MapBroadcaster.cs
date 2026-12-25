@@ -136,6 +136,7 @@ public sealed class MapBroadcaster : IAsyncDisposable
             frames.Add(WireCodec.EncodeCoverageInit(init, reset: true)); // fresh client → rebuild from the seed snapshot
             if (_coverageProjector.Snapshot() is { } snap)
                 frames.Add(WireCodec.EncodeCoverageCells(snap));
+            frames.Add(WireCodec.EncodeWorkTrail(_coverage.GetWorkTrail(1)));
         }
         return frames;
     }
@@ -413,6 +414,7 @@ public sealed class MapBroadcaster : IAsyncDisposable
                             await _ws.BroadcastAsync(WireCodec.EncodeCoverageInit(cvInit, reset: true), ct).ConfigureAwait(false);
                             if (_coverageProjector.Snapshot() is { } full)
                                 await _ws.BroadcastAsync(WireCodec.EncodeCoverageCells(full), ct).ConfigureAwait(false);
+                            await _ws.BroadcastAsync(WireCodec.EncodeWorkTrail(_coverage.GetWorkTrail(1)), ct).ConfigureAwait(false);
                         }
                         catch { /* tolerate transient coverage-layer races / cancellation */ }
                         finally { _snapshotInFlight = false; }

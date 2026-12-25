@@ -668,7 +668,7 @@ input.as-valbox { width: 80px; box-sizing: content-box; }
 .nio-tiles .fo-ic { width: 38px; height: 38px; margin: 0; }
 .agio-win { width: min(760px, calc(100 * var(--vw) - 126px - var(--win-sal) - var(--win-sar))); max-height: calc(100 * var(--vh) - var(--bar-bottom) - 26px); overflow-y: auto; box-sizing: border-box; }
 .agio-win [hidden] { display: none !important; }
-.agio-win .cfg-act { min-height: 46px; } .agio-win .cfg-act:disabled { opacity: .45; }
+.agio-win .cfg-act { min-height: 46px; } .agio-win .cfg-act:disabled { opacity: .45; } #ai-update { width: auto; padding: 8px 22px; margin-left: 10px; }
 .agio-win .cfg-act.active { background: #4A90D9; color: #fff; }
 .agio-win .ac-go:not(:disabled) { background: #43802d; color: #fff; }
 .ac-cols { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 12px; margin-top: 10px; }

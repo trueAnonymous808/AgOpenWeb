@@ -1729,7 +1729,7 @@ public sealed partial class YouTurnStateMachine
         // by how much, so a smaller U-turn distance from boundary or a hand turn is the choice.
         if (result.Path == null && result.UsedFallback && effects.StatusMessage == null)
             effects.StatusMessage = result.OutsideTurnLineBy is double by
-                ? NoTurnFitsMessage(by, _configStore.Guidance.UTurnDistanceFromBoundary)
+                ? NoTurnFitsMessage(by, _configStore.Guidance.UTurnInset)
                 : "No U-turn fits inside the boundary at this end - take over manually";
         SoundCreationFailed(effects);
     }

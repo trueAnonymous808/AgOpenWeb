@@ -83,7 +83,7 @@ public class VehicleToolLimitsTests
     [TestCase("autosteer.sideHillCompensation", "2")]
     [TestCase("autosteer.uTurnCompensation", "-100")]
     [TestCase("autosteer.lineWidth", "0")]
-    [TestCase("uturn.distanceFromBoundary", "-2")]
+    [TestCase("uturn.distanceFromBoundary", "-31")]
     [TestCase("uturn.distanceFromBoundary", "NaN")]
     [TestCase("uturn.distanceFromBoundary", "150")]
     [TestCase("uturn.maxTurnLength", "0")]
@@ -130,6 +130,7 @@ public class VehicleToolLimitsTests
     [TestCase("autosteer.maxSteerSpeed", "15")]
     [TestCase("autosteer.uTurnCompensation", "-80")]
     [TestCase("uturn.distanceFromBoundary", "0")]
+    [TestCase("uturn.distanceFromBoundary", "-2")]        // over the boundary
     [TestCase("uturn.distanceFromBoundary", "2.8")]
     [TestCase("uturn.maxTurnLength", "400")]
     [TestCase("uturn.maxTurnLength", "60")]
@@ -149,7 +150,7 @@ public class VehicleToolLimitsTests
         var s = Sprayer();
         Assert.That(VehicleToolLimits.Check("vehicle.wheelbase", "288", s), Is.EqualTo("Wheelbase must be 0.5 to 20 m (not 288 m)"));
         Assert.That(VehicleToolLimits.Check("tool.overlap", "8", s), Is.EqualTo("Overlap must be less than the implement width (8 m)"));
-        Assert.That(VehicleToolLimits.Check("uturn.distanceFromBoundary", "-2", s), Is.EqualTo("Distance from boundary must be 0 to 100 m (not -2 m)"));
+        Assert.That(VehicleToolLimits.Check("uturn.distanceFromBoundary", "-31", s), Is.EqualTo("Distance from boundary must be -30 to 100 m (not -31 m)"));
         s.IsMetric = false;
         Assert.That(VehicleToolLimits.Check("vehicle.wheelbase", "-2.88", s), Is.EqualTo("Wheelbase must be 1.64 to 65.62 ft (not -9.45 ft)"));
     }

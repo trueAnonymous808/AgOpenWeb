@@ -662,7 +662,9 @@ public sealed class GpsPipelineService : IGpsPipelineService
             _uTurnStep.ResetSnake();
         }
 
-        TurnLines(track, boundary, headlandOn, ref headlandLine, ref headlandCalculatedWidth,
+        // The turns' field: the operator may let them over the boundary (TurnGround). All else keeps to the field itself.
+        var turnGround = _uTurnStep.Ground(boundary, track);
+        TurnLines(track, turnGround, headlandOn, ref headlandLine, ref headlandCalculatedWidth,
             out bool noPassOffset, out List<Vec3>? turnLine, out List<Vec3>? workHeadland);
 
         _uTurnStep.Mirror(youTurnEnabled, nextUTurnDirectionOverride);
@@ -708,7 +710,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
 
         // ── Step 7: the U-turn (UTurnStep), before the guidance: completing a turn moves the pass ──
         var youTurnTickEffects = _uTurnStep.Tick(intents.ManualYouTurn, autoSteerEngaged, youTurnEnabled,
-            pos, driftedEasting, driftedNorthing, track, boundary, turnLine, workHeadland,
+            pos, driftedEasting, driftedNorthing, track, turnGround, turnLine, workHeadland,
             uTurnSkipRows, isSkipWorkedMode, headlandCalculatedWidth, headlandDistanceConfig,
             isAlternateSkipMode, contourOn, recordedPath, _guidance.Working,
             out bool hasValidHeadlandLine, out bool hasTickableTrack, out var tickCtx);

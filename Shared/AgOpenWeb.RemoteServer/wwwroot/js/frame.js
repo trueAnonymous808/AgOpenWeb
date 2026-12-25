@@ -30,11 +30,9 @@ function renderSkia(canvas, rp) {
     for (const l of scene.contourStrips || []) strokeFixedPtsSk(canvas, l, false, SKP.contourStrip);
     drawContourRefSk(canvas);
     for (const l of scene.noRtk || []) strokeFixedPtsSk(canvas, l, false, SKP.noRtk);   // driven without RTK
-    if (scene.nextTrack) strokeFixedPtsSk(canvas, scene.nextTrack, false, SKP.next);
     // The way of the implement's ends in the planned turn, red where some of it leaves the field.
     for (const end of [scene.turnToolLeft, scene.turnToolRight])
       if (end) strokeFixedPtsSk(canvas, end, false, scene.turnToolOutside ? SKP.turnToolOut : SKP.turnTool);
-    if (scene.uTurnPath) strokeFixedPtsSk(canvas, scene.uTurnPath, false, SKP.uturn);
     // Purple reference (extended across the field). The reference is the edge between passes
     // (PassGeometry), so pass 0 lies half a width from it; only a track driven on the line
     // itself (boundary-follow) puts the magenta guidance on top of it, and then just the one
@@ -47,7 +45,10 @@ function renderSkia(canvas, rp) {
     // length (a 2-point offset AB); extendAbLine spans it full-field, so an offset pass isn't a
     // short stub. Curves are >2 points and already host-extended, so they pass through unchanged.
     if (scene.guidanceLine)
-      strokeFixedPtsSk(canvas, extendAbLine(scene.guidanceLine), false, [SKP.guidanceOutline, SKP.guidance]);
+      drawDrivenLineSk(canvas, extendAbLine(scene.guidanceLine), DRIVEN.now);
+    // The turn and the pass after it, one unbroken way.
+    if (scene.nextTrack) drawDrivenLineSk(canvas, passAfterTurn(scene.nextTrack, scene.uTurnPath), DRIVEN.next);
+    if (scene.uTurnPath) drawDrivenLineSk(canvas, scene.uTurnPath, DRIVEN.turn);
     drawActiveAbPointsSk(canvas);
     drawFlagsSk(canvas, scene.flags);
   }
@@ -77,7 +78,7 @@ function renderSkia(canvas, rp) {
 // speeds, so the map is drawn at 30 fps; drawing at the display's rate (60-120 Hz) only heats
 // the tablet. While the operator handles it (a press, a drag or pinch, the wheel, a key) and
 // shortly after, every frame is drawn, so panning and zooming stay smooth.
-const FRAME_CAP_FPS = 30, FULL_RATE_AFTER_INPUT_MS = 300;
+const FULL_RATE_AFTER_INPUT_MS = 300;
 let _frameLast = 0, _fullRateUntil = 0, _inputAt = 0;
 function noteInput(e) {
   if (e.type === 'pointermove' && !e.buttons) return; // a hover is not handling the map
@@ -86,6 +87,45 @@ function noteInput(e) {
 }
 for (const t of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown'])
   addEventListener(t, noteInput, { capture: true, passive: true });
+// The map keeps to a small part of what the device can do, so that a weak or hot one stays cool and the steering's page is
+// never held up. Once a second the graphics chip's time for one frame is asked; where it takes too long, or where there is
+// no chip and the processor paints, the map is drawn with fewer pixels, then also less often, then with the work in one even
+// colour. It never goes back by itself: a picture that keeps changing its look is worse than a plain one.
+const MapLoad = (() => {
+  const STEPS = [{ dpr: 1.5, fps: 30 }, { dpr: 1, fps: 30 }, { dpr: 1, fps: 20 }, { dpr: 0.75, fps: 15, plain: true }];
+  const MOST_MS = 14, ASK_MS = 1000, ASKED = 8;
+  let step = 0, gl = null, timer = null, query = null, open = false, asked = 0, times = [], last = 0, known = false;
+  function lower(to) {
+    step = Math.min(to, STEPS.length - 1); times = [];
+    dprCap = STEPS[step].dpr; resize();
+  }
+  function begin(now) {
+    if (!known) {
+      known = true;
+      gl = ckcv.getContext('webgl2');
+      if (!gl) return;
+      timer = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+      const info = gl.getExtension('WEBGL_debug_renderer_info');
+      if (/llvmpipe|softpipe|swiftshader|software|basic render/i.test(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '')) lower(2);
+    }
+    if (!timer) return;
+    if (query) {
+      if (!gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) return;
+      const ms = gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6, broken = gl.getParameter(timer.GPU_DISJOINT_EXT);
+      gl.deleteQuery(query); query = null;
+      if (!broken) times.push(ms);
+      if (times.length >= ASKED) {
+        last = Math.min(...times); times = [];   // the least: a wait for other programs' work, or a chip that dozes, only adds to it
+        if (last > MOST_MS && step < STEPS.length - 1) { lower(step + 1); return; }
+      }
+    }
+    if (now - asked < ASK_MS) return;
+    asked = now;
+    query = gl.createQuery(); gl.beginQuery(timer.TIME_ELAPSED_EXT, query); open = true;
+  }
+  function end() { if (open) { gl.endQuery(timer.TIME_ELAPSED_EXT); open = false; } }
+  return { begin, end, fps: () => STEPS[step].fps, plain: () => !!STEPS[step].plain, report: () => 'step ' + step + (last ? ', ' + last.toFixed(1) + ' ms a frame on the graphics chip' : '') };
+})();
 // Standing, with nobody at the screen, the picture hardly changes: then the map is drawn five
 // times a second, which spares the battery. Moving off, a touch, a new line or another view of the
 // map is drawn at once.
@@ -108,7 +148,7 @@ function skFrame(ts) {
   if (typeof ts === 'number') {
     if (ts < _fullRateUntil) _frameLast = ts;
     else {
-      const interval = 1000 / FRAME_CAP_FPS, since = ts - _frameLast;
+      const interval = 1000 / MapLoad.fps(), since = ts - _frameLast;
       if (since < interval - 2) { requestAnimationFrame(skFrame); return; }
       _frameLast = since > interval * 2 ? ts : _frameLast + interval;
     }
@@ -126,8 +166,9 @@ function skFrame(ts) {
   // first frame after it opens draws from the latest state.
   if (skSurface && !CardPane.coversMap && mapIsDue(_now)) {
     const _t0 = performance.now();
-    try { renderSkia(skSurface.getCanvas(), rp); skSurface.flush(); noteDrawMs(performance.now() - _t0); }
+    try { MapLoad.begin(_now); renderSkia(skSurface.getCanvas(), rp); skSurface.flush(); noteDrawMs(performance.now() - _t0); }
     catch (e) { ckStatus = 'render err: ' + (e && e.message || e); }
+    finally { MapLoad.end(); }
   }
   // DOM overlays (independent of the GL surface). One that throws must not end the frame
   // loop (a page loaded with a field and a line open could do that before CanvasKit was up):

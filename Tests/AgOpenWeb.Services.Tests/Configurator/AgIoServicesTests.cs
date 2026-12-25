@@ -115,7 +115,7 @@ public class AgIoServicesTests
     {
         var settings = Substitute.For<ISettingsService>();
         settings.Settings.Returns(new AppSettings());
-        using var iso = new TaskControllerProcess(settings, null, () => null);
+        using var iso = new TaskControllerProcess(settings, null, new TaskControllerFiles("nowhere", "nowhere", installed: () => []), linux: false);
         iso.Choose("InnoMaker-USB2CAN", 9);
         Assert.That((iso.Look(0).Adapter, iso.Look(0).Channel), Is.EqualTo(("InnoMaker-USB2CAN", 2)));
         iso.Choose("something else", 1);

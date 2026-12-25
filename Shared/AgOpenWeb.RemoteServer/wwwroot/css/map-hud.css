@@ -268,7 +268,7 @@ body.maptap #ck { cursor: crosshair; }
    buttons, not on this box: the box sits over the map on a layer of its own, where the
    browser's GPU draws a filter, and some ARM boards' drivers drew that one as a black
    rectangle over the map. */
-#uturn-indicator { position: fixed; top: calc(var(--bar-bottom) + 50px); right: calc(126px + var(--sar));
+#uturn-indicator { position: fixed; top: calc(var(--bar-bottom) + 50px); right: calc(172px + var(--sar));   /* clear of the zoom buttons beside it */
   display: flex; align-items: center; gap: 14px; z-index: 20; pointer-events: none; }
 .uti-arrow, #uti-distval, .uti-type { filter: drop-shadow(0 1px 3px rgba(0,0,0,0.85)); }
 #uturn-indicator[hidden] { display: none; }
@@ -277,6 +277,12 @@ body.maptap #ck { cursor: crosshair; }
 .uti-distbox { display: flex; flex-direction: column; align-items: center; gap: 3px;
   padding: 10px 24px; margin: -10px -24px; pointer-events: auto; cursor: pointer; }
 .uti-arrow { width: 60px; height: 24px; display: block; }
+.uti-move { display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: auto; }
+.uti-move button { width: 44px; height: 40px; padding: 3px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.35); background: rgba(24,32,48,0.78); cursor: pointer; }
+.uti-move button:active { background: #4A90D9; }
+.uti-move svg { width: 100%; height: 100%; display: block; pointer-events: none; fill: none; stroke: #fff; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+#uti-moveval { font: 700 15px system-ui, sans-serif; color: #fff; text-shadow: 0 1px 3px #000, 0 0 2px #000; white-space: nowrap; }
+#uti-moveval.over { color: #FFB347; }
 .uti-arrow.left { transform: scaleX(-1); }
 /* No turn planned (#693): orange, as AgOpenGPS's button; a tap still swaps the side. */
 #uturn-indicator.none .uti-arrow g, #uturn-indicator.near .uti-arrow g { stroke: #F0A030; }

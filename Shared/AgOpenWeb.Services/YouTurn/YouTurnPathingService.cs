@@ -501,7 +501,7 @@ public sealed class YouTurnPathingService
         if (IsPathLandable(track, abHeading, pathsAway, boundary, headlandLine, position, headingSameWay, headlandAhead, fromPath))
             return null;
         var run = Landing(track, abHeading, pathsAway, boundary, headlandLine, position, headingSameWay, headlandAhead, MinLandingLength, fromPath);
-        return NoLandingMessage(run, _configStore.Guidance.UTurnDistanceFromBoundary);
+        return NoLandingMessage(run, _configStore.Guidance.UTurnInset);
     }
 
     /// <summary>The operator's words for a landing too short (<see cref="NoLandingMessage(Models.Track.Track, double, int, Boundary?, IReadOnlyList{Vec3}?, Position, bool, double, int?)"/>).</summary>

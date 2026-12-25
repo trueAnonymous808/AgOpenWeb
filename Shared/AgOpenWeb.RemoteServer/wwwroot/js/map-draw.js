@@ -92,6 +92,76 @@ function simplifyScreen(sub) {
   for (let i = 0; i < n; i++) if (keep[i]) out.push(sub[i]);
   return out;
 }
+// ---- the lines that are driven: the pass now, the turn and the pass after it ----
+// Each lies on the ground as a painted band: as wide as its metres where it is near, narrower towards the horizon, within
+// limits in pixels so that it neither vanishes nor hides the tool. A soft shadow keeps it apart from any ground, and a light
+// middle shows where the line itself is.
+const DRIVEN = {
+  now: { metres: 0.24, least: 3, most: 9, colour: [255, 64, 180], light: [255, 200, 233] },
+  turn: { metres: 0.2, least: 2.6, most: 7.5, colour: [60, 225, 95], light: [190, 248, 202] },
+  next: { metres: 0.2, least: 2.6, most: 7.5, colour: [40, 205, 240], light: [185, 241, 251] },
+};
+function drawDrivenLineSk(canvas, pts, look) {
+  if (!pts || pts.length < 2) return;
+  const cmds = [];
+  lineCmds(drawnPts(pts), false, cmds);
+  if (!cmds.length) return;
+  // The metre's size on the screen goes evenly with the height on it (the camera tips, but never leans).
+  const w0 = pw(camE, camN), y0 = w2s(camE, camN)[1];
+  let slope = 0, far = 0;
+  for (const [e, n] of [[camE + 1, camN], [camE, camN + 1]]) {
+    const dy = w2s(e, n)[1] - y0;
+    if (Math.abs(dy) > far) { far = Math.abs(dy); slope = (w0 / pw(e, n) - 1) / dy; }
+  }
+  const k = Math.max(1, (config && config.autosteer && config.autosteer.lineWidth) || 2) / 2;
+  const half = y => Math.min(look.most, Math.max(look.least, look.metres * pxPerM * (1 + slope * (y - y0)))) * k / 2;
+  const runs = [];
+  for (let i = 0; i < cmds.length; i += 3) {
+    const x = cmds[i + 1], y = cmds[i + 2];
+    if (cmds[i] === CK.MOVE_VERB) { runs.push([[x, y]]); continue; }
+    const run = runs[runs.length - 1], [px, py] = run[run.length - 1];
+    const parts = Math.abs(slope) > 1e-6 ? Math.min(24, Math.ceil(Math.abs(y - py) / 40)) || 1 : 1;
+    for (let j = 1; j <= parts; j++) run.push([px + (x - px) * j / parts, py + (y - py) * j / parts]);
+  }
+  // Across the band: the shadow fading out, the colour, the light middle, and the same again. One mesh, its edges soft by
+  // themselves: as outlines, each filled with smooth edges, these lines cost more than the ground and the machine together.
+  const c = look.colour, l = look.light, S = argb(0, 0, 0, 0.45), C = argb(...c, 1);
+  const across = [[1, 2.4, 0], [1, 0.5, S], [1, -0.5, C], [0.3, 0, C], [0.1, 0, argb(...l, 1)]];
+  const xy = [], colours = [], index = [], many = across.length * 2;
+  for (const run of runs) {
+    const pts = run.filter((p, i) => !i || Math.hypot(p[0] - run[i - 1][0], p[1] - run[i - 1][1]) > 0.01), n = pts.length;
+    if (n < 2) continue;
+    const way = (a, b) => { const x = b[0] - a[0], y = b[1] - a[1], d = Math.hypot(x, y); return [x / d, y / d]; };
+    for (let i = 0, b = way(pts[0], pts[1]); i < n; i++) {
+      const a = b;
+      if (i < n - 1) b = way(pts[i], pts[i + 1]);
+      let x = a[0] + b[0], y = a[1] + b[1];
+      const d = Math.hypot(x, y);
+      if (d < 0.2) { x = b[0]; y = b[1]; } else { x /= d; y /= d; }
+      const wide = 1 / Math.max(0.5, x * b[0] + y * b[1]), h = half(pts[i][1]), at = xy.length / 2; // (a corner: as wide across each side)
+      if (at + many > 65000) break;
+      for (let k = 0; k < many; k++) {
+        const side = k < across.length ? -1 : 1, [share, more, colour] = across[side < 0 ? k : many - 1 - k], o = side * Math.max(0, h * share + more) * wide;
+        xy.push(pts[i][0] - y * o, pts[i][1] + x * o); colours.push(colour);
+        if (i && k) index.push(at + k - 1, at + k, at + k - 1 - many, at + k, at + k - many, at + k - 1 - many);
+      }
+    }
+  }
+  if (!index.length) return;
+  const mesh = CK.MakeVertices(CK.VertexMode.Triangles, xy, null, Uint32Array.from(colours), index, true);
+  canvas.drawVertices(mesh, CK.BlendMode.Dst, SKP.driven); mesh.delete();
+}
+const argb = (r, g, b, a) => ((Math.round(a * 255) << 24) | (r << 16) | (g << 8) | b) >>> 0;
+// The pass after the turn, from where the turn comes onto it and on the way it will be driven. The host sends an AB line's
+// pass only from A to B, and a turn often ends beyond them: drawn like that, there was a gap between the two.
+function passAfterTurn(next, turn) {
+  if (!next || next.length !== 2 || !turn || turn.length < 2) return extendAbLine(next);
+  const [a, b] = next, l = Math.hypot(b.e - a.e, b.n - a.n);
+  if (l < 1e-6) return next;
+  const e = (b.e - a.e) / l, n = (b.n - a.n) / l, last = turn[turn.length - 1], before = turn[turn.length - 2];
+  const at = (last.e - a.e) * e + (last.n - a.n) * n, on = (last.e - before.e) * e + (last.n - before.n) * n < 0 ? -AB_EXTEND : AB_EXTEND;
+  return [last, { e: a.e + e * (at + on), n: a.n + n * (at + on) }];
+}
 // Extend a 2-point AB line far past both ends so the reference line spans the field instead of
 // being a short stub (issue #37). Curves (>2 points) pass through unchanged. The viewport clip
 // in strokePtsSk3D bounds the draw cost of the now-long line. AB_EXTEND covers any field.
@@ -321,17 +391,16 @@ function drawToolBandSk(canvas) {
   for (let i = 0; i < n; i++)                    // left empty: behind the camera
     if (pw(L[i].e, L[i].n) >= 1.0 && pw(R[i].e, R[i].n) >= 1.0) { ls[i] = w2s(L[i].e, L[i].n); rs[i] = w2s(R[i].e, R[i].n); }
   const m = 48, x0 = -m, y0 = -m, x1 = vw + m, y1 = vh + m;
-  const cmds = [];
+  const xy = [];
   for (let i = 0; i + 1 < n; i++) {
     if (!ls[i] || !ls[i + 1]) continue;
     const q = [ls[i], ls[i + 1], rs[i + 1], rs[i]];
     if (q.every(p => p[0] < x0) || q.every(p => p[0] > x1) || q.every(p => p[1] < y0) || q.every(p => p[1] > y1)) continue; // off the screen
-    q.forEach((p, k) => cmds.push(k ? CK.LINE_VERB : CK.MOVE_VERB, p[0], p[1]));
-    cmds.push(CK.CLOSE_VERB);
+    for (const k of [0, 1, 2, 0, 2, 3]) xy.push(q[k][0], q[k][1]);
   }
-  if (cmds.length) {
-    const path = CK.Path.MakeFromCmds(cmds);
-    if (path) { canvas.drawPath(path, SKP.toolBand); path.delete(); }
+  if (xy.length) {   // a mesh: its sides need no smoothing, the edges' lines lie on them
+    const mesh = CK.MakeVertices(CK.VertexMode.Triangles, xy, null, null, null, true);
+    canvas.drawVertices(mesh, CK.BlendMode.Src, SKP.toolBand); mesh.delete();
   }
   strokeFixedPtsSk(canvas, L, false, SKP.toolBandEdge);
   strokeFixedPtsSk(canvas, R, false, SKP.toolBandEdge);
@@ -369,13 +438,14 @@ function activeAbPoints() {
 function drawActiveAbPointsSk(canvas) {
   const ab = activeAbPoints();
   if (!ab) return;
-  const rad = Math.max(4, 0.4 * pxPerM);
   ab.forEach((p, i) => {
     if (pw(p.e, p.n) < 1.0) return;
     const xy = w2s(p.e, p.n);
-    SKP.flagFill.setColor(ckColor(i ? ACTIVE_B_COLOR : ACTIVE_A_COLOR));
-    canvas.drawCircle(xy[0], xy[1], rad, SKP.flagFill);
-    canvas.drawCircle(xy[0], xy[1], rad, SKP.flagOutline);
+    const rad = Math.min(11, Math.max(5, 0.4 * pxPerM * pw(camE, camN) / pw(p.e, p.n)));
+    for (const [r, colour] of [[rad + 1.5, 'rgba(0,0,0,0.45)'], [rad, '#FFFFFF'], [rad * 0.68, i ? ACTIVE_B_COLOR : ACTIVE_A_COLOR]]) {
+      SKP.flagFill.setColor(ckColor(colour));
+      canvas.drawCircle(xy[0], xy[1], r, SKP.flagFill);
+    }
   });
 }
 // Tram lines (wheel tracks) generated from the tram systems. Drawn when the tram display is
@@ -455,6 +525,32 @@ function niceStep125(x) {
   const f = x / pow;
   return (f <= 2 ? 2 : f <= 5 ? 5 : 10) * pow;
 }
+// The grid as one fill, each pixel finding how far the next line is. Drawn one by one, every line under the tilted camera is a
+// path of its own, and a hundred of them cost more than all the rest of the map.
+const GRID_FILL = `
+  uniform float3x3 eye; uniform float2 along; uniform float2 start; uniform float spacing; uniform float dpr; uniform float4 colour;
+  half4 main(float2 at) {
+    float3 h = eye * float3(at, 1.0);
+    if (h.z <= 0.0) return half4(0.0);
+    float2 p = h.xy / h.z, across = float2(-along.y, along.x), x = (eye[0].xy - p * eye[0].z) / h.z, y = (eye[1].xy - p * eye[1].z) / h.z;
+    float2 uv = float2(dot(p, along), dot(p, across)) + start;
+    float2 px = float2(length(float2(dot(x, along), dot(y, along))), length(float2(dot(x, across), dot(y, across))));   // metres in a pixel, each way
+    float2 far = abs(fract(uv / spacing + 0.5) - 0.5) * spacing / px;
+    float2 line = clamp((0.5 - far) * dpr + 0.5, 0.0, 1.0) * smoothstep(3.0, 14.0, spacing / px);                          // gone where they would run together
+    return half4(colour) * half(max(line.x, line.y));
+  }`;
+let gridFill = null, gridPaint = null;
+function fillGridSk(canvas, spacing, along, start, colour) {
+  if (gridFill === null) gridFill = CK.RuntimeEffect && CK.RuntimeEffect.Make(GRID_FILL, e => console.error('Grid: ' + e)) || false;
+  if (!gridFill) return false;
+  if (!gridPaint) gridPaint = new CK.Paint();
+  const rest = v => v - Math.floor(v / spacing) * spacing, a = colour[3];
+  const shader = gridFill.makeShader([...GroundLook.eye(), ...along, rest(start[0]), rest(start[1]), spacing, dpr, colour[0] * a, colour[1] * a, colour[2] * a, a]);
+  gridPaint.setShader(shader);
+  canvas.drawRect(CK.LTRBRect(0, 0, vw, vh), gridPaint);
+  gridPaint.setShader(null); shader.delete();
+  return true;
+}
 function drawGridSk(canvas) {
   const disp = config && config.display;
   if (!disp || !disp.gridVisible) return; // honour Display.GridVisible
@@ -474,12 +570,14 @@ function drawGridSk(canvas) {
   // Spacing = tool-width × niceStep125(viewSpan / (toolW·30)).
   const spacing = toolW * niceStep125(Math.max(vw, vh) / pxPerM / (toolW * 30));
 
+  const gridColour = ckColor(GRID_MINOR[!mapIsDay ? 'night' : disp.fieldTextureVisible ? 'daySoil' : 'day']);
+  if (fillGridSk(canvas, spacing, [c, -s], [midE, midN], gridColour)) return;
   // Draw in WORLD coords under the perspective matrix so Skia GPU-clips at the near
   // plane. (Per-vertex screen projection garbles any line crossing behind a tilted
   // camera.) Every line is 1 CSS px wide at any zoom, as AgOpenGPS's 1 px grid: the width is one
   // pixel in world metres (1 / pxPerM), with no metre floor, so zooming in doesn't thicken it (#496).
   SKP.gridMinor.setStrokeWidth(1 / pxPerM);
-  SKP.gridMinor.setColor(ckColor(GRID_MINOR[!mapIsDay ? 'night' : disp.fieldTextureVisible ? 'daySoil' : 'day']));
+  SKP.gridMinor.setColor(gridColour);
   canvas.save();
   canvas.concat(perspM);
   const toE = (u, v) => turned ? lies.e + u * c + v * s : u, toN = (u, v) => turned ? lies.n - u * s + v * c : v;
@@ -573,12 +671,8 @@ function updateLineWidths() {
   SKP.boundaryInner.setStrokeWidth(wb(3.0)); // boundaryInner 1 × 3
   SKP.boundaryOut.setStrokeWidth(3 * 2 * k);  // out of bounds: AgOpenGPS ABLine.lineWidth × 3 (#494)
   SKP.headland.setStrokeWidth(w(3.0));   // headland 1 × 3
-  SKP.guidance.setStrokeWidth(w(1.5));   // trackActive 0.5 × 3
-  SKP.guidanceOutline.setStrokeWidth(w(1.5) * 3); // AgOpenGPS draws the current line over black, 3 × its width
   SKP.reference.setStrokeWidth(w(0.9));  // trackBaseDash 0.3 × 3
-  SKP.next.setStrokeWidth(w(1.2));       // trackNext 0.4 × 3
   SKP.turnTool.setStrokeWidth(w(1.5)); SKP.turnToolOut.setStrokeWidth(w(2.0));
-  SKP.uturn.setStrokeWidth(w(3.0));      // youTurn 1 × 3
   SKP.track.setStrokeWidth(w(1.5));      // saved tracks ~ active weight
   SKP.extraGuide.setStrokeWidth(w(0.9)); // extra guide 0.3 × 3
   SKP.extraGuideShadow.setStrokeWidth(w(1.2));

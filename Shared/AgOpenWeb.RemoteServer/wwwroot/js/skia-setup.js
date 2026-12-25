@@ -183,8 +183,8 @@ function buildSkPaints() {
     // Out of bounds (#494, AgOpenGPS CFence / OpenGL.Designer): every boundary thick and red,
     // and an orange frame round the map.
     boundaryOut: mk('rgb(242,64,64)', 6), outFrame: mk('rgb(255,168,84)', 8),
-    track: mk('#ffd24a', 4), reference: mk('rgb(180,100,255)', 5, [9, 7]),
-    guidance: mk('rgb(252,86,186)', 5), guidanceOutline: mk('rgb(0,0,0)', 15), uturn: mk('rgb(77,242,77)', 5), turnTool: mk('rgb(140,215,140)', 2), turnToolOut: mk('rgb(242,77,64)', 3), next: mk('rgb(0,200,200)', 4),
+    track: mk('#ffd24a', 4), reference: mk('rgba(186,120,255,0.85)', 5, [12, 9]),
+    turnTool: mk('rgb(140,215,140)', 2), turnToolOut: mk('rgb(242,77,64)', 3), driven: fill('#FFFFFF'),
     // Extra guidelines (adjacent passes) — green(51,153,50,153)
     // over a black shadow, both 0.3 m. Widths set per frame in updateLineWidths.
     extraGuide: mk('rgba(51,153,50,0.6)', 1), extraGuideShadow: mk('rgba(0,0,0,0.5)', 1),

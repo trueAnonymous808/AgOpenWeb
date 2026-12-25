@@ -24,7 +24,14 @@ public static class WireCodec
         ControlState = 6, Hello = 7, Config = 8, Profiles = 9, Wizard = 10, NtripProfiles = 11,
         FieldOps = 12, AgShare = 13, AppInfo = 14, FieldTools = 15, RecordedPath = 16, Boundary = 17,
         Sound = 18, Pong = 19, CoverageEdge = 20, ViewPrefs = 21, Prompt = 22, Toast = 23, DrivePick = 24, HardwareMessage = 25,
-        Vt = 26, VtImage = 27, NtripMountpoints = 28, WebCards = 29, RoadNav = 30;
+        Vt = 26, VtImage = 27, NtripMountpoints = 28, WebCards = 29, RoadNav = 30, WorkTrail = 31;
+
+    /// <summary>The way the implement went, for the rows of the work; the frame's first byte is left free in it.</summary>
+    public static byte[] EncodeWorkTrail(byte[] trail)
+    {
+        trail[0] = WorkTrail;
+        return trail;
+    }
 
     /// <summary>Road navigation: its state, or (<paramref name="route"/>) the line of the route, as JSON.</summary>
     public static byte[] EncodeRoadNav(bool route, string json)

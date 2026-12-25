@@ -231,6 +231,12 @@ public interface ICoverageMapService
     void ResetUserArea();
 
     /// <summary>
+    /// The way the implement went where it worked, as the page takes it (WorkTrail.Encode), after
+    /// <paramref name="head"/> bytes left free for the caller.
+    /// </summary>
+    byte[] GetWorkTrail(int head) => new byte[head + 4];
+
+    /// <summary>
     /// Save coverage to the field root (legacy / pre-#349 layout). New
     /// callers should pass a task name so coverage lives under the
     /// owning job; this overload is kept until <c>MainViewModel</c> is

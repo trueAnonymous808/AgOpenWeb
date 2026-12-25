@@ -24,11 +24,12 @@ public class GuidanceConfigTests
     }
 
     [Test]
-    public void The_distance_from_the_boundary_is_never_negative_and_always_a_number()
+    public void The_distance_from_the_boundary_may_go_some_way_over_it_and_is_always_a_number()
     {
-        // A negative distance (the settings box takes one) put the turn line outside the fence.
         var g = new GuidanceConfig { UTurnDistanceFromBoundary = -3 };
-        Assert.That(g.UTurnDistanceFromBoundary, Is.EqualTo(0));
+        Assert.That((g.UTurnDistanceFromBoundary, g.UTurnInset, g.UTurnOverBoundary), Is.EqualTo((-3.0, 0.0, 3.0)));
+        g.UTurnDistanceFromBoundary = -300;
+        Assert.That(g.UTurnDistanceFromBoundary, Is.EqualTo(-GuidanceConfig.MostUTurnOverBoundary));
 
         g.UTurnDistanceFromBoundary = 4.5;
         Assert.That(g.UTurnDistanceFromBoundary, Is.EqualTo(4.5));

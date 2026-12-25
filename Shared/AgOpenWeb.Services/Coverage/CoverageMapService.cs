@@ -197,6 +197,26 @@ public class CoverageMapService : ICoverageMapService
     private const int EDGE_MAX_POINTS = 200_000;   // safety cap on total accumulated points
     private const double EDGE_STROKE_WIDTH = 0.6;  // metres; the stroke in js/map-layers.js drawCoverageEdgeSk
 
+    // The way the implement went (WorkTrail), saved and loaded with the job's coverage.
+    private readonly WorkTrail _trail = new();
+    private Func<int, double>? _leftOfMiddle;   // made once: this runs in every control tick
+
+    /// <inheritdoc/>
+    public byte[] GetWorkTrail(int head)
+    {
+        List<WorkTrail.Strip> strips;
+        lock (_coverageLock) strips = _trail.Strips();
+        return WorkTrail.Encode(strips, head);
+    }
+
+    // How far the left edge of a section is from the implement's middle, by the sections' widths.
+    private double LeftOfMiddle(int zone)
+    {
+        double left = -_configStore.ActualToolWidth / 2;
+        for (int i = 0; i < zone && i < ToolConfig.MaxSections; i++) left += _configStore.Tool.GetSectionWidth(i) / 100.0;
+        return left;
+    }
+
     private void ClearEdges()
     {
         _edgeRunByZone.Clear();
@@ -310,6 +330,7 @@ public class CoverageMapService : ICoverageMapService
         {
             CheckAndExpandBounds(leftEdge, rightEdge);
         }
+        _trail.Add(zoneIndex, leftEdge, rightEdge);
 
         // Get last edges for this section (used for bitmap rasterization and area calc)
         if (!_lastEdgesPerSection.TryGetValue(zoneIndex, out var lastEdges))
@@ -574,6 +595,7 @@ public class CoverageMapService : ICoverageMapService
         CoverageUpdatedEventArgs? args = null;
         lock (_coverageLock)
         {
+            _trail.EndCycle(_leftOfMiddle ??= LeftOfMiddle);
             if (!_coverageDirty) return;
             args = new CoverageUpdatedEventArgs
             {
@@ -1275,6 +1297,7 @@ public class CoverageMapService : ICoverageMapService
             // Clear tracking state (not _activeSections, see above)
             _lastEdgesPerSection.Clear();
             ClearEdges();
+            _trail.Clear();
 
             // Reset totals
             _totalWorkedArea = 0;
@@ -1879,6 +1902,7 @@ public class CoverageMapService : ICoverageMapService
             if (store.IsNewerFormat)
                 return; // a newer build's coverage: this build would replace its manifest and tiles
             TileSave save;
+            byte[]? trail = null;
             lock (_coverageLock)
             {
                 if (!_fieldBoundsSet)
@@ -1889,6 +1913,7 @@ public class CoverageMapService : ICoverageMapService
                 bool displayFull = _displayFullSave || newTarget;
                 if (!detectFull && !displayFull && _dirtyDetectTiles.Count == 0 && _dirtyDisplayTiles.Count == 0)
                     return; // nothing painted since the last save here
+                if (_trail.Changed || newTarget) trail = _trail.TakeForSave();
 
                 save = new TileSave(
                     _detectionBits, _bitmapOriginE, _bitmapOriginN, _bitmapWidth, _bitmapHeight,
@@ -1905,6 +1930,7 @@ public class CoverageMapService : ICoverageMapService
             try
             {
                 WriteTiles(store, save);
+                if (trail != null) WorkTrail.Write(Path.Combine(store.Root, WorkTrail.FileName), trail);
             }
             catch
             {
@@ -1915,6 +1941,7 @@ public class CoverageMapService : ICoverageMapService
                     _dirtyDisplayTiles.UnionWith(save.DisplayKeys);
                     _detectFullSave |= save.DetectFull;
                     _displayFullSave |= save.DisplayFull;
+                    if (trail != null) _trail.SaveFailed();
                 }
                 throw;
             }
@@ -2118,6 +2145,7 @@ public class CoverageMapService : ICoverageMapService
 
         lock (_coverageLock)
         {
+            _trail.Load(Path.Combine(store.Root, WorkTrail.FileName));
             // Every load path ends here: a snapshot walk that overlapped the reload (the
             // pre-tile and Sections.txt imports write without the lock) starts again.
             _coverageGeneration++;

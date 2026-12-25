@@ -36,23 +36,24 @@ for (let type = 0; type < 3; type++) for (let mount = 0; mount < 4; mount++) for
   if (!(Math.min(...xs) < x && Math.max(...xs) > x && Math.min(...ys) < y && Math.max(...ys) > y - 1)) bad.push('place ' + [type, mount, h]);
 }
 // Every side of a piece looks away from its middle: otherwise the far sides are painted in place of the near ones.
-const inside = pieces => pieces.reduce((n, p) => n + p.faces.filter(f => { const [a, b] = f.at, d = f.at[f.at.length - 1], u = b.map((v, i) => v - a[i]), v = d.map((w, i) => w - a[i]), k = p.box;
-  return [0, 1, 2].reduce((s, i) => s + (u[(i + 1) % 3] * v[(i + 2) % 3] - u[(i + 2) % 3] * v[(i + 1) % 3]) * (a[i] - (k[i * 2] + k[i * 2 + 1]) / 2), 0) <= 0; }).length, 0);
+const inside = pieces => pieces.flatMap(p => p.parts || p).reduce((n, p) => n + p.faces.filter(f => { const [a, b] = f.at, d = f.at[f.at.length - 1], u = b.map((v, i) => v - a[i]), v = d.map((w, i) => w - a[i]), all = p.faces.flatMap(f => f.at);
+  return [0, 1, 2].reduce((s, i) => s + (u[(i + 1) % 3] * v[(i + 2) % 3] - u[(i + 2) % 3] * v[(i + 1) % 3]) * (a[i] - all.reduce((t, q) => t + q[i], 0) / all.length), 0) <= 0; }).length, 0);
 for (const name of ['tractor', 'harvester', 'articulated']) for (const g of made[name](1.9, 2.7, 0.4, 0.3)) if (inside(g.pieces)) bad.push('inside out: ' + name);
 for (const make of Object.keys(made.MAKES)) for (const name of ['tractor', 'harvester', 'articulated']) for (const g of made[name](1.9, 2.7, 0, 0, made.MAKES[make])) if (inside(g.pieces)) bad.push('inside out: ' + make + ' ' + name);
 // Pieces of more than six sides (with feet, or three beams) are no single block.
 for (const kind of made.KINDS) for (let mount = 0; mount < 4; mount++) for (const [n, w] of [[1, 2.5], [6, 6], [64, 48]]) {
   const spans = Array.from({ length: n }, (_, i) => ({ left: -w / 2 + i * w / n, right: -w / 2 + (i + 1) * w / n })), green = Array(n).fill([0, 255, 0]); green[-1] = [9, 9, 9];
   const pieces = made.tool(mount, spans, green, [0, mount ? 5 : -2], [[-0.4, mount ? 5 : -2, 0.8], [0.4, mount ? 5 : -2, 0.8]], 0.3, kind), flat = pieces.flatMap(p => p.faces.flatMap(f => f.at.flat()));
-  if (!flat.every(Number.isFinite) || inside(pieces.filter(p => !(p.bright && p.faces.length > 6)))) bad.push('tool: ' + [kind, mount, n]);
-  if (pieces.length > 230) bad.push('too many pieces: ' + [kind, mount, n, pieces.length]);
+  if (!flat.every(Number.isFinite) || inside(pieces.flatMap(p => p.parts || p).filter(p => !(p.bright && p.faces.length > 6)))) bad.push('tool: ' + [kind, mount, n]);
+  if (pieces.length > 290) bad.push('too many pieces: ' + [kind, mount, n, pieces.length]);
   if (!pieces.some(p => p.bright && p.faces.some(f => f.colour === green[0]))) bad.push('no colour: ' + [kind, mount, n]);
 }
+for (const side of [1, -1]) if (inside(made.tool(1, [{ left: -1.2, right: 1.2 }], Object.assign([[0, 255, 0]], { [-1]: [9, 9, 9] }), [0, 5], [[-0.4, 5, 0.8], [0.4, 5, 0.8]], 0, 'plough', side))) bad.push('inside out: plough ' + side);
 if (inside([made.bar([0, 0, 1], [1, 3, 1], 0.2, [0, 0, 0]), made.bar([0, 0, 1], [-2, -3, 1], 0.2, [0, 0, 0])])) bad.push('inside out: bar');
 // Going forward, the top of a wheel goes forward.
 const top = way => made.wheel(0, 0, 1, 0.5, 0, way).faces[0].at[0][1];
 if (!(top(0.1) > top(0))) bad.push('rolls backwards');
-const names = [['Fendt 724', 'Kverneland plough'], ['John_Deere 6R', 'permetező 24m'], ['Kék New Holland', 'Vetogep 3m'], ['Piros', 'Szélesség 6'], ['Case IH Puma', 'Tárcsa']].map(n => made.looks(...n, 0, false));
+const names = [['Fendt 724', 'Kverneland plough'], ['John_Deere 6R', 'permetező 24m'], ['Kék New Holland', 'Vetogep 3m'], ['Piros', 'Szélesség 6'], ['Case IH Puma', 'Tárcsa'], ['Steyr', 'Gruber 3m'], ['Steyr', 'Műtrágyaszóró'], ['Steyr', 'Kukorica csőtörő adapter'], ['Steyr', 'Forgóborona 3m'], ['Steyr', 'Mélylazító'], ['Steyr', 'Kukorica vető'], ['Steyr', 'Szárzúzó']].map(n => made.looks(...n, 0, false));
 names.push(made.looks('Claas Lexion', '6m', 1, true));
 // What is chosen goes before the name; one that is not known does not.
 names.push(made.looks('Fendt 724', 'plough', 0, false, ['valtra', 'mower']), made.looks('Fendt 724', 'plough', 0, false, ['constructor', 'x']));

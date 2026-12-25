@@ -134,16 +134,21 @@ public class GuidanceConfig : ObservableObject
         set => SetProperty(ref _uTurnExtension, value);
     }
 
-    // A distance in from the fence, never out: a negative one (the settings box takes it) put the
-    // turn line outside the field, and every turn with it. No number at all is the default.
+    // How far in from the fence the turns stay; negative: how far over it they may go, at the ends of
+    // the passes (Services/YouTurn/TurnGround). No number at all is the default.
+    public const double MostUTurnOverBoundary = 30.0;
     public const double DefaultUTurnDistanceFromBoundary = 2.0;
     private double _uTurnDistanceFromBoundary = DefaultUTurnDistanceFromBoundary;
     public double UTurnDistanceFromBoundary
     {
         get => _uTurnDistanceFromBoundary;
         set => SetProperty(ref _uTurnDistanceFromBoundary,
-            double.IsFinite(value) ? Math.Max(0.0, value) : DefaultUTurnDistanceFromBoundary);
+            double.IsFinite(value) ? Math.Max(-MostUTurnOverBoundary, value) : DefaultUTurnDistanceFromBoundary);
     }
+
+    /// <summary>What the turns keep from the ground they are given (TurnGround), and how far that goes over the fence.</summary>
+    public double UTurnInset => Math.Max(0.0, _uTurnDistanceFromBoundary);
+    public double UTurnOverBoundary => Math.Max(0.0, -_uTurnDistanceFromBoundary);
 
     // Sagitta (offset-semicircle) by default — matches Twol, which dropped Dubins
     // for U-turns because the shortest-path solution loops ("np" shape) whenever the
