@@ -378,19 +378,19 @@
       <button class="sa-scale" data-scale="150">150%</button>
     </div>
     <!-- Where the VT and web cards go on this screen (CardPane in js/card-pane.js, kept by the browser). -->
-    <div class="cfg-label fs-cardpane">VT &amp; Web Cards</div>
+    <div class="cfg-label fs-cardpane" data-part="buttons">VT &amp; Web Cards</div>
     <div class="sa-grid sa-uiscale fs-cardpane">
       <button class="sa-scale sa-cardlay" data-lay="float" title="Over the map">Floating</button>
       <button class="sa-scale sa-cardlay" data-lay="left" title="In a pane left of the map">Left</button>
       <button class="sa-scale sa-cardlay" data-lay="right" title="In a pane right of the map">Right</button>
     </div>
-    <div class="cfg-label">On-Screen Buttons</div>
+    <div class="cfg-label" data-part="buttons">On-Screen Buttons</div>
     <div class="sa-grid">
       <button class="sa-tgl" data-key="display.uTurnButtonVisible"><img class="sa-ic" src="/icons/Con_UTurnMenu.png" alt="">U-Turn</button>
       <button class="sa-tgl" data-key="display.lateralButtonVisible"><img class="sa-ic" src="/icons/ABSnapNudgeMenu.png" alt="">Lateral</button>
     </div>
     <!-- The right side's buttons and their order (js/right-buttons.js, kept by the browser). -->
-    <div class="cfg-label">Right Side Buttons</div>
+    <div class="cfg-label" data-part="buttons">Right Side Buttons</div>
     <div class="sa-hint">Tap one to take it off; tapped again it goes to the bottom. A button that is off still shows while what it switches is on.</div>
     <div class="sa-grid">
       <button class="sa-tgl sa-rightbtn" data-btn="contour"><img class="sa-ic" src="/icons/ContourOn.png" alt=""><span class="sa-pos"></span><span>Contour</span></button>
@@ -403,7 +403,7 @@
       <button class="sa-tgl sa-rightbtn" data-btn="steer"><img class="sa-ic" src="/icons/AutoSteerOn.png" alt=""><span class="sa-pos"></span><span>AutoSteer</span></button>
       <button class="sa-act" id="sa-rightdefault">Default</button>
     </div>
-    <div class="cfg-label">Alerts &amp; Sounds</div>
+    <div class="cfg-label" data-part="buttons">Alerts &amp; Sounds</div>
     <div class="sa-grid">
       <button class="sa-tgl" data-key="display.autoSteerSound"><img class="sa-ic" src="/icons/ConF_SteerSound.png" alt="">Auto Steer</button>
       <button class="sa-tgl" data-key="display.uTurnSound"><img class="sa-ic" src="/icons/ConF_TurnSound.png" alt="">U-Turn</button>

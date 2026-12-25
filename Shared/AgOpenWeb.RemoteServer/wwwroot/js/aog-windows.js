@@ -116,8 +116,8 @@ const AogWindows = (() => {
     body.className = 'sa-body';
     let part = 'display';
     for (const el of [...panel.children].slice(1)) {
-      if (el.classList.contains('cfg-label'))
-        part = /On-Screen Buttons|Right Side|Alerts|VT & Web/.test(el.textContent) ? 'buttons' : 'display';
+      // The page marks the labels: their text is already translated here.
+      if (el.classList.contains('cfg-label')) part = el.dataset.part || 'display';
       el.dataset.part = part; body.append(el);
     }
     panel.append(body);
