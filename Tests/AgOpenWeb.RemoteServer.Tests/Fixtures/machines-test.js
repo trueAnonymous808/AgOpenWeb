@@ -20,7 +20,7 @@ let s2w = () => ({ e: 5, n: 7 }), renderPose = () => pose, renderTool = () => to
 const solid = { solid: 1, tool: 1 }, ScreenView = { opacity: part => solid[part], drawn: (part, canvas, draw) => { if (solid[part] < 1) calls.push(part); draw(); } }; // (js/screen-view.js: as solid as it is)
 let [drawGroundTextureSk, drawTramLinesSk, drawHitchSk, toolFootprintSk, vehicleSk, svennArrowSk] = ['ground', 'tram', 'hitch', 'foot', 'vehicle', 'arrow'].map(n => () => { calls.push(n); });
 const canvas = { getSaveCount: () => 1, restoreToCount() {}, drawPath() {}, drawRect() { calls.push('sky'); }, drawVertices() { calls.push('solid'); } };
-eval(fs.readFileSync(process.argv[2], 'utf8').replace(/  return \{ choose \};\s*\}\)\(\);\s*$/, 'globalThis.made = { tractor, harvester, articulated, bar, wheel, tool, MAKES, KINDS, looks: (v, t, type, front, own = []) => { profiles = { activeVehicle: v, activeTool: t }; config = { vehicle: { type, look: own[0] }, tool: { type: front ? 0 : 1, look: own[1] } }; choose(); return looks.join(); } }; })();'));
+eval(fs.readFileSync(process.argv[2], 'utf8').replace(/  return \{ choose \};\s*\}\)\(\);\s*$/, 'globalThis.made = { item, tree, ordered, tractor, harvester, articulated, bar, wheel, tool, MAKES, KINDS, looks: (v, t, type, front, own = []) => { profiles = { activeVehicle: v, activeTool: t }; config = { vehicle: { type, look: own[0] }, tool: { type: front ? 0 : 1, look: own[1] } }; choose(); return looks.join(); } }; })();'));
 const draw = () => { calls = []; mesh = null; shadows = []; perspM = buildScreenMatrix(); perspMInv = invert(perspM); drawTramLinesSk(canvas); drawHitchSk(canvas); toolFootprintSk(canvas); vehicleSk(canvas, pose); svennArrowSk(canvas, pose); return calls.join(); };
 const set = (type, mount, h) => { pose = { e: 5, n: 7, heading: h }; config = { vehicle: { type, trackWidth: 1.9, wheelbase: 2.7 }, tool: { type: mount } };
   const d = mount ? -5 : 5; toolAt = { e: 5 + Math.sin(h) * d, n: 7 + Math.cos(h) * d, heading: h }; tick = { vehicleSteerAngle: 12, hitchE: 5 - Math.sin(h), hitchN: 7 - Math.cos(h), sections: [1, 2, 0, 5] };
@@ -50,6 +50,35 @@ for (const kind of made.KINDS) for (let mount = 0; mount < 4; mount++) for (cons
 }
 for (const side of [1, -1]) if (inside(made.tool(1, [{ left: -1.2, right: 1.2 }], Object.assign([[0, 255, 0]], { [-1]: [9, 9, 9] }), [0, 5], [[-0.4, 5, 0.8], [0.4, 5, 0.8]], 0, 'plough', side))) bad.push('inside out: plough ' + side);
 if (inside([made.bar([0, 0, 1], [1, 3, 1], 0.2, [0, 0, 0]), made.bar([0, 0, 1], [-2, -3, 1], 0.2, [0, 0, 0])])) bad.push('inside out: bar');
+// From wherever one looks, what is nearer is painted over what is farther: along sight lines from all round, the last side
+// painted is the nearest one.
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const hit = (f, from, way) => {
+  const n = [f.x, f.y, f.z], down = dot(n, way);
+  if (down > -1e-3) return 0;                                                        // it looks away, or only its edge is seen
+  const t = (f.k - dot(n, from)) / down, p = from.map((v, i) => v + way[i] * t);
+  for (let i = 0; i < f.at.length; i++) {
+    const a = f.at[i], b = f.at[(i + 1) % f.at.length], u = [0, 1, 2].map(k => b[k] - a[k]), v = p.map((c, k) => c - a[k]);
+    if (dot(n, [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]) < 0.004 * Math.hypot(...u)) return 0;
+  }
+  return t;
+};
+let sights = 0, wrong = 0; const wrongOf = {};
+for (const name of ['tractor', 'harvester', 'articulated']) for (const mount of [0, 1, 3]) for (const kind of made.KINDS) {
+  const end = mount ? -2 : 4.6, y = mount === 3 ? -7 : mount ? -2.4 : 5.4, green = Object.assign(Array(4).fill([0, 255, 0]), { [-1]: [9, 9, 9] });
+  const held = made.tool(mount, [0, 1, 2, 3].map(i => ({ left: i - 2, right: i - 1 })), green, [0, end - y], [[-0.4, end - y, 0.8], [0.4, end - y, 0.8]], 0.3, kind);
+  const all = [...made[name](1.9, 2.7, 0, 0.3).flatMap(g => g.pieces.map(p => made.item(p))), ...held.map(p => made.item(p, q => [q[0], q[1] + y, q[2]]))], tree = made.tree(all);
+  for (let turn = 0.13; turn < 6.28; turn += 1.3) for (const high of [7, 20]) {
+    const from = [Math.sin(turn) * 22, Math.cos(turn) * 22, high], painted = made.ordered(tree, from).flat().map(f => ({ ...f, at: f.at.map(p => p.slice(3)), k: dot([f.x, f.y, f.z], f.at[0].slice(3)) }));
+    for (let i = 0; i < 24; i++) {
+      const to = [Math.sin(i * 2.4) * (i % 5) * 0.45, y / 2 + (i / 23 - 0.5) * (Math.abs(y) + 6), 0.4 + (i % 7) * 0.32], long = Math.hypot(...to.map((v, k) => v - from[k])), way = to.map((v, k) => (v - from[k]) / long);
+      let last = 0, near = 1e9;
+      for (const f of painted) { const t = hit(f, from, way); if (t) { last = t; near = Math.min(near, t); } }
+      if (last) { sights++; if (last > near + 0.02) { wrong++; const at = [name, mount, kind].join(' '); wrongOf[at] = (wrongOf[at] || 0) + 1; } }
+    }
+  }
+}
+if (sights < 10000 || wrong > sights * 0.002) bad.push(`painted over: ${wrong} of ${sights} ` + JSON.stringify(wrongOf).slice(0, 600));
 // Going forward, the top of a wheel goes forward.
 const top = way => made.wheel(0, 0, 1, 0.5, 0, way).faces[0].at[0][1];
 if (!(top(0.1) > top(0))) bad.push('rolls backwards');

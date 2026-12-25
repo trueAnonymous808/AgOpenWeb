@@ -87,6 +87,8 @@ public static partial class RemoteServerWiring
         if (key is "tool.zones" or "tool.zoneEnd" or "tool.numSections" or "tool.isSectionsNotZones" && !tool.IsSectionsNotZones)
             tool.OrderZones(store.NumSections);
 
+        if (key is "tool.type" or "vehicle.type" && AgOpenWeb.Models.Tool.RigGeometry.FillFrontHitch(store.Vehicle, tool))
+            return System.FormattableString.Invariant($"Front hitch set to {store.Vehicle.FrontHitchLength:0.0} m ahead of the rear axle: measure yours and enter it");
         if (AgOpenWeb.Models.Configuration.VehicleToolLimits.ApplySectionTiming(key, store) is { } timing)
             return timing;
         // A harvester's header is front-mounted (#111): say so rather than ignore the choice.

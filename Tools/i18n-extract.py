@@ -209,7 +209,7 @@ NOTICE_FILES = {
     "AgOpenWeb.Services/Profile/ProfilePicker.cs": r"^(?:There is|The |Implement set)",
     "AgOpenWeb.Services/YouTurn/YouTurnStateMachine.cs": r"^(?!Manual).*turn |^(?:No |Field|Enable|Invalid)",
     "AgOpenWeb.Services/YouTurn/YouTurnPathingService.cs": r"^No U-turn",
-    "AgOpenWeb.RemoteWiring/RemoteServerWiring.Helpers.cs": r"^(?:A combine|Implement set)",
+    "AgOpenWeb.RemoteWiring/RemoteServerWiring.Helpers.cs": r"^(?:A combine|Implement set|Front hitch set)",
     "AgOpenWeb.ViewModels/EasyDriveSession.cs": r"Easy Drive\b.* ",
     "AgOpenWeb.ViewModels/MainViewModel.Commands.Wizards.cs": r"turned off at|^(?:stopped answering|lost its|was gone|the steer wizard$)",
     "AgOpenWeb.ViewModels/MainViewModel.Guidance.cs": r"^the dual antenna",

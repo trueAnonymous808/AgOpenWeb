@@ -6,9 +6,9 @@
 // instead of lying on it as flat pictures, they stand lower on the screen so that more is seen of what comes, and the
 // field ends in a sky. Seen from straight above everything stays flat.
 //
-// The map is drawn by Skia, which knows no depth, so the order does it: a machine is made of convex pieces that do not
-// reach into each other. Of two such pieces that some plane keeps apart the one on the eye's side is painted later; within
-// a piece only the sides that face the eye are painted.
+// The map is drawn by Skia, which knows no depth, so the order does it: a machine is made of convex pieces, and planes part
+// them again and again until each is alone (`tree`). Of what a plane parts, that on the eye's side is painted later, so the
+// order is right from every side; within a piece only the sides that face the eye are painted.
 //
 // It takes the place of the flat drawing's functions (js/projection.js, js/map-draw.js, js/map-layers.js); on any error the
 // flat drawing goes on. The make and the kind of implement are the profiles' (vehicle.look, tool.look), or read from their
@@ -238,7 +238,7 @@ const Machines = (() => {
   // Those that bring a frame, and pulled ones a body and wheels, of their own.
   const OWN = ['plough', 'spreader', 'sprayer', 'slurry', 'manure', 'baler', 'lifter', 'rake'];
   const FRAME = [44, 84, 138], TANK = [70, 120, 84], SOILY = [96, 74, 54], TINE = [150, 154, 160];
-  function tool(mount, spans, colours, hitch, high, rolled, kind = 'general', turned = 1) {
+  function tool(mount, spans, colours, hitch, high, rolled, kind = 'general', turned = 1, link = null) {
     const lo = Math.min(...spans.map(s => s.left)), hi = Math.max(...spans.map(s => s.right)), wide = hi - lo, mid = (lo + hi) / 2;
     // Written for a tool behind the machine; before it, front and back change places.
     const side = mount === 0 ? -1 : 1, span = (a, b) => side > 0 ? [a, b] : [-b, -a], pieces = [], add = (...p) => pieces.push(...p);
@@ -485,6 +485,8 @@ const Machines = (() => {
     const slim = OWN.includes(kind), [f0, f1] = span(0.15, 0.4);
     if (!slim) add(box(lo, hi, f0, f1, low, tall, FRAME));
     else if (kind !== 'plough' && !(room && kind !== 'rake' && kind !== 'baler')) add(box(mid - 0.45, mid + 0.45, f0, f1, low, tall, DARK));
+    // (what stands behind its beam hangs on two arms)
+    if (kind === 'powerharrow' || kind === 'potato' || kind === 'lifter') { const reach = kind === 'powerharrow' ? [-0.1, 0.145, 0.6, 0.68] : kind === 'potato' ? [-0.62, 0.145, 0.43, 0.5] : [-0.3, 0.145, 0.7, 0.78]; add(...pair(s => at(mid + s * Math.min(0.38, wide * 0.4) - 0.04, mid + s * Math.min(0.38, wide * 0.4) + 0.04, ...reach, FRAME))); }
     if (pulled) {
       // Pulled: a tongue to the hitch, and wheels and a hopper where there is room for them.
       add(bar([mid, room ? from : f1, 0.6], [hitch[0], hitch[1], 0.6], 0.16, DARK));
@@ -495,6 +497,7 @@ const Machines = (() => {
       }
     } else {
       for (const h of high) add(bar([mid + (h[0] < hitch[0] ? -0.4 : 0.4), side > 0 ? f1 : f0, 0.65], h, 0.1, STEEL));
+      if (link && (kind === 'plough' || !OWN.includes(kind) && !['header', 'corn', 'seeder', 'potato'].includes(kind))) add(bar([mid, side * (kind === 'plough' ? 0.72 : 0.37), 1.25], link, 0.07, DARK));      // the upper link
       if (!OWN.includes(kind) && kind !== 'header' && kind !== 'corn' && kind !== 'seeder' && kind !== 'potato') {
         // the tower the upper link holds
         add(...pair(s => lean(mid + s * 0.36 - 0.05, mid + s * 0.36 + 0.05, [0.2, 0.36], [0.24, 0.36], tall + 0.001, 1.22, FRAME)), at(mid - 0.41, mid + 0.41, 0.24, 0.36, 1.221, 1.32, FRAME));
@@ -502,6 +505,20 @@ const Machines = (() => {
       }
     }
     return pieces;
+  }
+
+  // What a pulled tool hangs on: the drawbar under the tractor, from the end of its frame at `from` to the pin at `to`.
+  function drawbar(from, to, k) {
+    const l = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    if (l < 0.05) return [];
+    const on = u => [from[0] + (to[0] - from[0]) * u / l, from[1] + (to[1] - from[1]) * u / l];
+    return [bar([...on(-0.3), 0.45], [...on(l + 0.09), 0.45], 0.14, STEEL, 0.08), box(from[0] - 0.17, from[0] + 0.17, from[1] + 0.02, from[1] + 0.22, 0.492, 0.8 * k, DARK), wheel(...to, 0.035, 0.035, 0, 0, { rim: null, teeth: 6, z: 0.725, tread: [SILVER, SILVER], face: SILVER })];
+  }
+  // The cart between the tractor and a tool that is towed behind it, on its wheels at 0; the pin is `long` metres ahead.
+  function cart(long, rolled, body = HOPPER) {
+    const l = limit(long * 0.45, 0.5, 1.7), w = 1.05, y0 = -Math.min(l, 1.1);
+    return [...pair(s => wheel(s * 1.28, 0, 0.62, 0.42, 0, rolled)), box(-1.06, 1.06, -0.09, 0.09, 0.54, 0.7, DARK), box(-0.5, 0.5, y0, l, 0.71, 0.86, DARK), bar([0, l - 0.05, 0.6], [0, long, 0.6], 0.16, DARK), bar([0, y0 + 0.1, 0.6], [0, -0.1, 0.6], 0.16, DARK),
+      block([-0.5, 0.5, y0 + 0.1, l - 0.15], [-w, w, y0, l], 0.861, 1.5, body), box(-w, w, y0, l, 1.501, 1.95, body, { back: [[0.1, 0.9, 0.3, 0.6, ROOF]], side: [[0.08, 0.92, 0.3, 0.6, ROOF]] }), block([-w, w, y0, l], [-w * 0.85, w * 0.85, y0 + 0.15, l - 0.15], 1.951, 2.08, DARK)];
   }
 
   // ---- which make and which kind of tool ----
@@ -576,7 +593,7 @@ const Machines = (() => {
     const boxes = groups.flatMap(g => g.pieces.map(p => p.box)), mid = [0, 2, 4].map(i => (Math.min(...boxes.map(b => b[i])) + Math.max(...boxes.map(b => b[i + 1]))) / 2);
     const from = eye.map((v, i) => v * 1.6 + (i < 2 ? mid[i] : 0)), look = unit(mid.map((v, i) => v - from[i])), right = unit([look[1], -look[0], 0]);
     const up = [right[1] * look[2] - right[2] * look[1], right[2] * look[0] - right[0] * look[2], right[0] * look[1] - right[1] * look[0]];
-    const flat = p => { const d = p.map((v, i) => v - from[i]), z = dot(d, look); return [dot(d, right) / z, -dot(d, up) / z]; };
+    const flat = p => { const d = from.map((v, i) => p[i] - v), z = dot(d, look); return [dot(d, right) / z, -dot(d, up) / z]; };
     const all = groups.flatMap(g => g.pieces.flatMap(p => p.faces.flatMap(f => f.at.map(flat)))), xs = all.map(p => p[0]), ys = all.map(p => p[1]);
     const lo = [Math.min(...xs), Math.min(...ys)], hi = [Math.max(...xs), Math.max(...ys)], k = Math.min((canvas.width - 8) / (hi[0] - lo[0]), (canvas.height - 8) / (hi[1] - lo[1]));
     const put = p => { const q = flat(p); return [canvas.width / 2 + (q[0] - (lo[0] + hi[0]) / 2) * k, canvas.height / 2 + (q[1] - (lo[1] + hi[1]) / 2) * k]; };
@@ -585,34 +602,116 @@ const Machines = (() => {
       g2.fillStyle = g2.strokeStyle = `rgb(${c.map(v => Math.min(255, Math.round(v * lit))).join(',')})`; g2.lineWidth = 0.7; g2.fill(); g2.stroke();     // (the stroke closes the seams)
     };
     g2.clearRect(0, 0, canvas.width, canvas.height);
-    let order = [];
-    for (const g of groups) if (g.y !== undefined && from[1] < g.y) order.push(g); else order.unshift(g);
-    for (const g of order) for (const piece of sorted(g.pieces, from)) for (const f of piece.faces) {
-      const [a, b] = f.at, d = f.at[f.at.length - 1], u = b.map((v, i) => v - a[i]), v = d.map((c, i) => c - a[i]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n);
-      if (!l || dot(n, from.map((c, i) => c - a[i])) <= 0) continue;
-      const lit = 0.68 + 0.46 * Math.max(0, dot(n, eye[1] > 0 ? [0.42, 0.36, 0.83] : [0.42, -0.36, 0.83]) / l);
+    for (const faces of ordered(tree(groups.flatMap(g => g.pieces.map(p => item(p)))), from)) for (const f of faces) {
+      const n = [f.x, f.y, f.z];
+      if (dot(n, from) <= f.k) continue;
+      const lit = 0.68 + 0.46 * Math.max(0, dot(n, eye[1] > 0 ? [0.42, 0.36, 0.83] : [0.42, -0.36, 0.83]));
       fill(f.at, f.colour, lit);
       for (const m of f.on) fill(m.at, m.colour, lit);
     }
   }
 
   // ---- painting ----
-  // Behind first: a piece waits for all that some plane shows to be behind it.
-  function sorted(pieces, eye) {
-    const n = pieces.length, middle = pieces.map(p => { const b = p.box; return Math.hypot((b[0] + b[1]) / 2 - eye[0], (b[2] + b[3]) / 2 - eye[1], (b[4] + b[5]) / 2 - eye[2]); });
-    const before = (a, b) => {       // a must be painted before b
-      let yes = false;
-      for (let i = 0; i < 3; i++) {
-        const [a0, a1, b0, b1, x] = [a[i * 2], a[i * 2 + 1], b[i * 2], b[i * 2 + 1], eye[i]];
-        if (a1 <= b0 + 1e-3) { if (x < a1) return false; if (x > b0) yes = true; else if (x >= a1) return false; }
-        else if (b1 <= a0 + 1e-3) { if (x > a0) return false; if (x < b1) yes = true; else return false; }
-      }
-      return yes;
-    };
-    const rest = pieces.map((_, i) => i).sort((a, b) => middle[b] - middle[a]), out = [], state = new Uint8Array(n);
-    const visit = i => { if (state[i]) return; state[i] = 1; for (const j of rest) if (!state[j] && before(pieces[j].box, pieces[i].box)) visit(j); out.push(pieces[i]); };
-    rest.forEach(visit);
+  // A piece as the tree takes it. Its points are [x, y, z] of its own frame, which are drawn, and after them [x, y, z] of the
+  // frame of the tree (`to` leads there): a trailed implement stands at an angle to the tractor.
+  function item(piece, to, g) {
+    const point = to ? p => [...p, ...to(p)] : p => [p[0], p[1], p[2], p[0], p[1], p[2]];
+    return boxed({ parts: piece.parts, round: piece.round, to, g, bright: piece.bright, faces: piece.faces.map(f => {
+      const a = f.at[0], b = f.at[1], d = f.at[f.at.length - 1], u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
+      const x = u[1] * v[2] - u[2] * v[1], y = u[2] * v[0] - u[0] * v[2], z = u[0] * v[1] - u[1] * v[0], l = Math.hypot(x, y, z) || 1;
+      return { at: f.at.map(point), colour: f.colour, on: f.on.map(m => ({ colour: m.colour, at: m.at.map(point) })), g, bright: piece.bright, x: x / l, y: y / l, z: z / l, k: (x * a[0] + y * a[1] + z * a[2]) / l };
+    }) });
+  }
+  // The ways in which gaps are looked for: those of the tree's frame, then those of each frame that stands at an angle to it.
+  const ALONG = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  let ways = ALONG;
+  function boxed(it) {
+    const b = it.box = ways.flatMap(() => [1e9, -1e9]);
+    for (const f of it.faces) for (const p of f.at) for (let i = 0; i < ways.length; i++) { const v = i < 3 ? p[i + 3] : over(ways[i], 0, p); if (v < b[i * 2]) b[i * 2] = v; if (v > b[i * 2 + 1]) b[i * 2 + 1] = v; }
+    return it;
+  }
+  const NEAR = 2e-3, over = (n, d, p) => n[0] * p[3] + n[1] * p[4] + n[2] * p[5] - d;
+  // How far a piece reaches before and behind a plane.
+  function reach(it, n, d) {
+    let lo = -d, hi = -d;
+    for (let i = 0; i < 3; i++) { const a = n[i] * it.box[i * 2], b = n[i] * it.box[i * 2 + 1]; lo += Math.min(a, b); hi += Math.max(a, b); }
+    if (lo >= -NEAR || hi <= NEAR) return [lo, hi];
+    lo = 1e9; hi = -1e9;
+    for (const f of it.faces) for (const p of f.at) { const v = over(n, d, p); if (v < lo) lo = v; if (v > hi) hi = v; }
+    return [lo, hi];
+  }
+  // The part of a ring of points on one side of a plane.
+  function clip(at, n, d, side) {
+    const out = [];
+    for (let i = 0; i < at.length; i++) {
+      const p = at[i], q = at[(i + 1) % at.length], a = side * over(n, d, p), b = side * over(n, d, q);
+      if (a >= 0) out.push(p);
+      if (a * b < 0) out.push(mix(p, q, a / (a - b)));
+    }
     return out;
+  }
+  function part(it, n, d, side) {
+    const faces = [];
+    for (const f of it.faces) {
+      const at = clip(f.at, n, d, side);
+      if (at.length > 2) faces.push({ ...f, at, on: f.on.map(m => ({ colour: m.colour, at: clip(m.at, n, d, side) })).filter(m => m.at.length > 2) });
+    }
+    return faces.length ? [boxed({ ...it, parts: null, faces })] : [];
+  }
+  const apart = items => items.flatMap(it => it.parts ? it.parts.map(p => item({ ...p, bright: it.bright }, it.to, it.g)) : [it]);
+  function parted(items, n, d, deep, was, way) {
+    const behind = [], before = [];
+    for (const it of items) {
+      const [lo, hi] = way === undefined ? reach(it, n, d) : [it.box[way * 2] - d, it.box[way * 2 + 1] - d];
+      const under = hi <= NEAR, above = lo >= -NEAR;
+      if (under && (!above || lo + hi < 0)) behind.push(it); else if (above) before.push(it); else { behind.push(...part(it, n, d, -1)); before.push(...part(it, n, d, 1)); }
+    }
+    if (!was && !(behind.length && before.length)) return { faces: items.flatMap(it => it.faces) };
+    return { n, d, way, behind: tree(behind, deep + 1, was && was.behind), before: tree(before, deep + 1, was && was.before) };
+  }
+  // { n, d, behind, before }: a plane and what lies on its sides; or { faces } of what stands alone. `was`: the tree of the
+  // same machine a moment ago. Its planes are taken again (any plane is right, only the search for good ones takes long).
+  function tree(items, deep = 0, was = null) {
+    if (items.length < 2) return { faces: items.length ? items[0].faces : [] };
+    if (was && was.n) return Object.assign(parted(was.apart ? apart(items) : items, was.n, was.d, deep, was, was.way), { apart: was.apart });
+    // A plane across one of the ways that goes between them, as near to the middle as there is one.
+    let best = 1e9, cut = null;
+    for (let i = 0; i < ways.length; i++) {
+      const by = [...items].sort((a, b) => a.box[i * 2] - b.box[i * 2]);
+      for (let j = 1, top = by[0].box[i * 2 + 1]; j < by.length; j++) {
+        const low = by[j].box[i * 2], off = Math.abs(j - by.length / 2);
+        if (top <= low + NEAR && off < best) { best = off; cut = { i, d: (top + low) / 2, by, j }; }
+        top = Math.max(top, by[j].box[i * 2 + 1]);
+      }
+    }
+    if (cut) return parted(items, ways[cut.i], cut.d, deep, null, cut.i);
+    if (items.some(it => it.parts)) return Object.assign(tree(apart(items), deep + 1), { apart: true });
+    // None does: the plane of a side that cuts the fewest.
+    const planes = [], every = Math.max(1, Math.floor(items.length / 8));
+    for (let i = 0; i < items.length; i += every) {
+      const sides = items[i].round ? items[i].faces.filter(f => f.at.length > 4) : items[i].faces;    // (of a wheel only the two flat ones)
+      for (const { at } of sides) {
+        const a = at[0], b = at[1], c = at[at.length - 1], u = [b[3] - a[3], b[4] - a[4], b[5] - a[5]], v = [c[3] - a[3], c[4] - a[4], c[5] - a[5]];
+        const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n);
+        if (l > 1e-9) { for (let k = 0; k < 3; k++) n[k] /= l; planes.push([n, n[0] * a[3] + n[1] * a[4] + n[2] * a[5]]); }
+      }
+    }
+    best = 1e9;
+    for (const [n, d] of planes) {
+      let behind = 0, before = 0, both = 0;
+      for (const it of items) { const [lo, hi] = reach(it, n, d); if (hi <= NEAR) behind++; else if (lo >= -NEAR) before++; else both++; if (both * 4 >= best) break; }
+      const cost = both * 4 + Math.abs(behind - before);
+      if (cost < best && (both || behind) && (both || before)) { best = cost; cut = [n, d]; }
+    }
+    if (!cut || deep > 40) return { faces: items.flatMap(it => it.faces) };
+    return parted(items, ...cut, deep);
+  }
+  // The sides in the order in which they are painted for an eye there.
+  function ordered(node, eye, out = []) {
+    if (node.faces) { out.push(node.faces); return out; }
+    const near = node.n[0] * eye[0] + node.n[1] * eye[1] + node.n[2] * eye[2] > node.d;
+    ordered(near ? node.behind : node.before, eye, out);
+    return ordered(near ? node.before : node.behind, eye, out);
   }
   // A place of its own on the field: from its metres to those round the camera, and back; `s` and `c` of its heading.
   function frame(e, n, heading) {
@@ -624,22 +723,16 @@ const Machines = (() => {
     const half = list => { const h = []; for (const p of list) { while (h.length > 1 && (h[h.length - 1][0] - h[h.length - 2][0]) * (p[1] - h[h.length - 2][1]) - (h[h.length - 1][1] - h[h.length - 2][1]) * (p[0] - h[h.length - 2][0]) <= 0) h.pop(); h.push(p); } h.pop(); return h; };
     return [...half(points), ...half([...points].reverse())];
   }
-  // What stays the same from one frame to the next, made ready once: the sides in the order they are painted, each with the way
-  // it looks, and the outlines of the shadows on the ground. A frame then only turns away what looks away and projects the rest.
-  function solidOf(pieces, eye, place) {
-    const faces = [], shades = [], sx = SHADE[0] * place.c - SHADE[1] * place.s, sy = SHADE[0] * place.s + SHADE[1] * place.c;
-    for (const piece of sorted(pieces, eye)) for (const f of piece.faces) {
-      const a = f.at[0], b = f.at[1], d = f.at[f.at.length - 1], u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
-      const x = u[1] * v[2] - u[2] * v[1], y = u[2] * v[0] - u[0] * v[2], z = u[0] * v[1] - u[1] * v[0], l = Math.hypot(x, y, z);
-      if (l) faces.push({ at: f.at, colour: f.colour, on: f.on, x: x / l, y: y / l, z: z / l, k: (x * a[0] + y * a[1] + z * a[2]) / l, bright: piece.bright });
-    }
+  // The outlines of the shadows on the ground.
+  function shadesOf(pieces, place) {
+    const shades = [], sx = SHADE[0] * place.c - SHADE[1] * place.s, sy = SHADE[0] * place.s + SHADE[1] * place.c;
     for (const { box: b } of pieces) {
       if (b[5] - b[4] < 0.15 && b[1] - b[0] < 0.4) continue;
       const at = [];
       for (const x of [b[0], b[1]]) for (const y of [b[2], b[3]]) for (const z of [b[4], b[5]]) at.push([x + sx * z, y + sy * z]);
       shades.push(hull(at));
     }
-    return { faces, shades };
+    return shades;
   }
   // From the metres of a frame to the screen: [x, y, z, 1] of each row.
   function lens(f) {
@@ -651,7 +744,7 @@ const Machines = (() => {
     const cmds = [];
     for (const g of groups) {
       const [X, Y, W] = lens(g.frame);
-      for (const ring of g.solid.shades) for (let i = 0; i <= ring.length; i++) {
+      for (const ring of g.shades) for (let i = 0; i <= ring.length; i++) {
         if (i === ring.length) { cmds.push(CK.CLOSE_VERB); break; }
         const [x, y] = ring[i], w = W[0] * x + W[1] * y + W[3];
         if (w < 1) return;
@@ -666,9 +759,10 @@ const Machines = (() => {
   }
   // (as many corners as were ever needed at once; kept, so that nothing is thrown away with each frame)
   let xy = new Float32Array(24000), rgb = new Uint32Array(12000), px = new Float32Array(64);
-  function paint(canvas, groups, eye) {
+  // `sides`: lists of sides, those behind first; each knows its group, which has a frame of its own. `only`: that group alone.
+  function paint(canvas, sides, groups, eye, only) {
     const night = mapIsDay ? 1 : 0.86;
-    let n = 0, X, Y, W;
+    let n = 0, X, Y, W, last = null, ex, ey, ez, lx, ly;
     const fan = (at, c, lit) => {
       const count = at.length;
       for (let i = 0; i < count; i++) {
@@ -681,10 +775,14 @@ const Machines = (() => {
       for (let i = 2; i < count; i++) for (const k of [0, i - 1, i]) { xy[n * 2] = px[k * 2]; xy[n * 2 + 1] = px[k * 2 + 1]; rgb[n++] = v; }
       return true;
     };
-    for (const g of groups) {
-      const f = g.frame, [ex, ey, ez] = f.back(eye), lx = LIGHT[0] * f.c - LIGHT[1] * f.s, ly = LIGHT[0] * f.s + LIGHT[1] * f.c;
-      [X, Y, W] = lens(f);
-      for (const q of g.solid.faces) {
+    for (const faces of sides) {
+      for (const q of faces) {
+        if (only && !only(q.g)) continue;
+        if (q.g !== last) {
+          last = q.g;
+          const f = groups[last].frame;
+          [ex, ey, ez] = f.back(eye); lx = LIGHT[0] * f.c - LIGHT[1] * f.s; ly = LIGHT[0] * f.s + LIGHT[1] * f.c; [X, Y, W] = lens(f);
+        }
         if (q.x * ex + q.y * ey + q.z * ez <= q.k) continue;       // it looks away
         const light = Math.max(0, q.x * lx + q.y * ly + q.z * LIGHT[2]), lit = (q.bright ? 0.78 + 0.26 * light : 0.62 + 0.48 * light) * night;
         if (fan(q.at, q.colour, lit)) for (const m of q.on) fan(m.at, m.colour, m.colour === LAMP || m.colour === RED ? 1 : lit);
@@ -722,7 +820,7 @@ const Machines = (() => {
     return soil.side;
   }
 
-  const REBUILD_MS = 60, built = new Map();
+  const REBUILD_MS = 100, built = new Map();
   let tints = null;
   function machine(canvas, p) {
     const veh = config && config.vehicle, tw = veh && veh.trackWidth, wb = veh && veh.wheelbase;
@@ -733,49 +831,50 @@ const Machines = (() => {
     if (held && !tints) { tints = SKP.sectionFill.map(f => [...f.getColor()].slice(0, 3).map(v => v * 255)); tints[-1] = tints[5]; }
     const mount = (config.tool && config.tool.type) | 0, end = mount === 0 ? (veh.type === 1 ? 0.95 : wb + 0.8) : veh.type === 1 ? -wb - 1 : veh.type === 2 ? -wb / 2 - 1.1 : -0.55;
     const place = held && frame(t.e, t.n, t.heading), local = (x, y, z) => place.back(own.put([x, y, z]));
-    const told = held && (tick && (tick.hitchE || tick.hitchN) ? place.back([tick.hitchE - camE, tick.hitchN - camN, 0]) : local(0, end, 0));
+    // The pin on the tractor. Behind a cart the tool hangs on that, where its own length says.
+    const pin = held && mount >= 2 && tick && (tick.hitchE || tick.hitchN) ? own.back([tick.hitchE - camE, tick.hitchN - camN, 0]) : [0, end, 0], towed = config.tool && config.tool.trailingHitchLength + config.tool.trailingToolToPivotLength;
+    const told = held && (mount === 2 && towed > 0.3 ? [0, towed, 0] : local(...pin)), hub = held && mount === 2 && towed > 0.3 && place.put(told), ahead = hub && own.put(pin), pull = hub ? Math.hypot(ahead[0] - hub[0], ahead[1] - hub[1]) : 0;
+    const wagon = pull > 1.2 ? frame(hub[0] + camE, hub[1] + camN, Math.atan2(ahead[0] - hub[0], ahead[1] - hub[1])) : null, cartBent = wagon ? Math.atan2(ahead[0] - hub[0], ahead[1] - hub[1]) - p.heading : 0;
     const side = held && sort === 'plough' && !config.look ? thrown(t, spans[spans.length - 1].right - spans[0].left) : 1;
-    // Built again at once when the machine is another one or a section switches; for what moves on it (the wheels, the hitch, the
-    // side it is seen from) some times a second.
+    // Built again at once when the machine is another one or a section switches; for what moves on it (the wheels, the hitch) some
+    // times a second; not for the side it is seen from.
     const slot = config.look ? 'other ' + brand + sort : 'own', was = built.get(slot), now = performance.now(), round = (v, by) => Math.round(v / by), wheels = config.vehicle.type | 0;
     const of = [brand, sort, wheels, tw, wb, mount, side, held ? spans : null, held && tick ? String(tick.sections) : ''];
-    const moving = [round(steer, 0.01), round(way, 0.02), round(p.heading, 0.01), ...at.map(v => round(v, 0.3)), ...(held ? [round(told[0], 0.02), round(told[1], 0.02), round(t.heading - p.heading, 0.01)] : [])];
+    const moving = [round(steer, 0.01), round(way, 0.02), round(p.heading, 0.01), ...(held ? [round(told[0], 0.02), round(told[1], 0.02), round(t.heading - p.heading, 0.01), round(cartBent, 0.01), round(pull, 0.05)] : [])];
     const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
     let made = was;
     if (!was || !same(was.of, of) || (now - was.time >= REBUILD_MS && !same(was.moving, moving))) {
-      const parts = [tractor, harvester, articulated][limit(wheels, 0, 2)](tw, wb, steer, way, MAKES[brand] || MAKES.aog).map(g => {
-        const f = frame(p.e, p.n, p.heading + (g.turned || 0));
-        return { y: g.y, turned: g.turned || 0, solid: solidOf(g.pieces, f.back(eye), f) };
-      });
-      let tooled = null;
+      const groups = [tractor, harvester, articulated][limit(wheels, 0, 2)](tw, wb, steer, way, MAKES[brand] || MAKES.aog), all = [], shades = [];
+      const turns = [...groups.filter(g => g.turned).map(g => g.turned), ...(held && t.heading !== p.heading ? [t.heading - p.heading] : []), ...(wagon ? [cartBent] : [])];
+      const bent = held ? t.heading - p.heading : 0, again = was && same(was.of.slice(0, 8), of.slice(0, 8)) && same(was.turned, groups.map(g => g.turned || 0)) && Math.abs(bent - was.bent) < 0.06 && Math.abs(cartBent - was.cartBent) < 0.06;
+      ways = again ? was.ways : [...ALONG, ...turns.flatMap(a => [[Math.cos(a), -Math.sin(a), 0], [Math.sin(a), Math.cos(a), 0]])];
+      const add = (pieces, f, turned) => { for (const p of pieces) all.push(item(p, turned ? q => own.back(f.put(q)) : null, shades.length)); shades.push(shadesOf(pieces, f)); };
+      for (const g of groups) add(g.pieces, frame(p.e, p.n, p.heading + (g.turned || 0)), g.turned);
+      if (held && mount >= 2) {
+        const a = veh.type === 2 ? -steer / 2 : 0, k = limit(wb / (veh.type ? 3.6 : 2.7), 0.6, 1.5), y = veh.type === 1 ? -wb - 0.6 * k : veh.type === 2 ? -wb / 2 - k : -0.45 * k;
+        all.push(...drawbar([Math.sin(a) * y, Math.cos(a) * y], pin.slice(0, 2), k).map(q => item(q, null, 0)));
+      }
       if (held) {
-        const shades = (tick && tick.sections || []).map(s => tints[s] || tints[5]); shades[-1] = tints[5];
-        tooled = solidOf(tool(mount, spans, shades, told, [local(-tw * 0.22, end, 0.8), local(tw * 0.22, end, 0.8)], way, KINDS.includes(sort) ? sort : 'general', side), place.back(eye), place);
+        const lit = (tick && tick.sections || []).map(s => tints[s] || tints[5]); lit[-1] = tints[5];
+        add(tool(mount, spans, lit, told, [local(-tw * 0.22, end, 0.8), local(tw * 0.22, end, 0.8)], way, KINDS.includes(sort) ? sort : 'general', side, local(0, mount === 0 ? end - 0.05 : veh.type ? end + 0.3 : -0.68, mount === 0 ? 0.95 : 1.2)), place, true);
+        if (wagon) add(cart(pull, way), wagon, true);
       }
       if (built.size > 12) built.clear();
-      built.set(slot, made = { of, moving, time: now, parts, tooled });
+      built.set(slot, made = { of, moving, time: now, turned: groups.map(g => g.turned || 0), shades, tree: tree(all, 0, again ? was.tree : null), ways, bent: again ? was.bent : bent, cartBent: again ? was.cartBent : cartBent });
+      ways = ALONG;
     }
-    // Each group behind or before the next one, by the side of the plane between them on which the eye is.
-    let groups = [], implement = null;
-    for (const g of made.parts) {
-      const one = { solid: g.solid, frame: frame(p.e, p.n, p.heading + g.turned) };
-      if (g.y !== undefined && at[1] < g.y) groups.push(one); else groups.unshift(one);
-    }
-    if (made.tooled) {
-      implement = { solid: made.tooled, frame: place };
-      if (at[1] < end === (mount !== 0)) groups.push(implement); else groups.unshift(implement);
-    }
-    const [body, work] = [ScreenView.opacity('solid'), ScreenView.opacity('tool')];
-    if (!implement || body === work) {
+    const groups = made.shades.map((shades, i) => ({ shades, frame: i < made.turned.length ? frame(p.e, p.n, p.heading + made.turned[i]) : i > made.turned.length && wagon ? wagon : place }));
+    const sides = ordered(made.tree, at), tooled = made.turned.length, [body, work] = [ScreenView.opacity('solid'), ScreenView.opacity('tool')];
+    if (groups.length === tooled || body === work) {
       shadows(canvas, groups, body);
-      ScreenView.drawn('solid', canvas, () => paint(canvas, groups, eye));
+      ScreenView.drawn('solid', canvas, () => paint(canvas, sides, groups, eye));
       return true;
     }
-    // Each as solid as it is set to be; the implement is behind or before the whole machine.
-    const parts = [['solid', groups.filter(g => g !== implement)], ['tool', [implement]]];
-    if (groups[0] === implement) parts.reverse();
-    for (const [part, of] of parts) shadows(canvas, of, ScreenView.opacity(part));
-    for (const [part, of] of parts) ScreenView.drawn(part, canvas, () => paint(canvas, of, eye));
+    // Each as solid as it is set to be: the implement is behind or before the whole machine.
+    const parts = [['solid', g => g < tooled], ['tool', g => g >= tooled]];
+    if (at[1] < end !== (mount !== 0)) parts.reverse();
+    for (const [part, mine] of parts) shadows(canvas, groups.filter((_, g) => mine(g)), ScreenView.opacity(part));
+    for (const [part, mine] of parts) ScreenView.drawn(part, canvas, () => paint(canvas, sides, groups, eye, mine));
     return true;
   }
 

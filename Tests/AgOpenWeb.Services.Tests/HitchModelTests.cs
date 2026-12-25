@@ -101,6 +101,28 @@ public class HitchModelTests
         Assert.That(Placed(store).ToolPosition.Northing, Is.EqualTo(2.0).Within(1e-9));
     }
 
+    [TestCase(VehicleType.Tractor, "front", 0.0, 0.0, 3.7)]
+    [TestCase(VehicleType.Harvester, "front", 0.0, 0.0, 2.0)]
+    [TestCase(VehicleType.FourWD, "front", 0.0, 0.5, 3.2)] // half the wheelbase, 1.25, and 2 m, to a decimal
+    [TestCase(VehicleType.Tractor, "front", 1.5, 0.0, 1.5)] // set by the user
+    [TestCase(VehicleType.Tractor, "front", 0.0, 4.0, 0.0)] // the tool's own length says it all
+    [TestCase(VehicleType.Tractor, "rear", 0.0, 0.0, 0.0)]
+    public void A_front_tool_on_a_tractor_with_no_front_hitch_does_not_sit_inside_the_tractor(
+        VehicleType type, string mount, double hitch, double own, double expected)
+    {
+        var store = ConfigurationStore.Instance;
+        store.Vehicle.Type = type;
+        store.Vehicle.Wheelbase = 2.5;
+        store.Tool.SetToolType(mount);
+        store.Vehicle.FrontHitchLength = hitch;
+        store.Tool.WorkingPointFromHitch = own;
+
+        bool filled = AgOpenWeb.Models.Tool.RigGeometry.FillFrontHitch(store.Vehicle, store.Tool);
+
+        Assert.That(store.Vehicle.FrontHitchLength, Is.EqualTo(expected).Within(0.051));
+        Assert.That(filled, Is.EqualTo(expected != hitch));
+    }
+
     [Test]
     public void A_working_point_on_the_tractors_side_of_the_hitch_is_a_negative_distance()
     {

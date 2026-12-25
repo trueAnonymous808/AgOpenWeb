@@ -58,6 +58,21 @@ namespace AgOpenWeb.Models.Tool
             AttachX(Mount(tool), vehicle.HitchLength, vehicle.ThreePointHitchLength, vehicle.FrontHitchLength, tool.WorkingPointFromHitch);
 
         /// <summary>
+        /// A front tool on a vehicle whose front hitch was never set (0) worked, and was drawn, at
+        /// the rear axle, in the middle of the tractor. Gives such a vehicle a front hitch where one
+        /// is as a rule: a good metre before the front axle (a combine's header is before its
+        /// front axle, the pivot; an articulated tractor's pivot is its joint). True when it did.
+        /// </summary>
+        public static bool FillFrontHitch(VehicleConfig vehicle, ToolConfig tool)
+        {
+            if (Mount(tool) != ToolMount.FrontFixed || vehicle.FrontHitchLength > 0) return false;
+            double front = vehicle.Type switch { VehicleType.Harvester => 0, VehicleType.FourWD => vehicle.Wheelbase / 2, _ => vehicle.Wheelbase };
+            if (tool.WorkingPointFromHitch > front) return false;   // the tool's own length says it all
+            vehicle.FrontHitchLength = Math.Round(front + (vehicle.Type == VehicleType.Tractor ? 1.2 : 2), 1);
+            return true;
+        }
+
+        /// <summary>
         /// A fixed tool's working point from the rear axle, the way profiles stored it before the
         /// hitch points moved to the vehicle (format 2's <c>Tool.HitchLength</c>, positive, ahead
         /// for a front tool): what an older build reads back from a newer profile.

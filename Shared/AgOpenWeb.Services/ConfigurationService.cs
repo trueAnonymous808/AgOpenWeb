@@ -182,6 +182,10 @@ public class ConfigurationService(
         if (double.IsNaN(Store.Vehicle.HitchLength)) Store.Vehicle.HitchLength = 1.8;
         if (double.IsNaN(Store.Vehicle.ThreePointHitchLength)) Store.Vehicle.ThreePointHitchLength = Store.Vehicle.HitchLength;
 
+        if (Models.Tool.RigGeometry.FillFrontHitch(Store.Vehicle, Store.Tool) && Store.ProfileMigrationNote == null)
+            Store.ProfileMigrationNote = System.FormattableString.Invariant(
+                $"Front hitch set to {Store.Vehicle.FrontHitchLength:0.0} m ahead of the rear axle: measure yours and enter it");
+
         LoadAutoSteerConfig(vehicleName);
         bool toolsValues = SmartSteering.ToolTunes.AfterLoad(Store, toolName);
 
