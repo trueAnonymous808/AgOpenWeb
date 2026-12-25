@@ -43,6 +43,8 @@ namespace AgOpenWeb.Services
                 GeoJsonFieldService.SaveFlags(newDirectory, fieldService.PeekFlags(sourceDirectory));
             if (copyLines)
                 GeoJsonFieldService.SaveTracks(newDirectory, fieldService.PeekTracks(sourceDirectory));
+            if (copyLines && field.Boundary is { TurnStarts.Count: > 0 } marked)
+                GeoJsonFieldService.SaveTurnStarts(newDirectory, marked.TurnStarts);
 
             // The background image: its placement in field.geojson, the image file alongside.
             if (fieldService.PeekBackground(sourceDirectory) is { } background &&

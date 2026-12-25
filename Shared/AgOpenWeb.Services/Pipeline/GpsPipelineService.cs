@@ -665,7 +665,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
         // The turns' field: the operator may let them over the boundary (TurnGround). All else keeps to the field itself.
         var turnGround = _uTurnStep.Ground(boundary, track);
         TurnLines(track, turnGround, headlandOn, ref headlandLine, ref headlandCalculatedWidth,
-            out bool noPassOffset, out List<Vec3>? turnLine, out List<Vec3>? workHeadland);
+            out bool noPassOffset, out List<Vec3>? turnLine, out List<Vec3>? fieldLine, out List<Vec3>? workHeadland);
 
         _uTurnStep.Mirror(youTurnEnabled, nextUTurnDirectionOverride);
         bool isYouTurnTriggered = _uTurnStep.IsTriggered;
@@ -757,7 +757,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
         // The pipeline does NOT call _mapService directly.
 
         // ── Step 9: the AutoSteer rules, before the guidance ─────────────
-        ApplyAutoSteerRules(pos, boundary, turnLine, youTurnEnabled, hasValidHeadlandLine, simulatorEnabled,
+        ApplyAutoSteerRules(pos, boundary, fieldLine, youTurnEnabled, hasValidHeadlandLine, simulatorEnabled,
             driftedEasting, driftedNorthing, ref autoSteerEngaged, out bool autoSteerDisengaged, out string? disengageReason,
             ref isYouTurnTriggered, ref isInYouTurn, ref youTurnPath);
 
@@ -1026,7 +1026,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
     /// </summary>
     private void TurnLines(Models.Track.Track? track, Boundary? boundary, bool headlandOn,
         ref List<Vec3>? headlandLine, ref double headlandCalculatedWidth,
-        out bool noPassOffset, out List<Vec3>? turnLine, out List<Vec3>? workHeadland)
+        out bool noPassOffset, out List<Vec3>? turnLine, out List<Vec3>? fieldLine, out List<Vec3>? workHeadland)
     {
         // Boundary-follow curve (NoPassOffset): only SUPPRESS the free-drive nearest-pass snap
         // (below) so it stays where you put it — it starts on the boundary (pass 0, seeded from
@@ -1043,9 +1043,17 @@ public sealed class GpsPipelineService : IGpsPipelineService
         // zone path. The turn's actual geometry is anchored on the turn boundary
         // built inside BuildCreationInput (also offset by UTurnDistanceFromBoundary)
         // and fitted by MoveTurnInsideTurnLine, so this line does not shape the arc.
-        if (headlandLine == null && boundary?.OuterBoundary != null && boundary.OuterBoundary.IsValid)
+        // Of the whole field, also where the operator marked lines for the turns to start at: those are for the turns only.
+        var whole = (boundary as YouTurn.MarkedGround)?.Whole ?? boundary;
+        fieldLine = headlandLine;
+        if (whole?.OuterBoundary is { IsValid: true })
         {
-            var synth = _uTurnStep.GetOrComputeSyntheticHeadland(boundary);
+            var synth = _uTurnStep.GetOrComputeSyntheticHeadland(whole);
+            fieldLine = synth.Line is { Count: >= 3 } ? synth.Line : headlandLine;
+        }
+        if (headlandLine == null && whole?.OuterBoundary is { IsValid: true })
+        {
+            var synth = _uTurnStep.GetOrComputeSyntheticHeadland(whole);
             if (synth.Line != null && synth.Line.Count >= 3)
             {
                 headlandLine = synth.Line;

@@ -168,6 +168,18 @@ public partial class GeoJsonFieldService
             .Where(p => p.TrackPoints.Count > 0)
             .Select(p => BuildHeadlandPathFeature(geo, p)));
 
+    /// <summary>Replace the lines where the field's U-turns start.</summary>
+    public static void SaveTurnStarts(string fieldDirectory, IReadOnlyList<TurnStart> starts) =>
+        ReplaceRole(fieldDirectory, FeatureRoles.TurnStart, geo => starts.Select(s => new GeoJsonFeature
+        {
+            Geometry = new GeoJsonGeometry
+            {
+                Type = GeoJsonTypes.LineString,
+                Coordinates = geo.ToGeoJsonCoordinates(new[] { s.A, s.B }).Select(c => (object)c).ToArray(),
+            },
+            Properties = new Dictionary<string, object?> { [FieldPropertyKeys.Role] = FeatureRoles.TurnStart },
+        }));
+
     /// <summary>
     /// Remove the headland polygon the field's file carries with its boundary (an import, a field
     /// from a test rig): the headland made since, or its removal, is the field's headland now.
@@ -332,6 +344,7 @@ public partial class GeoJsonFieldService
         var geo = new Projection(originLat, originLon);
         var boundary = new Boundary();
         var tracks = new List<Models.Track.Track>();
+        var turnStarts = new List<TurnStart>();
 
         foreach (var feature in fc.Features)
         {
@@ -364,9 +377,16 @@ public partial class GeoJsonFieldService
                         tracks.Add(track);
                     break;
 
+                case FeatureRoles.TurnStart:
+                    var ends = ReadLineStringCoords(feature.Geometry);
+                    if (ends is { Count: 2 } && geo.FromGeoJsonCoordinatesVec3(ends) is { Count: 2 } ab)
+                        turnStarts.Add(new TurnStart(new Vec2(ab[0].Easting, ab[0].Northing), new Vec2(ab[1].Easting, ab[1].Northing)));
+                    break;
+
             }
         }
 
+        boundary.TurnStarts = turnStarts;
         if (boundary.OuterBoundary != null || boundary.InnerBoundaries.Count > 0 || boundary.HeadlandPolygon != null)
             field.Boundary = boundary;
 

@@ -20,19 +20,42 @@ namespace AgOpenWeb.Services.YouTurn;
 /// The sections, the coverage and the drawing keep to the field itself. A hard boundary (a wall, a ditch) is not
 /// crossed, and obstacles are kept <see cref="GuidanceConfig.DefaultUTurnDistanceFromBoundary"/> away.
 /// </para>
+/// <para>
+/// Where the operator marked the line the turns start at (<see cref="Boundary.TurnStarts"/>), it ends there
+/// (<see cref="MarkedGround"/>).
+/// </para>
 /// <para><b>Thread.</b> The GPS cycle's worker only.</para>
 /// </summary>
 public sealed class TurnGround
 {
-    private const double Scale = 1000;
+    internal const double Scale = 1000;
 
     private readonly record struct Key(object Boundary, object Points, int Count, bool Hard, int Inner, long DriveThrough,
         double Over, object? Track, int TrackCount, double First, double Last);
     private Key _key;
     private Boundary? _ground;
+    private (Boundary? Whole, object? Marks, object? Track, int TrackCount) _markedKey;
+    private Boundary? _marked;
 
     /// <summary>The field for the turns; <paramref name="boundary"/> itself where the turns stay in it.</summary>
     public Boundary? For(Boundary? boundary, Models.Track.Track? track, GuidanceConfig guidance)
+    {
+        var whole = Longer(boundary, track, guidance);
+        var marks = boundary?.TurnStarts;
+        if (marks is not { Count: > 0 } || whole?.OuterBoundary is not { IsValid: true }
+            || track is not { Points.Count: >= 2, IsClosed: false, IsPivot: false })
+            return whole;
+        var key = (whole, (object)marks, (object)track.Points, track.Points.Count);
+        if (_marked == null || !ReferenceEquals(whole, _markedKey.Whole) || !ReferenceEquals(marks, _markedKey.Marks)
+            || !ReferenceEquals(track.Points, _markedKey.Track) || track.Points.Count != _markedKey.TrackCount)
+        {
+            _markedKey = key;
+            _marked = MarkedGround.Build(whole, marks, track.Points) ?? whole;
+        }
+        return _marked;
+    }
+
+    private Boundary? Longer(Boundary? boundary, Models.Track.Track? track, GuidanceConfig guidance)
     {
         double over = guidance.UTurnOverBoundary;
         if (over <= 0 || boundary?.OuterBoundary is not { IsValid: true, IsHard: false } outer
@@ -89,10 +112,10 @@ public sealed class TurnGround
         return ground.OuterBoundary.IsValid ? ground : null;
     }
 
-    private static Path64 ToPath(BoundaryPolygon polygon) =>
+    internal static Path64 ToPath(BoundaryPolygon polygon) =>
         new(polygon.Points.Select(p => new Point64((long)Math.Round(p.Easting * Scale), (long)Math.Round(p.Northing * Scale))));
 
-    private static BoundaryPolygon ToPolygon(Path64 path, BoundaryPolygon like)
+    internal static BoundaryPolygon ToPolygon(Path64 path, BoundaryPolygon like)
     {
         var points = new List<BoundaryPoint>(path.Count);
         for (int i = 0; i < path.Count; i++)

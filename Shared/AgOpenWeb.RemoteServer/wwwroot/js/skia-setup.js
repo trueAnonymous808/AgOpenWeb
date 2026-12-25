@@ -203,6 +203,7 @@ function buildSkPaints() {
     // Saved recorded paths / contour strips — AgOpenGPS's pale-yellow lines (#110).
     roadRoute: mk('rgba(30,136,229,0.95)', 9),   // the road route (js/road-nav.js)
     recPath: mk('rgb(250,235,117)', 2), contourStrip: mk('rgb(250,235,107)', 2),
+    turnStart: mk('rgb(255,160,50)', 2.5, [10, 7]),   // where the U-turns start, as marked in Draw AB
     noRtk: mk('rgba(230,38,38,0.85)', 6),   // the way driven without RTK
   };
   // Section footprint bars: one stroke paint per ColorCode (butt cap so adjacent

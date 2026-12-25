@@ -663,6 +663,8 @@ public static class WireCodec
         foreach (var line in s.NoRtk ?? System.Array.Empty<IReadOnlyList<Vec2Dto>>()) WritePts(w, line);
         w.Write(s.TrackLines?.Count ?? 0);
         foreach (var line in s.TrackLines ?? System.Array.Empty<IReadOnlyList<Vec2Dto>>()) WritePts(w, line);
+        w.Write(s.TurnStarts?.Count ?? 0);
+        foreach (var line in s.TurnStarts ?? System.Array.Empty<IReadOnlyList<Vec2Dto>>()) WritePts(w, line);
 
         return ms.ToArray();
     }

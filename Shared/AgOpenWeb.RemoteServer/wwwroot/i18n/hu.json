@@ -2252,5 +2252,15 @@
   "What this screen may do": "Mit tehet ez a képernyő",
   "This screen only watches. Full access: the \"Observer\" button in the top bar": "Ez a képernyő csak megfigyel. Teljes hozzáférés: a „Megfigyelő” gomb a felső sávon",
   "This screen only watches: the screen in control did not give it full access": "Ez a képernyő csak megfigyel: az irányító képernyő nem adott teljes hozzáférést",
-  "{name} asks for full access: it could steer and switch the sections": "{name}: teljes hozzáférést kér. Kormányozhatna és kapcsolhatná a szakaszokat"
+  "{name} asks for full access: it could steer and switch the sections": "{name}: teljes hozzáférést kér. Kormányozhatna és kapcsolhatná a szakaszokat",
+  "Delete the turn line": "A fordulóvonal törlése",
+  "Drag the line, or tap the other end": "Húzd a vonalat, vagy koppints a másik végre",
+  "Further from the edge": "Távolabb a széltől",
+  "Mark where the U-turns start": "Kijelölöd, hol kezdődjön a forduló",
+  "Nearer the edge": "Közelebb a szélhez",
+  "No room for a turn line there": "Ott nem fér el fordulóvonal",
+  "Tap the end of the field where the tractor turns": "Koppints a tábla végére, ahol a traktor fordul",
+  "The turn lines could not be saved with the field": "A fordulóvonalakat nem sikerült a táblával elmenteni",
+  "Turn start": "Forduló kezdete",
+  "Turn start from the edge": "Forduló kezdete a széltől"
 }

@@ -130,4 +130,5 @@ public static class FeatureRoles
     public const string HeadlandLine = "headland-line";
     public const string Contour = "contour";
     public const string RecordedPath = "recorded-path";
+    public const string TurnStart = "turn-start";
 }

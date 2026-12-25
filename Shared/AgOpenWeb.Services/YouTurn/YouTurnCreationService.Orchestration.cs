@@ -52,6 +52,9 @@ public partial class YouTurnCreationService
         /// null for a fallback path, which has no entry leg.</summary>
         public Vec3? ArcStart { get; init; }
 
+        /// <summary>The turn starts at the line the operator marked for it (<see cref="MarkedGround"/>).</summary>
+        public bool AtMark { get; init; }
+
         /// <summary>
         /// No turn: no arc of this radius fitted inside the turn line anywhere along the pass, and
         /// this is how far the best try fell outside it (<see cref="YouTurnCreationOutput.OutsideTurnLineBy"/>).
@@ -83,6 +86,87 @@ public partial class YouTurnCreationService
     /// not a K-turn); <see cref="GuidanceConfig.UTurnSmoothing"/> smooths only the simple fallback.
     /// </summary>
     public TurnPathResult CreateTurnPath(
+        Position currentPosition,
+        Models.Track.Track selectedTrack,
+        double headingRadians,
+        double abHeading,
+        Boundary? boundary,
+        IReadOnlyList<Vec3>? headlandLine,
+        GuidanceWorkingState guidance,
+        YouTurnWorkingState turn,
+        int uTurnSkipRows,
+        double headlandCalculatedWidth,
+        double headlandDistance)
+    {
+        if (boundary is not MarkedGround marked)
+            return CreateInField(currentPosition, selectedTrack, headingRadians, abHeading, boundary, headlandLine,
+                guidance, turn, uTurnSkipRows, headlandCalculatedWidth, headlandDistance);
+
+        // The turn is to start at the operator's line: the ground beyond it is given back as deep as this turn needs,
+        // which its own first try tells. Where the field ends sooner, the turn starts before the line.
+        const double Near = 0.25;
+        const int MostTries = 5;
+        double radius = _configStore.Guidance.UTurnRadius, move = marked.LastMove ?? radius + _configStore.Guidance.UTurnInset;
+        double? before = null;
+        TurnPathResult best = default!;
+        double bestOff = double.MaxValue;
+        for (int i = 0; i < MostTries; i++)
+        {
+            var result = CreateInField(currentPosition, selectedTrack, headingRadians, abHeading, marked.Moved(move), headlandLine,
+                guidance, turn, uTurnSkipRows, headlandCalculatedWidth, headlandDistance);
+            if (result.Path == null || (result.ArcStart ?? (result.UsedFallback ? null : LeavesPass(result.Path, radius))) is not { } start)
+            {
+                if (bestOff == double.MaxValue) best = result;
+                move += 2 * radius;
+                continue;
+            }
+            var (wayE, wayN) = WayInto(result.Path, start);
+            if (marked.Ahead(start, wayE, wayN) is not { } ahead) return result;   // the other end of the field: no line there
+            if (Math.Abs(ahead) <= Near)
+            {
+                marked.LastMove = move;
+                return result with { AtMark = true };
+            }
+            if (Math.Abs(ahead) < bestOff) (best, bestOff) = (result with { AtMark = true }, Math.Abs(ahead));
+            if (ahead > 0 && before is { } last && last - ahead < 0.1) break;      // the field's own end holds it
+            before = ahead;
+            move = Math.Max(0, move + ahead);
+        }
+        return best;
+    }
+
+    // Where a path that does not tell it (the K-turn's) begins to turn: where it bends tighter than twice the radius.
+    private static Vec3? LeavesPass(IReadOnlyList<Vec3> path, double radius)
+    {
+        for (int i = 1; i < path.Count - 1; i++)
+        {
+            double aE = path[i].Easting - path[i - 1].Easting, aN = path[i].Northing - path[i - 1].Northing;
+            double bE = path[i + 1].Easting - path[i].Easting, bN = path[i + 1].Northing - path[i].Northing;
+            double a = Math.Sqrt(aE * aE + aN * aN), b = Math.Sqrt(bE * bE + bN * bN);
+            if (a < 0.05 || b < 0.05) continue;
+            if (Math.Abs(Math.Atan2(aE * bN - aN * bE, aE * bE + aN * bN)) / ((a + b) / 2) > 1 / (2 * radius)) return path[i];
+        }
+        return null;
+    }
+
+    // The way of the path where it leaves the pass.
+    private static (double E, double N) WayInto(IReadOnlyList<Vec3> path, Vec3 start)
+    {
+        int at = 1;
+        double nearest = double.MaxValue;
+        for (int i = 1; i < path.Count; i++)
+        {
+            double e = path[i].Easting - start.Easting, n = path[i].Northing - start.Northing, d = e * e + n * n;
+            if (d < nearest) (nearest, at) = (d, i);
+        }
+        // From a few metres before: at the start itself the smoothing has begun to round it.
+        int from = at - 1;
+        while (from > 0 && GeometryMath.Distance(path[from], path[at]) < 3) from--;
+        double dE = path[at].Easting - path[from].Easting, dN = path[at].Northing - path[from].Northing, l = Math.Sqrt(dE * dE + dN * dN);
+        return l > 1e-6 ? (dE / l, dN / l) : (Math.Sin(start.Heading), Math.Cos(start.Heading));
+    }
+
+    private TurnPathResult CreateInField(
         Position currentPosition,
         Models.Track.Track selectedTrack,
         double headingRadians,

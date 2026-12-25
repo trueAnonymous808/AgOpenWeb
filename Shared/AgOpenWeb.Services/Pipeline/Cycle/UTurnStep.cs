@@ -69,7 +69,17 @@ internal sealed class UTurnStep
     private readonly TurnGround _ground = new();
 
     /// <summary>The field the turns are made in: longer than the field itself where the operator lets them over its boundary.</summary>
-    public Boundary? Ground(Boundary? boundary, Models.Track.Track? track) => _ground.For(boundary, track, _configStore.Guidance);
+    public Boundary? Ground(Boundary? boundary, Models.Track.Track? track)
+    {
+        // The operator marked other lines for the turns to start at: a turn planned for the old ones is planned again.
+        if (!ReferenceEquals(boundary?.TurnStarts, _turnStarts))
+        {
+            _turnStarts = boundary?.TurnStarts;
+            if (_youTurn.TurnPath != null && !_youTurn.IsExecuting) DiscardPlanned();
+        }
+        return _ground.For(boundary, track, _configStore.Guidance);
+    }
+    private object? _turnStarts;
 
     // Synthetic headland for the no-headland-but-has-boundary workflow.
     // Computed once per (boundary, UTurnRadius, UTurnDistanceFromBoundary)
@@ -77,10 +87,8 @@ internal sealed class UTurnStep
     // sits inside the outer boundary. Only consulted by ProcessCycle (worker
     // thread) so no lock is needed on the cache itself.
     private readonly PolygonOffsetService _syntheticHeadlandOffset = new();
-    private List<Vec3>? _syntheticHeadlandLine;
-    private Boundary? _syntheticHeadlandSourceBoundary;
-    private double _syntheticHeadlandConfigKey;
-    private double _syntheticHeadlandInsetUsed;
+    private readonly record struct InsetLine(Boundary? Of, double Inset, List<Vec3>? Line);
+    private InsetLine _fieldLine, _markedLine; // of the field, and of the field ending at the operator's marked lines
 
     /// <summary>The search planner's link, with the planner switched on (Plans/UTURN_PLANNER_BUILD_PLAN.md,
     /// Phase 2); null with it off, as by default.</summary>
@@ -361,27 +369,20 @@ internal sealed class UTurnStep
         // is accounted for by MoveTurnInsideTurnLine fitting the arc, not by pre-insetting
         // this line.
         double inset = guidanceConfig.UTurnInset;
-        double configKey = inset;
-
-        if (ReferenceEquals(boundary, _syntheticHeadlandSourceBoundary)
-            && Math.Abs(configKey - _syntheticHeadlandConfigKey) < 1e-9)
-        {
-            return (_syntheticHeadlandLine, _syntheticHeadlandInsetUsed);
-        }
+        ref var kept = ref (boundary is MarkedGround ? ref _markedLine : ref _fieldLine);
+        if (ReferenceEquals(boundary, kept.Of) && Math.Abs(inset - kept.Inset) < 1e-9)
+            return (kept.Line, kept.Inset);
 
         var outerPoints = boundary.OuterBoundary!.Points
             .Select(p => new Vec2(p.Easting, p.Northing))
             .ToList();
         var inwardOffset = _syntheticHeadlandOffset.CreateInwardOffset(outerPoints, inset);
-        _syntheticHeadlandLine = (inwardOffset != null && inwardOffset.Count >= 3)
+        kept = new InsetLine(boundary, inset, inwardOffset is { Count: >= 3 }
             ? _syntheticHeadlandOffset.CalculatePointHeadings(inwardOffset)
-            : null;
-        _syntheticHeadlandSourceBoundary = boundary;
-        _syntheticHeadlandConfigKey = configKey;
-        _syntheticHeadlandInsetUsed = inset;
+            : null);
         _logger.LogDebug("[YouTurn] Synthesized turn line (no user headland): inset={I:F1}m (uturnDistanceFromBoundary), pts={P}",
-            inset, _syntheticHeadlandLine?.Count ?? 0);
-        return (_syntheticHeadlandLine, _syntheticHeadlandInsetUsed);
+            inset, kept.Line?.Count ?? 0);
+        return (kept.Line, kept.Inset);
     }
 
 }

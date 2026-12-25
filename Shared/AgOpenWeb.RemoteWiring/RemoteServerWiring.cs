@@ -551,6 +551,9 @@ public static partial class RemoteServerWiring
                                 case "track.edit": // the Draw AB window's OK. arg = JSON (TrackEdit.Parse)
                                     if (AgOpenWeb.ViewModels.TrackEdit.Parse(arg) is { } trackEdit) AgOpenWeb.ViewModels.TrackEditor.Apply(vm, trackEdit);
                                     return;
+                                case "turn.starts": // the Draw AB window's OK: where the U-turns start. arg = JSON
+                                    if (AgOpenWeb.ViewModels.TurnStartEditor.Parse(arg) is { } turnStarts) AgOpenWeb.ViewModels.TurnStartEditor.Apply(vm, turnStarts);
+                                    return;
                                 case "track.deleteAll": // Field Builder; browser already confirmed (#109)
                                     vm.DeleteAllTracksConfirmed();
                                     return;

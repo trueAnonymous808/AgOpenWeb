@@ -5,6 +5,41 @@
 // Draw AB (AgOpenGPS FormABDraw): the whole field on its own map, a tap for A and one for B on
 // the boundary, and an AB line or a curve along the edge from them. The lines are worked on as
 // a copy: OK sends them all in one (track.edit), Cancel leaves the field as it was.
+// "Turn start": where the U-turns start at each end of the field. A tap at the edge puts a line there; it is
+// dragged with a finger, slanted by its ends, or moved with - and + (turn.starts).
+
+const pointInRing = (r, e, n) => {
+  let inside = false;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++)
+    if ((r[i].n > n) !== (r[j].n > n) && e < (r[j].e - r[i].e) * (n - r[i].n) / (r[j].n - r[i].n) + r[i].e) inside = !inside;
+  return inside;
+};
+// The line through two points, to the edge of the field either way from its middle. `land`: the field beyond it, where
+// the tractor turns: the smaller part, or the one on the side of `keep`; `out`: square to the line, towards that part.
+function turnStartAcross(r, p, q, keep) {
+  const l = Math.hypot(q.e - p.e, q.n - p.n); if (!(l > 0.5)) return null;
+  const m = { e: (p.e + q.e) / 2, n: (p.n + q.n) / 2 }, u = { e: (q.e - p.e) / l, n: (q.n - p.n) / l };
+  if (!pointInRing(r, m.e, m.n)) return null;
+  let a = null, b = null;
+  r.forEach((s, i) => {
+    const t = r[(i + 1) % r.length], ds = (s.e - m.e) * u.n - (s.n - m.n) * u.e, dt = (t.e - m.e) * u.n - (t.n - m.n) * u.e;
+    if ((ds > 0) === (dt > 0)) return;
+    const k = ds / (ds - dt), at = { e: s.e + (t.e - s.e) * k, n: s.n + (t.n - s.n) * k, side: i };
+    at.d = (at.e - m.e) * u.e + (at.n - m.n) * u.n;
+    if (at.d < 0 && (!a || at.d > a.d)) a = at;
+    if (at.d >= 0 && (!b || at.d < b.d)) b = at;
+  });
+  if (!a || !b) return null;
+  const part = (from, to) => { const out = [from]; for (let i = from.side; i !== to.side; i = (i + 1) % r.length) out.push(r[(i + 1) % r.length]); out.push(to); return out; };
+  const area = x => { let s = 0; x.forEach((c, i) => { const d = x[(i + 1) % x.length]; s += c.e * d.n - d.e * c.n; }); return s / 2; };
+  const one = part(a, b), two = part(b, a), A1 = area(one), A2 = area(two);
+  // which side of the line each part is on: counter-clockwise from a to b it lies to the right of the way b..a, and the other way about
+  const outOf = (x, ar) => { const fwd = x === one ? 1 : -1, s = (ar > 0 ? 1 : -1) * fwd; return { e: u.n * s, n: -u.e * s }; };
+  const o1 = outOf(one, A1), pick = keep ? (o1.e * keep.e + o1.n * keep.n > 0) : Math.abs(A1) <= Math.abs(A2);
+  const land = pick ? one : two;
+  if (Math.abs(pick ? A1 : A2) < 1 || Math.abs(pick ? A1 : A2) > Math.abs(pick ? A2 : A1) + 1) return null;   // the turning side is the smaller one
+  return { a: { e: a.e, n: a.n }, b: { e: b.e, n: b.n }, out: pick ? o1 : outOf(two, A2), land };
+}
 
 const AbDraw = (() => {
   const $ = id => document.getElementById(id);
@@ -15,6 +50,8 @@ const AbDraw = (() => {
   let ring = 0, pts = [], arcs = null, way = 0;  // the boundary picked on, A and B, the two ways round
   let zoomOn = false, zoomAt = null, work = null, showWork = false;
   let raf = 0, timer = 0, dirty = false;
+  let turning = false, starts = [], start = -1, grab = null, startsDirty = false;  // the turn lines, the chosen one, what a finger holds
+  const TURN_STEP_M = 0.5;
 
   const isOpen = () => win.classList.contains('open');
   const rings = () => (scene && scene.boundaries) || [];
@@ -34,6 +71,9 @@ const AbDraw = (() => {
     });
     sel = lines.findIndex(l => l.active); if (sel < 0 && lines.length) sel = 0;
     zoomOn = false; showWork = false; work = null;
+    turning = false; grab = null; startsDirty = false;
+    starts = (scene.turnStarts || []).map(l => turnStartAcross(rings()[0], l[0], l[1])).filter(Boolean);
+    start = starts.length ? 0 : -1;
     win.classList.add('open');
     clearPick(); show();
     clearInterval(timer); timer = setInterval(draw, 500);   // the tractor moves on
@@ -57,6 +97,16 @@ const AbDraw = (() => {
     $('abd-count').textContent = l ? (sel + 1) + ' / ' + lines.length : '–';
     if (document.activeElement !== nameEl) nameEl.value = l ? l.name : '';
     $('abd-way-ab').classList.toggle('on', way === 0); $('abd-way-ba').classList.toggle('on', way === 1);
+    $('abd-turn').classList.toggle('on', turning);
+    $('abd-turnbar').hidden = !turning || !starts[start];
+    if (turning) {
+      for (const id of ['abd-longa', 'abd-longb', 'abd-clear', 'abd-vis', 'abd-ring', 'abd-del', 'abd-curve', 'abd-ab', 'abd-prev', 'abd-next', 'abd-time']) $(id).disabled = true;
+      nameEl.disabled = true; $('abd-ways').hidden = true;
+      if (starts[start]) $('abd-turnm').textContent = lenText(fromEdge(starts[start]));
+      $('abd-hint').textContent = zoomOn && !zoomAt ? tr('Tap where to zoom in')
+        : starts.length > 1 ? '' : starts.length ? tr('Drag the line, or tap the other end') : tr('Tap the end of the field where the tractor turns');
+      draw(); return;
+    }
     $('abd-hint').textContent = zoomOn && !zoomAt && !two ? tr('Tap where to zoom in')
       : !pts.length ? tr('Tap point A on the boundary') : !two ? tr('Tap point B on the boundary') : tr('AB line or curve?');
     draw();
@@ -121,7 +171,113 @@ const AbDraw = (() => {
         if (l.was) { o.was = l.was; o.at = l.at; } else { o.kind = l.kind; o.ring = l.ringNo; o.p = l.p.map(v => +v.toFixed(3)); }
         return o;
       }).concat(deleted.map(l => ({ was: l.was, at: l.at, del: true }))) }));
+    if (startsDirty)
+      transport.send('turn.starts|' + JSON.stringify(starts.map(s => [s.a.e, s.a.n, s.b.e, s.b.n].map(v => +v.toFixed(3)))));
     close();
+  }
+
+  // ---- where the turns start ----
+  const lenText = m => toDisplayUnit(m, 'm').toFixed(1) + ' ' + unitLabel('m');
+  // How far the line's middle is from the edge on the turning side.
+  function fromEdge(s) {
+    const r = rings()[0], m = { e: (s.a.e + s.b.e) / 2, n: (s.a.n + s.b.n) / 2 };
+    let best = Infinity;
+    r.forEach((p, i) => {
+      const q = r[(i + 1) % r.length], de = q.e - p.e, dn = q.n - p.n, den = s.out.e * dn - s.out.n * de;
+      if (Math.abs(den) < 1e-9) return;
+      const d = ((p.e - m.e) * dn - (p.n - m.n) * de) / den, t = ((p.e - m.e) * s.out.n - (p.n - m.n) * s.out.e) / den;
+      if (d >= -0.01 && t >= 0 && t <= 1) best = Math.min(best, Math.max(0, d));
+    });
+    return isFinite(best) ? best : 0;
+  }
+  // The line kept as it lies and its middle carried to a spot; nothing where it would leave the field.
+  function carry(s, e, n) {
+    const m = { e: (s.a.e + s.b.e) / 2, n: (s.a.n + s.b.n) / 2 }, by = (e - m.e) * s.out.e + (n - m.n) * s.out.n;
+    return shift(s, by);
+  }
+  function shift(s, by) {
+    const at = p => ({ e: p.e + s.out.e * by, n: p.n + s.out.n * by });
+    return turnStartAcross(rings()[0], at(s.a), at(s.b), s.out);
+  }
+  function setStart(i, s) { if (s) { starts[i] = s; startsDirty = true; } show(); }
+  // A tap at an end: a line along that edge, as far in as two widths of the tool or the turn itself.
+  function startAt(e, n) {
+    const r = rings()[0], count = r.length;
+    let side = 0, near = Infinity;
+    const way = i => { const p = r[(i + count) % count], q = r[(i + 1 + count) % count]; return { p, q, de: q.e - p.e, dn: q.n - p.n, l: Math.hypot(q.e - p.e, q.n - p.n) }; };
+    for (let i = 0; i < count; i++) {
+      const w = way(i); if (!w.l) continue;
+      const t = Math.max(0, Math.min(1, ((e - w.p.e) * w.de + (n - w.p.n) * w.dn) / (w.l * w.l)));
+      const d = Math.hypot(w.p.e + t * w.de - e, w.p.n + t * w.dn - n);
+      if (d < near) { near = d; side = i; }
+    }
+    // the edge on both sides of the tap, as far as it goes on much the same way
+    const mid = way(side), same = w => !w.l || (w.de * mid.de + w.dn * mid.dn) / (w.l * mid.l) > 0.87;
+    let from = mid.p, to = mid.q;
+    for (let i = 1; i < count && same(way(side - i)); i++) from = way(side - i).p;
+    for (let i = 1; i < count && same(way(side + i)); i++) to = way(side + i).q;
+    const l = Math.hypot(to.e - from.e, to.n - from.n); if (l < 1) return;
+    let out = { e: (to.n - from.n) / l, n: -(to.e - from.e) / l };
+    const c = { e: (from.e + to.e) / 2, n: (from.n + to.n) / 2 };
+    if (pointInRing(r, c.e + out.e * 0.5, c.n + out.n * 0.5) && !pointInRing(r, c.e - out.e * 0.5, c.n - out.n * 0.5)) out = { e: -out.e, n: -out.n };
+    const spans = scene.toolSections || [], width = spans.length ? Math.max(...spans.map(s => s.right)) - Math.min(...spans.map(s => s.left)) : 6;
+    const radius = config && config.uturn ? config.uturn.radius : 8;
+    let made = null;
+    for (let by = Math.round(Math.max(2 * width, 2 * radius) * 2) / 2; by >= 2 && !made; by /= 2) {
+      const at = p => ({ e: p.e - out.e * by, n: p.n - out.n * by });
+      made = turnStartAcross(r, at(from), at(to), out);
+    }
+    if (!made) { showToast(tr('No room for a turn line there')); return; }
+    starts.push(made); startsDirty = true; start = starts.length - 1; show();
+  }
+  function pressTurn(ev, x, y, v) {
+    const px = p => Math.hypot(v.x(p.e) - x, v.y(p.n) - y), FINGER = 26;
+    let hit = null;
+    starts.forEach((s, i) => {                       // an end of the chosen line first, then any line
+      if (i === start) for (const end of ['a', 'b']) if (px(s[end]) < FINGER && (!hit || !hit.end || px(s[end]) < hit.d)) hit = { i, end, d: px(s[end]) };
+      if (hit && hit.end) return;
+      const ax = v.x(s.a.e), ay = v.y(s.a.n), dx = v.x(s.b.e) - ax, dy = v.y(s.b.n) - ay, l2 = dx * dx + dy * dy || 1;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)), d = Math.hypot(ax + t * dx - x, ay + t * dy - y);
+      if (d < FINGER && (!hit || d < hit.d)) hit = { i, d };
+    });
+    if (!hit) { startAt(v.e(x), v.n(y)); return; }
+    start = hit.i;
+    const s = starts[start], m = { e: (s.a.e + s.b.e) / 2, n: (s.a.n + s.b.n) / 2 };
+    grab = { id: ev.pointerId, end: hit.end, x, y, moved: false, offE: m.e - v.e(x), offN: m.n - v.n(y) };
+    try { cv.setPointerCapture(ev.pointerId); } catch { /* a press made by a script */ }
+    show();
+  }
+  cv.addEventListener('pointermove', ev => {
+    if (!grab || ev.pointerId !== grab.id) return;
+    const r = cv.getBoundingClientRect(), f = cv.clientWidth / r.width, v = view(), x = (ev.clientX - r.left) * f, y = (ev.clientY - r.top) * f;
+    if (!grab.moved && Math.hypot(x - grab.x, y - grab.y) < 6) return;   // a tap only picks the line
+    grab.moved = true;
+    const s = starts[start];
+    if (!grab.end) { setStart(start, carry(s, v.e(x) + grab.offE, v.n(y) + grab.offN)); return; }
+    const to = nearest(v.e(x), v.n(y), v.k, 0), other = grab.end === 'a' ? s.b : s.a;
+    if (Math.hypot(to.p.e - other.e, to.p.n - other.n) < 5) return;
+    setStart(start, turnStartAcross(rings()[0], grab.end === 'a' ? to.p : s.a, grab.end === 'a' ? s.b : to.p, s.out));
+  });
+  for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, ev => { if (grab && ev.pointerId === grab.id) grab = null; });
+  function paintTurns(g, v, day) {
+    starts.forEach((s, i) => {
+      const on = turning && i === start;
+      g.globalAlpha = turning ? 1 : 0.55;
+      g.beginPath(); s.land.forEach((q, k) => g[k ? 'lineTo' : 'moveTo'](v.x(q.e), v.y(q.n))); g.closePath();
+      g.fillStyle = on ? 'rgba(240,150,40,.38)' : 'rgba(240,150,40,.2)'; g.fill();
+      g.beginPath(); g.moveTo(v.x(s.a.e), v.y(s.a.n)); g.lineTo(v.x(s.b.e), v.y(s.b.n));
+      g.setLineDash(on ? [] : [10, 7]); g.lineWidth = on ? 6 : 3; g.strokeStyle = day ? '#c96a00' : '#ffab3d'; g.stroke(); g.setLineDash([]);
+      if (on) for (const p of [s.a, s.b]) {
+        g.beginPath(); g.arc(v.x(p.e), v.y(p.n), 11, 0, 7); g.fillStyle = '#ffab3d'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#111'; g.stroke();
+      }
+      if (!turning) return;
+      const x = v.x((s.a.e + s.b.e) / 2), y = v.y((s.a.n + s.b.n) / 2), words = lenText(fromEdge(s));
+      g.font = '700 14px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      const w = g.measureText(words).width + 16;
+      g.fillStyle = 'rgba(8,10,14,.86)'; g.beginPath(); g.roundRect(x - w / 2, y - 13, w, 26, 13); g.fill();
+      g.fillStyle = '#fff'; g.fillText(words, x, y + 1);
+    });
+    g.globalAlpha = 1;
   }
 
   // ---- the map: the whole field, north up ----
@@ -160,8 +316,10 @@ const AbDraw = (() => {
       g.strokeStyle = i === ring ? (day ? '#1c7c3c' : '#4ade80') : (day ? '#7f9a80' : '#4d6b55'); g.stroke();
     });
 
+    paintTurns(g, v, day);
+
     // the lines there are; the chosen one full, the others dashed
-    const picking = pts.length > 0;
+    const picking = pts.length > 0 || turning;
     lines.forEach((l, i) => {
       if (l.pts.length < 2) return;
       const on = i === sel, p = !l.curve ? reach(l.pts) : l.pts;
@@ -198,10 +356,10 @@ const AbDraw = (() => {
   }
 
   // The nearest spot on the edge; a corner when one is within a finger's tip. B stays on A's boundary.
-  function nearest(e, n, k) {
+  function nearest(e, n, k, only = pts.length === 1 ? ring : -1) {
     let best = null, corner = null;
     rings().forEach((r, ri) => {
-      if (pts.length === 1 && ri !== ring) return;
+      if (only >= 0 && ri !== only) return;
       r.forEach((a, i) => {
         const b = r[(i + 1) % r.length], dx = b.e - a.e, dn = b.n - a.n, l2 = dx * dx + dn * dn;
         const t = l2 > 0 ? Math.max(0, Math.min(1, ((e - a.e) * dx + (n - a.n) * dn) / l2)) : 0;
@@ -218,6 +376,7 @@ const AbDraw = (() => {
     const r = cv.getBoundingClientRect(), f = cv.clientWidth / r.width, v = view();
     const e = v.e((ev.clientX - r.left) * f), n = v.n((ev.clientY - r.top) * f);
     if (zoomOn && !zoomAt) { zoomAt = { e, n }; if (pts.length === 2) pts = []; show(); return; }
+    if (turning) { if (!grab) pressTurn(ev, (ev.clientX - r.left) * f, (ev.clientY - r.top) * f, v); return; }
     if (pts.length === 2) { pts = []; arcs = null; }          // a third tap: another A
     const at = nearest(e, n, v.k); if (!at) return;
     zoomAt = null;
@@ -259,6 +418,10 @@ const AbDraw = (() => {
   on('abd-vis', () => { lines[sel].vis = !lines[sel].vis; dirty = true; show(); });
   on('abd-ring', makeRings);
   on('abd-zoom', () => { zoomOn = !zoomOn; zoomAt = null; show(); });
+  on('abd-turn', () => { takeName(); turning = !turning; clearPick(); zoomOn = false; show(); });
+  on('abd-turnin', () => setStart(start, shift(starts[start], -TURN_STEP_M)));
+  on('abd-turnout', () => setStart(start, shift(starts[start], TURN_STEP_M)));
+  on('abd-turndel', () => { starts.splice(start, 1); start = starts.length - 1; startsDirty = true; show(); });
   on('abd-del', remove); on('abd-curve', makeCurve); on('abd-ab', makeAb);
   on('abd-prev', () => step(-1)); on('abd-next', () => step(1));
   on('abd-time', () => { const l = lines[sel]; l.name = unique(l.name + ' ' + new Date().toLocaleTimeString('en-GB'), l); dirty = true; show(); });

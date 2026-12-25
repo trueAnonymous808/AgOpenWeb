@@ -25,6 +25,7 @@ function renderSkia(canvas, rp) {
     // Headland line shows only when the headland is ON (the bottom-nav headland button).
     if (scene.headland && tick && tick.tools && tick.tools.headlandOn)
       strokeFixedPtsSk(canvas, scene.headland, true, SKP.headland);
+    for (const l of turnStartLines()) strokeFixedPtsSk(canvas, l, false, SKP.turnStart);
     drawExtraGuidelinesSk(canvas); // faint adjacent passes (under the bold lines)
     for (const l of scene.recordedPaths || []) strokeFixedPtsSk(canvas, l, false, SKP.recPath);   // #110
     for (const l of scene.contourStrips || []) strokeFixedPtsSk(canvas, l, false, SKP.contourStrip);

@@ -85,6 +85,113 @@ public class TurnGroundTests
         });
     }
 
+    private static TurnStart Line(double aE, double aN, double bE, double bN) => new(new Vec2(aE, aN), new Vec2(bE, bN));
+
+    [Test]
+    public void The_turns_field_ends_at_a_marked_line_on_its_smaller_side()
+    {
+        var at = Square();
+        at.TurnStarts = new[] { Line(-50, 70, 50, 70), Line(90, -50, 90, 50) };   // the second lies along the passes: no end of any
+        var g = Config(0).Guidance;
+        var ground = new TurnGround();
+        var marked = ground.For(at, North, g)!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(marked, Is.TypeOf<MarkedGround>());
+            Assert.That(marked.OuterBoundary!.IsPointInside(0, 69.9) && !marked.OuterBoundary.IsPointInside(0, 70.1), "to the line");
+            Assert.That(marked.OuterBoundary!.IsPointInside(-99, 69.9) && !marked.OuterBoundary.IsPointInside(-99, 70.1), "from edge to edge");
+            Assert.That(marked.OuterBoundary!.IsPointInside(95, 0) && marked.OuterBoundary.IsPointInside(0, -99), "the rest as it was");
+            Assert.That(ground.For(at, North, g), Is.SameAs(marked), "built once");
+            Assert.That(((MarkedGround)marked).Moved(10).OuterBoundary!.IsPointInside(0, 79.9), "moved out");
+            Assert.That(((MarkedGround)marked).Moved(50).OuterBoundary!.IsPointInside(0, 100.1), Is.False, "not past the field");
+        });
+        at.TurnStarts = Array.Empty<TurnStart>();
+        Assert.That(ground.For(at, North, g), Is.SameAs(at));
+        at.TurnStarts = new[] { Line(-50, 170, 50, 170) };
+        Assert.That(ground.For(at, North, g), Is.SameAs(at), "a line that is not in the field");
+    }
+
+    [Test]
+    public void A_line_across_a_bay_ends_only_the_passes_it_crosses()
+    {
+        // two arms to the north with a bay between them; the line is across the left one
+        var b = new Boundary { OuterBoundary = Polygon((-100, -100), (100, -100), (100, 100), (20, 100), (20, 0), (-20, 0), (-20, 100), (-100, 100)) };
+        b.TurnStarts = new[] { Line(-80, 60, -40, 60) };
+        var marked = new TurnGround().For(b, North, Config(0).Guidance)!.OuterBoundary!;
+        Assert.That(marked.IsPointInside(-50, 61), Is.False);
+        Assert.That(marked.IsPointInside(50, 99));
+    }
+
+    // Where the turn at the north end leaves its pass, with the turns' start marked.
+    private static YouTurnCreationService.TurnPathResult TurnAt(TurnStart line, int style, double distance = 2, bool hard = false, int skip = 0)
+    {
+        var c = Config(distance, style);
+        var field = Square(hard);
+        field.TurnStarts = new[] { line };
+        var ground = new TurnGround().For(field, North, c.Guidance)!;
+        var offset = new PolygonOffsetService();
+        var fence = ground.OuterBoundary!.Points.Select(p => new Vec2(p.Easting, p.Northing)).ToList();
+        var turnLine = offset.CalculatePointHeadings(offset.CreateInwardOffset(fence, c.Guidance.UTurnInset)!);
+        return new YouTurnCreationService(NullLogger<YouTurnCreationService>.Instance, offset, c).CreateTurnPath(
+            new Position { Easting = 9, Northing = 0 }, North, 0, 0, ground, turnLine,
+            new GuidanceWorkingState { HowManyPathsAway = 1, IsHeadingSameWay = true },
+            new YouTurnWorkingState { IsEnabled = true, IsTurnLeft = false, NextTrackTurnOffset = 6 * (skip + 1) },
+            uTurnSkipRows: skip, headlandCalculatedWidth: 0, headlandDistance: 0);
+    }
+
+    // From the path itself, for every kind: the last point still on the pass it starts on.
+    private static Vec3 LeavesAt(YouTurnCreationService.TurnPathResult turn)
+    {
+        var p = turn.Path!;
+        return p.TakeWhile(q => Math.Abs(q.Easting - p[0].Easting) < 0.05).Last();
+    }
+
+    [Test]
+    public void Every_kind_of_turn_starts_at_the_marked_line([Values(0, 1, 2)] int style, [Values] bool hard, [Values(0, 2)] int skip)
+    {
+        var turn = TurnAt(Line(-50, 60, 50, 60), style, hard: hard, skip: skip);
+        Assert.That(turn.Path, Is.Not.Null.And.Count.GreaterThan(10));
+        Assert.That(LeavesAt(turn).Northing, Is.EqualTo(60).Within(1.2));
+        Assert.That(turn.AtMark);
+        Assert.That(turn.Path!.Max(p => p.Northing), Is.LessThan(100));
+    }
+
+    [Test]
+    public void At_a_slanting_line_the_turn_starts_where_its_pass_crosses_it([Values(0, 1, 2)] int style)
+    {
+        double Crossing(double e) => 60 + 0.4 * e;
+        var turn = TurnAt(Line(-50, 40, 50, 80), style);
+        Assert.That(turn.Path, Is.Not.Null);
+        Assert.That(LeavesAt(turn).Northing, Is.EqualTo(Crossing(LeavesAt(turn).Easting)).Within(1.2));
+    }
+
+    [Test]
+    public void With_too_little_room_beyond_the_line_the_turn_stays_in_the_field([Values(0, 1, 2)] int style)
+    {
+        var turn = TurnAt(Line(-50, 97, 50, 97), style);
+        Assert.That(turn.Path, Is.Not.Null);
+        Assert.That(turn.Path!.Max(p => p.Northing), Is.LessThan(98.7));
+        Assert.That(LeavesAt(turn).Northing, Is.LessThan(97));
+    }
+
+    [Test]
+    public void The_marked_lines_are_saved_with_the_field()
+    {
+        var dir = Directory.CreateTempSubdirectory("turnstart").FullName;
+        try
+        {
+            var field = new Field { Name = "T", DirectoryPath = dir, Origin = new Position { Latitude = 47, Longitude = 19 }, Boundary = Square() };
+            AgOpenWeb.Services.GeoJson.GeoJsonFieldService.Save(field, null);
+            AgOpenWeb.Services.GeoJson.GeoJsonFieldService.SaveTurnStarts(dir, new[] { Line(-50, 60, 50, 65) });
+            AgOpenWeb.Services.GeoJson.GeoJsonFieldService.Save(field, null);   // the field saved again keeps them
+            var back = AgOpenWeb.Services.GeoJson.GeoJsonFieldService.Load(dir).field.Boundary!.TurnStarts;
+            Assert.That(back, Has.Count.EqualTo(1));
+            Assert.That(back[0].A.Easting, Is.EqualTo(-50).Within(0.01));
+            Assert.That(back[0].B.Northing, Is.EqualTo(65).Within(0.01));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
     // How far north the turn at the north end reaches.
     private static double Reaches(double distance, int style)
     {
