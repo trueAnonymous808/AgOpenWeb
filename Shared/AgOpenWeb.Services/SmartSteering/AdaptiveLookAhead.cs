@@ -82,6 +82,28 @@ namespace AgOpenWeb.Services.SmartSteering
             return last;
         }
 
+        /// <summary>
+        /// The look-ahead (m) that leaves the wheels the time to turn the tractor straight again before the line: the steeper
+        /// it comes and the slower the wheels turn, the longer. Only what being off the line and across it asks for:
+        /// close to the line and along it this is short, and the settings' look-ahead stays.
+        /// </summary>
+        /// <param name="lookAheadM">The one in use: with it the distance off the line becomes the angle it comes at.</param>
+        public static double WayBackM(double lookAheadM, double speedMs, double deadTimeS, double rateDegS, double wheelbaseM, double offLineM, double headingOffDeg)
+        {
+            double heading = Math.Min(Math.PI / 3, Math.Abs(headingOffDeg) * Math.PI / 180);
+            double rate = Math.Max(3, rateDegS) * Math.PI / 180;
+            double m = Math.Max(1, lookAheadM);
+            for (int i = 0; i < 4; i++)   // longer, it comes less steeply: a few rounds are enough
+            {
+                double steep = Math.Max(heading, Math.Atan(Math.Abs(offLineM) / m));
+                double s = speedMs * (deadTimeS + WayBackTimes * Math.Sqrt(steep * wheelbaseM / (speedMs * rate)));
+                m = (m + Math.Max(lookAheadM, s)) / 2;
+            }
+            return m;
+        }
+
+        private const double WayBackTimes = 1.5;
+
         // crossing the line again and again: the look-ahead grows towards a third longer; calm again, it shrinks back
         private void NoteWeaving(double t, double offLineM, bool onLine)
         {

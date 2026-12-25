@@ -46,10 +46,9 @@ public sealed class SteerAutoTuner
     public bool WizardOpen { get; set; }
 
     private SmartSteeringConfig Smart => _store.SmartSteering;
-    // MPC, LQR and the hybrid learn the straight ahead by themselves; Pure Pursuit and Stanley do not
-    private bool OwnOffsetLearns => !_store.Guidance.IsStanley && Smart.Method != SteerMethod.PurePursuit;
-    // what the tyres lose is made up for already, side by side, angle by angle: the sensor's scale must not be moved for it as well
-    private bool LostTurningMadeUpFor => OwnOffsetLearns;
+    // MPC, LQR and the hybrid make up for what the tyres lose, side by side, angle by angle: the sensor's scale must not be
+    // moved for it as well. (The straight ahead is learnt whoever steers.)
+    private bool LostTurningMadeUpFor => !_store.Guidance.IsStanley && Smart.Method != SteerMethod.PurePursuit;
     private bool PurePursuitSteers => !_store.Guidance.IsStanley && Smart.Method == SteerMethod.PurePursuit;
     private string Profile => _store.ActiveVehicleProfileName ?? "";
 
@@ -221,7 +220,7 @@ public sealed class SteerAutoTuner
         if (_wasPath.Straight && s.GoodData) _was.Add(s.WheelsDeg, s.OffLineM, s.SpeedKmh);
         // from the straight ahead as the steering has learnt it: a zero a little off reads one side's angles too big and the other's
         // too small, which would pass for an Ackermann error (the learnt offset is without the side-hill compensation's part)
-        double straightAhead = OwnOffsetLearns && !double.IsNaN(s.OffsetDeg) ? s.OffsetDeg + (double.IsNaN(s.RollDeg) ? 0 : s.RollDeg * a.SideHillCompensation) : 0;
+        double straightAhead = !double.IsNaN(s.OffsetDeg) ? s.OffsetDeg + (double.IsNaN(s.RollDeg) ? 0 : s.RollDeg * a.SideHillCompensation) : 0;
         _geometry.AddFix(s.T, s.Easting, s.Northing, s.HeadingRad, s.WheelsDeg + straightAhead, s.SpeedKmh, s.Reverse, s.GoodData && s.ModuleSteers, _store.Vehicle.Wheelbase);
 
         // the motor and the dead zone only while the line is held: the wheels slamming about while it is lost look like a motor fault
@@ -414,7 +413,7 @@ public sealed class SteerAutoTuner
 
         double reads = _was.Known ? _was.ReadsDeg : 0;
         int counts = WasZeroMath.CountsToMove(reads, 0, (int)Math.Round(now.Cpd), now.Ackermann, _wasScale);
-        double leastZeroStep = OwnOffsetLearns ? SteerAutoGuard.MinWasStepOwnOffsetDeg : SteerAutoGuard.MinWasStepDeg;
+        double leastZeroStep = SteerAutoGuard.MinWasStepDeg;
         if (Allowed(Tuned.WasZero, _was.Known && Math.Abs(reads) >= leastZeroStep && _was.HalvesAgree(), SteerAutoGuard.WasOffsetOk(b, now.WasOffset + counts, now.Cpd * _wasScale),
             N(b.WasOffset), N((now.WasOffset + counts))))
         {

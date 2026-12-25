@@ -8,6 +8,7 @@ using AgOpenWeb.Models.Configuration;
 using AgOpenWeb.Models.GPS;
 using AgOpenWeb.Models.Guidance;
 using AgOpenWeb.Models.State;
+using AgOpenWeb.Models.Timing;
 using AgOpenWeb.Services.AutoSteer;
 using AgOpenWeb.Services.Coverage;
 using AgOpenWeb.Services.Geometry;
@@ -48,6 +49,7 @@ public sealed class PlannedTurnRig : IDisposable
     private static readonly double Step = SpeedKmh / 3.6 * Dt;
 
     private readonly GpsService _gps;
+    private readonly TestClock? _clock;   // the fixes 0.1 s apart for the steering too, however fast the computer runs them
     private readonly GpsPipelineService _pipeline;
     private readonly PipelineIntents _intents = new();
     private readonly ToolPositionService _tool;
@@ -80,6 +82,7 @@ public sealed class PlannedTurnRig : IDisposable
     public PlannedTurnRig(CorpusCase c, bool inline = true, bool stanley = false, Action<ConfigurationStore>? configure = null)
     {
         Case = c;
+        if (inline) Clock.Set(_clock = new TestClock());
         _service = inline
             ? new TurnPlannerService(NullLogger<TurnPlannerService>.Instance, inline: true)
             : new TurnPlannerService(NullLogger<TurnPlannerService>.Instance);
@@ -261,6 +264,7 @@ public sealed class PlannedTurnRig : IDisposable
 
     private GpsCycleResult Cycle()
     {
+        _clock?.AdvanceMs(Dt * 1000);
         _tool.Update(new Vec3(_e, _n, _h), _h);
         var w = _plane.ConvertGeoCoordToWgs84(new GeoCoord(_n, _e));
         double deg = _h * 180 / Math.PI % 360; if (deg < 0) deg += 360;
@@ -281,5 +285,6 @@ public sealed class PlannedTurnRig : IDisposable
         _pipeline.Stop();
         _gps.Stop();
         _service.Dispose();
+        if (_clock != null) Clock.Reset();
     }
 }

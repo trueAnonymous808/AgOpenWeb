@@ -40,6 +40,11 @@ namespace AgOpenWeb.Models.YouTurn
         public bool IsReverse { get; set; }
 
         // U-turn style
-        public int UTurnStyle { get; set; }          // For determining completion logic
+        public int UTurnStyle { get; set; }
+
+        /// <summary>
+        /// Further beside the path than this (m) the turn is given up.
+        /// </summary>
+        public double GiveUpOffM { get; set; } = 4;          // For determining completion logic
     }
 }

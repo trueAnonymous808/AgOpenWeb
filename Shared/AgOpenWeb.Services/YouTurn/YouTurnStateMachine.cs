@@ -80,7 +80,7 @@ public sealed partial class YouTurnStateMachine
         {
             _speedPath = path;
             _speedTold = false;
-            _speedLimitMs = TurnSpeed.LimitMs(TurnSpeed.TightestRadius(path), _configStore.Vehicle.Wheelbase, WheelRateDegS?.Invoke() ?? 25);
+            _speedLimitMs = TurnSpeed.LimitMs(path, _configStore.Vehicle.Wheelbase, WheelRateDegS?.Invoke() ?? 25);
         }
         double speed = Math.Abs(position.Speed);
         if (_speedTold || !TurnSpeed.ShouldSlowDown(speed, _speedLimitMs, aheadM)) return;
@@ -521,9 +521,20 @@ public sealed partial class YouTurnStateMachine
             return effects;
         }
         _logger.LogDebug("[YouTurn] Guidance reached end of turn path — completing turn");
+        // Given up in the middle of the turn, too far beside its path: that looked like any finished turn, with the
+        // tractor beside the fence and steering for a pass 20 m away.
+        if (!guidance.IsReverse && turn.TurnPath is { Count: > 2 } path && ComputeRemainingArcLength(path, ctx.CurrentPosition) > LeftUnfinishedM)
+        {
+            CompleteTurn(in ctx, guidance, turn, effects);
+            effects.StatusMessage = OperatorText.Say("U-turn left: too far beside its path. Take over if there is no room.").Wire;
+            effects.TellOperator = true;
+            return effects;
+        }
         CompleteTurn(in ctx, guidance, turn, effects);
         return effects;
     }
+
+    private const double LeftUnfinishedM = 6;
 
     /// <summary>Drop the turn being driven without moving to another pass (#588).</summary>
     private static void CancelTurn(YouTurnWorkingState turn, YouTurnEffects effects)

@@ -134,7 +134,6 @@ public sealed class SteerBaseline
 public static class SteerAutoGuard
 {
     public const double CooldownS = 60;          // at most one automatic change a minute, over all tuners
-    public const double MinWasStepDeg = 0.2;     // smaller zero corrections are noise, not worth a change
     public const double LowFactor = 0.33, HighFactor = 3.0;   // of the starting value, for the factor-type values
     /// <summary>One zero correction this big, or the zero moved this far since the last warning: usually a loose sensor.</summary>
     public const double WasMountWarnDeg = 2;
@@ -147,10 +146,10 @@ public static class SteerAutoGuard
     public static bool MinPwmOk(SteerBaseline b, int pwm) => Math.Abs(pwm - b.MinPwm) <= 40;
     /// <summary>The largest minimum PWM whose 1.2 times (the firmware's low PWM) is within the high PWM.</summary>
     public static int MinPwmCap(int highPwm) => Math.Max(0, highPwm) * 10 / 12;
-    /// <summary>The zero step worth a change where the steering learns its own straight ahead (MPC, LQR, the hybrid): that makes
+    /// <summary>The zero step worth a change: the steering learns its own straight ahead, whichever method, and that makes
     /// up for what is left, and a smaller step was taken back and forth every few minutes, following the noise (half a degree
     /// still was, on soft ground).</summary>
-    public const double MinWasStepOwnOffsetDeg = 1;
+    public const double MinWasStepDeg = 1;
     /// <summary>A step of the sensor's scale (counts per degree, Ackermann) worth a change: under 3 % is the measurement's noise.</summary>
     public static bool ScaleStepWorth(int now, int suggested, double least = 0.03) => suggested != now && Math.Abs(suggested - now) >= now * least;
     /// <summary>The same for the Ackermann where the lost turning is learnt side by side: it takes up what is left, and on soft

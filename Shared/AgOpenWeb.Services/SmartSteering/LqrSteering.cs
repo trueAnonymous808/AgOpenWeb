@@ -24,6 +24,13 @@ namespace AgOpenWeb.Services.SmartSteering
         public double WeightSteer = 10;       // per rad² of angle asked (more: calmer; below ~5 the turning speed limit makes it swing)
 
         /// <summary>
+        /// The wheels' turning speed (rad/s) to come onto the line with; 0: not reckoned with (holding the line, the hybrid).
+        /// The feedback alone knows no limit to it: from metres off, a steering that needs seconds from side to side was still
+        /// turned in when it reached the line, and swung over it 5 m to either side without end.
+        /// </summary>
+        public double EntryRateRadS;
+
+        /// <summary>
         /// The weight on the angle for the driver's steering style (1 sharp ... 10 calm); below 6 it would swing. firm: for
         /// holding the line in the hybrid (10-20 % closer to it on the field recordings, the wheels moving about 1.5 times as
         /// much). Only there: from metres off, alone, the firm weight makes a steering with a limited turning speed swing wider
@@ -86,12 +93,30 @@ namespace AgOpenWeb.Services.SmartSteering
             double[] k = Gains(wheelbaseM, speedMs, n);
             double u = -k[0] * offLineM - k[1] * headingOffRad;
             for (int i = 0; i < n; i++) u -= k[2 + i] * (sentRad[i] - feedForward[i + 1]);
+            if (EntryRateRadS > 0) u = WithinTheWayBack(u, offLineM, headingOffRad, k, Math.Max(0.5, Math.Abs(speedMs)), wheelbaseM, n * StepS);
             u += feedForward[0];
             // within the sideways grip at this speed (fast, that is tenths of a degree)
             double grip = MpcSteering.LateralLimitDeg(speedMs, wheelbaseM) * Math.PI / 180;
             double limit = Math.Min(maxRad, grip + Math.Abs(feedForward[0]));
             return Math.Max(-limit, Math.Min(limit, u));
         }
+
+        // Only as steep towards the line, and the wheels only turned in as far, as they can be turned back in time.
+        private double WithinTheWayBack(double u, double off, double heading, double[] k, double v, double wheelbase, double deadS)
+        {
+            // straightening up starts k1/k0 per rad of heading before the line: the time there is for it, the dead time gone
+            double timeS = Math.Max(0.3, k[1] / k[0] / v - deadS);
+            double steepest = Math.Max(MinEntryRad, Math.Min(MaxEntryRad, EntryShareOfWay * timeS * timeS * v * EntryRateRadS / wheelbase));
+            double way = Math.Max(-steepest, Math.Min(steepest, -k[0] / k[1] * off));
+            double toGo = heading - way;
+            u += k[0] * off + k[1] * way;          // the distance off counts as this heading, no more
+            // the angle the wheels come back from in the turning that is left
+            double reach = Math.Sqrt(2 * WayBackShare * EntryRateRadS * wheelbase / v * Math.Abs(toGo)) + 0.02;
+            return Math.Max(-reach, Math.Min(reach, u));
+        }
+
+        private const double EntryShareOfWay = 0.7, WayBackShare = 0.3;
+        private const double MinEntryRad = 0.1, MaxEntryRad = 0.7;
 
         // the discrete Riccati equation by iteration (one input: no matrix inverse)
         private double[] Solve(double L, double v, int n)

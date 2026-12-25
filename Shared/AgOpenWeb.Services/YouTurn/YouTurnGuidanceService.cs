@@ -109,7 +109,7 @@ namespace AgOpenWeb.Services.YouTurn
             }
 
             // Check if too far away - turn complete
-            if (minDistA > 16)
+            if (minDistA > input.GiveUpOffM * input.GiveUpOffM)
             {
                 output.IsTurnComplete = true;
                 return;
@@ -242,7 +242,7 @@ namespace AgOpenWeb.Services.YouTurn
             // traverse — same failure mode as #337, just an earlier exit.
             // Turn completion at the end of the arc is owned by
             // YouTurnStateMachine.Tick's closest-approach check.
-            if (minDistA > 16)
+            if (minDistA > input.GiveUpOffM * input.GiveUpOffM)
             {
                 output.IsTurnComplete = true;
                 return;

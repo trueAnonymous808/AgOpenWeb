@@ -135,7 +135,7 @@ internal sealed class SmartSteeringStep
     public bool ModuleHere => _moduleHere;
     public bool ModuleSteers => _moduleHere && !_wheelsFree;
     /// <summary>The learnt offset, once something learnt it (NaN: not); the play as measured.</summary>
-    public double KnownOffsetDeg => ModelSteers && Math.Abs(_offsetDeg) > 1e-9 ? _offsetDeg : double.NaN;
+    public double KnownOffsetDeg => Math.Abs(_offsetDeg) > 1e-9 ? _offsetDeg : double.NaN;
     public double PlayDeg => _gear.BacklashDeg;
 
     /// <summary>The steering's dead time (s) and turning speed (degrees a second): as measured, and safe guesses until then.</summary>
@@ -324,11 +324,28 @@ internal sealed class SmartSteeringStep
     /// <summary>Pure Pursuit's look-ahead on the track (m): as the settings give it, or adapted to the curve ahead (as of the
     /// fix before), the dead time and weaving.</summary>
     public double LookAhead(double baseM, double speedKmh, bool isReverse, double offLineM) =>
-        Adapt(baseM, speedKmh, isReverse, offLineM, double.NaN);
+        WithRoomForTheWheels(Adapt(baseM, speedKmh, isReverse, offLineM, double.NaN), speedKmh, isReverse, offLineM);
 
     /// <summary>The same in a U-turn of the radius; the model steerings' U-turns (Pure Pursuit drives them) take it too.</summary>
     public double LookAheadInTurn(double baseM, double speedKmh, bool isReverse, double offLineM, double radiusM) =>
         Adapt(baseM, speedKmh, isReverse, offLineM, 1 / Math.Max(2, radiusM));
+
+    // Coming onto the line from off or across it: far enough ahead for the wheels to be turned back in time. The look-ahead of
+    // the settings alone swung a steering of 14 degrees a second 4 m to either side at 10 km/h, on and on. On the line as set.
+    private double WithRoomForTheWheels(double lookAheadM, double speedKmh, bool isReverse, double offLineM)
+    {
+        double v = Math.Abs(speedKmh) / 3.6;
+        double least = 0;
+        if (!Stanley && !ModelSteers && !isReverse && v * 3.6 > MinSpeedKmh && _t - _headingOffT < 1)
+            least = AdaptiveLookAhead.WayBackM(lookAheadM, v, DeadTimeS + WheelLagS, RateToModel(PlanRateDegS(double.NaN), v), WheelbaseM, offLineM, _headingOffDeg);
+        // longer at once, back no faster than the look-ahead moves elsewhere
+        double dt = Math.Clamp(_t - _roomT, 0, 0.5);
+        _roomT = _t;
+        _roomM = Math.Max(least, _roomM - AdaptiveLookAhead.ChangePerS * dt);
+        return Math.Max(lookAheadM, _roomM);
+    }
+
+    private double _headingOffDeg, _headingOffT = -1e9, _roomM, _roomT;
 
     private double Adapt(double baseM, double speedKmh, bool isReverse, double offLineM, double turnCurvature)
     {
@@ -355,6 +372,14 @@ internal sealed class SmartSteeringStep
         double kmh = Math.Abs(input.AvgSpeed);
         bool curved = input.Track!.Points.Count > 2;
         bool onLine = Math.Abs(output.DistanceFromLinePivot) < 32000;
+        _headingOffDeg = output.HeadingErrorDegrees;
+        _headingOffT = onLine ? _t : -1e9;
+        // (the models learn it with the angle they work out)
+        if (!ModelSteers && onLine && !input.IsReverse && kmh > MinSpeedKmh)
+        {
+            double lean = input.ImuRoll != 88888 ? input.ImuRoll * -input.SideHillCompFactor : 0;
+            Learn(input.PivotPosition.Heading, kmh / 3.6, WheelbaseM, _wheels - lean, input.ImuRoll);
+        }
         if (!ModelSteers && !Adaptive)
         {
             if (onLine)
@@ -427,6 +452,82 @@ internal sealed class SmartSteeringStep
         PathAhead.DropPointAtStart(_path);
     }
 
+    // ---- the angle along a U-turn ----
+
+    private Vec3 _turnFirst;
+    private int _turnCount, _turnAt;
+
+    /// <summary>
+    /// The angle along the path of a U-turn (degrees, within the limit): MPC plans it with the wheels'
+    /// own speed. Pure Pursuit asks for the arc only where it begins; with 19 degrees a second and an S before the arc the
+    /// tractor swung wider and wider, 4 m off the path, and the turn was given up beside the fence. NaN: Pure Pursuit's stays.
+    /// </summary>
+    public double Turn(IReadOnlyList<Vec3> turnPath, Vec3 pivot, double speedKmh, bool isReverse, double maxDeg)
+    {
+        double kmh = Math.Abs(speedKmh);
+        if (!TurnsByModel || isReverse || kmh < MinSpeedKmh || turnPath.Count < 3) return double.NaN;
+        if (!FillTurnPath(turnPath, pivot)) { NotNow(); return double.NaN; }
+        AsideM = FieldShiftM = 0;
+        _inTurn = true;
+        double deg = ModelDeg(pivot, kmh / 3.6, 0, double.NaN, maxDeg);
+        _inTurn = false;
+        if (!double.IsFinite(deg)) return double.NaN;
+        _byModel = true;
+        return Math.Clamp(deg, -maxDeg, maxDeg);
+    }
+
+    private bool _inTurn;
+    // Neither an IMU nor two antennas: the heading comes from the fixes and jumps by a degree, and the wheels went after it, 9
+    // degrees from side to side. Calmer by this much they stand still, as close to the line; not in a bend, which it would cut.
+    private double _gpsCalm;   // 1 on a straight, 0 in a bend of 100 m and tighter, or with an IMU
+    private const double GpsOnlyCalmMpc = 6, GpsOnlyCalmLqr = 2;
+    // (the wheels from one side to the other within it, and heavier on the heading: the pass after the turn is come onto straight)
+    private const double TurnHorizonS = 3.5, TurnWeightHeading = 2;
+
+    /// <summary>
+    /// Whether the model drives the U-turns: with every method, half as far beside the path as Pure Pursuit. Not where Pure
+    /// Pursuit or Stanley was given a U-turn compensation of its own: that setting stays the driver's. And not without the
+    /// wheels' angle from the module: the plan starts from where they stand.
+    /// </summary>
+    internal bool TurnsByModel => (_simulator || _moduleHere) && (ModelSteers || _store.Guidance.UTurnCompensation == 1);
+
+    // The path from where the tractor is on. A turn crosses itself or runs back beside its own beginning, so the place is
+    // looked for only a little way on from the last one, and never where the path runs the other way.
+    private bool FillTurnPath(IReadOnlyList<Vec3> turn, Vec3 pivot)
+    {
+        _path.Clear();
+        bool same = turn.Count == _turnCount && turn[0].Easting == _turnFirst.Easting && turn[0].Northing == _turnFirst.Northing;
+        int from = same ? Math.Max(0, _turnAt - 2) : 0;
+        double window = same ? 6 : double.MaxValue, gone = 0, best = double.MaxValue;
+        Vec2 at = default;
+        int found = -1;
+        for (int i = from; i + 1 < turn.Count && gone < window; i++)
+        {
+            double de = turn[i + 1].Easting - turn[i].Easting, dn = turn[i + 1].Northing - turn[i].Northing;
+            double len = Math.Sqrt(de * de + dn * dn);
+            if (len < 0.01) continue;
+            if (i >= _turnAt || !same) gone += len;
+            double f = Math.Clamp(((pivot.Easting - turn[i].Easting) * de + (pivot.Northing - turn[i].Northing) * dn) / (len * len), 0, 1);
+            double e = turn[i].Easting + f * de, n = turn[i].Northing + f * dn;
+            double askew = PathAhead.Wrap(Math.Atan2(de, dn) - pivot.Heading);
+            if (Math.Abs(askew) > Math.PI / 2) continue;
+            double d = Math.Sqrt((pivot.Easting - e) * (pivot.Easting - e) + (pivot.Northing - n) * (pivot.Northing - n)) + Math.Abs(askew);
+            if (d < best) { best = d; found = i; at = new Vec2(e, n); }
+        }
+        if (found < 0) return false;
+        _turnFirst = turn[0];
+        _turnCount = turn.Count;
+        _turnAt = found;
+        _path.Add(at);
+        for (int i = found + 1; i < turn.Count; i++)
+        {
+            double de = turn[i].Easting - _path[^1].Easting, dn = turn[i].Northing - _path[^1].Northing;
+            if (de * de + dn * dn > 0.05 * 0.05) _path.Add(new Vec2(turn[i].Easting, turn[i].Northing));
+        }
+        PathAhead.DropPointAtStart(_path);
+        return _path.Count > 1;
+    }
+
     private void NotNow()
     {
         _blend.Suspend();
@@ -446,6 +547,8 @@ internal sealed class SmartSteeringStep
         try
         {
             double wheels = _wheels - sideHill;
+            _gpsCalm = double.IsNaN(_imuHeadingDeg) && !_store.Connections.IsDualGps && !_simulator && !_inTurn
+                ? Math.Round(Math.Clamp(1.5 - 150 * Math.Abs(AdaptiveLookAhead.TightestCurvature(_path, v * 3 + 5)), 0, 1) * 4) / 4 : 0;
             Learn(pivot.Heading, v, wheelbase, wheels, roll);
             StepBend(v, wheelbase, wheels);
 
@@ -464,7 +567,7 @@ internal sealed class SmartSteeringStep
 
             bool fresh = _t - _lastSolveT > 1;
             double deg;
-            switch (Config.Method)
+            switch (_inTurn ? SteerMethod.Mpc : Config.Method)
             {
                 case SteerMethod.Mpc:
                     deg = MpcDeg(pivot, v, wheelbase, wheels, sideHill, maxDeg, off, headingOff, fresh);
@@ -503,9 +606,14 @@ internal sealed class SmartSteeringStep
         if (_pending.Length != steps) _pending = new double[steps];
         for (int k = 0; k < steps; k++) _pending[k] = WheelsToModel(AskedAt(_t - dead + k * _mpc.StepS, (fresh ? wheels : _lastDeg) + sideHill) - sideHill, v);
 
-        _mpc.WeightMove = 3e-5 * Math.Pow(2, (Config.Calm - 5) * 0.6);
+        _mpc.WeightMove = 3e-5 * Math.Pow(2, (Config.Calm - 5) * 0.6) * (1 + (GpsOnlyCalmMpc - 1) * _gpsCalm);
         _mpc.HorizonS = MpcSteering.EntryHorizonS(Config.HorizonS, dead, PlanRateDegS(double.NaN), off, headingOff);
         _mpc.WeightHeading = MpcSteering.EntryWeightHeading(off, headingOff);
+        if (_inTurn)
+        {
+            _mpc.HorizonS = dead + TurnHorizonS;
+            _mpc.WeightHeading = TurnWeightHeading;
+        }
         if (fresh || _t - _lastMpcT > 1) _mpc.ForgetWarmStart();
         long began = Stopwatch.GetTimestamp();
         double deg = _mpc.Solve(new MpcSteering.State
@@ -550,7 +658,9 @@ internal sealed class SmartSteeringStep
         // the path's angle where each of them acts, and where the one asked now will
         double lag = WheelLagS;
         for (int i = 0; i <= n; i++) _feedForward[i] = Math.Atan(wheelbase * _curve.At(_path, v * ((n - i) * LqrStepS + lag)));
-        _lqr.WeightSteer = LqrSteering.StyleWeight(Config.Calm, Config.Method == SteerMethod.Hybrid, Math.Round(DeadTimeS, 1));
+        _lqr.WeightSteer = LqrSteering.StyleWeight(Config.Calm, Config.Method == SteerMethod.Hybrid, Math.Round(DeadTimeS, 1)) * (1 + (GpsOnlyCalmLqr - 1) * _gpsCalm);
+        // (alone it comes onto the line too; in the hybrid MPC does that)
+        _lqr.EntryRateRadS = Config.Method == SteerMethod.Lqr ? RateToModel(PlanRateDegS(double.NaN), v) * Math.PI / 180 : 0;
         double deg = _lqr.Steer(off, headingOff, _chain, v, wheelbase, _feedForward, maxDeg * Math.PI / 180) * 180 / Math.PI - _offsetDeg;
         return ModelToWheels(deg, v, maxDeg);
     }
@@ -596,7 +706,8 @@ internal sealed class SmartSteeringStep
             deg = _turnShare.ForPurePursuit(deg, along == PursuitOf.Line ? roll * -_store.AutoSteer.SideHillCompensation : 0,
                 along == PursuitOf.UTurn ? _store.Guidance.UTurnCompensation : 1, Math.Abs(speedKmh));
         }
-        if (!_byModel && ModelSteers) deg = Math.Clamp(SteerOffset.OnAngle(deg, _byModel, ModelSteers, _offsetDeg), -max, max);   // (NaN stays NaN)
+        // whoever steers: a sensor zero 2.5 degrees out ran Pure Pursuit and Stanley 20 to 40 cm beside the line
+        if (!_byModel) deg = Math.Clamp(SteerOffset.OnAngle(deg, _byModel, !_simulator, _offsetDeg), -max, max);   // (NaN stays NaN)
         double asked = deg, sent = deg;
         if (isReverse || !double.IsFinite(deg))
         {

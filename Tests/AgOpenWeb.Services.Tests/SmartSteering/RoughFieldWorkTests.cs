@@ -1,0 +1,459 @@
+// AgOpenWeb
+// Copyright (C) 2026 AgOpenWeb Contributors
+// SPDX-License-Identifier: Apache-2.0
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using AgOpenWeb.Models;
+using AgOpenWeb.Models.Base;
+using AgOpenWeb.Models.Configuration;
+using AgOpenWeb.Models.Guidance;
+using AgOpenWeb.Models.Sections;
+using AgOpenWeb.Models.State;
+using AgOpenWeb.Models.Timing;
+using AgOpenWeb.Services.Coverage;
+using AgOpenWeb.Services.Geometry;
+using AgOpenWeb.Services.Gps;
+using AgOpenWeb.Services.Interfaces;
+using AgOpenWeb.Services.Pipeline;
+using AgOpenWeb.Services.Section;
+using AgOpenWeb.Services.Tests.Planner;
+using AgOpenWeb.Services.Tool;
+using AgOpenWeb.Services.Track;
+using AgOpenWeb.Services.YouTurn;
+using AgOpenWeb.Services.YouTurn.Planner;
+using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
+using NUnit.Framework;
+using TrackModel = AgOpenWeb.Models.Track.Track;
+
+namespace AgOpenWeb.Services.Tests.SmartSteering;
+
+/// <summary>
+/// Field work as it is, not as it should be: a tractor put together at random (no two steer alike: a slow motor, play,
+/// a sensor that stands off and reads too little to one side, a stop that comes early), on soft and sloping ground that
+/// takes the turning and pushes, with a speed that sags under load, a receiver that is noisy, floats and goes silent,
+/// and an operator who starts from anywhere and takes the wheel, lets go, backs up and presses buttons at any time.
+/// The whole GPS cycle drives it. A run is the same every time for its number.
+/// </summary>
+[TestFixture]
+[NonParallelizable] // the clock is one for all
+public class RoughFieldWorkTests
+{
+    private const double Dt = 0.1, D = Math.PI / 180;
+    private TestClock _clock = null!;
+
+    [SetUp] public void SetUp() => Clock.Set(_clock = new TestClock());
+    [TearDown] public void TearDown() => Clock.Reset();
+
+    private sealed class Machine
+    {
+        public double Wheelbase, Dead, Gain, Rate, RateLeft, Play, ZeroOff, Scale, ShareRight, ShareLeft, YawLag, StopLeft, StopRight,
+            AntennaHeight, AntennaPivot, AntennaPivotSet, WheelbaseSet, Kmh, Push, Slope, SlopeDir, Slide, GpsNoise, ImuNoise, ImuOffset, RollZero;
+        public bool Dual, Imu;
+        public override string ToString() => FormattableString.Invariant(
+            $"wheelbase {Wheelbase:F1} (set {WheelbaseSet:F1}), dead {Dead:F2} s, gain {Gain:F1}, {Rate:F0}/{RateLeft:F0} deg/s, play {Play:F1}, zero {ZeroOff:F1}, scale {Scale:F2}, turning {ShareRight:F2}/{ShareLeft:F2}, stops -{StopLeft:F0}/{StopRight:F0}, antenna {AntennaHeight:F1} up {AntennaPivot:F1} ahead (set {AntennaPivotSet:F1}), {Kmh:F1} km/h, push {Push:F2}, slope {Slope:F0} deg, slide {Slide:F2}, {(Dual ? "dual" : Imu ? "imu" : "gps only")}");
+    }
+
+    internal sealed record Finding(int Seed, double T, string What, string Detail);
+
+    internal sealed class Report
+    {
+        public string Setup = "";
+        public readonly List<Finding> Findings = new();
+        public readonly List<double> Held = new();
+        public int Turns, Engaged, Fixes, TurnsLost;
+        public readonly List<double> InTurn = new();
+        public double TurnRms => InTurn.Count == 0 ? double.NaN : Math.Sqrt(InTurn.Average(x => x * x));
+        public double Rms => Held.Count == 0 ? double.NaN : Math.Sqrt(Held.Average(x => x * x));
+    }
+
+    /// <summary>One stretch of work, <paramref name="seconds"/> long.</summary>
+    internal Report Work(int seed, double seconds, StringBuilder? trace = null, SteerMethod? only = null)
+    {
+        var rnd = new Random(seed);
+        double U(double a, double b) => a + rnd.NextDouble() * (b - a);
+        double G() => Math.Sqrt(-2 * Math.Log(1 - rnd.NextDouble())) * Math.Cos(2 * Math.PI * rnd.NextDouble());
+        var rep = new Report();
+
+        var m = new Machine
+        {
+            Wheelbase = U(2.1, 3.3), Dead = U(0.1, 0.4), Gain = U(1.5, 5), Rate = U(10, 28), Play = U(0, 1.5), ZeroOff = U(-3, 3), Scale = U(0.88, 1.12),
+            ShareRight = U(0.65, 1), ShareLeft = U(0.65, 1), YawLag = U(0.08, 0.3), StopLeft = U(26, 42), StopRight = U(26, 42),
+            AntennaHeight = U(2.4, 3.6), AntennaPivot = U(-0.3, 1.8), Kmh = U(3.5, 12), Push = U(0.1, 0.7), Slope = U(0, 8), SlopeDir = U(0, 2 * Math.PI), Slide = U(0, 0.25),
+            GpsNoise = U(0.004, 0.012), ImuNoise = U(0.05, 0.25), ImuOffset = U(0, 360), RollZero = U(-0.4, 0.4),
+        };
+        m.RateLeft = m.Rate * U(0.7, 1.3);
+        m.WheelbaseSet = m.Wheelbase + U(-0.15, 0.15);
+        m.AntennaPivotSet = m.AntennaPivot + U(-0.1, 0.1);
+        m.Dual = rnd.Next(4) == 0;
+        m.Imu = m.Dual || rnd.Next(8) != 0;
+
+        var fields = PlannerCorpus.Generated.Concat(PlannerCorpus.GeneratedWithObstacles).ToList();
+        var field = fields[rnd.Next(fields.Count)];
+        int trackNo = rnd.Next(field.Tracks.Count);
+        double width = new[] { 3.0, 4, 6, 9, 12 }[rnd.Next(5)], radius = U(5, 9);
+        var method = new[] { SteerMethod.PurePursuit, SteerMethod.Mpc, SteerMethod.Lqr, SteerMethod.Hybrid, SteerMethod.Hybrid, SteerMethod.Hybrid }[rnd.Next(6)];
+        bool stanley = rnd.Next(10) == 0, trailed = rnd.Next(3) == 0, adaptive = rnd.Next(2) == 0;
+        if (only is { } o) { method = o; stanley = false; }
+
+        // set up as its owner would: the limit just under the nearer stop, a turn it can drive on this ground
+        double maxSteer = Math.Round(Math.Min(m.StopLeft, m.StopRight) / m.Scale - Math.Abs(m.ZeroOff) - 1);
+        radius = Math.Max(radius, 1.2 * m.Wheelbase / Math.Tan(maxSteer * 0.8 * Math.Min(m.ShareLeft, m.ShareRight) * D));
+        bool byHand = rnd.Next(2) == 0;   // turns at the ends by hand, as most do
+
+        var cfg = new ConfigurationStore();
+        ConfigurationStore.SetInstance(cfg);
+        cfg.Vehicle.Wheelbase = m.WheelbaseSet; cfg.Vehicle.MaxSteerAngle = maxSteer; cfg.Vehicle.TrackWidth = 1.9;
+        cfg.Vehicle.AntennaPivot = m.AntennaPivotSet; cfg.Vehicle.AntennaHeight = m.AntennaHeight; cfg.Vehicle.AntennaOffset = 0;
+        cfg.Vehicle.HitchLength = 1; cfg.Vehicle.ThreePointHitchLength = 1;
+        cfg.Tool.Width = width; cfg.NumSections = 1; cfg.Tool.SetSectionWidth(0, (int)(width * 100)); cfg.Tool.Overlap = 0;
+        cfg.Tool.SetToolType(trailed ? "trailing" : "rear");
+        if (trailed) { cfg.Tool.TrailingHitchLength = U(3, 6); cfg.Tool.TrailingToolToPivotLength = 0; }
+        cfg.Guidance.UTurnRadius = radius; cfg.Guidance.UTurnDistanceFromBoundary = U(1, 5);
+        cfg.Guidance.IsPurePursuit = !stanley;
+        cfg.SmartSteering.Method = method;
+        cfg.SmartSteering.Calm = rnd.Next(1, 11);
+        cfg.SmartSteering.HorizonS = U(2, 5);
+        cfg.SmartSteering.AdaptiveLookAhead = adaptive;
+        cfg.SmartSteering.RtkBridge = rnd.Next(2) == 0;
+        cfg.Connections.IsDualGps = m.Dual; cfg.Connections.AutoDualFix = false;
+        string how = stanley ? "Stanley" : method + (method == SteerMethod.PurePursuit && adaptive ? " adaptive" : "");
+
+        var fence = field.Fence.ToList();
+        var plane = new LocalPlane(new Wgs84(47, 19), new SharedFieldProperties());
+        var gps = new GpsService();
+        gps.Start();
+        var tool = new ToolPositionService(cfg);
+        var coverage = new CoverageMapService(cfg);
+        coverage.SetFieldBounds(fence.Min(p => p.Easting) - 20, fence.Max(p => p.Easting) + 20, fence.Min(p => p.Northing) - 20, fence.Max(p => p.Northing) + 20);
+        var sections = new SectionControlService(tool, coverage, cfg);
+        double wheel = 0, reading = 0;
+        var steer = Substitute.For<IAutoSteerService>();
+        steer.LastSteerDataUtc.Returns(_ => DateTime.UtcNow);
+        steer.LastSteerData.Returns(_ => new SteerModuleData(reading, 0, 0, false, false, false, false, 0));
+        var intents = new PipelineIntents();
+        var offset = new PolygonOffsetService();
+        using var planner = new TurnPlannerService(NullLogger<TurnPlannerService>.Instance, inline: true);
+        var pipeline = new GpsPipelineService(gps, tool, new TrackGuidanceService(), sections, coverage, steer, new YouTurnGuidanceService(),
+            new YouTurnStateMachine(new YouTurnCreationService(NullLogger<YouTurnCreationService>.Instance, offset, cfg),
+                new YouTurnPathingService(NullLogger<YouTurnPathingService>.Instance, cfg), NullLogger<YouTurnStateMachine>.Instance, cfg),
+            Substitute.For<IAudioService>(), intents, new GpsHeadingFusionService(cfg), NullLogger<GpsPipelineService>.Instance, cfg, new PositionEstimator(),
+            rnd.Next(2) >= 0 ? planner : null);
+        pipeline.SetLocalPlane(plane);
+        pipeline.SynchronousMode = true;
+        GpsCycleResult? last = null;
+        pipeline.CycleCompleted += r => last = r;
+        pipeline.Start();
+        pipeline.SetHasActiveField(true);
+        var boundary = new Boundary
+        {
+            OuterBoundary = new BoundaryPolygon { Points = fence.Select(p => new BoundaryPoint(p.Easting, p.Northing, 0)).ToList() },
+            InnerBoundaries = field.Obstacles.Select(q => new BoundaryPolygon { Points = q.Select(p => new BoundaryPoint(p.Easting, p.Northing, 0)).ToList() }).ToList(),
+        };
+        pipeline.SetBoundary(boundary);
+        double headland = Math.Max(width * 2, radius * 2 + 4);
+        var head = offset.CreateInwardOffset(fence, headland);
+        var headLine = head is { Count: > 2 } ? offset.CalculatePointHeadings(head) : null;
+        pipeline.SetHeadlandLine(headLine);
+        pipeline.SetHeadlandOn(headLine != null);
+        sections.SetFieldContext(new SectionFieldContext(boundary, headLine, true, headLine != null));
+        sections.SetAllAuto();
+        pipeline.SetYouTurnConfig(rnd.Next(3), false, headLine != null ? headland : 0, headLine != null ? headland : 0);
+        var pts = field.Tracks[trackNo].Points;
+        TrackModel track;
+        if (pts.Count == 2)
+        {
+            double h0 = Math.Atan2(pts[1].Easting - pts[0].Easting, pts[1].Northing - pts[0].Northing);
+            track = TrackModel.FromABLine("AB", new Vec3(pts[0].Easting, pts[0].Northing, h0), new Vec3(pts[1].Easting, pts[1].Northing, h0));
+        }
+        else track = TrackModel.FromCurve("Curve", CurveProcessing.CalculateHeadings(pts.ToList()));
+        pipeline.SetActiveTrack(track, 0, 0);
+        pipeline.SetYouTurnEnabled(!byHand);
+
+        // from anywhere in the field, looking anywhere
+        double e, n, h = U(0, 2 * Math.PI);
+        do { e = U(fence.Min(p => p.Easting), fence.Max(p => p.Easting)); n = U(fence.Min(p => p.Northing), fence.Max(p => p.Northing)); }
+        while (Inside(fence, e, n) < 15 || field.Obstacles.Any(q => Inside(q, e, n) > -10));
+        double cE = fence.Average(p => p.Easting), cN = fence.Average(p => p.Northing);
+
+        rep.Setup = $"{field.Name}, {field.Tracks[trackNo].Name}, {width} m {(trailed ? "trailed" : "mounted")}, U-turn radius {radius:F1}, {how}, {(byHand ? "turned by hand" : "U-turns")}, style {cfg.SmartSteering.Calm}: {m}";
+
+        double v = 0, turning = 0, push = 0, speedDrift = 0, bogUntil = -1, floatUntil = -1, silentUntil = -1, floatE = 0, floatN = 0, imuDrift = 0;
+        double drE = 0, drN = 0;
+        double handUntil = U(4, 10), handWheel = 0, reverseUntil = -1, nextEvent = U(30, 60), quietSince = 0, sent = 0, lastAngle = 0;
+        bool engaged = false, home = false, wasInTurn = false, turnBack = false;
+        double turnHand = 0, turnGone = 0, turnWant = 180, stopUntil = -1;
+        double turnedSinceQuiet = 0, lastHeading = h;
+        string notice = "", turnState = "", lastEvent = ""; double turnKmh = 99, turnOff = 0, manualTurnT = -99, lastOff = 0, noticeT = -99;
+        int flips = 0; double lastExtreme = 0, extremeT = 0;
+        var asked = new Queue<double>();
+        for (int i = 0; i < (int)Math.Round(m.Dead / 0.01); i++) asked.Enqueue(0);
+        void Find(double t, string what, string detail)
+        {
+            if (rep.Findings.Any(f => f.What == what && t - f.T < 40)) return;
+            rep.Findings.Add(new Finding(seed, t, what, detail));
+        }
+        void HandOver(double t) { engaged = false; pipeline.SetAutoSteerEngaged(false); quietSince = t; }
+
+        void turnedNow(double deg) => turnGone += deg;
+        for (double t = 0; t < seconds; t += Dt)
+        {
+            // ---- the operator ----
+            double inside = Inside(fence, e, n);
+            if (engaged && inside < -4) { Find(t, "drove out of the field", $"{-inside:F1} m out, heading {h / D % 360:F0}, {t - quietSince:F0} s after anything, last event {lastEvent}, off {lastOff:F1}, turn {turnState}, notice {notice}"); HandOver(t); home = true; }
+            if (engaged && field.Obstacles.Any(q => Inside(q, e, n) > 1)) { Find(t, "drove into an obstacle", $"{t - quietSince:F0} s after anything, last event {lastEvent}, off {lastOff:F1}, turn {turnState}, notice {notice}"); HandOver(t); home = true; }
+            double ahead = Inside(fence, e + 9 * Math.Sin(h), n + 9 * Math.Cos(h));
+            bool blocked = ahead < 0 || field.Obstacles.Any(q => Inside(q, e + 9 * Math.Sin(h), n + 9 * Math.Cos(h)) > -2);
+            bool told = t - noticeT < 60 && turnState != "driven";   // it said to take over
+            if (engaged && (byHand || told) && blocked && turnHand == 0 && reverseUntil < t)
+            {
+                HandOver(t);
+                turnHand = rnd.Next(2) == 0 ? 1 : -1;
+                turnGone = 0; turnBack = rnd.Next(3) == 0; turnWant = U(165, 195);
+            }
+            if (turnHand != 0)
+            {
+                handWheel = turnHand * (t < reverseUntil ? -maxSteer : Math.Min(maxSteer, 25));
+                handUntil = t + 0.5;
+                if (turnBack && Math.Abs(turnGone) > 80) { turnBack = false; reverseUntil = t + U(4, 8); }   // backs up in the middle of it
+                if (Math.Abs(turnGone) > turnWant || home) { turnHand = 0; handWheel = 0; handUntil = t + U(0.5, 3); }
+            }
+            if (home)
+            {
+                double want = Math.IEEERemainder(Math.Atan2(cE - e, cN - n) - h, 2 * Math.PI) / D;
+                handWheel = Math.Clamp(want, -25, 25);
+                if (inside > 20 && !field.Obstacles.Any(q => Inside(q, e, n) > -8)) { home = false; handUntil = t + U(1, 5); }
+            }
+            else if (!engaged && t > handUntil && reverseUntil < t)
+            {
+                if (inside > 6 && !blocked) { engaged = true; pipeline.SetAutoSteerEngaged(true); quietSince = t; turnedSinceQuiet = 0; }
+                else home = true;
+            }
+            if (t > nextEvent && !home && turnHand == 0)
+            {
+                nextEvent = t + U(25, 90);
+                quietSince = t; turnedSinceQuiet = 0;
+                int what = rnd.Next(14);
+                trace?.AppendLine($"# {t:F1} event {what}");
+                lastEvent = $"{what} at {t:F0}";
+                switch (what)
+                {
+                    case 0: case 1: HandOver(t); handUntil = t + U(1, 8); handWheel = U(-20, 20); break;   // takes the wheel, lets go
+                    case 2: HandOver(t); reverseUntil = t + U(3, 9); handUntil = reverseUntil + U(0.5, 3); handWheel = U(-10, 10); break;
+                    case 3: intents.RequestGuidanceNudge(U(-0.5, 0.5)); break;
+                    case 4: intents.RequestGuidanceSnap(rnd.Next(2) == 0); break;
+                    case 5: manualTurnT = t; intents.RequestManualYouTurn(rnd.Next(2) == 0); break;
+                    case 6: bogUntil = t + U(3, 12); break;                                                 // digs in, all but stands
+                    case 7: floatUntil = t + U(4, 40); floatE = G() * 0.2; floatN = G() * 0.2; break;
+                    case 8: silentUntil = t + U(0.5, 4); break;
+                    case 9: pipeline.SetNextUTurnDirectionLeftOverride(rnd.Next(2) == 0); break;
+                    case 10 when !wasInTurn: intents.RequestClearYouTurn(); break;
+                    case 12: stopUntil = t + U(5, 40); break;                                              // stands: a look at the implement, seed, a phone call
+                    case 13: reverseUntil = t + U(3, 8); break;                                            // backs up with AutoSteer left on
+                    case 11: HandOver(t); handUntil = t + 0.3; handWheel = lastAngle; break;                 // off and on again at once
+                }
+            }
+
+            // ---- the ground and the engine ----
+            speedDrift += -speedDrift * Dt / 6 + G() * 0.035;
+            double wantV = m.Kmh / 3.6 * Math.Clamp(1 + speedDrift, 0.6, 1.25);
+            wantV = Math.Min(wantV, 14 / 3.6);   // its owner knows the 15 km/h limit
+            if (t < bogUntil) wantV = 0.12;
+            if (wasInTurn) wantV = Math.Min(wantV, turnKmh / 3.6);         // as fast as it was told
+            if (wasInTurn || turnHand != 0) wantV = Math.Min(wantV, 1.9);   // about 7 km/h in a turn
+            if (t < stopUntil) wantV = 0;
+            bool back = t < reverseUntil;
+            if (back) wantV = -1.1;
+            if (home) wantV = Math.Min(wantV, 2);
+            if (back && t < stopUntil) stopUntil = t;
+            v += Math.Clamp(wantV - v, -1.2 * Dt, 0.7 * Dt);
+            double soft = 0.5 + 0.5 * Math.Sin(e / 37 + 2 * Math.Sin(n / 53)) * Math.Cos(n / 41);   // patches of soft ground
+            push += -push * Dt / 2.5 + G() * 0.0032 * m.Push * (0.5 + soft);
+            double slopeHere = m.Slope * (0.6 + 0.4 * Math.Sin((e + n) / 60));
+            double lean = slopeHere * Math.Sin(m.SlopeDir - h);                                     // + : the right side lower
+            double rock = G() * 0.3 * m.Push;
+
+            // ---- the wheels, 100 a second ----
+            double target = engaged ? sent : handWheel;
+            double e0 = e, n0 = n;
+            for (int i = 0; i < 10; i++)
+            {
+                asked.Enqueue(target);
+                double now = asked.Dequeue();
+                double limit = 0;
+                if (engaged)
+                {
+                    limit = Math.Clamp(m.Gain * (now - reading), -m.RateLeft, m.Rate);
+                    if (Math.Abs(now - reading) < 0.15) limit = 0;   // the module's own dead band
+                }
+                else limit = Math.Clamp(4 * (handWheel - reading), -30, 30);
+                double real = Math.Clamp((reading + m.ZeroOff) * m.Scale + limit * m.Scale * 0.01, -m.StopLeft, m.StopRight);
+                reading = real / m.Scale - m.ZeroOff;
+                wheel = Math.Clamp(wheel, real - m.Play / 2, real + m.Play / 2);
+                double share = (wheel < 0 ? m.ShareLeft : m.ShareRight) * (1 - 0.25 * soft * m.Push);
+                turning += (wheel * share - turning) * 0.01 / m.YawLag;
+                h += (v * Math.Tan(turning * D) / m.Wheelbase + push * Math.Min(1, Math.Abs(v))) * 0.01;
+                double slide = m.Slide * Math.Sin(lean * D) * Math.Abs(v) * (0.5 + soft);
+                e += (v * Math.Sin(h) + slide * Math.Cos(h)) * 0.01;
+                n += (v * Math.Cos(h) - slide * Math.Sin(h)) * 0.01;
+            }
+
+            // ---- what is seen of it ----
+            _clock.AdvanceSeconds(Dt);
+            drE += -drE * Dt / 60 + G() * 0.0004; drN += -drN * Dt / 60 + G() * 0.0004;
+            imuDrift += G() * 0.002;
+            if (t < silentUntil) { quietSince = t; continue; }
+            bool floating = t < floatUntil;
+            double roll = lean + rock, side = m.AntennaHeight * Math.Sin(roll * D);
+            double errE = G() * m.GpsNoise + drE + (floating ? floatE + G() * 0.03 : 0), errN = G() * m.GpsNoise + drN + (floating ? floatN + G() * 0.03 : 0);
+            double aE = e + m.AntennaPivot * Math.Sin(h) + side * Math.Cos(h) + errE, aN = n + m.AntennaPivot * Math.Cos(h) - side * Math.Sin(h) + errN;
+            double course = Math.Atan2(e - e0, n - n0) / D, hd = h / D;
+            double Deg(double a) => (a % 360 + 360) % 360;
+            var w = plane.ConvertGeoCoordToWgs84(new GeoCoord(aN, aE));
+            gps.UpdateGpsData(new GpsData
+            {
+                CurrentPosition = new Position { Latitude = w.Latitude, Longitude = w.Longitude, Heading = Deg(m.Dual ? hd + G() * 0.1 : course + G() * 0.4), Speed = Math.Abs(v) + G() * 0.02 },
+                FixQuality = floating ? 5 : 4, DifferentialAge = 1, SatellitesInUse = 20, Hdop = 0.6, IsValid = true,
+                HasDualHeading = m.Dual, ImuValid = m.Imu, ImuHeading = Deg(hd + m.ImuOffset * (m.Dual ? 0 : 1) + imuDrift + G() * m.ImuNoise),
+                ImuRoll = m.Imu ? roll + m.RollZero + G() * 0.1 : 0,
+            });
+            var r = last!;
+            rep.Fixes++;
+            tool.Update(new Vec3(r.Easting, r.Northing, r.Heading * D), r.Heading * D);
+            sections.Update(tool.ToolPosition, tool.ToolHeading, r.Heading * D, Math.Abs(v));
+
+            // ---- what came of it ----
+            var g = r.Guidance;
+            bool inTurn = r.YouTurn?.IsExecuting == true;
+            if (!string.IsNullOrEmpty(r.YouTurnNotice)) noticeT = t;
+            if (r.YouTurnNotice is { } said && said.Contains("Too fast") && int.TryParse(said[(said.LastIndexOf('=') + 1)..], out int below)) turnKmh = below;
+            if (!string.IsNullOrEmpty(r.YouTurnNotice)) notice = $"'{r.YouTurnNotice}' at {t:F0}";
+            turnState = inTurn ? "driven" : r.YouTurn?.TurnPath is { Count: > 0 } tp ? $"planned ({tp[0].Easting:F0},{tp[0].Northing:F0})-({tp[^1].Easting:F0},{tp[^1].Northing:F0})" : "none";
+            lastOff = g?.CrossTrackError ?? 0;
+            if (inTurn || wasInTurn) quietSince = t;
+            if (wasInTurn && !inTurn)
+            {
+                rep.Turns++; turnedSinceQuiet = 0; turnKmh = 99;
+                if (Math.Abs(turnOff) > 2.5) { rep.TurnsLost++; Find(t, "U-turn left unfinished", $"{turnOff:F1} m beside its path, {inside:F0} m from the fence, notice {notice}"); }
+            }
+            if (inTurn && engaged && g is { HasGuidance: true }) { turnOff = g.CrossTrackError; if (t > manualTurnT + 12) rep.InTurn.Add(turnOff); }
+            wasInTurn = inTurn;
+            if (floating || t < bogUntil || t < stopUntil || t < reverseUntil || Math.Abs(v) < 0.4) quietSince = t;
+            if (turnHand != 0) turnedNow(Math.IEEERemainder(h - lastHeading, 2 * Math.PI) / D);
+            if (engaged && !pipeline.IsAutoSteerEngaged)
+            {
+                engaged = false;
+                trace?.AppendLine($"# {t:F1} AutoSteer off by itself: {r.DisengageReason}");
+                if (!floating && !((r.DisengageReason ?? "").Contains("end of curve") && inside < 12) && !(r.DisengageReason ?? "").Contains("boundar", StringComparison.OrdinalIgnoreCase))
+                    Find(t, "AutoSteer off by itself", r.DisengageReason ?? "no reason given");
+                handWheel = 0; handUntil = t + U(1, 4); quietSince = t; home = inside < 8;
+            }
+            sent = 0;
+            if (engaged && g is { HasGuidance: true })
+            {
+                rep.Engaged++;
+                sent = g.SteerAngle;
+                if (!double.IsFinite(sent)) { Find(t, "no number for an angle", ""); sent = 0; }
+                if (Math.Abs(sent) > maxSteer + 0.01) Find(t, "an angle over the limit", $"{sent:F1}");
+                double err = (r.Easting - e) * Math.Cos(h) - (r.Northing - n) * Math.Sin(h);
+                double off = g.CrossTrackError - err;
+                double quiet = t - quietSince;
+                turnedSinceQuiet += Math.IEEERemainder(h - lastHeading, 2 * Math.PI) / D;
+                if (Math.Abs(turnedSinceQuiet) > 500 && !inTurn) { Find(t, "goes round in circles", $"{turnedSinceQuiet:F0} deg"); turnedSinceQuiet = 0; }
+                if (quiet > 30)
+                {
+                    rep.Held.Add(off);
+                    if (Math.Abs(off) > 0.4) Find(t, "beside the line", $"{off:F2} m (shown {g.CrossTrackError:F2}) {quiet:F0} s after anything happened, {v * 3.6:F1} km/h, pass {g.HowManyPathsAway}");
+                    if (Math.Abs(sent - lastAngle) > 8) Find(t, "the angle jumps", $"{lastAngle:F1} to {sent:F1}");
+                    if (Math.Sign(sent - lastExtreme) != 0 && Math.Abs(sent - lastExtreme) > 9) { flips = t - extremeT < 6 ? flips + 1 : 0; lastExtreme = sent; extremeT = t; if (flips > 8) { Find(t, "weaves", $"steering swings over 9 degrees, {off:F2} m off, {v * 3.6:F1} km/h"); flips = 0; } }
+                }
+                else { flips = 0; lastExtreme = sent; }
+                trace?.AppendLine(FormattableString.Invariant($"{t:F1} e {e:F2} n {n:F2} h {Deg(hd):F1} seen {r.Heading:F1} v {v * 3.6:F1} off {off:F3} shown {g.CrossTrackError:F3} sent {sent:F1} reads {reading:F1} wheel {wheel:F1} pass {g.HowManyPathsAway} same {g.IsHeadingSameWay} {(inTurn ? "TURN" : "")} {(floating ? "FLOAT" : "")} roll {r.RollDegrees:F1}/{lean:F1} in {inside:F0} {r.YouTurnNotice} {turnState}"));
+                lastAngle = sent;
+            }
+            else
+            {
+                if (engaged && t - quietSince > 10 && Math.Abs(v) > 0.3) Find(t, "AutoSteer on and no guidance", r.StatusMessage ?? "");
+                trace?.AppendLine(FormattableString.Invariant($"{t:F1} e {e:F2} n {n:F2} h {Deg(hd):F1} seen {r.Heading:F1} v {v * 3.6:F1} by hand {handWheel:F1} engaged {engaged} rev {r.IsReverse} in {inside:F0} {r.YouTurnNotice}"));
+            }
+            lastHeading = h;
+        }
+        pipeline.Stop();
+        gps.Stop();
+        return rep;
+    }
+
+    /// <summary>How far inside the ring (m), negative outside.</summary>
+    private static double Inside(IReadOnlyList<Vec2> ring, double e, double n)
+    {
+        bool inside = false;
+        double best = double.MaxValue;
+        for (int a = 0, b = ring.Count - 1; a < ring.Count; b = a++)
+        {
+            double ae = ring[a].Easting, an = ring[a].Northing, be = ring[b].Easting, bn = ring[b].Northing;
+            if ((an > n) != (bn > n) && e < (be - ae) * (n - an) / (bn - an) + ae) inside = !inside;
+            double de = be - ae, dn = bn - an, k = Math.Clamp(((e - ae) * de + (n - an) * dn) / Math.Max(1e-9, de * de + dn * dn), 0, 1);
+            best = Math.Min(best, Math.Sqrt((ae + k * de - e) * (ae + k * de - e) + (an + k * dn - n) * (an + k * dn - n)));
+        }
+        return inside ? best : -best;
+    }
+
+    /// <summary>Tractors that swung metres out of their U-turns and were left beside the fence, unsaid.</summary>
+    [TestCase(54, SteerMethod.PurePursuit)]
+    [TestCase(41, SteerMethod.PurePursuit)]
+    [TestCase(70, SteerMethod.Hybrid)]
+    [TestCase(41, SteerMethod.Hybrid)]
+    public void Slow_wheels_drive_their_U_turns_to_the_end(int seed, SteerMethod method)
+    {
+        var r = Work(seed, 600, null, method);
+        TestContext.Out.WriteLine($"{r.Turns} turns, rms {r.TurnRms:F2} m; the line {r.Rms:F3} m | {r.Setup}");
+        foreach (var f in r.Findings) TestContext.Out.WriteLine($"{f.T:F0} s {f.What}: {f.Detail}");
+        Assert.That(r.Turns, Is.GreaterThan(0));
+        Assert.That(r.TurnsLost, Is.Zero);
+        Assert.That(r.Findings.Where(f => f.What.Contains("out of the field")), Is.Empty);
+    }
+
+    /// <summary>No fix for 4 s in the middle of a U-turn: metres out of it the turn is given up, and the operator is told.</summary>
+    [Test]
+    public void A_U_turn_given_up_in_the_middle_is_told()
+    {
+        var r = Work(328, 600, null, SteerMethod.Mpc);
+        var left = r.Findings.Where(f => f.What == "U-turn left unfinished").ToList();
+        foreach (var f in r.Findings) TestContext.Out.WriteLine($"{f.T:F0} s {f.What}: {f.Detail}");
+        Assume.That(left, Is.Not.Empty);
+        Assert.That(left.Select(f => f.Detail), Has.All.Contain("U-turn left: too far beside its path"));
+    }
+
+    [Test, Explicit("looks for faults, run by name; ROUGH_SEEDS=from-to, ROUGH_TRACE=seed")]
+    public void LookForFaults()
+    {
+        string dir = TestContext.CurrentContext.WorkDirectory;
+        if (int.TryParse(Environment.GetEnvironmentVariable("ROUGH_TRACE"), out int one))
+        {
+            var sb = new StringBuilder();
+            var r = Work(one, 600, sb, Enum.TryParse(Environment.GetEnvironmentVariable("ROUGH_METHOD"), out SteerMethod sm) ? sm : null);
+            File.WriteAllText(Path.Combine(dir, $"rough-trace-{one}.txt"), r.Setup + "\n" + sb);
+            foreach (var f in r.Findings) TestContext.Out.WriteLine($"{f.T:F1} s {f.What}: {f.Detail}");
+            return;
+        }
+        var range = (Environment.GetEnvironmentVariable("ROUGH_SEEDS") ?? "1-20").Split('-').Select(int.Parse).ToArray();
+        var text = new StringBuilder();
+        for (int s = range[0]; s <= range[1]; s++)
+        {
+            Clock.Set(_clock = new TestClock());
+            string line;
+            try
+            {
+                var r = Work(s, 600, null, Enum.TryParse(Environment.GetEnvironmentVariable("ROUGH_METHOD"), out SteerMethod sm) ? sm : null);
+                line = FormattableString.Invariant($"{s}: rms {r.Rms * 100:F1} cm, turns {r.Turns} lost {r.TurnsLost} rms {r.TurnRms * 100:F0} cm, engaged {100 * r.Engaged / Math.Max(1, r.Fixes)} % | {r.Setup}\n") + string.Concat(r.Findings.Select(f => $"   ! {f.T:F0} s {f.What}: {f.Detail}\n"));
+            }
+            catch (Exception ex) { line = $"{s}: THROWS {ex}\n"; }
+            text.Append(line);
+        }
+        File.WriteAllText(Path.Combine(dir, $"rough-{range[0]}.txt"), text.ToString());
+    }
+}

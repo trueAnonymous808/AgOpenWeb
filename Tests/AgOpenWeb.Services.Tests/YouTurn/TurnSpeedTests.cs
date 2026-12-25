@@ -64,6 +64,29 @@ public class TurnSpeedTests
     }
 
     [Test]
+    public void A_path_that_swings_out_first_is_slower_than_its_arc_alone()
+    {
+        // 6 m arcs: an eighth of a turn to the left, then half a turn to the right
+        var path = new List<Vec3> { new(0, -10, 0), new(0, -5, 0) };
+        double e = 0, n = -5, h = 0;
+        void Go(double by, int side)
+        {
+            for (double a = 0; a < by; a += 0.05)
+            {
+                h += side * 0.05; e += Math.Sin(h) * 0.3; n += Math.Cos(h) * 0.3;
+                path.Add(new Vec3(e, n, h));
+            }
+        }
+        Go(Math.PI / 4, -1);
+        Go(Math.PI, 1);
+        double arc = TurnSpeed.LimitMs(6, 2.5, 11), both = TurnSpeed.LimitMs(path, 2.5, 11);
+        Assert.That(TurnSpeed.SharpestReversal(path), Is.EqualTo(2.0 / 6).Within(0.04));
+        Assert.That(TurnSpeed.SharpestReversal(UTurn(6)), Is.Zero);
+        Assert.That(both, Is.LessThan(arc * 0.8));
+        Assert.That(TurnSpeed.LimitMs(UTurn(6), 2.5, 11), Is.EqualTo(TurnSpeed.LimitMs(TurnSpeed.TightestRadius(UTurn(6)), 2.5, 11)));
+    }
+
+    [Test]
     public void TooFast_IsToldOnce_BeforeTheTurn()
     {
         var sm = Machine();

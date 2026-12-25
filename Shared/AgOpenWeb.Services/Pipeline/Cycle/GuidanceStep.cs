@@ -423,7 +423,15 @@ internal sealed class GuidanceStep
                         // instead of sitting in a turn with no steering (#163).
                         var completion = uTurn.CompleteFromGuidance(in tickCtx, _guidanceWorking);
                         if (youTurnTickEffects == null) youTurnTickEffects = completion;
-                        else youTurnTickEffects.TurnCompleted |= completion.TurnCompleted;
+                        else
+                        {
+                            youTurnTickEffects.TurnCompleted |= completion.TurnCompleted;
+                            if (completion.TellOperator)
+                            {
+                                youTurnTickEffects.StatusMessage = completion.StatusMessage;
+                                youTurnTickEffects.TellOperator = true;
+                            }
+                        }
                     }
                     diagPathAnchorA = ytResult.Value.pointA;
                     diagPathAnchorB = ytResult.Value.pointB;
@@ -1079,7 +1087,9 @@ internal sealed class GuidanceStep
             FixHeading = headingRad,
             AvgSpeed = speedKmh,
             IsReverse = isReverse,
-            UTurnStyle = config.Guidance.UTurnStyle
+            UTurnStyle = config.Guidance.UTurnStyle,
+            // planned back onto the path: given up 4 m off, half round beside the fence, there was less room than by driving on
+            GiveUpOffM = _smart.TurnsByModel ? 6 : 4,
         };
 
         var output = _youTurnGuidanceService.CalculateGuidance(input);
@@ -1087,7 +1097,8 @@ internal sealed class GuidanceStep
         if (output.IsTurnComplete)
             return (0, 0, 0, 0, true, 0, 0, 0, false);
 
-        return (output.SteerAngle, output.DistanceFromCurrentLine,
+        double byModel = _smart.Turn(turnPath, input.PivotPosition, speedKmh, isReverse, config.Vehicle.MaxSteerAngle);
+        return (double.IsNaN(byModel) ? output.SteerAngle : byModel, output.DistanceFromCurrentLine,
             output.GoalPoint.Easting, output.GoalPoint.Northing, false,
             output.PointA, output.PointB, turnPath.Count, output.AntiTangentGuardFired);
     }

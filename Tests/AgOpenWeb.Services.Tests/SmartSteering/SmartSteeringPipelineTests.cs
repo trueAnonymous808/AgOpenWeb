@@ -58,7 +58,7 @@ public class SmartSteeringPipelineTests
     /// <summary>Drives; the off-line distance is measured to the line itself, right positive.</summary>
     private Run Drive(Action<ConfigurationStore> setup, TrackModel track, Vec3 start, double seconds, double kmh = 9,
         double sensorErrorDeg = 0, Func<double, double, double>? offLine = null, double headingErrorDeg = 0, double turnShare = 1, Action<ConfigurationStore, double>? before = null,
-        Action<GpsData, double>? fix = null, FieldLearning? field = null, Func<double, double>? pushMs = null)
+        Action<GpsData, double>? fix = null, FieldLearning? field = null, Func<double, double>? pushMs = null, double rateDegS = RateDegS)
     {
         ConfigurationStore.SetInstance(new ConfigurationStore());
         var store = ConfigurationStore.Instance;
@@ -126,7 +126,7 @@ public class SmartSteeringPipelineTests
             run.Off.Add(offLine == null ? e : offLine(e, n));
             sent.Enqueue(angle - sensorErrorDeg);   // the module turns until its reading is the angle asked for
             double target = sent.Dequeue();
-            wheels += Math.Clamp(target - wheels, -RateDegS * Dt, RateDegS * Dt);
+            wheels += Math.Clamp(target - wheels, -rateDegS * Dt, rateDegS * Dt);
             h += v * Math.Tan(wheels * turnShare * Math.PI / 180) / Wheelbase * Dt;
             e += v * Math.Sin(h) * Dt;
             n += v * Math.Cos(h) * Dt;
@@ -328,12 +328,37 @@ public class SmartSteeringPipelineTests
     [Test]
     public void Switched_off_the_angles_are_pure_pursuits_own()
     {
-        // calm 1 and a horizon alone switch nothing on
+        // calm 1 and a horizon alone switch nothing on (the learnt offset and gear do serve Pure Pursuit)
         var a = Drive(_ => { }, Bend(), new Vec3(1, -55, 0), 40, offLine: OffBend);
-        var b = Drive(s => { s.SmartSteering.Calm = 1; s.SmartSteering.HorizonS = 5; s.SmartSteering.Learnt = new SteerLearnt(5, 0.6, 10, 10); },
+        var b = Drive(s => { s.SmartSteering.Calm = 1; s.SmartSteering.HorizonS = 5; },
             Bend(), new Vec3(1, -55, 0), 40, offLine: OffBend);
         Assert.That(b.Angle, Is.EqualTo(a.Angle));
         Assert.That(a.EverModel, Is.False);
+    }
+
+    /// <summary>Wheels that turn at 8 degrees a second, engaged metres off: it swung from side to side without end.</summary>
+    [TestCase(SteerMethod.PurePursuit, 3)]
+    [TestCase(SteerMethod.PurePursuit, 6)]
+    [TestCase(SteerMethod.Lqr, 3)]
+    [TestCase(SteerMethod.Lqr, 6)]
+    [TestCase(SteerMethod.Hybrid, 6)]
+    public void Slow_wheels_come_onto_the_line_from_metres_off(SteerMethod method, double off)
+    {
+        var run = Drive(s => { s.SmartSteering.Method = method; s.SmartSteering.Learnt = new SteerLearnt(0, 0.4, 8, 8); },
+            North(), new Vec3(off, -300, 0), 90, kmh: 10, rateDegS: 8);
+        TestContext.Out.WriteLine($"{method} from {off} m: {run.OverTheLine:F2} m over the line, {run.WorstAfter(45):F3} m after 45 s");
+        Assert.That(run.OverTheLine, Is.LessThan(0.5));
+        Assert.That(run.WorstAfter(45), Is.LessThan(0.05));
+    }
+
+    /// <summary>A steering sensor whose middle is 2 degrees out: Pure Pursuit and Stanley ran 20 to 40 cm beside the line.</summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public void A_sensor_zero_that_is_out_does_not_hold_it_beside_the_line_whoever_steers(bool stanley)
+    {
+        var run = Drive(s => s.Guidance.IsPurePursuit = !stanley, North(), new Vec3(0.5, -900, 0), 150, sensorErrorDeg: 2);
+        TestContext.Out.WriteLine($"{run.WorstAfter(110):F3} m, learnt {run.Store.SmartSteering.Learnt.OffsetDeg:F2} deg");
+        Assert.That(run.WorstAfter(110), Is.LessThan(0.05));
     }
 
     [Test]

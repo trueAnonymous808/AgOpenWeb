@@ -37,6 +37,8 @@
   gap: 2px; pointer-events: auto; }
 /* Zoom, at the map's top right beside the column of buttons. */
 #mapzoom { position: fixed; top: calc(var(--bar-bottom) + 12px); right: calc(96px + var(--sar)); display: flex; flex-direction: column; gap: 10px; z-index: 5; }
+/* A low screen with the simulator bar up: the camera pad reaches up to it. */
+@media (max-height: 680px) { #mapzoom { flex-direction: row-reverse; } }
 #campad button, #mapzoom button { border: 0; cursor: pointer; color: var(--text-2); font: 700 20px system-ui, sans-serif;
   background: var(--chip-bg); -webkit-user-select: none; user-select: none; }
 #mapzoom button { width: 52px; height: 52px; padding: 0; border-radius: 8px; font-size: 32px; line-height: 1; }

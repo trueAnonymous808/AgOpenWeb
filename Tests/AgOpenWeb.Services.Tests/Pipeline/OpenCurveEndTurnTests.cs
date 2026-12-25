@@ -86,6 +86,7 @@ public class OpenCurveEndTurnTests
     private sealed class Drive : IDisposable
     {
         private const double TickSeconds = 1.0 / 30.0;
+        private readonly TestClock _clock = new();   // a tick apart for the steering too, however fast the computer runs them
         private readonly GpsService _gps;
         private readonly GpsPipelineService _pipeline;
         private readonly GpsSimulationService _sim = new();
@@ -100,6 +101,7 @@ public class OpenCurveEndTurnTests
             Rig? rig = null)
         {
             var g = rig ?? Rig.Graeme;
+            Clock.Set(_clock);
             ConfigurationStore.SetInstance(new ConfigurationStore());
             var c = ConfigurationStore.Instance;
             c.Vehicle.Wheelbase = 2.5;
@@ -177,6 +179,7 @@ public class OpenCurveEndTurnTests
         {
             for (int i = 0; i < ticks; i++)
             {
+                _clock.AdvanceSeconds(TickSeconds);
                 _sim.Tick(_steer, TickSeconds);
                 var d = _last!;
                 var local = _plane.ConvertWgs84ToGeoCoord(d.Position);
@@ -205,6 +208,7 @@ public class OpenCurveEndTurnTests
         {
             _pipeline.Stop();
             _gps.Stop();
+            Clock.Reset();
         }
     }
 
