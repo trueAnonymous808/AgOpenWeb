@@ -66,6 +66,11 @@ function sendPresence() {
   transport.send('control.presence');
 }
 setInterval(sendPresence, 500);
+// A tap on a screen that only watches: the host gives it control when the page that has it is
+// in the background (a forgotten tab, a minimized window). From a screen in view it stays there.
+addEventListener('pointerdown', () => {
+  if (connState === 'connected' && lastControl.held && !iHoldControl) transport.send('control.takeHidden|Browser');
+}, true);
 updateControlUi();
 
 // Right-nav toolbar actuation. Each button sends its Tier-2 command,

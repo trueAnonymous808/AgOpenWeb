@@ -378,7 +378,7 @@ const Machines = (() => {
     return [...half(points), ...half([...points].reverse())];
   }
   let shadow = null, colour = null;
-  function shadows(canvas, groups) {
+  function shadows(canvas, groups, solid = 1) {
     const cmds = [];
     for (const g of groups) for (const { box: b } of g.pieces) {
       if (b[5] - b[4] < 0.15 && b[1] - b[0] < 0.4) continue;
@@ -389,6 +389,7 @@ const Machines = (() => {
     const path = cmds.length && CK.Path.MakeFromCmds(cmds);
     if (!path) return;
     if (!shadow) { shadow = new CK.Paint(); shadow.setAntiAlias(true); shadow.setColor(CK.Color(0, 0, 0, 0.38)); }
+    shadow.setAlphaf(0.38 * solid);
     canvas.drawPath(path, shadow); path.delete();
   }
   function paint(canvas, groups, eye) {
@@ -433,7 +434,7 @@ const Machines = (() => {
     const [brand, sort] = config.look || looks;     // (config.look: another machine than the own one is drawn)
     const own = frame(p.e, p.n, p.heading), at = own.back(eye), kind = [tractor, harvester, articulated][limit(veh.type | 0, 0, 2)];
     // Each group behind or before the next one, by the side of the plane between them on which the eye is.
-    let groups = [];
+    let groups = [], implement = null;
     for (const g of kind(tw, wb, steer, way, MAKES[brand] || MAKES.aog)) {
       const made = { pieces: g.pieces, frame: frame(p.e, p.n, p.heading + (g.turned || 0)) };
       if (g.y !== undefined && at[1] < g.y) groups.push(made); else groups.unshift(made);
@@ -445,11 +446,20 @@ const Machines = (() => {
       const end = mount === 0 ? (veh.type === 1 ? 0.95 : wb + 0.8) : veh.type === 1 ? -wb - 1 : veh.type === 2 ? -wb / 2 - 1.1 : -0.55;
       const told = tick && (tick.hitchE || tick.hitchN) ? place.back([tick.hitchE - camE, tick.hitchN - camN, 0]) : local(0, end, 0);
       const shades = (tick && tick.sections || []).map(s => tints[s] || tints[5]); shades[-1] = tints[5];
-      const made = { pieces: tool(mount, spans, shades, told, [local(-tw * 0.22, end, 0.8), local(tw * 0.22, end, 0.8)], way, KINDS.includes(sort) ? sort : 'general'), frame: place };
-      if (at[1] < end === (mount !== 0)) groups.push(made); else groups.unshift(made);
+      implement = { pieces: tool(mount, spans, shades, told, [local(-tw * 0.22, end, 0.8), local(tw * 0.22, end, 0.8)], way, KINDS.includes(sort) ? sort : 'general'), frame: place };
+      if (at[1] < end === (mount !== 0)) groups.push(implement); else groups.unshift(implement);
     }
-    shadows(canvas, groups);
-    paint(canvas, groups, eye);
+    const [body, work] = [ScreenView.opacity('solid'), ScreenView.opacity('tool')];
+    if (!implement || body === work) {
+      shadows(canvas, groups, body);
+      ScreenView.drawn('solid', canvas, () => paint(canvas, groups, eye));
+      return true;
+    }
+    // Each as solid as it is set to be; the implement is behind or before the whole machine.
+    const parts = [['solid', groups.filter(g => g !== implement)], ['tool', [implement]]];
+    if (groups[0] === implement) parts.reverse();
+    for (const [part, of] of parts) shadows(canvas, of, ScreenView.opacity(part));
+    for (const [part, of] of parts) ScreenView.drawn(part, canvas, () => paint(canvas, of, eye));
     return true;
   }
 
@@ -462,11 +472,11 @@ const Machines = (() => {
     finally { canvas.restoreToCount(saves); }
   };
   drawTramLinesSk = canvas => { tram(canvas); if (!given) tried(canvas, () => sky(canvas)); };
-  drawHitchSk = canvas => { if (!shown()) flat[0](canvas); };
+  drawHitchSk = canvas => { if (!shown()) ScreenView.drawn('tool', canvas, () => flat[0](canvas)); };
   // The arrow in front lies on the field: the machine hides it, not the other way round.
   svennArrowSk = (canvas, p) => { if (!shown()) flat[3](canvas, p); };
-  toolFootprintSk = canvas => { if (shown()) flat[3](canvas, renderPose()); else flat[1](canvas); };
-  vehicleSk = (canvas, p) => ScreenView.machine(canvas, () => { if (!shown() || !tried(canvas, () => machine(canvas, p))) flat[2](canvas, p); });
+  toolFootprintSk = canvas => { if (shown()) flat[3](canvas, renderPose()); else ScreenView.drawn('tool', canvas, () => flat[1](canvas)); };
+  vehicleSk = (canvas, p) => { if (!shown() || !tried(canvas, () => machine(canvas, p))) ScreenView.drawn('solid', canvas, () => flat[2](canvas, p)); };
   implementKind = kind;
   return { choose };
 })();

@@ -64,7 +64,8 @@ public record SceneDto(
     IReadOnlyList<Vec2Dto>? ToolPass, // the centre of the pass shown, where the tool runs: the map draws the tool's width along it
     bool HeadlandCanUndo, // the Field Builder's headland edits can be undone (#978)
     TurnToolDto? TurnTool = null, // the way of the implement's ends in the planned U-turn, when its preview is on
-    IReadOnlyList<IReadOnlyList<Vec2Dto>>? NoRtk = null); // the ways driven without RTK in this field
+    IReadOnlyList<IReadOnlyList<Vec2Dto>>? NoRtk = null, // the ways driven without RTK in this field
+    IReadOnlyList<IReadOnlyList<Vec2Dto>>? TrackLines = null); // the shape of every row of TrackList, thinned: the Draw AB window
 
 /// <summary>The implement's two ends along the planned U-turn; Outside: some of it leaves the field.</summary>
 public record TurnToolDto(IReadOnlyList<Vec2Dto> Left, IReadOnlyList<Vec2Dto> Right, bool Outside);

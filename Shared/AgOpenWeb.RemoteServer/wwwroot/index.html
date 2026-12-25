@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="/css/map-hud.css">
   <link rel="stylesheet" href="/css/panels.css">
   <link rel="stylesheet" href="/css/dialogs.css">
+  <link rel="stylesheet" href="/css/ab-draw.css">
   <link rel="stylesheet" href="/css/map-side.css">
   <link rel="stylesheet" href="/css/cards.css">
   <link rel="stylesheet" href="/css/tool-panels.css">
@@ -368,7 +369,6 @@
     <div class="cfg-label">Screen</div>
     <div class="sv-rows">
       <label for="sv-bright">Brightness</label><input id="sv-bright" class="cfg-slider" type="range" min="30" max="100" step="5"><span id="sv-bright-v"></span>
-      <label for="sv-solid">Machine opacity</label><input id="sv-solid" class="cfg-slider" type="range" min="30" max="100" step="5"><span id="sv-solid-v"></span>
     </div>
     <div class="cfg-label">UI Size</div>
     <div class="sa-grid sa-uiscale">
@@ -488,6 +488,11 @@
       </div>
       <!-- js/machines.js: how the machines look on the map, as AgOpenGPS's brand under the type -->
       <div class="machine-look"></div>
+      <!-- How solid they are on this screen's map (js/screen-view.js, kept by the browser). -->
+      <div class="sv-rows sv-opacity">
+        <label for="sv-solid">Tractor / machine opacity</label><input id="sv-solid" class="cfg-slider" type="range" min="10" max="100" step="5"><span id="sv-solid-v"></span>
+        <label for="sv-tool">Implement opacity</label><input id="sv-tool" class="cfg-slider" type="range" min="10" max="100" step="5"><span id="sv-tool-v"></span>
+      </div>
       <div class="vc-2col">
         <div>
           <div class="cfg-label">Hitch / Wheelbase / Track</div>
@@ -2149,6 +2154,7 @@
         <div class="bn-flyrow">
           <button class="bn-btn" id="bn-tracks" title="Tracks — manage AB lines"><img class="bn-ic" src="/icons/ABTracks.png" alt="Tracks"></button>
           <button class="bn-btn" id="bn-quickab" title="Quick AB line creator"><img class="bn-ic" src="/icons/ABTrackAPlus.png" alt="Quick AB"></button>
+          <button class="bn-btn" id="bn-abdraw" title="Draw AB: lines from the boundary, on a map of the field"><img class="bn-ic" src="/icons/ABDraw.png" alt="Draw AB"></button>
           <button class="bn-btn bn-abdep" id="bn-refnudge" title="Reference line nudge: move the saved line itself"><img class="bn-ic" src="/icons/ABSnapNudgeMenuRef.png" alt="Ref nudge"></button>
         </div>
         <div class="bn-flysep bn-abdep"></div>
@@ -2227,6 +2233,35 @@
   <div id="rtklost"><div class="rl-title"><span class="rl-what"></span> · <span class="rl-fix"></span> · <span class="rl-time" translate="no"></span></div><div class="rl-why"></div></div>
   <div id="hwmsg"></div>
   <div id="osk" hidden></div>
+  <!-- Draw AB (AgOpenGPS FormABDraw): js/ab-draw.js. The buttons in its order. -->
+  <div id="abdraw">
+    <div class="abd-win">
+      <div id="abd-mapbox">
+        <canvas id="abd-map"></canvas>
+        <div id="abd-hint"></div>
+        <div id="abd-ways" hidden><span>Curve this way round</span><button id="abd-way-ab" aria-label="One way round">↻</button><button id="abd-way-ba" aria-label="The other way round">↺</button></div>
+      </div>
+      <div class="abd-side">
+        <button id="abd-longb" class="abd-btn" title="Make the curve longer at B"><img src="/icons/APlusPlusB.png" alt=""><span>Longer at B</span></button>
+        <button id="abd-work" class="abd-btn" title="Show the worked ground"><img src="/icons/SectionMapping.png" alt=""><span>Worked area</span></button>
+        <button id="abd-longa" class="abd-btn" title="Make the curve longer at A"><img src="/icons/APlusPlusA.png" alt=""><span>Longer at A</span></button>
+        <button id="abd-clear" class="abd-btn" title="Take back the points A and B"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 12 7 21l9 9"/><path d="M8 21h20a11 11 0 0 1 0 22h-6"/></svg><span>Clear points</span></button>
+        <button id="abd-vis" class="abd-btn" title="Show or hide the line"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 24s7-13 20-13 20 13 20 13-7 13-20 13S4 24 4 24z"/><circle cx="24" cy="24" r="6"/></svg><span>Shown</span></button>
+        <button id="abd-ring" class="abd-btn" title="A curve round the whole boundary"><img src="/icons/BoundaryCurveLine.png" alt=""><span>Whole edge</span></button>
+        <button id="abd-zoom" class="abd-btn" title="Zoom in where the next tap is"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="21" cy="21" r="14"/><path d="M31 31l12 12M21 15v12M15 21h12"/></svg><span>Zoom</span></button>
+        <button id="abd-del" class="abd-btn" title="Delete the line"><img src="/icons/Trash.png" alt=""><span>Delete</span></button>
+        <button id="abd-curve" class="abd-btn abd-main" title="Curve along the boundary from A to B"><img src="/icons/ABTrackCurve.png" alt=""><span>Curve</span></button>
+        <button id="abd-ab" class="abd-btn abd-main" title="AB line through A and B"><img src="/icons/ABTrackAB.png" alt=""><span>AB Line</span></button>
+        <button id="abd-prev" class="abd-btn" title="Previous line"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M30 10 16 24l14 14"/></svg><span>Previous</span></button>
+        <button id="abd-next" class="abd-btn" title="Next line"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 10l14 14-14 14"/></svg><span>Next</span></button>
+        <input id="abd-name" maxlength="100" aria-label="Name" autocomplete="off">
+        <div id="abd-count"></div>
+        <button id="abd-time" class="abd-btn" title="Add the time to the name"><img src="/icons/JobNameTime.png" alt=""><span>Add time</span></button>
+        <button id="abd-cancel" class="abd-btn abd-no" title="Close and leave the lines as they were"><img src="/icons/Cancel64.png" alt=""><span>Cancel</span></button>
+        <button id="abd-ok" class="abd-btn abd-yes" title="Save the lines and use the chosen one"><img src="/icons/OK64.png" alt=""><span>OK</span></button>
+      </div>
+    </div>
+  </div>
   <div id="dialoghost">
     <div class="dlg-backdrop"></div>
     <div id="dlg-simcoords" class="dlg-card">
@@ -2361,6 +2396,7 @@
       <div class="dlg-title">AB Line Tracks</div>
       <div class="trk-toolbar">
         <button class="trk-tool" id="trk-new" title="New track (Quick AB)"><img src="/icons/ABTrackAPlus.png" alt="New"></button>
+        <button class="trk-tool" id="trk-draw" title="Draw AB: lines from the boundary, on a map of the field"><img src="/icons/ABDraw.png" alt="Draw AB"></button>
         <span class="trk-sep"></span>
         <button class="trk-tool" id="trk-delete" data-t2 title="Delete selected track"><img src="/icons/Trash.png" alt="Delete"></button>
         <button class="trk-tool" id="trk-rename" data-t2 title="Rename selected track"><img src="/icons/FileEditName.png" alt="Rename"></button>
@@ -2408,6 +2444,7 @@
   <script src="/js/cfg-controls.js"></script>
   <script src="/js/tracks.js"></script>
   <script src="/js/left-nav.js"></script>
+  <script src="/js/ab-draw.js"></script>
   <script src="/js/field-builder.js"></script>
   <script src="/js/settings-panels.js"></script>
   <script src="/js/config-panels.js"></script>

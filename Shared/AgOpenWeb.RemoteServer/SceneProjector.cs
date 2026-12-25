@@ -270,7 +270,24 @@ public sealed class SceneProjector : System.IDisposable
             _state.Guidance.ToolPass?.Select(p => new Vec2Dto(p.Easting, p.Northing)).ToList(),
             HeadlandCanUndoProvider?.Invoke() ?? false,
             TurnTool(),
-            _state.Field.NoRtkMarks.Select(l => (IReadOnlyList<Vec2Dto>)l.Select(p => new Vec2Dto(p.Easting, p.Northing)).ToList()).ToList());
+            _state.Field.NoRtkMarks.Select(l => (IReadOnlyList<Vec2Dto>)l.Select(p => new Vec2Dto(p.Easting, p.Northing)).ToList()).ToList(),
+            f.Tracks.ToArray().Select(ThinLine).ToList());
+    }
+
+    // A line's shape within 0.2 m, for the map of the whole field; worked out once for each shape.
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, ThinnedLine> _thinLines = new();
+    private sealed record ThinnedLine(int Count, AgOpenWeb.Models.Base.Vec3 First, AgOpenWeb.Models.Base.Vec3 Last, IReadOnlyList<Vec2Dto> Points);
+
+    private IReadOnlyList<Vec2Dto> ThinLine(AgOpenWeb.Models.Track.Track track)
+    {
+        var line = track.Points;
+        if (line is not { Count: > 0 }) return System.Array.Empty<Vec2Dto>();
+        int n = line.Count;
+        if (_thinLines.TryGetValue(line, out var was) && was.Count == n && was.First.Equals(line[0]) && was.Last.Equals(line[n - 1])) return was.Points;
+        var pts = AgOpenWeb.Models.Base.GeometryMath.SimplifyPolyline(line.Select(p => new AgOpenWeb.Models.Base.Vec2(p.Easting, p.Northing)).ToList(), 0.2)
+            .Select(p => new Vec2Dto(p.Easting, p.Northing)).ToList();
+        _thinLines.AddOrUpdate(line, new ThinnedLine(n, line[0], line[n - 1], pts));
+        return pts;
     }
 
     // The implement's way in the planned turn, worked out again only for another turn or another implement.

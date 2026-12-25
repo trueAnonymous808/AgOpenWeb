@@ -195,7 +195,7 @@ public partial class MainViewModel
     /// The active track is going (hidden or deleted): AutoSteer and U-turn off, with the reason,
     /// and no track active. Clearing the track alone left AutoSteer engaged with nothing to follow.
     /// </summary>
-    private void StopGuidanceOnActiveTrack(string logReason, string message)
+    internal void StopGuidanceOnActiveTrack(string logReason, string message)
     {
         if (IsAutoSteerEngaged)
         {
@@ -379,7 +379,7 @@ private List<TrackModel> TransformImportedTracks(IReadOnlyList<TrackModel> sourc
 
     /// <summary>Delete one saved track. Deactivates it first if it's the active one;
     /// any other active track stays active.</summary>
-    private void DeleteTrack(Track trackToRemove)
+    internal void DeleteTrack(Track trackToRemove)
     {
         var trackName = trackToRemove.Name;
         bool wasRecPath = trackToRemove.Type == TrackType.RecordedPath;

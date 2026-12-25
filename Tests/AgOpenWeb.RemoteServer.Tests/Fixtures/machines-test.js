@@ -3,7 +3,7 @@
 const fs = require('fs'), id = () => [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1];
 const mul = (...m) => m.reduce((a, b) => a.map((_, i) => [0,1,2,3].reduce((s, k) => s + a[(i >> 2) * 4 + k] * b[k * 4 + i % 4], 0)));
 let CK = { M44: { multiply: mul, translated: t => { const m = id(); m[3] = t[0]; m[7] = t[1]; m[11] = t[2]; return m; } }, Color: (...c) => c, BlendMode: {}, VertexMode: {},
-  Paint: class { setAntiAlias() {} setColor() {} setShader() {} }, Shader: { MakeLinearGradient: () => ({ delete() {} }) }, TileMode: {}, LTRBRect: (...r) => r,
+  Paint: class { setAntiAlias() {} setAlphaf() {} setColor() {} setShader() {} }, Shader: { MakeLinearGradient: () => ({ delete() {} }) }, TileMode: {}, LTRBRect: (...r) => r,
   Path: { MakeFromCmds: c => (shadows.push(c), { delete() {} }) }, MakeVertices: (_, xy, t, rgb) => { if (broken) throw new Error('broken'); mesh = [xy, rgb]; return { delete() {} }; } };
 let vw = 1280, vh = 800, pxPerM = 20, camE = 5, camN = 7, pitch = 1.1, mapIsDay = true, perspM = null, perspMInv = null, mesh, shadows = [], calls = [], broken = false;
 let profiles = null; const tr = t => t, I18n = { text: t => t, language: 'en' }, document = { querySelectorAll: () => [] }, transport = { send() {} }, IntersectionObserver = class { observe() {} }, addEventListener = () => {}, cfgGet = () => '';
@@ -17,7 +17,7 @@ const [, invert] = fs.readFileSync(process.argv[2], 'utf8') && [0, m => { const 
 let pw = (e, n) => perspM[12] * (e - camE) + perspM[13] * (n - camN) + perspM[15];
 let w2s = (e, n) => { const x = e - camE, y = n - camN, w = pw(e, n); return [(perspM[0] * x + perspM[1] * y + perspM[3]) / w, (perspM[4] * x + perspM[5] * y + perspM[7]) / w]; };
 let s2w = () => ({ e: 5, n: 7 }), renderPose = () => pose, renderTool = () => toolAt;
-const ScreenView = { machine: (canvas, draw) => draw() }; // (js/screen-view.js: as solid as it is)
+const solid = { solid: 1, tool: 1 }, ScreenView = { opacity: part => solid[part], drawn: (part, canvas, draw) => { if (solid[part] < 1) calls.push(part); draw(); } }; // (js/screen-view.js: as solid as it is)
 let [drawGroundTextureSk, drawTramLinesSk, drawHitchSk, toolFootprintSk, vehicleSk, svennArrowSk] = ['ground', 'tram', 'hitch', 'foot', 'vehicle', 'arrow'].map(n => () => { calls.push(n); });
 const canvas = { getSaveCount: () => 1, restoreToCount() {}, drawPath() {}, drawRect() { calls.push('sky'); }, drawVertices() { calls.push('solid'); } };
 eval(fs.readFileSync(process.argv[2], 'utf8').replace(/  return \{ choose \};\s*\}\)\(\);\s*$/, 'globalThis.made = { tractor, harvester, articulated, bar, wheel, tool, MAKES, KINDS, looks: (v, t, type, front, own = []) => { profiles = { activeVehicle: v, activeTool: t }; config = { vehicle: { type, look: own[0] }, tool: { type: front ? 0 : 1, look: own[1] } }; choose(); return looks.join(); } }; })();'));
@@ -58,6 +58,8 @@ names.push(made.looks('Claas Lexion', '6m', 1, true));
 names.push(made.looks('Fendt 724', 'plough', 0, false, ['valtra', 'mower']), made.looks('Fendt 724', 'plough', 0, false, ['constructor', 'x']));
 const out = { bad, names, makes: Object.keys(made.MAKES), kinds: made.KINDS, ways: [...ways], many: least > 100 };
 pitch = 0; out.flat = draw(); pitch = 1.1;
-config = { vehicle: { trackWidth: 0, wheelbase: 0 } }; out.unknown = draw();
+// The implement can be seen through while the tractor is solid, solid or flat; both alike are one drawing.
+set(0, 3, 1); solid.tool = 0.4; out.seen = draw(); solid.solid = 0.4; out.alike = draw(); solid.solid = 1;
+config = { vehicle: { trackWidth: 0, wheelbase: 0 } }; out.seenFlat = draw(); solid.tool = 1; out.unknown = draw();
 set(0, 3, 1); broken = true; draw(); broken = false; out.after = draw();
 console.log(JSON.stringify(out));

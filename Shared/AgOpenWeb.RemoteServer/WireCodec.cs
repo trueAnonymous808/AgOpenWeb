@@ -654,6 +654,8 @@ public static class WireCodec
         w.Write((byte)(s.TurnTool?.Outside == true ? 1 : 0));
         w.Write(s.NoRtk?.Count ?? 0);
         foreach (var line in s.NoRtk ?? System.Array.Empty<IReadOnlyList<Vec2Dto>>()) WritePts(w, line);
+        w.Write(s.TrackLines?.Count ?? 0);
+        foreach (var line in s.TrackLines ?? System.Array.Empty<IReadOnlyList<Vec2Dto>>()) WritePts(w, line);
 
         return ms.ToArray();
     }

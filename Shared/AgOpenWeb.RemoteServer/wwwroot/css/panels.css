@@ -703,5 +703,7 @@ input.as-valbox { width: 80px; box-sizing: content-box; }
 #pu-notes { white-space: pre-wrap; max-height: 220px; }
 /* The screen's own brightness and the machine's opacity (js/screen-view.js). */
 .sv-rows { display: grid; grid-template-columns: auto minmax(0, 1fr) 52px; gap: 10px; align-items: center; margin-bottom: 10px; font-size: 14px; color: var(--text-2); }
+.sv-opacity { margin-top: 16px; }
+@media (max-width: 640px) { .sv-rows { grid-template-columns: minmax(0, 1fr) auto; grid-auto-flow: dense; } .sv-rows input { grid-column: 1 / -1; width: 100%; min-width: 0; box-sizing: border-box; } }
 .sv-rows span { text-align: right; color: var(--text); }
 #screendim { position: fixed; inset: 0; z-index: 2147483000; background: #000; pointer-events: none; }

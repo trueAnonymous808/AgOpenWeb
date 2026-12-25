@@ -130,7 +130,8 @@ doesn't exist.
    `en.json` (`Docs/TRANSLATIONS.md`).
 
 Every command needs control: an observer (a browser without control) sees everything and
-changes nothing (#397).
+changes nothing (#397). Control is never taken from a screen in view; from a page in the background
+(a forgotten tab, a minimized window) a tap on a screen in view takes it (`control.takeHidden`).
 
 ## Checking a change
 

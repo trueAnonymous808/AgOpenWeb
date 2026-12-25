@@ -46,6 +46,9 @@ public class MachinesPageTests
             Assert.That(List("makes"), Is.EqualTo(MachineLooks.Vehicles), "the host knows the page's makes");
             Assert.That(List("kinds"), Is.EqualTo(MachineLooks.Tools), "the host knows the page's kinds");
             Assert.That(r.GetProperty("flat").GetString(), Is.EqualTo("tram," + flat));
+            Assert.That(r.GetProperty("seen").GetString(), Is.EqualTo("tram,sky,arrow,solid,tool,solid"), "the implement's own opacity");
+            Assert.That(r.GetProperty("seenFlat").GetString(), Is.EqualTo("tram,sky,tool,hitch,tool,foot,vehicle,arrow"));
+            Assert.That(r.GetProperty("alike").GetString(), Is.EqualTo("tram,sky,arrow,solid,solid"));
             Assert.That(r.GetProperty("unknown").GetString(), Is.EqualTo("tram,sky," + flat));
             Assert.That(r.GetProperty("after").GetString(), Is.EqualTo("tram," + flat));
         });

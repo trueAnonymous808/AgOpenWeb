@@ -2298,7 +2298,7 @@ public partial class MainViewModel : ObservableObject
     /// line, and a delete or rename of one left its tram system on the other. A+ and drawn
     /// tracks are named after the time or the heading, so two in one minute shared a name.
     /// </summary>
-    private void AddSavedTrack(Track track)
+    internal void AddSavedTrack(Track track)
     {
         track.Name = UniqueTrackName(track.Name);
         SavedTracks.Add(track);

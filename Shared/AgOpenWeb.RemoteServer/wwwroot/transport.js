@@ -129,11 +129,13 @@ window.RemoteTransport = {
           const turnToolLeft = optPts(), turnToolRight = optPts(), turnToolOutside = !!u8();
           const nrc = i32(); const noRtk = new Array(nrc);   // the ways driven without RTK
           for (let k = 0; k < nrc; k++) noRtk[k] = pts();
+          const tlsc = i32(); const trackLines = new Array(tlsc); // the shape of every row of trackList
+          for (let k = 0; k < tlsc; k++) trackLines[k] = pts();
           handlers.onScene && handlers.onScene({
             version, originLat, originLon, fieldName, hasField, boundaries, boundaryInner, tracks,
             headland, guidanceLine, toolSections, uTurnPath, nextTrack, flags, imagery, trackList,
             headlandSegs, tramSystems, tramLines, recordedPaths, contourStrips, contourRef, contourLocked,
-            guideLines, toolPass, headlandCanUndo, turnToolLeft, turnToolRight, turnToolOutside, noRtk,
+            guideLines, toolPass, headlandCanUndo, turnToolLeft, turnToolRight, turnToolOutside, noRtk, trackLines,
           });
           break;
         }

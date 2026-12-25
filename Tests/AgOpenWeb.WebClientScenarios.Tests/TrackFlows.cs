@@ -36,6 +36,7 @@ public static class TrackFlows
         await Flow(run, "T10", "Hide and show a track", "Tracks manager, on the tracks T1-T9 left: the tick of a track that isn't active taken off, its row tapped; then the tick of the line AutoSteer is steering on, at 8 km/h.", HideAsync);
         await Flow(run, "T11", "Delete and swap", "Tracks manager, on the tracks T1-T10 left: Swap A/B on a line; Delete, Cancel; Delete, Confirm; then the careless operator deletes the line AutoSteer is steering on, at 8 km/h.", DeleteSwapAsync);
         await Flow(run, "T12", "The tracks after the field is closed and opened", "On the tracks T1-T11 left: Field Operations › Close, then Fields and Jobs › the field › Open Field Only: the same tracks, names, ticks and active line as before.", ReopenAsync);
+        await Flow(run, "T13", "Draw AB", "Careful operator: AB menu › Draw AB: A and B tapped just beside the south and north edge of the window's map, AB Line, Cancel; again with OK; again, Curve and OK. Then the chosen line deleted there.", DrawAbAsync);
     }
 
     private static Task Flow(Run run, string code, string title, string story, Func<FlowOp, Task> body)
@@ -585,6 +586,92 @@ public static class TrackFlows
             best = Math.Min(best, Math.Sqrt(qx * qx + qy * qy));
         }
         return best;
+    }
+
+    // ------------------------------------------------------------------ T13
+
+    private static async Task DrawAbAsync(FlowOp op)
+    {
+        await op.PlaceAsync(FlowFields.At(Slot, 60, 40), 0);
+        var ring = await op.Rig.ReadAsync(() => op.Rig.State.Field.CurrentBoundary!.OuterBoundary!.Points.Select(p => (E: p.Easting, N: p.Northing)).ToList());
+        async Task<bool> OpenAsync()
+        {
+            await op.CloseAllAsync();
+            if (!await op.TapAsync("#bn-abmenu", "the AB line menu")) return false;
+            if (!await op.TapAsync("#bn-abdraw", "Draw AB")) return false;
+            if (await op.SeeAsync("AbDraw.isOpen()", 2000)) return true;
+            op.S.Problem(Severity.Bug, "FLOW-MENU-DID-NOT-OPEN", "the Draw AB window did not open");
+            return false;
+        }
+        async Task<bool> TapEdgeAsync((double E, double N) p, string what)
+        {
+            var at = await op.Screen.EvalAsync<double[]>("([e, n]) => { const s = AbDraw.at(e, n), h = document.elementFromPoint(s[0], s[1]); return [s[0], s[1], h && h.id === 'abd-map' ? 1 : 0]; }", new[] { p.E, p.N });
+            if (at[2] < 1) { op.S.Problem(Severity.Layout, "DRAWAB-FIELD-COVERED", $"{what} can't be tapped on the window's map"); return false; }
+            await op.Screen.Page.Touchscreen.TapAsync((float)at[0], (float)at[1]);
+            op.S.Step(FlowOp.F($"tap {what} at {p.E:0.0} E, {p.N:0.0} N"));
+            await Task.Delay(200);
+            return true;
+        }
+
+        // (a third of the way along the first side, and along the one opposite; 3 m inside of it)
+        double ce = ring.Average(p => p.E), cn = ring.Average(p => p.N);
+        (double E, double N) Near(int i)
+        {
+            var a = ring[i]; var b = ring[(i + 1) % ring.Count];
+            double e = a.E + (b.E - a.E) / 3, n = a.N + (b.N - a.N) / 3, d = Math.Sqrt((ce - e) * (ce - e) + (cn - n) * (cn - n));
+            return (e + (ce - e) / d * 3, n + (cn - n) / d * 3);
+        }
+        var (pa, pb) = (Near(0), Near(ring.Count / 2));
+
+        // Cancel leaves the field as it was.
+        int count = await op.Rig.ReadAsync(() => op.Rig.Vm.SavedTracks.Count);
+        if (!await OpenAsync()) return;
+        if (!await TapEdgeAsync(pa, "point A") || !await TapEdgeAsync(pb, "point B")) return;
+        if (!await op.TapAsync("#abd-ab", "AB Line") || !await op.TapAsync("#abd-cancel", "Cancel")) return;
+        await Task.Delay(500);
+        if (await op.SeeAsync("!AbDraw.isOpen()", 1000) && await op.Rig.ReadAsync(() => op.Rig.Vm.SavedTracks.Count) == count) op.S.Ok("Cancel: no line");
+        else op.S.Problem(Severity.Bug, "DRAWAB-CANCEL-KEPT", "Cancel left the window open or a line behind");
+
+        foreach (bool curve in new[] { false, true })
+        {
+            string what = curve ? "Curve" : "AB Line";
+            count = await op.Rig.ReadAsync(() => op.Rig.Vm.SavedTracks.Count);
+            if (!await OpenAsync()) return;
+            if (!await TapEdgeAsync(pa, "point A") || !await TapEdgeAsync(pb, "point B")) return;
+            if (!await op.TapAsync(curve ? "#abd-curve" : "#abd-ab", what)) return;
+            await op.Run.ShotAsync(op.S, op.Screen, curve ? "T13-curve.png" : "T13-ab.png");
+            if (!await op.TapAsync("#abd-ok", "OK")) return;
+            if (await NewTrackAsync(op, count, what) is not var (info, t)) return;
+            double da = TrackInfo.DistanceTo(t, pa.E, pa.N), db = TrackInfo.DistanceTo(t, pb.E, pb.N);
+            op.S.Step(FlowOp.F($"{what}: {info.Points} points, {da:0.00} and {db:0.00} m from the taps"));
+            // (the line meets the edge beside each tap, so it can be no farther from it than the edge is)
+            if (da < 3.6 && db < 3.6) op.S.Ok($"{what}: through the edge at the two taps");
+            else op.S.Problem(Severity.Bug, "DRAWAB-LINE-OFF-TAPS", $"{what}: the line does not go through the edge at the taps (see the steps)");
+            if (curve)
+            {
+                double off = t.Points.Where(p => InRing(p.Easting, p.Northing, ring)).Select(p => DistanceToRing(p.Easting, p.Northing, ring)).DefaultIfEmpty(0).Max();
+                if (off < 0.6) op.S.Ok("the curve runs along the edge");
+                else op.S.Problem(Severity.Bug, "DRAWAB-CURVE-OFF-EDGE", FlowOp.F($"the curve is up to {off:0.0} m from the edge"));
+            }
+            await ShownAsync(op, info);
+        }
+
+        // The chosen line deleted: gone from the field once OK is tapped, and only that one.
+        count = await op.Rig.ReadAsync(() => op.Rig.Vm.SavedTracks.Count);
+        string active = await op.Rig.ReadAsync(() => op.Rig.Vm.SelectedTrack?.Name ?? "");
+        if (!await OpenAsync() || !await op.TapAsync("#abd-del", "Delete") || !await op.TapAsync("#abd-ok", "OK")) return;
+        await op.HostAsync(() => op.Rig.Vm.SavedTracks.Count != count, 3000);
+        var (left, still) = await op.Rig.ReadAsync(() => (op.Rig.Vm.SavedTracks.Count, op.Rig.Vm.SavedTracks.Any(x => x.Name == active)));
+        if (left == count - 1 && !still) op.S.Ok("Delete and OK: that line alone is gone");
+        else op.S.Problem(Severity.Bug, "DRAWAB-DELETE", $"after Delete and OK {left} lines of {count}, the chosen one still there: {still}");
+    }
+
+    private static bool InRing(double e, double n, List<(double E, double N)> ring)
+    {
+        bool inside = false;
+        for (int i = 0, j = ring.Count - 1; i < ring.Count; j = i++)
+            if (ring[i].N > n != ring[j].N > n && e < (ring[j].E - ring[i].E) * (n - ring[i].N) / (ring[j].N - ring[i].N) + ring[i].E) inside = !inside;
+        return inside;
     }
 
     // ------------------------------------------------------------------ T8

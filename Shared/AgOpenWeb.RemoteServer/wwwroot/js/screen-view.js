@@ -10,11 +10,11 @@
 // the grid, which is of the field that is open.
 const ScreenView = (() => {
   const $ = id => document.getElementById(id);
-  const KEY = 'screen.view', LEAST = 30; // %: a screen that is dimmed too far cannot be set back
-  const own = { bright: 100, solid: 100 };
+  const KEY = 'screen.view', LEAST = { bright: 30, solid: 10, tool: 10 }; // %: a screen that is dimmed too far cannot be set back
+  const own = { bright: 100, solid: 100, tool: 100 };   // solid: the tractor or machine; tool: its implement
   try {
     const kept = JSON.parse(localStorage.getItem(KEY)) || {};
-    for (const k of Object.keys(own)) if (kept[k] >= LEAST && kept[k] <= 100) own[k] = +kept[k];
+    for (const k of Object.keys(own)) if (kept[k] >= LEAST[k] && kept[k] <= 100) own[k] = +kept[k];
   } catch (_) {}
   const dim = document.createElement('div');
   dim.id = 'screendim'; document.body.append(dim);
@@ -62,11 +62,13 @@ const ScreenView = (() => {
   return {
     /** How the grid lies: its heading (rad) and a point it goes through. */
     get grid() { if (grid.how && grid.field !== field()) north(); return grid; },
-    /** Draws the machine as solid as it is set to be. */
-    machine(canvas, draw) {
-      if (own.solid >= 100) { draw(); return; }
+    /** How solid the tractor ('solid') or the implement ('tool') is, 0..1. */
+    opacity: part => own[part] / 100,
+    /** Draws the tractor ('solid') or the implement ('tool') as solid as it is set to be. */
+    drawn(part, canvas, draw) {
+      if (own[part] >= 100) { draw(); return; }
       if (!paint) paint = new CK.Paint();
-      paint.setAlphaf(own.solid / 100);
+      paint.setAlphaf(own[part] / 100);
       const saves = canvas.getSaveCount();
       canvas.saveLayer(paint);
       try { draw(); } finally { canvas.restoreToCount(saves); }

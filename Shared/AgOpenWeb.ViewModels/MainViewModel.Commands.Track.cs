@@ -75,109 +75,11 @@ public partial class MainViewModel
             ReportFailure("Load a field with a boundary first");
             return;
         }
-        // The fence itself between A and B, as AgOpenGPS's FormABDraw: passes lie half a width
-        // either side of it (PassGeometry), so the first one inside has the tool's edge on the
-        // fence, and the pass shown follows the tractor. A corner too tight for the rig is rounded
-        // on each pass (the U-turn radius, OffsetPassCache), not on this line (#450).
-        var ring = new System.Collections.Generic.List<Models.Base.Vec2>(boundary.Points.Count);
-        foreach (var p in boundary.Points) ring.Add(new Models.Base.Vec2(p.Easting, p.Northing));
-        if (ring.Count > 3 && ring[0].Easting == ring[^1].Easting && ring[0].Northing == ring[^1].Northing)
-            ring = ring.GetRange(0, ring.Count - 1); // a closing duplicate would be a zero-length side
-        int n = ring.Count;
-
-        // Where a tap lands on the ring: the side (vertex i → i+1) and the point on it. A tap
-        // anywhere along a side counts, not just at a corner, so a boundary with few vertices
-        // (a rectangle) can still give a segment of one side.
-        (int side, double t, Models.Base.Vec2 pt) Project(double e, double north)
-        {
-            (int, double, Models.Base.Vec2) best = (0, 0, ring[0]); double bd = double.MaxValue;
-            for (int i = 0; i < n; i++)
-            {
-                var a = ring[i]; var b = ring[(i + 1) % n];
-                double dx = b.Easting - a.Easting, dy = b.Northing - a.Northing, l2 = dx * dx + dy * dy;
-                double t = l2 > 0 ? Math.Clamp(((e - a.Easting) * dx + (north - a.Northing) * dy) / l2, 0, 1) : 0;
-                var q = new Models.Base.Vec2(a.Easting + t * dx, a.Northing + t * dy);
-                double d = (q.Easting - e) * (q.Easting - e) + (q.Northing - north) * (q.Northing - north);
-                if (d < bd) { bd = d; best = (i, t, q); }
-            }
-            return best;
-        }
-
-        var pa = Project(aE, aN);
-        var pb = Project(bE, bN);
-        if (GeometryMath.Distance(pa.pt, pb.pt) < 1.0) { ReportFailure("Pick two different points on the boundary"); return; }
-
-        // A → B around the ring either way, keeping the shorter (mirrors FormABDraw's wrap check).
-        System.Collections.Generic.List<Models.Base.Vec2> Walk(int dir)
-        {
-            var path = new System.Collections.Generic.List<Models.Base.Vec2> { pa.pt };
-            bool sameSide = pa.side == pb.side && (dir > 0 ? pa.t <= pb.t : pb.t <= pa.t);
-            if (!sameSide)
-            {
-                int k = dir > 0 ? (pa.side + 1) % n : pa.side;
-                int last = dir > 0 ? pb.side : (pb.side + 1) % n;
-                while (true)
-                {
-                    path.Add(ring[k]);
-                    if (k == last) break;
-                    k = (k + dir + n) % n;
-                }
-            }
-            path.Add(pb.pt);
-            return path;
-        }
-        double Length(System.Collections.Generic.List<Models.Base.Vec2> path)
-        {
-            double len = 0;
-            for (int i = 1; i < path.Count; i++) len += GeometryMath.Distance(path[i - 1], path[i]);
-            return len;
-        }
-        double Reach(System.Collections.Generic.List<Models.Base.Vec2> path, Models.Base.Vec2 p)
-        {
-            double best = double.MaxValue;
-            for (int i = 1; i < path.Count; i++)
-                best = Math.Min(best, GeometryMath.PointToSegmentDistance(p, path[i - 1], path[i]));
-            return best;
-        }
-        var fwd = Walk(1); var back = Walk(-1);
-        var arc = via is { } v
-            ? (Reach(fwd, v) <= Reach(back, v) ? fwd : back)
-            : (Length(fwd) <= Length(back) ? fwd : back);
-        var seg = new System.Collections.Generic.List<Models.Base.Vec3>(arc.Count + 1);
-        foreach (var p in arc)
-        {
-            // A tap on a boundary vertex projects onto it, repeating that vertex: a zero-length
-            // end segment has no heading (atan2(0,0) = north), so the end ran on due north.
-            if (seg.Count > 0 && Math.Abs(seg[^1].Easting - p.Easting) < 0.01 && Math.Abs(seg[^1].Northing - p.Northing) < 0.01)
-                continue;
-            seg.Add(new Models.Base.Vec3(p.Easting, p.Northing, 0));
-        }
-        if (seg.Count == 2) // both taps on one side: a straight run, still a curve track
-            seg.Insert(1, new Models.Base.Vec3((seg[0].Easting + seg[1].Easting) / 2, (seg[0].Northing + seg[1].Northing) / 2, 0));
-
-        // A point every metre or so, as the fence line has in AgOpenGPS, with a heading per point
-        // (guidance's forward test keys off it): the inner passes are offset point by point, and
-        // along a bare side they cut across the corner (#450).
-        var headed = Models.Guidance.CurveProcessing.Densify(seg, Models.Guidance.CurveProcessing.FenceSpacing(boundary.AreaSquareMeters));
-        // Extend both ends past the field boundary along their tangents — exactly like the
-        // hand-drawn curve tool (ExtendCurvePastBoundary) and an AB line. Without this the curve
-        // stops inside the field and the U-turn generator has no boundary crossing to anchor the
-        // turn at each pass end; with it, the ends run past the fence and turns fire normally.
-        // An end facing the other one (the curve the long way round) stays where it was tapped:
-        // the line ends there, and AutoSteer stops at it (#694).
-        var curvePoints = ExtendCurvePastBoundary(headed, keepEndsApart: true);
-        var track = new Models.Track.Track
-        {
-            Name = "Boundary Curve",
-            Points = curvePoints,
-            Type = Models.Track.TrackType.Curve,
-            IsVisible = true,
-            IsClosed = false,
-        };
+        if (TrackEditor.EdgeCurve(this, boundary, aE, aN, bE, bN, via) is not { } track) return;
         AddSavedTrack(track);
         SelectedTrack = track;
         SaveTracksToFile();
-        StatusMessage = $"Created boundary curve ({curvePoints.Count} points)";
+        StatusMessage = $"Created boundary curve ({track.Points.Count} points)";
     }
 
     private void InitializeTrackCommands()
@@ -1241,7 +1143,7 @@ public partial class MainViewModel
     /// <param name="pointB">Original point B</param>
     /// <param name="marginMeters">How far past the boundary to extend (default 10m)</param>
     /// <returns>Tuple of extended (pointA, pointB)</returns>
-    private (Vec3 extendedA, Vec3 extendedB) ExtendABLinePastBoundary(Vec3 pointA, Vec3 pointB, double marginMeters = 20.0)
+    internal (Vec3 extendedA, Vec3 extendedB) ExtendABLinePastBoundary(Vec3 pointA, Vec3 pointB, double marginMeters = 20.0)
     {
         double heading = Math.Atan2(pointB.Easting - pointA.Easting, pointB.Northing - pointA.Northing);
         double sinH = Math.Sin(heading);
@@ -1324,7 +1226,7 @@ public partial class MainViewModel
     /// curve the long way round has both ends on the fence, facing each other across what it
     /// leaves out, and there A and B are the line's real ends (#450, #694).</param>
     /// <returns>New list with extended endpoints</returns>
-    private List<Vec3> ExtendCurvePastBoundary(List<Vec3> points, double marginMeters = 20.0, bool keepEndsApart = false)
+    internal List<Vec3> ExtendCurvePastBoundary(List<Vec3> points, double marginMeters = 20.0, bool keepEndsApart = false)
     {
         if (points.Count < 2)
         {
@@ -1751,7 +1653,7 @@ public partial class MainViewModel
         SwapTrackAB(SavedTracks[index]);
     }
 
-    private void OnSelectedTrackGeometryChanged(bool refreshNudgeFromGuidance = true)
+    internal void OnSelectedTrackGeometryChanged(bool refreshNudgeFromGuidance = true)
     {
         SyncGuidanceStateToPipeline();
         _mapService.SetActiveTrack(SelectedTrack);

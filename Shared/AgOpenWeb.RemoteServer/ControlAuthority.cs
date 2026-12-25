@@ -72,6 +72,23 @@ public sealed class ControlAuthority
         return true;
     }
 
+    /// <summary>Control passes from one connection to another at once, with no moment without a
+    /// holder (so no failsafe). False when <paramref name="from"/> no longer holds it.</summary>
+    public bool Transfer(Guid from, Guid to, string name)
+    {
+        ControlStateDto snap;
+        lock (_lock)
+        {
+            if (_holder != from) return false;
+            _holder = to;
+            _holderName = string.IsNullOrWhiteSpace(name) ? "Remote" : name.Trim();
+            _lastPresenceTicks = Environment.TickCount64;
+            snap = new ControlStateDto(true, to.ToString(), _holderName);
+        }
+        Changed?.Invoke(snap);
+        return true;
+    }
+
     /// <summary>Heartbeat — keeps a hold alive (deadman reset). No-op for non-holders.</summary>
     public void Refresh(Guid conn)
     {

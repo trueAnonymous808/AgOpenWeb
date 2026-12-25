@@ -1,0 +1,46 @@
+/* Draw AB (js/ab-draw.js): the field's map at the left, AgOpenGPS FormABDraw's two columns of
+   buttons at the right in its order. */
+#abdraw { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; z-index: 49; background: rgba(0,0,0,0.5); }
+#abdraw.open { display: flex; }
+.abd-win { display: grid; grid-template-columns: minmax(0, 1fr) 264px; box-sizing: border-box; overflow: hidden;
+  width: min(1040px, calc(100 * var(--vw) - 16px - var(--win-sal) - var(--win-sar))); height: min(760px, calc(100 * var(--vh) - 16px - var(--sat) - var(--sab)));
+  background: var(--panel); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 12px 48px rgba(0,0,0,0.65); }
+#abd-mapbox { position: relative; min-width: 0; min-height: 0; }
+#abd-map { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+#abd-hint { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 24px); box-sizing: border-box; pointer-events: none;
+  padding: 8px 18px; border-radius: 20px; background: rgba(8,10,14,0.86); color: #fff; font: 600 15px system-ui, sans-serif; text-align: center; }
+#abd-ways { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 5px 6px 5px 14px;
+  border-radius: 24px; background: rgba(8,10,14,0.86); color: #fff; font: 600 13px system-ui, sans-serif; white-space: nowrap; }
+#abd-ways[hidden] { display: none; }
+#abd-ways button { width: 44px; height: 40px; border: 0; border-radius: 20px; background: transparent; color: #c9d3e0; cursor: pointer; font: 700 20px system-ui, sans-serif; }
+#abd-ways button.on { background: #1f8f5c; color: #fff; }
+.abd-side { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(0, 1fr); gap: 6px; padding: 8px; min-height: 0; border-left: 1px solid var(--border); background: var(--bg-raised); }
+.abd-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; min-height: 40px; padding: 2px 4px; cursor: pointer;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--panel); color: var(--text); font: 600 12px/1.1 system-ui, sans-serif; }
+.abd-btn :is(img, svg) { width: 36px; height: 36px; flex: 0 1 36px; min-height: 18px; object-fit: contain; pointer-events: none; }
+.abd-btn span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+.abd-btn:active { background: var(--sel); }
+.abd-btn.on { background: rgba(34,150,96,0.28); border-color: #2fae72; }
+.abd-btn.abd-main { border-color: #2f7fd0; }
+.abd-btn.abd-main:not(:disabled) { background: rgba(47,127,208,0.26); }
+.abd-btn.abd-yes { background: #1f8f5c; border-color: #1f8f5c; color: #fff; }
+.abd-btn.abd-no { border-color: #b3524a; }
+.abd-btn:disabled { opacity: 0.35; cursor: default; }
+#abd-name { grid-column: 1 / -1; align-self: center; width: 100%; height: 44px; box-sizing: border-box; text-align: center; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--bg-input); color: var(--text); font: 700 17px system-ui, sans-serif; }
+#abd-count { align-self: center; text-align: center; color: var(--text); font: 700 18px system-ui, sans-serif; }
+
+/* A phone lying: the buttons in four columns. Upright: under the map. */
+@media (max-height: 560px) {
+  .abd-win { grid-template-columns: minmax(0, 1fr) min(400px, 52%); }
+  .abd-side { grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 5px; }
+  .abd-btn :is(img, svg) { width: 28px; height: 28px; flex-basis: 28px; }
+  .abd-btn { font-size: 10.5px; }
+  #abd-name { height: 40px; }
+}
+@media (max-width: 640px) and (min-height: 561px) {
+  .abd-win { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .abd-side { grid-template-columns: repeat(4, 1fr); grid-auto-rows: 56px; gap: 5px; border-left: 0; border-top: 1px solid var(--border); }
+  .abd-btn { font-size: 11px; }
+  .abd-btn :is(img, svg) { width: 30px; height: 30px; flex-basis: 30px; }
+}

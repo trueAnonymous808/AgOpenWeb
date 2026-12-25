@@ -100,7 +100,7 @@ public static partial class RemoteServerWiring
                             var inv = System.Globalization.CultureInfo.InvariantCulture;
                             // Starting a line or path turns contour off first, like AgOpenGPS's
                             // track / AB+ / draw / record / path Go buttons (#110).
-                            if (vm.IsContourModeOn && cmd is "track.activate" or "track.aPlus" or "track.latLonHeading" or "track.latLonAB" or "track.latLonPivot" or "track.drawStraight"
+                            if (vm.IsContourModeOn && cmd is "track.activate" or "track.edit" or "track.aPlus" or "track.latLonHeading" or "track.latLonAB" or "track.latLonPivot" or "track.drawStraight"
                                     or "track.drawCurve" or "track.recordCurve" or "track.recordPivot" or "track.driveAB" or "recpath.play")
                                 vm.ToggleContourModeCommand?.Execute(null);
 
@@ -547,6 +547,9 @@ public static partial class RemoteServerWiring
                                 // Flag list (Phase MT). Index into the projected flag list. Tier-1.
                                 case "flag.delete":
                                     if (int.TryParse(arg, out var fdi)) vm.DeleteFlagAt(fdi);
+                                    return;
+                                case "track.edit": // the Draw AB window's OK. arg = JSON (TrackEdit.Parse)
+                                    if (AgOpenWeb.ViewModels.TrackEdit.Parse(arg) is { } trackEdit) AgOpenWeb.ViewModels.TrackEditor.Apply(vm, trackEdit);
                                     return;
                                 case "track.deleteAll": // Field Builder; browser already confirmed (#109)
                                     vm.DeleteAllTracksConfirmed();

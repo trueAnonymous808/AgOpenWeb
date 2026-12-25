@@ -52,6 +52,8 @@ public sealed class WebSocketHub
         /// <summary>When a frame to it last finished sending (0: none yet).</summary>
         public long SentTicks;
         public int PageNotes;
+        /// <summary>The page is in the background (another tab over it, minimized, the screen off).</summary>
+        public volatile bool Hidden;
         public Channel<byte[]> Out { get; } = Channel.CreateUnbounded<byte[]>(
             new UnboundedChannelOptions { SingleReader = true, SingleWriter = false });
         public long QueuedBytes;
@@ -151,7 +153,8 @@ public sealed class WebSocketHub
             // Tell the client its id first (so it can recognise itself as the
             // controller), then claim control. Control is implicit and by connection
             // order: the first client to connect becomes the controller; Acquire is
-            // denied for later clients (they observe). No take-over.
+            // denied for later clients (they observe). No take-over from a screen in view
+            // (control.takeHidden: from one in the background).
             Write(client, WireCodec.EncodeHello(id.ToString(), AgOpenWeb.Models.FeatureSwitches.Enabled));
             bool control = _authority.Acquire(id, "Browser");
             Log?.Invoke($"[Browser] {client.Name} connected{(from is null ? "" : " from " + from)}, "
@@ -332,6 +335,17 @@ public sealed class WebSocketHub
                 if (_authority.Acquire(conn, arg) && !had) Log?.Invoke($"[Browser] {NameOf(conn)} took control");
                 return;
             }
+            // A tap on a screen in view that only watches: control comes over from a page nobody
+            // can see (a background tab, a minimized window), never from one in view.
+            case "control.takeHidden":
+            {
+                if (_clients.TryGetValue(conn, out var me) && !me.Hidden
+                    && Guid.TryParse(_authority.Snapshot().HolderId, out var holder) && holder != conn
+                    && _clients.TryGetValue(holder, out var other) && other.Hidden
+                    && _authority.Transfer(holder, conn, arg))
+                    Log?.Invoke($"[Browser] {me.Name} took control from {other.Name}, which is in the background");
+                return;
+            }
             case "control.release": _authority.Release(conn); return;
             case "control.presence": _authority.Refresh(conn); return;
             // Link-latency probe: reply on this connection (queued here, on the
@@ -349,6 +363,7 @@ public sealed class WebSocketHub
             // What the page saw of itself and its link (transport.js): hidden, frozen, its
             // timers paused, the device offline, a link it gave up. From observers too.
             case "diag.page":
+                if (_clients.TryGetValue(conn, out var seen)) seen.Hidden = HiddenAfter(arg) ?? seen.Hidden;
                 if (_clients.TryGetValue(conn, out var page) && Interlocked.Increment(ref page.PageNotes) <= MaxPageNotes)
                     Log?.Invoke($"[Browser] {page.Name} page: {(arg.Length > 300 ? arg[..300] : arg)}");
                 return;
@@ -365,6 +380,14 @@ public sealed class WebSocketHub
 
         CommandAccepted?.Invoke(id);
         CommandHandler?.Invoke(id, arg);
+    }
+
+    /// <summary>What a page's note says of its being in the background; null when nothing.</summary>
+    private static bool? HiddenAfter(string note)
+    {
+        if (note.StartsWith("page ", StringComparison.Ordinal))
+            return note.EndsWith(", hidden", StringComparison.Ordinal) ? true : note.EndsWith(", shown", StringComparison.Ordinal) ? false : null;
+        return note.StartsWith("hidden", StringComparison.Ordinal) ? true : note.StartsWith("shown", StringComparison.Ordinal) ? false : null;
     }
 
     private string NameOf(Guid conn) =>

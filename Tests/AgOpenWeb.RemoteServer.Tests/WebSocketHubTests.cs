@@ -30,6 +30,9 @@ public class WebSocketHubTests
         public void StopReading() => _stuck = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         public void Read() { var s = _stuck; _stuck = null; s?.TrySetResult(); }
         public void Leave() => _closed.TrySetResult();
+        private readonly System.Threading.Channels.Channel<string> _said = System.Threading.Channels.Channel.CreateUnbounded<string>();
+        /// <summary>The page sends a command.</summary>
+        public void Say(string command) => _said.Writer.TryWrite(command);
 
         public override WebSocketCloseStatus? CloseStatus => null;
         public override string? CloseStatusDescription => null;
@@ -50,6 +53,9 @@ public class WebSocketHubTests
 
         public override async Task<WebSocketReceiveResult> ReceiveAsync(ArraySegment<byte> buffer, CancellationToken ct)
         {
+            var said = _said.Reader.WaitToReadAsync(ct).AsTask();
+            if (await Task.WhenAny(_closed.Task, said) == said && _said.Reader.TryRead(out var text))
+                return new WebSocketReceiveResult(System.Text.Encoding.UTF8.GetBytes(text, buffer), WebSocketMessageType.Text, true);
             await _closed.Task.WaitAsync(ct);
             return new WebSocketReceiveResult(0, WebSocketMessageType.Close, true);
         }
@@ -95,6 +101,44 @@ public class WebSocketHubTests
         Assert.That(Tags(phone).Count(), Is.EqualTo(20), "the phone gets its frames once it reads again");
         tablet.Leave(); phone.Leave();
         await Task.WhenAll(tabletTask, phoneTask);
+    }
+
+    [Test]
+    public async Task Control_comes_over_from_a_page_in_the_background_only()
+    {
+        var authority = new ControlAuthority();
+        var revoked = new List<string>();
+        authority.Revoked += r => revoked.Add(r);
+        var hub = new WebSocketHub(authority);
+        var tab = new FakeSocket(); var screen = new FakeSocket();
+        var tabTask = hub.HandleAsync(tab, CancellationToken.None);
+        await Until(() => hub.ClientCount == 1);
+        string first = authority.Snapshot().HolderId;
+        var screenTask = hub.HandleAsync(screen, CancellationToken.None);
+        await Until(() => hub.ClientCount == 2);
+
+        tab.Say("diag.page|page a loaded 0.5 s ago, link 1, shown");
+        screen.Say("diag.page|page b loaded 0.5 s ago, link 1, shown");
+        await Task.Delay(100);
+        screen.Say("control.takeHidden|Browser");
+        await Task.Delay(100);
+        Assert.That(authority.Snapshot().HolderId, Is.EqualTo(first), "in view: it keeps control");
+
+        tab.Say("diag.page|hidden");
+        await Task.Delay(100);
+        Assert.That(authority.Snapshot().HolderId, Is.EqualTo(first), "in the background, and nobody asked: it keeps control");
+        screen.Say("control.takeHidden|Browser");
+        await Until(() => authority.Snapshot().HolderId != first);
+        Assert.That(authority.Snapshot().HolderId, Is.Not.EqualTo(first).And.Not.Empty, "a tap on the screen in view takes it");
+        string second = authority.Snapshot().HolderId;
+
+        tab.Say("diag.page|shown (2.0 s ago)");
+        tab.Say("control.takeHidden|Browser");
+        await Task.Delay(100);
+        Assert.That(authority.Snapshot().HolderId, Is.EqualTo(second), "back in view it watches: the other one is in view");
+        Assert.That(revoked, Is.Empty, "no moment without a holder: AutoSteer stays on");
+        tab.Leave(); screen.Leave();
+        await Task.WhenAll(tabTask, screenTask);
     }
 
     [Test]
