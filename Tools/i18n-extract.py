@@ -215,6 +215,7 @@ NOTICE_FILES = {
     "AgOpenWeb.ViewModels/MainViewModel.Guidance.cs": r"^the dual antenna",
     "AgOpenWeb.ViewModels/MainViewModel.Ntrip.cs": r"^NTRIP now uses",
     "AgOpenWeb.ViewModels/MainViewModel.SettingsRecovery.cs": r"damaged on disk|no usable backup|good backup|backup saved|start fresh|^•",
+    "AgOpenWeb.ViewModels/SaveWatch.cs": r"^The (?:work|field)",
     "AgOpenWeb.ViewModels/UnfinishedWork.cs": r"^The program",
     "AgOpenWeb.ViewModels/MainViewModel.Simulator.cs": r"^(?:Simulator not|Simulator off|simulator turned|the simulator)",
 }

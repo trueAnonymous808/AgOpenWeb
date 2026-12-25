@@ -107,6 +107,53 @@ public class LeavingAFieldKeepsCoverageTests
         Assert.That(vm.State.UI.ActiveDialog, Is.Not.EqualTo(DialogType.UnsavedCoverage));
     }
 
+    private static System.IO.IOException DiskFull() => new("There is not enough space on the disk", OperatingSystem.IsWindows() ? unchecked((int)0x80070070) : 28);
+
+    [Test]
+    public async Task ADiskThatIsFull_IsToldWhileWorking_OnceAMinute_AndAgainAfterItWorked()
+    {
+        var vm = FieldOnlyWithCoverage();
+        _activeJob = new Job { FieldName = "North", TaskName = "Spraying" };
+        var told = new List<string>();
+        vm.FailureReported += told.Add;
+        bool full = true;
+        _b.CoverageMapService.When(c => c.SaveToFile(_dir, "Spraying")).Do(_ => { if (full) throw DiskFull(); });
+
+        await vm.TryAutosaveCoverageAsync();
+        await vm.TryAutosaveCoverageAsync();
+        Assert.That(told, Has.Count.EqualTo(1));
+        Assert.That(told[0], Does.Contain("the storage is full"));
+
+        full = false;
+        await vm.TryAutosaveCoverageAsync();
+        full = true;
+        await vm.TryAutosaveCoverageAsync();
+        Assert.That(told, Has.Count.EqualTo(2));
+    }
+
+    [Test]
+    public async Task ClosingAField_ThatCannotBeSaved_IsTold()
+    {
+        var vm = FieldOnlyWithCoverage();
+        _activeJob = new Job { FieldName = "North", TaskName = "Spraying" };
+        var told = new List<string>();
+        vm.FailureReported += told.Add;
+        _b.CoverageMapService.When(c => c.SaveToFile(_dir, "Spraying")).Do(_ => throw new UnauthorizedAccessException());
+
+        await vm.CloseFieldAsync();
+
+        Assert.That(told, Has.Some.Contains("could not be saved: the storage cannot be written"));
+    }
+
+    [Test]
+    public void ASaveThatKeepsFailing_IsToldEveryMinute()
+    {
+        var told = new List<string>();
+        var watch = new SaveWatch(told.Add);
+        for (int s = 0; s < 180; s += 10) watch.Failed(DiskFull(), s);
+        Assert.That(told, Has.Count.EqualTo(3));
+    }
+
     [Test]
     public void Exit_WithAJob_SavesItsCoverageAndTheField()
     {

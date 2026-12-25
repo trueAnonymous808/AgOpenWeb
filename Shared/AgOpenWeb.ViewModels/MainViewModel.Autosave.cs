@@ -2,15 +2,10 @@
 // Copyright (C) 2024-2025 AgOpenWeb Contributors
 // SPDX-License-Identifier: Apache-2.0
 
-// Periodic autosave for in-progress field state. Today only the coverage
-// map is persisted on the timer — that's the highest-value data because
-// it's what drives the "this row is done" map paint and the operator
-// can't reproduce it without re-driving the field. Tracks, tram lines,
-// tram systems, and job metadata still only persist on CloseFieldAsync;
-// crash recovery for those is follow-up work.
+// Periodic autosave of the coverage map: the operator can't reproduce it without re-driving
+// the field. (UnfinishedWork opens the field and the job again after a crash.)
 
 using System;
-using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 
@@ -27,12 +22,7 @@ public partial class MainViewModel
 
     private AgOpenWeb.Services.Interfaces.IUiTimer? _coverageAutosaveTimer;
 
-    /// <summary>
-    /// Re-entrancy guard: if a save is already running on the background
-    /// thread when the next tick fires we skip rather than queue. A long
-    /// save followed by another long save would otherwise pile up.
-    /// </summary>
-    private int _coverageSaveInFlight;
+    private SaveWatch? _saveWatch;
 
     /// <summary>
     /// Start the periodic coverage autosave. Safe to call repeatedly —
@@ -92,10 +82,8 @@ public partial class MainViewModel
         if (activeJob == null)
             return;
 
-        // Re-entrancy guard. Interlocked CAS so two ticks racing on the
-        // dispatcher (shouldn't happen, but cheap insurance) can't both
-        // proceed.
-        if (Interlocked.CompareExchange(ref _coverageSaveInFlight, 1, 0) != 0)
+        var watch = _saveWatch ??= new SaveWatch(ReportFailure);
+        if (!watch.Begin())
         {
             _logger.LogDebug("[Coverage] Autosave skipped: previous save still in flight");
             return;
@@ -110,16 +98,17 @@ public partial class MainViewModel
             // large field; the GPS cycle must not block on it.
             await Task.Run(() => _coverageMapService.SaveToFile(savePath, taskName));
             _logger.LogDebug("[Coverage] Autosaved coverage to {Path} job={Task}", savePath, taskName);
+            watch.Worked();
         }
         catch (Exception ex)
         {
-            // Never throw out of the timer callback. A failed autosave is
-            // a warning, not a fatal — the close-save will try again.
+            // Never throw out of the timer callback: the next tick tries again.
             _logger.LogWarning(ex, "[Coverage] Autosave failed");
+            _dispatcher.Post(() => watch.Failed(ex, Environment.TickCount64 / 1000.0));
         }
         finally
         {
-            Interlocked.Exchange(ref _coverageSaveInFlight, 0);
+            watch.End();
         }
     }
 }

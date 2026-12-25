@@ -1553,6 +1553,7 @@ public partial class MainViewModel : ObservableObject
         catch (Exception ex)
         {
             _logger.LogError(ex, $"[Field] Error saving field: {ActiveField.Name}");
+            ReportFailure(SaveWatch.AtClose(ex));
         }
         finally
         {
