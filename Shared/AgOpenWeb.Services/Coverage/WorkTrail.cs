@@ -2,6 +2,7 @@
 // Copyright (C) 2026 AgOpenWeb Contributors
 // SPDX-License-Identifier: Apache-2.0
 
+using AgOpenWeb.Services.Storage;
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
@@ -170,13 +171,7 @@ internal sealed class WorkTrail
     public static void Write(string path, byte[] bytes)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        string temp = path + ".tmp";
-        using (var file = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
-        {
-            file.Write(bytes);
-            file.Flush(flushToDisk: true);
-        }
-        File.Move(temp, path, overwrite: true);
+        AtomicFile.Write(path, bytes);
     }
 
     /// <summary>The job's trail in place of this one; without a file, or with one that is damaged, none.</summary>

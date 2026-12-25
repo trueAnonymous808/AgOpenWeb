@@ -1463,7 +1463,7 @@ public partial class MainViewModel : ObservableObject
 
     private void SaveOpenFieldNow()
     {
-        SaveActiveProfilesForExit();
+        SaveActiveProfiles();
         var field = ActiveField;
         if (field == null || string.IsNullOrEmpty(field.DirectoryPath) || Services.Fields.EasyDriveField.Is(field.DirectoryPath)) return;
         if (_jobService.ActiveJob == null && _coverageMapService.PatchCount > 0)
@@ -1477,7 +1477,7 @@ public partial class MainViewModel : ObservableObject
         _logger.LogDebug("[Field] Saved '{FieldName}' at exit", field.Name);
     }
 
-    private void SaveActiveProfilesForExit()
+    internal void SaveActiveProfiles()
     {
         var vehicle = ConfigStore.ActiveVehicleProfileName;
         var tool = ConfigStore.ActiveToolProfileName;
@@ -2170,7 +2170,7 @@ public partial class MainViewModel : ObservableObject
         try
         {
             var file = System.IO.Path.Combine(dir, LastTrackFileName);
-            if (SelectedTrack != null) System.IO.File.WriteAllText(file, SelectedTrack.Name);
+            if (SelectedTrack != null) Services.Storage.AtomicFile.WriteText(file, SelectedTrack.Name);
             else if (System.IO.File.Exists(file)) System.IO.File.Delete(file);
         }
         catch (Exception ex) { _logger.LogWarning(ex, "[TrackFiles] Failed to save the last used track"); }

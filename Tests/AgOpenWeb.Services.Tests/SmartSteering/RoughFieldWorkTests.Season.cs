@@ -241,6 +241,26 @@ public partial class RoughFieldWorkTests
         Assert.That((double)held / all, Is.GreaterThan(share));
     }
 
+    /// <summary>
+    /// The motor set to a third of what it needs: the tractor weaves half a metre wide and no angle is ever held, which the motor's
+    /// tuner waited for. It is made strong enough within minutes, and the line is held. (35-56 cm in the last third before.)
+    /// </summary>
+    [TestCase(749)]
+    [TestCase(753)]
+    public void The_tuner_makes_a_weak_motor_strong_enough_while_the_tractor_weaves(int seed)
+    {
+        double Last(bool tune)
+        {
+            Clock.Set(_clock = new TestClock());
+            var season = new Season { WithImu = true, WrongStart = true, Tune = tune };
+            Work(seed, 1200, null, SteerMethod.Hybrid, Job.Lines, season);
+            TestContext.Out.WriteLine($"{seed} tuner {tune}: {100 * Season.P95(season.Off.Where(o => !o.Bend && o.T > 600).Select(o => o.Off)):F1} cm; {string.Join(" / ", season.Said)}");
+            return Season.P95(season.Off.Where(o => !o.Bend && o.T > 600).Select(o => o.Off));
+        }
+        Assert.That(Last(false), Is.GreaterThan(0.2), "the case is worth testing only when it weaves");
+        Assert.That(Last(true), Is.LessThan(0.1));
+    }
+
     /// <summary>Whole stretches of work, one line for each: SEASON=from-to, SEASON_S=seconds, SEASON_TUNE=1, SEASON_METHOD, SEASON_GROUND.</summary>
     [Test, Explicit("measures, run by name")]
     public void MeasureSeason()

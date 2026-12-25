@@ -554,7 +554,7 @@ public partial class MainViewModel
     private static void WriteNewFieldSkeleton(string fieldPath, string name, double lat, double lon)
     {
         var inv = CultureInfo.InvariantCulture;
-        File.WriteAllText(Path.Combine(fieldPath, "field.origin"), $"{lat.ToString("F8", inv)},{lon.ToString("F8", inv)}");
+        Services.Storage.AtomicFile.WriteText(Path.Combine(fieldPath, "field.origin"), $"{lat.ToString("F8", inv)},{lon.ToString("F8", inv)}");
         GeoJsonFieldService.Save(new Field
         {
             Name = name,

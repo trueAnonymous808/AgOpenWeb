@@ -122,6 +122,46 @@ namespace AgOpenWeb.Services.Tests.SmartSteering.AutoTune
             Assert.That(enough.Recommend(30, 15, out kp, out _), Is.EqualTo(TuneVerdict.Good), "loop " + enough.LoopGain());
         }
 
+        // weaving to and fro over the line: no angle is ever held, and the line is lost again and again
+        private static MotorTune Weaving(double gain, double late)
+        {
+            var tune = new MotorTune();
+            const double dt = 0.01;
+            double wheel = 0;
+            var error = new System.Collections.Generic.Queue<double>();
+            for (int i = 0; i < (int)Math.Round(late / dt); i++) error.Enqueue(0);
+            for (int i = 0; i < 6000; i++)
+            {
+                double t = i * dt, asked = 4 * Math.Sin(t * 2 * Math.PI / 7);
+                error.Enqueue(asked - wheel);
+                wheel += Math.Clamp(gain * error.Dequeue(), -15, 15) * dt;
+                if (i % 10 == 0) { tune.AddSample(t, asked, wheel, 18, false); tune.AddSteered(t, asked, wheel); }
+            }
+            return tune;
+        }
+
+        [Test]
+        public void Motor_TooWeakToHoldTheLine_IsStrengthenedThoughNoAngleIsHeld()
+        {
+            MotorTune weak = Weaving(0.7, 0.35);
+            Assert.That(weak.Recommend(15, 15, out _, out _), Is.EqualTo(TuneVerdict.Collecting));
+            Assert.That(weak.RecommendWeak(15, out int kp), Is.EqualTo(TuneVerdict.Slow));
+            Assert.That(kp, Is.EqualTo(21), "at most 1.4 times in one step");
+            MotorTune nearly = Weaving(1.1, 0.35);
+            Assert.That(nearly.RecommendWeak(30, out kp), Is.EqualTo(TuneVerdict.Slow));
+            Assert.That(kp, Is.InRange(35, 40), "as much as it lacks");
+        }
+
+        [TestCase(1.3, 0.35)]
+        [TestCase(2.3, 0.2)]
+        [TestCase(3.0, 0.3)]
+        [TestCase(7.6, 0.2)]
+        public void Motor_StrongEnough_IsNotStrengthenedForWeaving(double gain, double late)
+        {
+            Assert.That(Weaving(gain, late).RecommendWeak(50, out int kp), Is.EqualTo(TuneVerdict.Collecting));
+            Assert.That(kp, Is.EqualTo(50));
+        }
+
         [Test]
         public void Motor_NothingWithoutSteering()
         {

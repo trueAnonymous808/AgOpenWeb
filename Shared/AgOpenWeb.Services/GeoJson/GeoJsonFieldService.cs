@@ -2,6 +2,7 @@
 // Copyright (C) 2024-2025 AgOpenWeb Contributors
 // SPDX-License-Identifier: Apache-2.0
 
+using AgOpenWeb.Services.Storage;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -297,9 +298,7 @@ public partial class GeoJsonFieldService
 
     private static void Write(string path, GeoJsonFeatureCollection fc)
     {
-        var json = JsonSerializer.Serialize(fc, SerializerOptions);
-        File.WriteAllText(path + ".tmp", json);
-        File.Move(path + ".tmp", path, overwrite: true);
+        AtomicFile.WriteText(path, JsonSerializer.Serialize(fc, SerializerOptions));
     }
 
     /// <summary>

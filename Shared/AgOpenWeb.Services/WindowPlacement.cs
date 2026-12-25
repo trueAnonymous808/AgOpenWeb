@@ -2,6 +2,7 @@
 // Copyright (C) 2024-2026 AgOpenWeb Contributors
 // SPDX-License-Identifier: Apache-2.0
 
+using AgOpenWeb.Services.Storage;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -88,7 +89,7 @@ public sealed record WindowPlacement(int Left, int Top, int Width, int Height, b
         try
         {
             Directory.CreateDirectory(directory);
-            File.WriteAllText(Path.Combine(directory, FileName), JsonSerializer.Serialize(this));
+            AtomicFile.WriteText(Path.Combine(directory, FileName), JsonSerializer.Serialize(this));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

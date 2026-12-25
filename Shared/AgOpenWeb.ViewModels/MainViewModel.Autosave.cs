@@ -19,13 +19,11 @@ namespace AgOpenWeb.ViewModels;
 public partial class MainViewModel
 {
     /// <summary>
-    /// Autosave interval. 30 s balances "operator hasn't lost much on a
-    /// crash" against "RLE compression cost on a large coverage map".
-    /// At 30 s the worst case is ~30 s of paint loss; at faster intervals
-    /// the background save thread risks overlapping with itself on slow
-    /// disks (mitigated by the in-flight guard, but still wasteful).
+    /// Autosave interval: what a power cut takes of the map. Only the tiles painted
+    /// since the last save are written, a few KB, and the trail (some 160 KB after a
+    /// day), so every 10 s costs little; at 30 s it was up to 80 m of work.
     /// </summary>
-    private const int CoverageAutosaveIntervalSeconds = 30;
+    private const int CoverageAutosaveIntervalSeconds = 10;
 
     private AgOpenWeb.Services.Interfaces.IUiTimer? _coverageAutosaveTimer;
 

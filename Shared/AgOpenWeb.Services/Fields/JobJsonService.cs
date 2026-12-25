@@ -2,6 +2,7 @@
 // Copyright (C) 2024-2026 AgOpenWeb Contributors
 // SPDX-License-Identifier: Apache-2.0
 
+using AgOpenWeb.Services.Storage;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -91,7 +92,7 @@ public static class JobJsonService
 
         var dto = JobDto.FromJob(job);
         var json = JsonSerializer.Serialize(dto, SerializerOptions);
-        File.WriteAllText(path, json);
+        AtomicFile.WriteText(path, json);
     }
 
     /// <summary>

@@ -50,6 +50,7 @@ public static class BackendServices
         services.AddSingleton<IUiTimerFactory>(sp => sp.GetRequiredService<HostLoopDispatcher>());
 
         services.AddSingleton<MainViewModel>(); // one per backend: it subscribes to the singletons it shows
+        services.AddSingleton<UnfinishedWork>();
         services.AddSingleton<EasyDriveSession>();
         services.AddSingleton<BoundaryDraftKeeper>(); // the boundary being driven, kept through a power cut
         services.AddTransient<ConfigurationViewModel>();

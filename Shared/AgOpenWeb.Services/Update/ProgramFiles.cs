@@ -2,6 +2,7 @@
 // Copyright (C) 2026 AgOpenWeb Contributors
 // SPDX-License-Identifier: Apache-2.0
 
+using AgOpenWeb.Services.Storage;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -131,9 +132,5 @@ public static class ProgramFiles
         catch (JsonException) { return null; }
     }
 
-    private static void Write<T>(string path, T value)
-    {
-        File.WriteAllText(path + ".tmp", JsonSerializer.Serialize(value));
-        File.Move(path + ".tmp", path, overwrite: true);
-    }
+    private static void Write<T>(string path, T value) => AtomicFile.WriteText(path, JsonSerializer.Serialize(value));
 }

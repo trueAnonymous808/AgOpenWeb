@@ -89,6 +89,7 @@ internal sealed class AndroidBackendHost
         Console.WriteLine("[android-backend] stopping — saving config + state…");
         // The open field first, as a close would save it, while the host loop still runs.
         try { _viewModel?.SaveOpenFieldForExit(TimeSpan.FromSeconds(10)); } catch (Exception ex) { Console.WriteLine($"[android-backend] save field failed: {ex.Message}"); }
+        try { _provider?.GetRequiredService<AgOpenWeb.ViewModels.UnfinishedWork>().EndedAsUsual(); } catch (Exception ex) { Console.WriteLine($"[android-backend] forget the open field failed: {ex.Message}"); }
         try { _configService?.SaveAppSettings(); } catch (Exception ex) { Console.WriteLine($"[android-backend] save config failed: {ex.Message}"); }
         try { _persistentState?.Save(); } catch (Exception ex) { Console.WriteLine($"[android-backend] save state failed: {ex.Message}"); }
         if (_remoteServer is { } server)

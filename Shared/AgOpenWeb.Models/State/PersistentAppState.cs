@@ -131,6 +131,14 @@ public class PersistentAppState : ObservableObject
     private string _lastOpenedField = string.Empty;
     public string LastOpenedField { get => _lastOpenedField; set => SetProperty(ref _lastOpenedField, value); }
 
+    // ---- What is open now, until it is closed or the program ends in the usual way: found at a start, the power went or the
+    // program crashed, and the work goes on there (UnfinishedWork). OpenTries: starts with it that did not last. ----
+    private string _openField = string.Empty, _openJob = string.Empty;
+    private int _openTries;
+    public string OpenField { get => _openField; set => SetProperty(ref _openField, value ?? string.Empty); }
+    public string OpenJob { get => _openJob; set => SetProperty(ref _openJob, value ?? string.Empty); }
+    public int OpenTries { get => _openTries; set => SetProperty(ref _openTries, value); }
+
     // ---- App lifecycle / migration ----
     private bool _isFirstRun = true;
     public bool IsFirstRun { get => _isFirstRun; set => SetProperty(ref _isFirstRun, value); }

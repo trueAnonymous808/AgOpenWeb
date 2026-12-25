@@ -34,7 +34,12 @@ public class AppDelegate : UIApplicationDelegate
 
     // Going to the background is the scene's event (SceneDelegate.DidEnterBackground); termination
     // is still the app's.
-    public override void WillTerminate(UIApplication application) => SaveAppState();
+    public override void WillTerminate(UIApplication application)
+    {
+        SaveAppState();
+        try { Services?.GetRequiredService<AgOpenWeb.ViewModels.UnfinishedWork>().EndedAsUsual(); }
+        catch (Exception ex) { Console.WriteLine($"[AppDelegate] Error forgetting the open field: {ex.Message}"); }
+    }
 
     internal static void SaveAppState()
     {

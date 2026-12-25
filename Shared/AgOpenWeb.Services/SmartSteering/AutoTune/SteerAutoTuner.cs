@@ -234,6 +234,11 @@ public sealed class SteerAutoTuner
         }
         // with a fast gain the plain one is judged only where it steers alone: between the two speeds it is a blend of both
         _motor.AddSample(s.T, s.SentDeg, s.WheelsDeg, s.SpeedKmh, motorMay && (a.ProportionalGainFast <= 0 || s.SpeedKmh <= SpeedGain.SlowKmh));
+        if (steering && s.SpeedKmh > 2 && !double.IsNaN(s.SentDeg))
+        {
+            if (a.ProportionalGainFast <= 0 || s.SpeedKmh <= SpeedGain.SlowKmh) _motor.AddSteered(s.T, s.SentDeg, s.WheelsDeg);
+            else if (s.SpeedKmh >= FastGainFromKmh) _motorFast.AddSteered(s.T, s.SentDeg, s.WheelsDeg);
+        }
         _motorFast.DeadZoneDeg = a.DeadzoneHeading;
         _motorFast.AddSample(s.T, s.SentDeg, s.WheelsDeg, s.SpeedKmh, motorMay && s.SpeedKmh >= FastGainFromKmh);
         _deadZone.AddSample(s.T, s.SentDeg, s.WheelsDeg, s.InDeadZone, s.SpeedKmh, motorMay);
@@ -505,6 +510,9 @@ public sealed class SteerAutoTuner
         }
 
         var v = _motor.Recommend(now.Kp, now.MinPwm, out int kp, out int pwm, _store.AutoSteer.MaxPwm);
+        // (its strength is measured itself, a minute later again: waiting up to half an hour for the line to tell left it weak)
+        bool weak = false;
+        if (v == TuneVerdict.Collecting) weak = (v = _motor.RecommendWeak(now.Kp, out kp)) == TuneVerdict.Slow;
         if (Allowed(Tuned.Motor, Wants(v) && (kp != now.Kp || pwm != now.MinPwm), SteerAutoGuard.KpOk(b, kp) && SteerAutoGuard.MinPwmOk(b, pwm),
             b.Kp + " / " + b.MinPwm, kp + " / " + pwm))
         {
@@ -512,14 +520,17 @@ public sealed class SteerAutoTuner
             now.Kp = kp;
             now.MinPwm = pwm;
             Write(now);
-            _motor.Reset();
-            _motorFast.Reset();   // without a fast gain of its own the fast side steers with this one too
+            _judgedByItsTuner = weak;
+            _motor.ResetAll();
+            _motorFast.ResetAll();   // without a fast gain of its own the fast side steers with this one too
             return text;
         }
 
         // The fast gain. Where there is one, the plain tuner sees no fast driving: on a field worked only fast nobody else would put
         // a wrong minimum PWM right (the one value for both), and the fast gain would go down to its limit for it.
         v = _motorFast.Recommend(now.KpFast > 0 ? now.KpFast : now.Kp, now.MinPwm, out int kpFast, out int fastPwm, _store.AutoSteer.MaxPwm);
+        weak = false;
+        if (v == TuneVerdict.Collecting && now.KpFast > 0) weak = (v = _motorFast.RecommendWeak(now.KpFast, out kpFast)) == TuneVerdict.Slow;
         bool pwmFirst = fastPwm != now.MinPwm;
         if (Allowed(Tuned.MinPwm, now.KpFast > 0 && pwmFirst && v is TuneVerdict.Oscillates or TuneVerdict.DeadBand, SteerAutoGuard.MinPwmOk(b, fastPwm),
             b.MinPwm.ToString(CultureInfo.InvariantCulture), fastPwm.ToString(CultureInfo.InvariantCulture)))
@@ -527,8 +538,8 @@ public sealed class SteerAutoTuner
             var text = TuneTexts.Change(Tuned.MinPwm, N(now.MinPwm), N(fastPwm)).Then(TuneTexts.Why(v));
             now.MinPwm = fastPwm;
             Write(now);
-            _motorFast.Reset();
-            _motor.Reset();
+            _motorFast.ResetAll();
+            _motor.ResetAll();
             return text;
         }
         if (Allowed(Tuned.MotorFast, !pwmFirst && v is TuneVerdict.Oscillates or TuneVerdict.Slow && kpFast != now.KpFast, SteerAutoGuard.KpFastOk(b, kpFast), N(b.Kp), N(kpFast)))
@@ -536,8 +547,9 @@ public sealed class SteerAutoTuner
             var text = TuneTexts.Change(Tuned.MotorFast, now.KpFast > 0 ? N(now.KpFast) : "-", N(kpFast)).Then(TuneTexts.Why(v));
             now.KpFast = kpFast;
             Write(now);
-            _motorFast.Reset();
-            _motor.Reset();   // a fast gain switched on: the plain one's samples so far had the fast side in them
+            _judgedByItsTuner = weak;
+            _motorFast.ResetAll();
+            _motor.ResetAll();   // a fast gain switched on: the plain one's samples so far had the fast side in them
             return text;
         }
 
@@ -936,8 +948,8 @@ public sealed class SteerAutoTuner
         ForgetTrial();
         _was.Reset();
         _geometry.Reset();
-        _motor.Reset();
-        _motorFast.Reset();
+        _motor.ResetAll();
+        _motorFast.ResetAll();
         _deadZone.Reset();
         if (keepLostLine) _lookAhead.ResetKeepingLostLine();
         else _lookAhead.Reset();

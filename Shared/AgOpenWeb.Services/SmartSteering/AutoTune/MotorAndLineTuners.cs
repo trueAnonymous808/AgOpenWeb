@@ -44,6 +44,8 @@ namespace AgOpenWeb.Services.SmartSteering.AutoTune
 
         private struct Sample { public double T, Set, Act; }
         private readonly List<Sample> samples = new List<Sample>();
+        // all that was steered, on the line or beside it: only for a motor too weak to get there (see RecommendWeak)
+        private readonly List<Sample> steered = new List<Sample>();
         private readonly object sync = new object();
 
         // the lowest Kp seen swinging: a slow answer is never cured by going back to it (a long dead time looks slow
@@ -62,6 +64,9 @@ namespace AgOpenWeb.Services.SmartSteering.AutoTune
 
         public void Reset() { lock (sync) samples.Clear(); }
 
+        /// <summary>The motor's setting changed, or the tractor: also what was steered beside the line is from before.</summary>
+        public void ResetAll() { lock (sync) { samples.Clear(); steered.Clear(); } }
+
         /// <summary>Another tractor or values changed by hand: the Kp that swung says nothing any more.</summary>
         public void ForgetKpLimit() { lock (sync) { swungAtKp = int.MaxValue; minPwmLimit.Floor = -1; } }
 
@@ -77,6 +82,42 @@ namespace AgOpenWeb.Services.SmartSteering.AutoTune
                 while (samples.Count > 0 && timeS - samples[0].T > WindowS) samples.RemoveAt(0);
             }
         }
+
+        /// <summary>A fix with the module steering, wherever the tractor is.</summary>
+        public void AddSteered(double timeS, double wantedDeg, double reportedDeg)
+        {
+            lock (sync)
+            {
+                steered.Add(new Sample { T = timeS, Set = wantedDeg, Act = reportedDeg });
+                while (timeS - steered[0].T > WindowS) steered.RemoveAt(0);
+            }
+        }
+
+        /// <summary>
+        /// A motor so weak that the tractor weaves. The judgement above waits for an angle that is held and drops what it has
+        /// when the line is lost: with a weak motor the tractor weaves decimetres wide, no angle is ever held, and the gain that
+        /// was the cause stayed for good (40 minutes, 18 km/h, +-35 cm). How fast the wheels turn per degree of error, times how
+        /// late, needs neither: a loop this weak is far from swinging, whatever the tractor does meanwhile.
+        /// </summary>
+        public TuneVerdict RecommendWeak(int kp, out int newKp)
+        {
+            lock (sync)
+            {
+                newKp = kp;
+                // A quick motor turns too much between two readings to be measured this way and passes for a weak one (1.6 read
+                // 0.4). It is on its way in 0.6-0.9 s though, a weak one in 1.1-1.4 s, in every minute of the work.
+                double loop = LoopGain(steered, out double answerS);
+                if (!(loop < LoopWeak && answerS > WeakAnswerS)) return TuneVerdict.Collecting;
+                int ceiling = swungAtKp == int.MaxValue ? 200 : (int)Math.Floor(swungAtKp * 0.9);
+                double raise = Math.Max(1.15, Math.Min(WeakMostRaise, 0.5 * (LoopWeak + LoopEnough) / loop));
+                newKp = Math.Min(ceiling, Math.Max(kp + 1, (int)Math.Round(kp * raise)));
+                if (newKp - kp >= Math.Max(1, kp * MinKpStep)) return TuneVerdict.Slow;
+                newKp = kp;
+                return TuneVerdict.Good;
+            }
+        }
+        private const double WeakMostRaise = 1.4;
+        private const double WeakAnswerS = 1.0;    // the dead time and the time the motor needs for two thirds of the way
 
         /// <summary>The findings: delay of the wheel behind the wanted angle, swing and shortfall while held.</summary>
         public void Measure(out double delayS, out double swingPerS, out double swingRmsDeg, out double shortDeg, out int heldCount)
@@ -152,8 +193,11 @@ namespace AgOpenWeb.Services.SmartSteering.AutoTune
         /// The steering's loop: how fast the wheels turn per degree of error, times how late (see LoopSwings). NaN when the
         /// error does not explain how the wheels turn (they stood still, the ground turned them, too few samples).
         /// </summary>
-        public double LoopGain()
+        public double LoopGain() => LoopGain(samples, out _);
+
+        private double LoopGain(List<Sample> samples, out double answerS)
         {
+            answerS = double.NaN;
             lock (sync)
             {
                 const int Lags = 11;             // 0 to 1 s, by tenths
@@ -196,6 +240,7 @@ namespace AgOpenWeb.Services.SmartSteering.AutoTune
                     double bend = fit[best - 1] - 2 * fit[best] + fit[best + 1];
                     if (bend < -1e-9) late += Math.Max(-0.5, Math.Min(0.5, 0.5 * (fit[best - 1] - fit[best + 1]) / bend));
                 }
+                answerS = late * 0.1 + 1 / gain[best];
                 return gain[best] * late * 0.1;
             }
         }

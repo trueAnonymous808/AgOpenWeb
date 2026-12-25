@@ -90,6 +90,10 @@ public sealed class WebBackend
         sp.GetRequiredService<IUiDispatcher>().Post(() =>
             RemoteServerWiring.Wire(server, vm, sp, configService, imageryCapture));
 
+        var unfinished = sp.GetRequiredService<UnfinishedWork>();
+        unfinished.Watched = () => server.ClientCount > 0;
+        sp.GetRequiredService<IUiDispatcher>().Post(() => _ = unfinished.Start());
+
         return new WebBackend { Server = server, ViewModel = vm };
     }
 

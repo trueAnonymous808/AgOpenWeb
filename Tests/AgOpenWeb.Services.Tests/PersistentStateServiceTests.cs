@@ -148,6 +148,7 @@ public class PersistentStateServiceTests
             SimulatorLatitude = 12.5, SimulatorLongitude = 13.5, SimulatorSpeed = 9, SimulatorSteerAngle = 8,
             LastOpenedField = "X", BoundaryDrawRightSide = false, BoundaryDrawAtPivot = false, BoundaryOffset = 42,
             RouteRoadOffset = 1, RouteTrackOffset = 0.5, RouteMap = "satellite",
+            OpenField = "Y", OpenJob = "spring wheat", OpenTries = 2,
         };
         NewService(save).Save();
 

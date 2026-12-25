@@ -2,6 +2,7 @@
 // Copyright (C) 2024-2025 AgOpenWeb Contributors
 // SPDX-License-Identifier: Apache-2.0
 
+using AgOpenWeb.Services.Storage;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -42,7 +43,7 @@ public static class TramSystemFileService
         }
 
         var json = JsonSerializer.Serialize(data, _options);
-        File.WriteAllText(Path.Combine(fieldDirectory, FileName), json);
+        AtomicFile.WriteText(Path.Combine(fieldDirectory, FileName), json);
     }
 
     public static List<TramSystem> Load(string fieldDirectory)

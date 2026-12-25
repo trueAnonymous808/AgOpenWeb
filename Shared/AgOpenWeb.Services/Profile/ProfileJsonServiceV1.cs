@@ -2,6 +2,7 @@
 // Copyright (C) 2024-2025 AgOpenWeb Contributors
 // SPDX-License-Identifier: Apache-2.0
 
+using AgOpenWeb.Services.Storage;
 using System;
 using System.IO;
 using System.Text.Json;
@@ -49,7 +50,7 @@ public static class ProfileJsonServiceV1
 
         var dto = ToDto(profileName, store);
         var json = JsonSerializer.Serialize(dto, Options);
-        File.WriteAllText(GetJsonPath(vehiclesDirectory, profileName), json);
+        AtomicFile.WriteText(GetJsonPath(vehiclesDirectory, profileName), json);
     }
 
     /// <summary>

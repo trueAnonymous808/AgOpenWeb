@@ -2,6 +2,7 @@
 // Copyright (C) 2024-2025 AgOpenWeb Contributors
 // SPDX-License-Identifier: Apache-2.0
 
+using AgOpenWeb.Services.Storage;
 using System.Globalization;
 using Newtonsoft.Json;
 using AgOpenWeb.Models;
@@ -152,7 +153,7 @@ namespace AgOpenWeb.Services.AgShare
             if (!Directory.Exists(fieldDir))
                 Directory.CreateDirectory(fieldDir);
 
-            await WriteAgShareIdAsync(fieldDir, field.FieldId);
+            WriteAgShareId(fieldDir, field.FieldId);
             WriteFieldGeoJson(fieldDir, field.Origin, field.Boundaries);
             GeoJsonFieldService.SaveTracks(fieldDir, ToTracks(field.AbLines));
             // Flags, headland lines, contours and the applied area are local work, not part of
@@ -162,10 +163,8 @@ namespace AgOpenWeb.Services.AgShare
         /// <summary>
         /// Writes agshare.txt with the field ID
         /// </summary>
-        private static async Task WriteAgShareIdAsync(string fieldDir, Guid fieldId)
-        {
-            await File.WriteAllTextAsync(Path.Combine(fieldDir, "agshare.txt"), fieldId.ToString());
-        }
+        private static void WriteAgShareId(string fieldDir, Guid fieldId) =>
+            AtomicFile.WriteText(Path.Combine(fieldDir, "agshare.txt"), fieldId.ToString());
 
         /// <summary>
         /// Writes the origin and boundary rings to field.geojson. A re-download over an existing

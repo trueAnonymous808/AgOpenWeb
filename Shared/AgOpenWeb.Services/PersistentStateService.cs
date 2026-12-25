@@ -134,6 +134,9 @@ public class PersistentStateService : IPersistentStateService
         State.SimulatorSpeed = s.SimulatorSpeed;
         State.SimulatorSteerAngle = s.SimulatorSteerAngle;
         State.LastOpenedField = s.LastOpenedField;
+        State.OpenField = s.OpenField;
+        State.OpenJob = s.OpenJob;
+        State.OpenTries = s.OpenTries;
         State.BoundaryDrawRightSide = s.BoundaryDrawRightSide;
         State.BoundaryDrawAtPivot = s.BoundaryDrawAtPivot;
         State.BoundaryOffset = s.BoundaryOffset;

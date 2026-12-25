@@ -6,6 +6,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using AgOpenWeb.Services.Storage;
 
 namespace AgOpenWeb.Services.Navigation
 {
@@ -165,9 +166,10 @@ namespace AgOpenWeb.Services.Navigation
         public void Save(string path)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path));
-            string temp = path + ".tmp";
-            using (var w = new BinaryWriter(File.Create(temp)))
+            // a half written file must never replace a good one
+            AtomicFile.Write(path, file =>
             {
+                using var w = new BinaryWriter(file, System.Text.Encoding.UTF8, leaveOpen: true);
                 w.Write(FormatVersion);
                 w.Write(CentreLat);
                 w.Write(CentreLon);
@@ -189,9 +191,7 @@ namespace AgOpenWeb.Services.Navigation
                         w.Write(e.Name ?? "");
                     }
                 }
-            }
-            // a half written file must never replace a good one
-            File.Move(temp, path, true);
+            });
         }
 
         /// <summary>Reads a stored network; null when there is none or it is unreadable.</summary>

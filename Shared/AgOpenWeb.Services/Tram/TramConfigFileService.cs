@@ -2,6 +2,7 @@
 // Copyright (C) 2024-2026 AgOpenWeb Contributors
 // SPDX-License-Identifier: Apache-2.0
 
+using AgOpenWeb.Services.Storage;
 using System;
 using System.IO;
 using System.Text.Json;
@@ -47,7 +48,7 @@ public static class TramConfigFileService
                 IsDisplayTramControl = tram.IsDisplayTramControl,
                 IsEnabled = tram.IsEnabled,
             };
-            File.WriteAllText(Path.Combine(fieldDirectory, FileName),
+            AtomicFile.WriteText(Path.Combine(fieldDirectory, FileName),
                 JsonSerializer.Serialize(dto, Options));
         }
         catch (Exception ex)

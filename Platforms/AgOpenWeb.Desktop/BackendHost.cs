@@ -92,6 +92,7 @@ internal sealed class BackendHost
 
         var configService = sp.GetRequiredService<IConfigurationService>();
         var persistentState = sp.GetRequiredService<IPersistentStateService>();
+        var unfinished = sp.GetRequiredService<AgOpenWeb.ViewModels.UnfinishedWork>();
         var virtualTerminal = sp.GetService<IVirtualTerminalService>() as IDisposable;
 
         // Persist config + state and stop the embedded server during ApplicationStopping,
@@ -115,6 +116,7 @@ internal sealed class BackendHost
             // The open field first, as a close would save it (coverage to its job; worked with
             // no job, to a new one), while the host loop is still running.
             Step("save profiles + field", () => backend.ViewModel.SaveOpenFieldForExit(TimeSpan.FromSeconds(10)));
+            Step("nothing left open", unfinished.EndedAsUsual);
             Step("save config", configService.SaveAppSettings);
             Step("save state", () => persistentState.Save());
             Step("web server stop", () => remoteServer.StopAsync().GetAwaiter().GetResult());

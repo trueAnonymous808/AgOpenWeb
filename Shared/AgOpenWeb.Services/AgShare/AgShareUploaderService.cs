@@ -2,6 +2,7 @@
 // Copyright (C) 2024-2025 AgOpenWeb Contributors
 // SPDX-License-Identifier: Apache-2.0
 
+using AgOpenWeb.Services.Storage;
 using Newtonsoft.Json;
 using AgOpenWeb.Models;
 using AgOpenWeb.Models.AgShare;
@@ -91,7 +92,7 @@ namespace AgOpenWeb.Services.AgShare
                         Directory.CreateDirectory(fieldDirectory);
 
                     string txtPath = Path.Combine(fieldDirectory, "agshare.txt");
-                    await File.WriteAllTextAsync(txtPath, fieldId.ToString());
+                    AtomicFile.WriteText(txtPath, fieldId.ToString());
                 }
 
                 return (uploadResult.ok, uploadResult.message, fieldId);

@@ -12,8 +12,8 @@ namespace AgOpenWeb.Services.SmartSteering;
 
 /// <summary>
 /// Keeps what the steering learnt (<see cref="SmartSteeringConfig.Learnt"/>) in the vehicle's profile file: once a minute,
-/// when it changed, so a power cut does not lose it. Only those figures are written; settings the operator changed and did
-/// not save stay unsaved.
+/// when it changed, so a power cut does not lose it. Only those figures are written; settings the
+/// operator changed are written by UnfinishedWork.
 ///
 /// <para><b>Thread.</b> The host loop: its timer fires there, where profiles are loaded and saved too, so the figures always
 /// go to the profile they belong to. The figures themselves come from the GPS cycle as an immutable object.</para>

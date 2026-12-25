@@ -2,6 +2,7 @@
 // Copyright (C) 2024-2025 AgOpenWeb Contributors
 // SPDX-License-Identifier: Apache-2.0
 
+using AgOpenWeb.Services.Storage;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -702,7 +703,7 @@ public class ConfigurationService(
             var path = GetAutoSteerConfigPath(profileName);
             var dto = config.ToDto();
             var json = JsonSerializer.Serialize(dto, JsonOptions);
-            File.WriteAllText(path, json);
+            AtomicFile.WriteText(path, json);
         }
         catch (Exception ex)
         {
@@ -732,7 +733,7 @@ public class ConfigurationService(
                 SteerBarEnabled = a.SteerBarEnabled,
                 GuidanceBarOn = a.GuidanceBarOn,
             };
-            File.WriteAllText(path, JsonSerializer.Serialize(dto, JsonOptions));
+            AtomicFile.WriteText(path, JsonSerializer.Serialize(dto, JsonOptions));
         }
         catch (Exception ex)
         {
