@@ -352,6 +352,10 @@ public sealed class RemoteServerHost
     /// The host reverts what the remote actuated (Phase 3). Arg = reason.</summary>
     public Action<string>? FailsafeHandler { get; set; }
 
+    /// <summary>Raised when a screen with full access that was moving something by hand (Free Drive, a
+    /// wizard's test, a terminal's key) is gone: the host stops that. Arg = reason.</summary>
+    public Action<string>? HandsOffHandler { get; set; }
+
     /// <param name="state">The live DI ApplicationState the app/pipeline updates.</param>
     /// <param name="port">Bound on 0.0.0.0 so LAN clients (tablets) can connect.</param>
     public async Task StartAsync(ApplicationState state, ICoverageMapService coverage,
@@ -407,6 +411,8 @@ public sealed class RemoteServerHost
             AuthorityChangedHandler?.Invoke(st.Held, st.HolderName);
         };
         authority.Revoked += reason => FailsafeHandler?.Invoke(reason);
+        authority.AccessChanged += st => _ = _ws.BroadcastAsync(WireCodec.EncodeControlState(st));
+        authority.HandsOff += reason => HandsOffHandler?.Invoke(reason);
 
         // A command from a screen without control is dropped (#397). Tell that screen, and
         // send the settings again so a box edited there shows the host's value, not the

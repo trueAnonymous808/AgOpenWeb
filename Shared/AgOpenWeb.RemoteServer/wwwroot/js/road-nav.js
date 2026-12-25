@@ -163,7 +163,7 @@ function onRoadNavFrame(route, data) {
   roadNav = data;
   if (found) nvListFields = false;
   if (data.phase !== 'ask') _nvAsked = '';
-  else if (iHoldControl && _nvAsked !== data.to) { // once for a trip; the panel has the button too
+  else if (iAmHolder && _nvAsked !== data.to) { // once for a trip; the panel has the button too
     _nvAsked = data.to;
     nvAskMap();
   }

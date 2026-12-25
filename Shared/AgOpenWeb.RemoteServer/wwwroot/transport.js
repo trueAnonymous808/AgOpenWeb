@@ -490,7 +490,9 @@ window.RemoteTransport = {
         }
         case TYPE.CONTROL_STATE: {
           const held = !!u8(), holderId = str(), holderName = str();
-          handlers.onControlState && handlers.onControlState({ held, holderId, holderName });
+          const screens = () => { const n = u8(), out = []; for (let k = 0; k < n; k++) out.push({ id: str(), name: str() }); return out; };
+          const full = screens(), asking = screens(); // beside the holder: with full access, asking for it
+          handlers.onControlState && handlers.onControlState({ held, holderId, holderName, full, asking });
           break;
         }
         case TYPE.COVERAGE_INIT: {

@@ -9,6 +9,10 @@
 // Revoked → the host runs its failsafe (Phase 3: disengage what the remote
 // actuated). All state behind a lock; touched from the hub (per-connection) and
 // the broadcaster sweep.
+//
+// Beside the holder there may be screens with full access: a phone the operator let in. They
+// may send every command too, while a holder is there: the deadman and the failsafe stay
+// with the holder's screen, so a phone put in a pocket stops nothing.
 
 namespace AgOpenWeb.RemoteServer;
 
@@ -22,6 +26,29 @@ public sealed class ControlAuthority
     private Guid? _holder;
     private string _holderName = "";
     private long _lastPresenceTicks;
+
+    /// <summary>A screen that is in, or asks to be let in, with its name for the others.</summary>
+    private readonly Dictionary<Guid, (string Name, long Seen)> _full = new();
+    private readonly Dictionary<Guid, string> _asking = new();
+    /// <summary>The key each page made for itself (kept by its browser), and those that need no asking:
+    /// let in once, or in control before. Until the app is started again.</summary>
+    private readonly Dictionary<Guid, string> _keys = new();
+    private readonly HashSet<string> _known = new();
+    /// <summary>Those of them that had the seat themselves, not as a stand-in.</summary>
+    private readonly HashSet<string> _operators = new();
+    /// <summary>The last operator whose screen went, and whether a screen with full access sits in its place.</summary>
+    private string _ownerKey = "";
+    private bool _standIn;
+    /// <summary>The screen that last moved something by hand (Free Drive, a wizard's test, a terminal's key).</summary>
+    private Guid? _handsOn;
+    private const int MaxAsking = 4;
+
+    /// <summary>Who has full access or asks for it changed (the holder did not).</summary>
+    public event Action<ControlStateDto>? AccessChanged;
+
+    /// <summary>A screen with full access that was moving something by hand is gone: what it moved
+    /// must stop. The holder's own loss is <see cref="Revoked"/>.</summary>
+    public event Action<string>? HandsOff;
 
     /// <summary>Authority state changed (acquired / released / revoked). Carries the
     /// new state so the host can broadcast it and drive the native banner.</summary>
@@ -44,15 +71,142 @@ public sealed class ControlAuthority
     public ControlStateDto Snapshot()
     {
         lock (_lock)
-            return new ControlStateDto(_holder.HasValue, _holder?.ToString() ?? "", _holderName);
+            return State();
     }
 
-    /// <summary>True only when <paramref name="conn"/> holds control AND its presence
-    /// is fresh — the gate the hub applies to every restricted command.</summary>
+    private ControlStateDto State() => new(_holder.HasValue, _holder?.ToString() ?? "", _holderName,
+        _full.Select(f => new ScreenDto(f.Key.ToString(), f.Value.Name)).ToArray(),
+        _asking.Select(a => new ScreenDto(a.Key.ToString(), a.Value)).ToArray());
+
+    /// <summary>True only when <paramref name="conn"/> may operate (it holds control, or has full access
+    /// while another screen holds it) AND its presence is fresh — the gate the hub applies to every
+    /// restricted command.</summary>
     public bool HoldsFresh(Guid conn)
     {
         lock (_lock)
-            return _holder == conn && (Environment.TickCount64 - _lastPresenceTicks) <= DeadmanMs;
+        {
+            long now = Environment.TickCount64;
+            return _holder == conn ? now - _lastPresenceTicks <= DeadmanMs
+                : _holder.HasValue && _full.TryGetValue(conn, out var f) && now - f.Seen <= DeadmanMs;
+        }
+    }
+
+    /// <summary>The page says who it is (its browser's key), on every new link. The operator whose screen was
+    /// away gets its place back from a phone that stood in for it, or from a page nobody can see
+    /// (<paramref name="holderHidden"/>: its presence would keep the machine going with no one there);
+    /// one let in before is let in again.</summary>
+    public void Introduce(Guid conn, string key, string name, bool holderHidden = false)
+    {
+        if (key.Length < 16) return;
+        ControlStateDto? moved = null, access = null;
+        lock (_lock)
+        {
+            _keys[conn] = key;
+            if (_holder == conn) { if (!_standIn) Own(key); return; }
+            if (!_holder.HasValue || !_known.Contains(key)) return;
+            if ((_standIn && key == _ownerKey) || (holderHidden && _operators.Contains(key)))
+            {
+                if (_standIn) _full[_holder.Value] = (_holderName, _lastPresenceTicks);
+                Seat(conn, Clean(name));
+                moved = State();
+            }
+            else if (LetIn(conn, Clean(name))) access = State();
+        }
+        if (moved != null) Changed?.Invoke(moved);
+        if (access != null) AccessChanged?.Invoke(access);
+    }
+
+    /// <summary>A screen asks for full access. In at once when it was let in before; otherwise a screen
+    /// that may operate is asked (<see cref="Allow"/>, <see cref="Refuse"/>).</summary>
+    public void Ask(Guid conn, string name)
+    {
+        ControlStateDto snap;
+        lock (_lock)
+        {
+            if (!_holder.HasValue || _holder == conn || _full.ContainsKey(conn)) return;
+            if (_keys.TryGetValue(conn, out var key) && _known.Contains(key)) LetIn(conn, Clean(name));
+            else if (_asking.ContainsKey(conn) || _asking.Count >= MaxAsking) return;
+            else _asking[conn] = Clean(name);
+            snap = State();
+        }
+        AccessChanged?.Invoke(snap);
+    }
+
+    /// <summary>A screen that may operate lets in one that asked. False when none did.</summary>
+    public bool Allow(Guid by, Guid conn)
+    {
+        if (!HoldsFresh(by)) return false;
+        ControlStateDto snap;
+        lock (_lock)
+        {
+            if (!_asking.TryGetValue(conn, out var name) || !LetIn(conn, name)) return false;
+            if (_keys.TryGetValue(conn, out var key)) _known.Add(key);
+            snap = State();
+        }
+        AccessChanged?.Invoke(snap);
+        return true;
+    }
+
+    /// <summary>A screen that may operate turns down one that asked, or takes full access back. It must ask again.</summary>
+    public bool Refuse(Guid by, Guid conn)
+    {
+        if (!HoldsFresh(by)) return false;
+        lock (_lock) { if (_keys.TryGetValue(conn, out var key)) _known.Remove(key); }
+        return StepBack(conn, "full access was taken back");
+    }
+
+    /// <summary>The screen only watches from here on: it gives up full access, or its request.</summary>
+    public bool StepBack(Guid conn, string why)
+    {
+        ControlStateDto snap;
+        bool hands;
+        lock (_lock)
+        {
+            if (!(_full.Remove(conn) | _asking.Remove(conn))) return false;
+            hands = LiftHands(conn);
+            snap = State();
+        }
+        if (hands) HandsOff?.Invoke(why);
+        AccessChanged?.Invoke(snap);
+        return true;
+    }
+
+    /// <summary>This screen moves something by hand from here on.</summary>
+    public void HandsOn(Guid conn) { lock (_lock) _handsOn = conn; }
+
+    // (the callers hold the lock)
+    private bool LetIn(Guid conn, string name)
+    {
+        if (!_holder.HasValue) return false;
+        _asking.Remove(conn);
+        _full[conn] = (name, Environment.TickCount64);
+        return true;
+    }
+
+    private void Seat(Guid conn, string name)
+    {
+        bool had = _full.Remove(conn);
+        _asking.Remove(conn);
+        _standIn = had && _ownerKey.Length > 0 && !(_keys.TryGetValue(conn, out var k) && k == _ownerKey);
+        _holder = conn;
+        _holderName = name;
+        _lastPresenceTicks = Environment.TickCount64;
+        if (!_standIn && _keys.TryGetValue(conn, out var key)) Own(key);
+    }
+
+    private void Own(string key) { _known.Add(key); _operators.Add(key); _ownerKey = key; }
+
+    private bool LiftHands(Guid conn)
+    {
+        if (_handsOn != conn) return false;
+        _handsOn = null;
+        return true;
+    }
+
+    private static string Clean(string name)
+    {
+        var s = new string((name ?? "").Where(c => !char.IsControl(c)).Take(40).ToArray()).Trim();
+        return s.Length == 0 ? "Remote" : s;
     }
 
     /// <summary>Take control. Granted if free or already held by this connection;
@@ -63,10 +217,9 @@ public sealed class ControlAuthority
         lock (_lock)
         {
             if (_holder.HasValue && _holder != conn) return false;
-            _holder = conn;
-            _holderName = string.IsNullOrWhiteSpace(name) ? "Remote" : name.Trim();
-            _lastPresenceTicks = Environment.TickCount64;
-            snap = new ControlStateDto(true, _holder.ToString()!, _holderName);
+            if (_holder == conn) { _holderName = Clean(name); _lastPresenceTicks = Environment.TickCount64; }
+            else Seat(conn, Clean(name));
+            snap = State();
         }
         Changed?.Invoke(snap);
         return true;
@@ -80,19 +233,23 @@ public sealed class ControlAuthority
         lock (_lock)
         {
             if (_holder != from) return false;
-            _holder = to;
-            _holderName = string.IsNullOrWhiteSpace(name) ? "Remote" : name.Trim();
-            _lastPresenceTicks = Environment.TickCount64;
-            snap = new ControlStateDto(true, to.ToString(), _holderName);
+            Seat(to, Clean(name));
+            _standIn = false; // taken by a tap, not while the other was away
+            if (_keys.TryGetValue(to, out var key)) Own(key);
+            snap = State();
         }
         Changed?.Invoke(snap);
         return true;
     }
 
-    /// <summary>Heartbeat — keeps a hold alive (deadman reset). No-op for non-holders.</summary>
+    /// <summary>Heartbeat — keeps a hold alive (deadman reset), or full access usable. No-op for observers.</summary>
     public void Refresh(Guid conn)
     {
-        lock (_lock) { if (_holder == conn) _lastPresenceTicks = Environment.TickCount64; }
+        lock (_lock)
+        {
+            if (_holder == conn) _lastPresenceTicks = Environment.TickCount64;
+            else if (_full.TryGetValue(conn, out var f)) _full[conn] = (f.Name, Environment.TickCount64);
+        }
     }
 
     /// <summary>Voluntary release. No failsafe (the holder chose to let go).</summary>
@@ -109,6 +266,8 @@ public sealed class ControlAuthority
             Revoked?.Invoke("client disconnected");
             Changed?.Invoke(Snapshot());
         }
+        else StepBack(conn, "the screen that moved it is gone");
+        lock (_lock) _keys.Remove(conn);
     }
 
     /// <summary>Called periodically by the broadcaster. Revokes a stale holder
@@ -118,12 +277,16 @@ public sealed class ControlAuthority
         bool revoked;
         Guid holder = default;
         long silent = 0;
+        bool hands;
         lock (_lock)
         {
+            hands = _handsOn is { } h && _full.TryGetValue(h, out var f)
+                && Environment.TickCount64 - f.Seen > DeadmanMs && LiftHands(h);
             silent = Environment.TickCount64 - _lastPresenceTicks;
             revoked = _holder.HasValue && silent > DeadmanMs;
             if (revoked) { holder = _holder!.Value; _holder = null; _holderName = ""; }
         }
+        if (hands) HandsOff?.Invoke("the screen that moved it stopped answering");
         if (revoked)
         {
             DeadmanTripped?.Invoke(holder, silent);

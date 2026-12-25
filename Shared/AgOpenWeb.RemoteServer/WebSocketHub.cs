@@ -346,6 +346,33 @@ public sealed class WebSocketHub
                     Log?.Invoke($"[Browser] {me.Name} took control from {other.Name}, which is in the background");
                 return;
             }
+            // Who this browser is ("key|name"; the key it made for itself), on every new link.
+            case "control.me":
+            {
+                int cut = arg.IndexOf('|');
+                bool unseen = Guid.TryParse(_authority.Snapshot().HolderId, out var seat) && _clients.TryGetValue(seat, out var there) && there.Hidden
+                    && _clients.TryGetValue(conn, out var here) && !here.Hidden;
+                if (cut is >= 16 and <= 64) _authority.Introduce(conn, arg[..cut], arg[(cut + 1)..], unseen);
+                return;
+            }
+            // Full access beside the screen in control (a phone): asked for here, answered by a screen that may operate.
+            case "control.ask":
+                _authority.Ask(conn, arg);
+                Log?.Invoke($"[Browser] {NameOf(conn)} asks for full access");
+                return;
+            case "control.allow":
+                if (Guid.TryParse(arg, out var letIn) && _authority.Allow(conn, letIn))
+                    Log?.Invoke($"[Browser] {NameOf(letIn)} has full access, let in by {NameOf(conn)}");
+                return;
+            case "control.refuse":
+                if (Guid.TryParse(arg, out var turned) && turned != conn && _authority.Refuse(conn, turned))
+                    Log?.Invoke($"[Browser] {NameOf(turned)} has no full access: {NameOf(conn)} said no");
+                return;
+            // Only watching, by choice.
+            case "control.watch":
+                _authority.StepBack(conn, "the screen that moved it only watches now");
+                _authority.Release(conn);
+                return;
             case "control.release": _authority.Release(conn); return;
             case "control.presence": _authority.Refresh(conn); return;
             // Link-latency probe: reply on this connection (queued here, on the
@@ -378,9 +405,14 @@ public sealed class WebSocketHub
             return;
         }
 
+        if (MovesByHand(id)) _authority.HandsOn(conn);
         CommandAccepted?.Invoke(id);
         CommandHandler?.Invoke(id, arg);
     }
+
+    /// <summary>A command that moves something only while somebody stands at that screen.</summary>
+    private static bool MovesByHand(string id) => id == "vt.key"
+        || id.StartsWith("autosteer.freedrive.", StringComparison.Ordinal) || id.StartsWith("wizard.", StringComparison.Ordinal);
 
     /// <summary>What a page's note says of its being in the background; null when nothing.</summary>
     private static bool? HiddenAfter(string note)

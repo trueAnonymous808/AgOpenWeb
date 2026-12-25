@@ -138,6 +138,12 @@ Several browsers may be connected; only one holds control (`ControlAuthority`, d
 Every command is dropped unless the sender holds fresh control: the others are observers, who
 see everything and change nothing (#397). `ObserverIds` lists the few requests an observer may
 send. A client can't take control from a live operator, only fill an empty seat.
+**Full access** (`js/access.js`, a tap on the role in the top bar): a phone asks, a screen that may
+operate allows it, and it sends every command too while the holder keeps the seat, the deadman and
+the failsafe. A phone gone silent stops only what it was moving by hand (`HandsOff`: Free Drive, a
+wizard's test, a terminal's key). Each browser has a key of its own (`control.me`): one let in is let in again
+until the app restarts, and the operator whose screen was away gets the seat back from a phone that
+stood in for it, or from a page in the background. `HoldsFresh` is the gate for both; `IsHolder` is the seat.
 The deadman (1.5 s without the holder's presence) runs on a timer of its own. The page sends
 presence on a timer and on every frame from the host (`sendPresence` in `js/control.js`): a
 minimized window or a background tab gets its timers throttled but still hears the host (#766). When control

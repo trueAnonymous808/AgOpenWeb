@@ -1008,6 +1008,11 @@ public static class WireCodec
         w.Write((byte)(s.Held ? 1 : 0));
         WriteStr(w, s.HolderId);
         WriteStr(w, s.HolderName);
+        foreach (var list in new[] { s.Full, s.Asking })
+        {
+            w.Write((byte)Math.Min(255, list.Count));
+            foreach (var one in list.Take(255)) { WriteStr(w, one.Id); WriteStr(w, one.Name); }
+        }
         return ms.ToArray();
     }
 

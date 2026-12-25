@@ -609,7 +609,11 @@ public record PromptDto(int Seq, int Kind, string Title, string Message,
 /// <summary>Remote-actuation authority state (Phase 2). Broadcast on change; the
 /// client compares HolderId to its own id (sent once in the Hello frame) to know
 /// whether it is the holder. Held=false means no client has control.</summary>
-public record ControlStateDto(bool Held, string HolderId, string HolderName);
+public record ControlStateDto(bool Held, string HolderId, string HolderName,
+    IReadOnlyList<ScreenDto> Full, IReadOnlyList<ScreenDto> Asking);
+
+/// <summary>A browser beside the one in control: with full access, or asking for it.</summary>
+public record ScreenDto(string Id, string Name);
 
 /// <summary>NTRIP profiles read-frame (Phase 9 Network IO) — the saved caster
 /// profiles plus the list of fields they can associate with. Seeded on connect +

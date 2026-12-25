@@ -8,8 +8,8 @@
 // Take/Release single-holder control + a Tier-2 stub. Only the holder may
 // actuate; the holder must heartbeat (presence) or the host revokes it (deadman).
 // Control is implicit and by connection order: the first browser to connect is the
-// controller (server-assigned); others observe. No take/release UI. A status line
-// shows which role this browser has.
+// controller (server-assigned); others observe, until the operator lets one in (js/access.js:
+// full access from a phone). A status line shows which role this browser has.
 // Status-bar role indicator (left of Modules). Reflects both connection state
 // (Disconnected when the socket is down) and the implicit control role.
 function renderRole() {
@@ -18,25 +18,28 @@ function renderRole() {
   let label, color;
   if (connState === 'quiet')     { label = tr('No link');      color = '#ff5a5a'; }
   else if (connState !== 'connected') { label = tr('Disconnected'); color = '#ff5a5a'; }
-  else if (iHoldControl)         { label = tr('Operator');     color = '#39FF6A'; }
+  else if (iAmHolder)            { label = tr('Operator');     color = '#39FF6A'; }
+  else if (iHoldControl)         { label = tr('Full access');  color = '#39FF6A'; }
   else if (lastControl.held)     { label = tr('Observer');     color = '#ff7a3d'; }
   else                           { label = tr('No operator');  color = '#9fb3cc'; }
   t.textContent = label; t.style.color = color; d.style.background = color;
 }
 let wasObserver = false; // this screen watched another hold control: taking it over is news
 function updateControlUi() {
-  const had = iHoldControl;
-  iHoldControl = lastControl.held && lastControl.holderId === myClientId;
+  const had = iAmHolder, could = iHoldControl;
+  iAmHolder = lastControl.held && lastControl.holderId === myClientId;
+  iHoldControl = iAmHolder || (lastControl.held && lastControl.full.some(f => f.id === myClientId));
   // A screen that was only watching and now has control is told so: the seat moved to it
   // because the screen that had it went away, and nothing else on it changes.
-  if (iHoldControl && !had && wasObserver && typeof showToast === 'function')
+  if (iAmHolder && !had && wasObserver && typeof showToast === 'function')
     showToast(tr('This screen now has control'));
   wasObserver = !iHoldControl && lastControl.held;
-  if (iHoldControl) { applyMobileQualityCap(); reportMaxTexture(); } // host-wide: sent once we may (#397)
+  if (iAmHolder) { applyMobileQualityCap(); reportMaxTexture(); } // host-wide: sent once we may (#397)
   if (typeof renderHostPrompt === 'function') renderHostPrompt(); // who may answer
   if (typeof updateAsGated === 'function') updateAsGated(); // re-gate AutoSteer actions
   if (document.getElementById('recpath').classList.contains('open')) renderRecPath(); // re-gate Play
   renderRole();
+  if (typeof Access !== 'undefined') Access.changed(could);
 }
 // Reclaim the operator seat when it is free. Control is keyed to the WebSocket
 // connection server-side and acquired once, implicitly, at connect. A browser
@@ -47,8 +50,10 @@ function updateControlUi() {
 // the empty seat here (driven by the control-state frame the drop/sweep emits, plus
 // connect/hello) makes the operator role survive a refresh. Guarded on !held so it
 // never takes the seat from a live operator — only fills a vacant one (deadman model).
-function claimSeatIfFree() {
-  if (connState === 'connected' && myClientId && !iHoldControl && !lastControl.held)
+// A page nobody looks at (a forgotten tab) lets one in view go first.
+function claimSeatIfFree(waited) {
+  if (document.hidden && waited !== true) { setTimeout(claimSeatIfFree, 1500, true); return; }
+  if (connState === 'connected' && myClientId && !iAmHolder && !lastControl.held && !Access.watches)
     transport.send('control.acquire|Browser');
 }
 // Heartbeat keeps our hold alive while we control; a lapse (1.5 s) trips the host deadman
@@ -69,7 +74,7 @@ setInterval(sendPresence, 500);
 // A tap on a screen that only watches: the host gives it control when the page that has it is
 // in the background (a forgotten tab, a minimized window). From a screen in view it stays there.
 addEventListener('pointerdown', () => {
-  if (connState === 'connected' && lastControl.held && !iHoldControl) transport.send('control.takeHidden|Browser');
+  if (connState === 'connected' && lastControl.held && !iHoldControl && !Access.watches) transport.send('control.takeHidden|Browser');
 }, true);
 updateControlUi();
 

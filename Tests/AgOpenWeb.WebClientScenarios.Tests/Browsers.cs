@@ -160,7 +160,7 @@ public sealed class Screen : IAsyncDisposable
         {
             var e = await Page.EvaluateAsync<JsonElement>(@"() => ({
                 role: (document.getElementById('sb-roletext') || {}).textContent || '',
-                conn: connState, hold: !!iHoldControl, held: !!(lastControl && lastControl.held),
+                conn: connState, hold: !!iAmHolder, held: !!(lastControl && lastControl.held),
                 steer: !!(tick && tick.guidanceActive), as: (document.getElementById('rn-steer') || {}).className || '',
                 field: (document.getElementById('sb-rot') || {}).textContent || '' })");
             return new View(e.GetProperty("role").GetString() ?? "", e.GetProperty("conn").GetString() ?? "",

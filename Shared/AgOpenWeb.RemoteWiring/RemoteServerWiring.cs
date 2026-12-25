@@ -916,6 +916,13 @@ public static partial class RemoteServerWiring
                         });
                     };
 
+                    // A phone with full access went while it was moving something by hand.
+                    server.HandsOffHandler = reason =>
+                    {
+                        vt?.AbortKeys();
+                        dispatcher.Post(() => StopMovingByHand(vm, services.GetRequiredService<AgOpenWeb.Services.Interfaces.IAutoSteerService>(), reason));
+                    };
+
                     // Involuntary loss (disconnect / deadman) — log the reason; the
                     // disengage runs in AuthorityChangedHandler (covers release too).
                     server.FailsafeHandler = reason =>

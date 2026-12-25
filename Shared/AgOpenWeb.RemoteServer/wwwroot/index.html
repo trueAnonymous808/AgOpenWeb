@@ -22,6 +22,7 @@
   <link rel="stylesheet" href="/css/look-agopengps.css">
   <link rel="stylesheet" href="/css/look-agopengps-windows.css">
   <link rel="stylesheet" href="/css/icons-night.css">
+  <link rel="stylesheet" href="/css/phone.css">
 </head>
 <body class="fs-no-vt fs-no-webcards fs-no-agshare fs-no-planner"><!-- features switched off (FeatureSwitches): cleared by the Hello frame (onHello) for those the host runs -->
   <!-- Contents, top to bottom (each panel's look is in css/, its code in js/):
@@ -42,7 +43,8 @@
     <!-- LEFT/RIGHT groups swapped so the fullscreen exit "✕" pill (top-left) only ever
          sits beside the NON-tappable Operator indicator. Left group = Operator indicator,
          Modules, Speed, Heading; everything tappable here is well right of the pill. -->
-    <div id="sb-role" title="Control role"><span id="sb-roledot" class="dot"></span><span id="sb-roletext">—</span></div>
+    <button id="sb-menu" title="Menu">☰</button>
+    <button id="sb-role" title="What this screen may do"><span id="sb-roledot" class="dot"></span><span id="sb-roletext">—</span></button>
     <div class="sb-mods-wrap">
       <button id="sb-modbtn"><span id="sb-modagg" class="dot"></span>Modules</button>
       <div id="sb-modpop">
@@ -2219,6 +2221,25 @@
   <!-- Dialog host: one modal at a time over a dimming backdrop; the dialog cards below. -->
   <!-- Host prompt (#109): the host's pending confirm/error dialog (Prompt frame). Only the
        browser holding control can answer; others see who can. -->
+  <!-- What this screen may do: watch, or operate beside the screen in control (js/access.js). -->
+  <div id="access" hidden>
+    <div class="dlg-card">
+      <div class="dlg-title">This screen</div>
+      <button class="ax-way" data-way="watch"><b>Observer</b><span>Sees everything, changes nothing.</span></button>
+      <button class="ax-way" data-way="full"><b>Full access</b><span>Operates the program as the screen in the cab does. The screen in control must allow it once.</span></button>
+      <div id="ax-state"></div>
+      <div id="ax-others"></div>
+      <div class="dlg-buttons"><button id="ax-close" class="dlg-btn dlg-cancel">Close</button></div>
+    </div>
+  </div>
+  <!-- Another screen asks for full access. -->
+  <div id="axask" hidden>
+    <div id="axask-text"></div>
+    <div class="dlg-buttons">
+      <button id="axask-no" class="dlg-btn dlg-cancel">Refuse</button>
+      <button id="axask-yes" class="dlg-btn dlg-ok">Allow</button>
+    </div>
+  </div>
   <div id="hostprompt">
     <div class="dlg-card">
       <div class="dlg-title" id="hp-title"></div>
@@ -2459,6 +2480,8 @@
   <script src="/js/app-menu.js"></script>
   <script src="/js/wizards.js"></script>
   <script src="/js/aog-windows.js"></script>
+  <script src="/js/phone.js"></script>
+  <script src="/js/access.js"></script>
   <script src="/js/control.js"></script>
   <script src="/js/projection.js"></script>
   <script src="/js/overlays.js"></script>

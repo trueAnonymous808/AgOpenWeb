@@ -214,7 +214,23 @@
 /* AB flyout group separator (between groups). */
 .bn-flysep { height: 1px; background: rgba(var(--ov),0.14); margin: 4px 6px; }
 /* Control role (#397) — Operator / Observer / Disconnected.
-   Lives in the status bar, just left of the Modules aggregate. Control is
-   implicit/by connection order; this is the read-only role indicator. */
-#sb-role { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
-  color: var(--text-muted); font: 600 14px system-ui, sans-serif; }
+   Lives in the status bar, just left of the Modules aggregate; a tap opens what this screen may do. */
+#sb-role { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; min-height: 40px; padding: 0 6px;
+  background: transparent; border: 0; border-radius: 8px; cursor: pointer; color: var(--text-muted); font: 600 14px system-ui, sans-serif; }
+#access { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-start; justify-content: center; }
+#access[hidden], #axask[hidden] { display: none; }
+#access .dlg-card { display: flex; box-sizing: border-box; gap: 8px; min-width: 0; width: min(420px, calc(100 * var(--vw) - 24px)); max-width: none;
+  max-height: calc(100 * var(--vh) - 72px); overflow-y: auto; }
+.ax-way { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 12px 14px; border-radius: 10px; cursor: pointer;
+  background: rgba(var(--ov),0.06); border: 2px solid var(--border); color: var(--text); }
+.ax-way b { font: 700 17px system-ui, sans-serif; }
+.ax-way span { font: 500 13px/1.4 system-ui, sans-serif; color: var(--text-2); }
+.ax-way.active { border-color: #2fa84f; background: rgba(47,168,79,0.16); }
+#ax-state { font: 600 14px/1.4 system-ui, sans-serif; color: var(--text-2); text-align: center; }
+#ax-state:empty { display: none; }
+.ax-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 2px; color: var(--text); font: 600 15px system-ui, sans-serif; }
+.ax-row button { flex: 0 0 auto; padding: 0 14px; }
+#axask { position: fixed; top: calc(var(--bar-bottom) + 12px); left: 50%; transform: translateX(-50%); z-index: 55; box-sizing: border-box;
+  width: min(380px, calc(100 * var(--vw) - 24px)); padding: 14px; border-radius: 12px; background: var(--panel); border: 2px solid #e0a030; color: var(--text);
+  box-shadow: 0 10px 40px rgba(0,0,0,0.6); font: 600 16px/1.4 system-ui, sans-serif; text-align: center; }
+#axask .dlg-btn { height: 48px; }

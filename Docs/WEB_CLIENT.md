@@ -58,6 +58,8 @@ Boundary frame's last byte). Test: `BoundaryRecorderPageTests`.
 | `js/app-menu.js` | The application menu: settings and tools, language, About, bug report |
 | `js/wizards.js` | Steer wizard, vehicle and tool picker |
 | `js/control.js` | Control authority (operator / observer, #397) and the right nav's actions |
+| `js/access.js` | What this screen may do: Observer or Full access beside the screen in control (a phone), the question on the operator's screen |
+| `js/phone.js` | Two fingers on the map (zoom, turn, tilt), and a phone's menu button (`css/phone.css`) |
 | `js/projection.js` | The screen matrix, `w2s` / `s2w` |
 | `js/overlays.js` | The per-frame DOM overlays: light bar text, HUDs, status bar, GPS and field cards, the bars' state, U-turn indicator |
 | `js/right-buttons.js` | Which buttons the right side has and in what order, kept by the browser |
@@ -129,8 +131,9 @@ doesn't exist.
 5. **Text:** `tr('…')` for strings the script builds; then `Tools/i18n-extract.py` and commit
    `en.json` (`Docs/TRANSLATIONS.md`).
 
-Every command needs control: an observer (a browser without control) sees everything and
-changes nothing (#397). Control is never taken from a screen in view; from a page in the background
+Every command needs control or full access: an observer (a browser without either) sees everything and
+changes nothing (#397). `iHoldControl` in the page means "may operate"; `iAmHolder` means it has the seat (the
+deadman is its own): use the first to gate a button. Control is never taken from a screen in view; from a page in the background
 (a forgotten tab, a minimized window) a tap on a screen in view takes it (`control.takeHidden`).
 
 ## Checking a change

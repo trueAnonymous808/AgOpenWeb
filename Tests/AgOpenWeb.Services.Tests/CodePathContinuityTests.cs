@@ -243,10 +243,12 @@ public class CodePathContinuityTests
         Assert.That(clientBlock.Success, "OBSERVER_IDS not found in the client's scripts");
         var client = Regex.Matches(clientBlock.Groups[1].Value, @"'([^']+)'").Select(m => m.Groups[1].Value);
 
-        // The hub answers these itself, before the gate.
-        var hub = new[] { "control.acquire", "control.release", "control.presence", "diag.ping", "diag.client" };
+        // The hub answers these itself, before the gate, and every control.* (who may operate: asked for
+        // by a screen that may not).
+        Assert.That(app, Does.Contain("!OBSERVER_IDS.has(id) && !id.startsWith('control.')"));
+        var hub = new[] { "diag.ping", "diag.client" };
         Assert.That(client.OrderBy(x => x), Is.EqualTo(host.Concat(hub).OrderBy(x => x)),
-            "The client's OBSERVER_IDS must be the host's ObserverIds plus the hub's control.* and diag.*.");
+            "The client's OBSERVER_IDS must be the host's ObserverIds plus the hub's diag.*.");
     }
 
     [Test]

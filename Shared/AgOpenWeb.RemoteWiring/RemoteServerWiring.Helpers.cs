@@ -25,6 +25,18 @@ public static partial class RemoteServerWiring
         "import.scan",      // lists the Import folder for a picker that opened
     };
 
+    /// <summary>A screen with full access that moved the wheels by hand (Free Drive, a wizard's test) is
+    /// gone, while the screen in control is still there: only that movement stops.</summary>
+    internal static void StopMovingByHand(AgOpenWeb.ViewModels.MainViewModel vm, IAutoSteerService autoSteer, string reason)
+    {
+        (vm.SteerWizardViewModel?.CurrentStep as AgOpenWeb.ViewModels.Wizards.SteerWizard.SwitchGatedWizardStep)?.StopFreeDriveTest();
+        if (!autoSteer.IsInFreeDriveMode && vm.AutoSteerConfigViewModel?.IsFreeDriveMode != true) return;
+        vm.AutoSteerConfigViewModel?.StopFreeDrive();
+        autoSteer.DisableFreeDrive();
+        System.Diagnostics.Debug.WriteLine($"[remote] free drive off: {reason}");
+        vm.ReportFailure("Free Drive turned off: the screen that moved the wheels is gone");
+    }
+
     /// <summary>A number a command carries, finite only. "NaN" and "Infinity" parse as numbers and
     /// pass every "more than" test and <c>Math.Clamp</c>: <c>offset.set|NaN,0</c> put every GPS
     /// position at NaN. The page checks its numbers first; this is for any other sender.</summary>

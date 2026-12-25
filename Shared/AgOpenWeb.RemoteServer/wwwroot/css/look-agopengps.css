@@ -263,16 +263,3 @@ body.look-aog :where(.dlg-btn, .fj-primary, .fj-danger, .hub-danger, .nio-tbtn, 
 .look-aog #wz-roll-deg, .look-aog #wz-roll-bar ~ circle { fill: var(--text); }
 .look-aog .bp-offin { background: var(--bg-input); color: var(--text); }
 .look-aog .bm-lhdr { background: var(--frame); color: var(--text); }
-
-/* A phone. Lying: the zoom in a row at the left, clear of the roll gauge. Upright: the top bar keeps the fix, who
-   is in control, the modules' light, the speed and the buttons. */
-@media (max-height: 480px) {
-  .look-aog #mapzoom { right: auto; left: calc(var(--sal) + var(--bar-w) + 12px); flex-direction: row; }
-  .look-aog #mapzoom button { width: 44px; height: 44px; }
-}
-@media (max-width: 560px) {
-  .look-aog #statusbar { gap: 4px; }
-  .look-aog #statusbar :is(#sb-age, #sb-hz, #sb-rot, #sb-pause, .sb-hdg-wrap, #sb-look) { display: none; }
-  .look-aog #statusbar > .sb-left { flex: 0 0 auto; }
-  .look-aog #sb-modbtn { font-size: 0; }
-}

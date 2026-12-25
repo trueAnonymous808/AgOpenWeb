@@ -241,7 +241,7 @@ function readMaxTextureSide() {
   } catch (e) { return 0; }
 }
 function reportMaxTexture() {
-  if (maxTextureSent || !iHoldControl || maxTextureSide <= 0) return;
+  if (maxTextureSent || !iAmHolder || maxTextureSide <= 0) return;
   maxTextureSent = true;
   transport.send('display.maxTexture|' + maxTextureSide);
 }
@@ -376,19 +376,19 @@ function sendClientDiag() { try { transport.send('diag.client|' + clientDiagRepo
 // An observer (a browser without control) sees everything and changes nothing (#397): the
 // host drops its commands, so say why when a tap of its own was refused. The host's
 // ObserverIds plus the hub's own control.* / diag.ping are what it may send.
-const OBSERVER_IDS = new Set(['control.acquire', 'control.release', 'control.presence', 'diag.ping', 'diag.client', 'boundary.refresh', 'lists.refresh', 'import.scan']);
+const OBSERVER_IDS = new Set(['diag.ping', 'diag.client', 'boundary.refresh', 'lists.refresh', 'import.scan']);
 let _viewOnlyToastT = -Infinity;
 const _send = transport.send;
 transport.send = cmd => {
   const id = String(cmd).split('|')[0];
-  if (!iHoldControl && !OBSERVER_IDS.has(id)) {
+  if (!iHoldControl && !OBSERVER_IDS.has(id) && !id.startsWith('control.')) {
     const now = performance.now();
     // A setting typed into a box is always the operator's own edit (sent when the box loses
     // focus or on Enter, often after the tap's user activation has lapsed).
     const edit = id === 'config.set';
     if ((edit || (navigator.userActivation && navigator.userActivation.isActive)) && now - _viewOnlyToastT > 3000) {
       _viewOnlyToastT = now;
-      showToast(tr('View only: another screen has control'));
+      showToast(tr('This screen only watches. Full access: the "Observer" button in the top bar'));
     }
     if (edit) {
       // Put the box back to the host's value: it was not saved. The open panel re-reads the

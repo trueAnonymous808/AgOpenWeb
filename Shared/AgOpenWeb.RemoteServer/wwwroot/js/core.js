@@ -127,8 +127,9 @@ let linkRttMs = null;  // EMA of server↔client round-trip (ms), from diag.ping
 // Control authority (#397): our connection id (from the
 // Hello frame), the latest broadcast control state, and whether we hold control.
 let myClientId = null;
-let lastControl = { held: false, holderId: '', holderName: '' };
-let iHoldControl = false;
+let lastControl = { held: false, holderId: '', holderName: '', full: [], asking: [] };
+let iAmHolder = false;    // this screen has the seat: the deadman and the failsafe are its own
+let iHoldControl = false; // this screen may operate: it has the seat, or full access beside it
 
 // ---- Units (issue #65) -------------------------------------------------------
 // Everything the host sends and accepts is METRIC — vehicle/tool geometry in m,
@@ -491,7 +492,7 @@ const transport = RemoteTransport.create({
     document.body.classList.toggle('fs-no-agshare', !(features & 4));
     document.body.classList.toggle('fs-no-planner', !(features & 8)); // the U-turn planner's settings
     if (features & 2) WebCards.enable();
-    myClientId = id; updateControlUi(); claimSeatIfFree(); Vt.render(); WebCards.render();
+    myClientId = id; updateControlUi(); Access.hello(); claimSeatIfFree(); Vt.render(); WebCards.render();
   },
   onControlState(s) { lastControl = s; updateControlUi(); claimSeatIfFree(); Vt.render(); WebCards.render(); },
   onWebCards(list) { WebCards.setBookmarks(list); },

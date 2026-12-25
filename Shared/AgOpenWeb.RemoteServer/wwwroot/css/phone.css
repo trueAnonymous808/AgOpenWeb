@@ -1,0 +1,98 @@
+/* A phone, upright or lying: the map gets the screen. The left column stands behind the top bar's
+   menu button (js/phone.js), the right column is narrower, windows take the whole width. Two
+   fingers zoom, turn and tilt the map, so of the camera pad only the mode button stays.
+   Loaded last. Tablets (the screen this page is made for) are wider and higher than these. */
+#sb-menu { display: none; }
+@supports (height: 1dvh) { :root { --vh: calc(1dvh / var(--ui-zoom)); } } /* (the browser's own bars come and go) */
+
+@media (max-width: 560px), (max-height: 480px) {
+  body, body.look-aog { --bar-w: 0px; --rb: 54px; }
+  #statusbar #sb-menu { display: inline-flex; order: 0; flex: none; font-size: 24px; line-height: 1; }
+  #statusbar #sb-menu.active { background: var(--sel); border-radius: 6px; }
+  #statusbar { gap: 4px; }
+  #statusbar :is(#sb-pause, #sb-look, #sb-hz) { display: none; }
+
+  body:is(.look-aog, *) #leftnav { display: none; }
+  body.ln-out #leftnav { display: flex; left: var(--sal); top: var(--bar-bottom); bottom: 0; width: 72px; max-height: none; box-sizing: border-box;
+    padding: 4px 4px calc(4px + var(--sab)); box-shadow: 6px 0 20px rgba(0,0,0,0.5); z-index: 34; }
+  body.ln-out #leftnav > .ln-btn { width: 100%; flex: 1 1 48px; min-height: 36px; height: auto; max-height: 84px; }
+  #statusbar #sb-role { flex: none; }
+
+  body:is(.look-aog, *) #rightnav { width: var(--rb); box-sizing: border-box; padding: 2px; gap: 2px; right: var(--sar); }
+  body:is(.look-aog, *) #rightnav > .rn-btn { width: 100%; flex: 1 1 48px; min-height: 40px; height: auto; max-height: 72px; padding: 4px; }
+  body.look-aog #bottomstack { left: var(--sal); right: calc(var(--sar) + var(--rb)); }
+  body.look-aog #hud-top { left: var(--map-l); right: calc(var(--map-r) + var(--rb)); }
+  body:is(.look-aog, *) #mapzoom { left: calc(var(--sal) + 8px); right: auto; top: calc(var(--bar-bottom) + 8px); gap: 6px; }
+  body:is(.look-aog, *) #mapzoom button { width: 44px; height: 44px; }
+  #campad { grid-template-columns: 48px; grid-template-rows: 48px; }
+  #campad > :not(#cp-mode) { display: none; }
+  #campad #cp-mode { grid-row: 1; grid-column: 1; }
+  body:is(.look-aog, *) #clock { font-size: 14px; left: calc(var(--sal) + 10px); right: auto; }
+  #rollgauge { zoom: 0.7; }
+
+  /* Windows and menus over the whole width. */
+  body:is(.look-aog, *) .ln-panel { left: calc(var(--win-sal) + 4px); top: calc(var(--bar-bottom) + 4px); box-sizing: border-box;
+    max-width: calc(100 * var(--vw) - var(--win-sal) - var(--win-sar) - 8px); max-height: calc(100 * var(--vh) - var(--bar-bottom) - 8px - var(--sab)); }
+  body:is(.look-aog, *) .ln-panel:not(#viewmenu, #filemenu, #tools, #fieldtools, #settingsmenu, #help) { width: calc(100 * var(--vw) - var(--win-sal) - var(--win-sar) - 8px); }
+  body:is(.look-aog, *) .dlg-card { box-sizing: border-box; min-width: 0; margin-top: calc(var(--bar-bottom) + 6px); max-width: calc(100 * var(--vw) - 16px);
+    max-height: calc(100 * var(--vh) - var(--bar-bottom) - 12px - var(--sab)); overflow-y: auto; }
+  #bottomnav .bn-flyout { max-width: calc(100 * var(--vw) - var(--rb) - 12px); max-height: calc(100 * var(--vh) - var(--bar-bottom) - 90px); overflow-y: auto; }
+  .chart-card { left: calc(var(--sal) + 4px); max-width: calc(100 * var(--vw) - var(--rb) - 8px); }
+  #toast { bottom: calc(150px + var(--sab)); }
+  /* iOS zooms the page into a box whose letters are smaller than this. */
+  input, select, textarea { font-size: 16px !important; }
+}
+
+/* Upright: the bottom bar goes under the right column and is dragged sideways. */
+@media (max-width: 560px) {
+  #statusbar { padding-left: 4px; padding-right: 4px; }
+  #statusbar :is(.sb-hdg-wrap, #sb-age, #sb-rot) { display: none; }
+  body:is(.look-aog, *) #statusbar > .sb-left { flex: 0 1 auto; }
+  #sb-modbtn { font-size: 0 !important; }
+  .sb-speed-wrap { min-width: 52px; }
+  #sb-fix, #sb-roletext { font-size: 13px; }
+  #sb-roletext { white-space: normal; text-align: left; line-height: 1.1; max-width: 84px; }
+  body:is(.look-aog, *) #rightnav { top: var(--bar-bottom); bottom: calc(68px + var(--sab)); max-height: none; padding-bottom: 2px; }
+  body.look-aog #bottomstack { right: var(--sar); }
+  body:is(.look-aog, *) #bottomnav { max-width: calc(100 * var(--vw)); }
+  body:is(.look-aog, *) #bottomnav .bn-bar { overflow-x: auto; scrollbar-width: none; justify-content: flex-start; }
+  body:is(.look-aog, *) #bottomnav .bn-bar > .bn-btn { flex: 0 0 54px; }
+  body:is(.look-aog, *) #bottomnav .bn-bar > .bn-btn:first-child { margin-left: auto; }
+  #sectionbar { max-width: calc(100 * var(--vw) - 2 * var(--rb)); box-sizing: border-box; }
+  #sectionbar .sec-row { flex-wrap: wrap; justify-content: center; }
+}
+/* Lying: a lower bottom bar. */
+@media (max-height: 480px) {
+  body:is(.look-aog, *) #rightnav { top: var(--bar-bottom); bottom: 0; max-height: none; }
+  body:is(.look-aog, *) #rightnav > .rn-btn { min-height: 34px; }
+  body.look-aog #bottomnav .bn-bar > .bn-btn { height: 46px; }
+  #sectionbar .sec-btn { height: 34px; }
+  body:is(.look-aog, *) #mapzoom { flex-direction: row; }
+}
+@media (max-width: 560px) {
+  #statusbar { gap: 2px; }
+  #statusbar button { min-width: 34px; padding: 2px 3px; }
+  body:is(.look-aog, *) #statusbar > .sb-left { flex: none; }
+  #statusbar #sb-roledot { display: none; }
+  #sb-fix, #sb-roletext { font-size: 12px; }
+}
+@media (max-width: 560px), (max-height: 480px) {
+  body:is(.look-aog, *) .ln-panel { min-width: 0 !important; }
+}
+@media (max-width: 560px) {
+  #statusbar #sb-stats { width: 36px; min-width: 36px; }
+  #statusbar #sb-fs { width: 34px; }
+  body:is(.look-aog, *) #sb-speed { font-size: 22px; }
+  .sb-speed-wrap { min-width: 44px; }
+  /* Windows of several columns: one under the other. */
+  body:is(.look-aog, *) :is(.hub-cols, .fj-cols, .wz-cards, .wz-panels) { grid-template-columns: minmax(0, 1fr); }
+  body:is(.look-aog, *) :is(.hub-list, .fj-list) { max-height: 30vh; }
+  body:is(.look-aog, *) #fieldops.open { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  body:is(.look-aog, *) #fieldops .fo-btn { font-size: 15px; gap: 8px; padding: 0 6px; min-width: 0; }
+  body:is(.look-aog, *) #fieldops .fo-ic { width: 34px; height: 34px; }
+  body:is(.look-aog, *) :is(.aog-imgbtn, #vth-load) { min-width: 0; }
+  .wz-body { padding: 14px 12px; }
+  .wz-header { padding: 12px; }
+  .wz-row { flex-wrap: wrap; }
+  .wz-seg { flex-wrap: wrap; }
+}
