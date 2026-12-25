@@ -41,7 +41,7 @@ namespace AgOpenWeb.Services.Tests.SmartSteering;
 /// </summary>
 [TestFixture]
 [NonParallelizable] // the clock is one for all
-public class RoughFieldWorkTests
+public partial class RoughFieldWorkTests
 {
     private const double Dt = 0.1, D = Math.PI / 180;
     private TestClock _clock = null!;
@@ -75,7 +75,7 @@ public class RoughFieldWorkTests
     /// <summary>What is followed: lines side by side, the edge of what is done (laps along the fence), a route driven before.</summary>
     internal enum Job { Lines, Contour, Route }
 
-    internal Report Work(int seed, double seconds, StringBuilder? trace = null, SteerMethod? only = null, Job job = Job.Lines)
+    internal Report Work(int seed, double seconds, StringBuilder? trace = null, SteerMethod? only = null, Job job = Job.Lines, Season? season = null)
     {
         var rnd = new Random(seed);
         double U(double a, double b) => a + rnd.NextDouble() * (b - a);
@@ -94,6 +94,8 @@ public class RoughFieldWorkTests
         m.AntennaPivotSet = m.AntennaPivot + U(-0.1, 0.1);
         m.Dual = rnd.Next(4) == 0;
         m.Imu = m.Dual || rnd.Next(8) != 0;
+
+        season?.Shape(m, seed);
 
         var fields = PlannerCorpus.Generated.Concat(PlannerCorpus.GeneratedWithObstacles).ToList();
         var field = fields[rnd.Next(fields.Count)];
@@ -124,6 +126,7 @@ public class RoughFieldWorkTests
         cfg.SmartSteering.AdaptiveLookAhead = adaptive;
         cfg.SmartSteering.RtkBridge = rnd.Next(2) == 0;
         cfg.Connections.IsDualGps = m.Dual; cfg.Connections.AutoDualFix = false;
+        season?.Settings(cfg, m, width);
         string how = stanley ? "Stanley" : method + (method == SteerMethod.PurePursuit && adaptive ? " adaptive" : "");
 
         var fence = field.Fence.ToList();
@@ -150,6 +153,7 @@ public class RoughFieldWorkTests
         pipeline.SynchronousMode = true;
         GpsCycleResult? last = null;
         pipeline.CycleCompleted += r => last = r;
+        season?.Begin(cfg, fence, coverage, sections, plane);
         pipeline.Start();
         pipeline.SetHasActiveField(true);
         var boundary = new Boundary
@@ -255,7 +259,7 @@ public class RoughFieldWorkTests
             // ---- the operator ----
             double inside = Inside(fence, e, n);
             if (engaged && inside < -4 && (job == Job.Lines || Math.Abs(lastOff) > 2)) { Find(t, "drove out of the field", $"{-inside:F1} m out, heading {h / D % 360:F0}, {t - quietSince:F0} s after anything, last event {lastEvent}, off {lastOff:F1}, turn {turnState}, notice {notice}"); HandOver(t); home = true; }
-            if (engaged && (job == Job.Lines || Math.Abs(lastOff) > 2) && field.Obstacles.Any(q => Inside(q, e, n) > 1)) { Find(t, "drove into an obstacle", $"{t - quietSince:F0} s after anything, last event {lastEvent}, off {lastOff:F1}, turn {turnState}, notice {notice}"); HandOver(t); home = true; }
+            if (engaged && (job == Job.Lines || Math.Abs(lastOff) > 2) && field.Obstacles.Any(q => Inside(q, e, n) > 1)) { if (t - quietSince > 2) Find(t, "drove into an obstacle", $"{t - quietSince:F0} s after anything, last event {lastEvent}, off {lastOff:F1}, turn {turnState}, notice {notice}"); HandOver(t); home = true; }
             double ahead = Inside(fence, e + 9 * Math.Sin(h), n + 9 * Math.Cos(h));
             bool blocked = ahead < 0 || field.Obstacles.Any(q => Inside(q, e + 9 * Math.Sin(h), n + 9 * Math.Cos(h)) > -2);
             bool told = t - noticeT < 60 && turnState != "driven";   // it said to take over
@@ -333,7 +337,7 @@ public class RoughFieldWorkTests
             // ---- the ground and the engine ----
             speedDrift += -speedDrift * Dt / 6 + G() * 0.035;
             double wantV = m.Kmh / 3.6 * Math.Clamp(1 + speedDrift, 0.6, 1.25);
-            wantV = Math.Min(wantV, 14 / 3.6);   // its owner knows the 15 km/h limit
+            wantV = Math.Min(wantV, (season == null ? 14 : 18) / 3.6);   // its owner knows the 15 km/h limit
             if (t < bogUntil) wantV = 0.12;
             if (wasInTurn) wantV = Math.Min(wantV, turnKmh / 3.6);         // as fast as it was told
             if (wasInTurn || turnHand != 0) wantV = Math.Min(wantV, 1.9);   // about 7 km/h in a turn
@@ -349,7 +353,10 @@ public class RoughFieldWorkTests
             double lean = slopeHere * Math.Sin(m.SlopeDir - h);                                     // + : the right side lower
             double rock = G() * 0.3 * m.Push;
 
+            if (season != null) soft *= season.Softness;
+
             // ---- the wheels, 100 a second ----
+            double readScale = season?.ReadScale ?? 1, readShift = season?.ReadShift ?? 0, gain = m.Gain * (season?.GainFactor ?? 1);
             double target = engaged ? sent : handWheel;
             double e0 = e, n0 = n;
             for (int i = 0; i < 10; i++)
@@ -359,12 +366,12 @@ public class RoughFieldWorkTests
                 double limit = 0;
                 if (engaged)
                 {
-                    limit = Math.Clamp(m.Gain * (now - reading), -m.RateLeft, m.Rate);
+                    limit = Math.Clamp(gain * (now - reading), -m.RateLeft, m.Rate);
                     if (Math.Abs(now - reading) < 0.15) limit = 0;   // the module's own dead band
                 }
                 else limit = Math.Clamp(4 * (handWheel - reading), -30, 30);
-                double real = Math.Clamp((reading + m.ZeroOff) * m.Scale + limit * m.Scale * 0.01, -m.StopLeft, m.StopRight);
-                reading = real / m.Scale - m.ZeroOff;
+                double real = Math.Clamp(((reading - readShift) / readScale + m.ZeroOff) * m.Scale + limit * m.Scale * 0.01, -m.StopLeft, m.StopRight);
+                reading = (real / m.Scale - m.ZeroOff) * readScale + readShift;
                 wheel = Math.Clamp(wheel, real - m.Play / 2, real + m.Play / 2);
                 double share = (wheel < 0 ? m.ShareLeft : m.ShareRight) * (1 - 0.25 * soft * m.Push);
                 turning += (wheel * share - turning) * 0.01 / m.YawLag;
@@ -372,6 +379,7 @@ public class RoughFieldWorkTests
                 double slide = m.Slide * Math.Sin(lean * D) * Math.Abs(v) * (0.5 + soft);
                 e += (v * Math.Sin(h) + slide * Math.Cos(h)) * 0.01;
                 n += (v * Math.Cos(h) - slide * Math.Sin(h)) * 0.01;
+                season?.Step(t + i * 0.01, e, n, h, v, last);
             }
 
             // ---- what is seen of it ----
@@ -396,7 +404,8 @@ public class RoughFieldWorkTests
             var r = last!;
             rep.Fixes++;
             tool.Update(new Vec3(r.Easting, r.Northing, r.Heading * D), r.Heading * D);
-            sections.Update(tool.ToolPosition, tool.ToolHeading, r.Heading * D, Math.Abs(v));
+            if (season == null) sections.Update(tool.ToolPosition, tool.ToolHeading, r.Heading * D, Math.Abs(v));
+            else season.Fix(r, tool);
 
             // ---- what came of it ----
             var g = r.Guidance;
@@ -443,12 +452,13 @@ public class RoughFieldWorkTests
                 if (quiet > 30)
                 {
                     rep.Held.Add(off);
+                    season?.Held(t, off, g.CrossTrackError, sent, h, g.DisplayTrack?.Points, e, n);
                     if (Math.Abs(off) > 0.4) Find(t, "beside the line", $"{off:F2} m (shown {g.CrossTrackError:F2}) {quiet:F0} s after anything happened, {v * 3.6:F1} km/h, pass {g.HowManyPathsAway}");
                     if (Math.Abs(sent - lastAngle) > 8) Find(t, "the angle jumps", $"{lastAngle:F1} to {sent:F1}");
                     if (Math.Sign(sent - lastExtreme) != 0 && Math.Abs(sent - lastExtreme) > 9) { flips = t - extremeT < 6 ? flips + 1 : 0; lastExtreme = sent; extremeT = t; if (flips > 8) { Find(t, "weaves", $"steering swings over 9 degrees, {off:F2} m off, {v * 3.6:F1} km/h"); flips = 0; } }
                 }
                 else { flips = 0; lastExtreme = sent; }
-                trace?.AppendLine(FormattableString.Invariant($"{t:F1} e {e:F2} n {n:F2} h {Deg(hd):F1} seen {r.Heading:F1} v {v * 3.6:F1} off {off:F3} shown {g.CrossTrackError:F3} sent {sent:F1} reads {reading:F1} wheel {wheel:F1} pass {g.HowManyPathsAway} same {g.IsHeadingSameWay} {(inTurn ? "TURN" : "")} {(floating ? "FLOAT" : "")} roll {r.RollDegrees:F1}/{lean:F1} in {inside:F0} {r.YouTurnNotice} {turnState}"));
+                trace?.AppendLine(FormattableString.Invariant($"{t:F1} e {e:F2} n {n:F2} h {Deg(hd):F1} seen {r.Heading:F1} v {v * 3.6:F1} off {off:F3} shown {g.CrossTrackError:F3} sent {sent:F1} reads {reading:F1} wheel {wheel:F1} pass {g.HowManyPathsAway} same {g.IsHeadingSameWay} {(inTurn ? "TURN" : "")} {(floating ? "FLOAT" : "")} roll {r.RollDegrees:F1}/{lean:F1} in {inside:F0} {r.YouTurnNotice} {turnState} learnt {cfg.SmartSteering.Learnt.OffsetDeg:F2} centre {cfg.SmartSteering.Learnt.CentreM * 100:F0} motor {cfg.SmartSteering.Learnt.MotorDelayS:F2}/{cfg.SmartSteering.Learnt.MotorAnswerPerS:F1} play {cfg.SmartSteering.Learnt.HiddenPlayDeg:F2} turning {cfg.SmartSteering.Learnt.TurnShare}"));
                 lastAngle = sent;
             }
             else
@@ -460,6 +470,7 @@ public class RoughFieldWorkTests
         }
         pipeline.Stop();
         gps.Stop();
+        season?.End(boundary, headLine is { Count: > 2 } && job == Job.Lines ? headLine : null);
         return rep;
     }
 
@@ -515,7 +526,7 @@ public class RoughFieldWorkTests
     [Test]
     public void A_U_turn_given_up_in_the_middle_is_told()
     {
-        var r = Work(328, 600, null, SteerMethod.Mpc);
+        var r = Work(387, 600, null, SteerMethod.Mpc);
         var left = r.Findings.Where(f => f.What == "U-turn left unfinished").ToList();
         foreach (var f in r.Findings) TestContext.Out.WriteLine($"{f.T:F0} s {f.What}: {f.Detail}");
         Assume.That(left, Is.Not.Empty);

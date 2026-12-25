@@ -25,6 +25,9 @@ namespace AgOpenWeb.Services.SmartSteering
         // fix is rocked further than this the slide would hardly be learnt
         public const double SlideStepM = 0.02;
         public const double RockTauS = 5;
+        // The more the ground rocks it (m), the longer: on even ground it is drawn in quickly and steered closely, and where the
+        // antenna swings by centimetres the wheels do not follow it.
+        public const double RockM = 0.005, RockMost = 3;
         public const double MaxSlideMs = 0.25, MaxCreep = 0.25;
         // learnt only while going about along the line (slowly on a steep slope it must point 9 degrees and more uphill)
         public const double MaxHeadingRad = 0.35;
@@ -105,7 +108,8 @@ namespace AgOpenWeb.Services.SmartSteering
             x += (speedMs * Math.Sin(headingRad) + SlideMs) * dt;
             double miss = offM - x;
             if (Math.Abs(miss) > JumpM) return x = offM;
-            x += miss * dt / (TauS + dt);
+            double tau = TauS * Math.Min(RockMost, 1 + rock / RockM);
+            x += miss * dt / (tau + dt);
             rock += (Math.Abs(miss) - rock) * dt / RockTauS;
             double step = Math.Max(SlideStepM, rock);
             if (learnSlide && speedMs > 0.3 && Math.Abs(headingRad) < MaxHeadingRad)

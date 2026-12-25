@@ -697,7 +697,8 @@ public sealed class GpsPipelineService : IGpsPipelineService
         _guidance.SetField(field != null && ReferenceEquals(field.Plane, headingPlane) ? field.Learning : null, _poseStep.GoodData);
         _guidance.SetFix(simulatorEnabled, _poseStep.GoodData);
         _guidance.Smart.Lean(data.ImuValid ? _poseStep.Roll : double.NaN);
-        _guidance.Smart.LearnTurning(data.ImuValid ? data.ImuHeading : double.NaN, Math.Abs(pos.Speed), _poseStep.IsReverse, _poseStep.Roll);
+        _guidance.Smart.LearnTurning(data.ImuValid ? data.ImuHeading : double.NaN, Math.Abs(pos.Speed), _poseStep.IsReverse, _poseStep.Roll,
+            pos.Heading);
         _autoSteerService.SetReverse(_poseStep.IsReverse); // deadzone is off in reverse (#110)
         _sectionControlService.IsReversing = _poseStep.IsReverse; // Auto sections off in reverse (#173)
 

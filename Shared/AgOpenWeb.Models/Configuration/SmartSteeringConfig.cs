@@ -25,10 +25,12 @@ public enum SteerMethod
 /// What the steering learnt about this vehicle: its own offset (degrees: sensor zero, slope) and
 /// the steering gear's dead time (s) and turning speeds (degrees a second), how far it runs beside the line by itself (m, + right)
 /// and how much of the wheel angle becomes turning (TurnShare's own text); 0 or empty = not measured yet.
-/// Immutable: a change is another object.
+/// The motor's own dead time (s) and how firmly it goes for the angle (1/s) belong together; the hidden play (degrees) is the
+/// one between the sensor and the wheels, as the turning shows it. Immutable: a change is another object.
 /// </summary>
 public sealed record SteerLearnt(double OffsetDeg = 0, double GearDelayS = 0, double GearRightDegS = 0, double GearLeftDegS = 0,
-    double CentreM = 0, string TurnShare = "", double GearAnswerPerS = 0);
+    double CentreM = 0, string TurnShare = "", double GearAnswerPerS = 0,
+    double MotorDelayS = 0, double MotorAnswerPerS = 0, double HiddenPlayDeg = 0);
 
 /// <summary>One line of the tractor check (texts as <see cref="OperatorText.Wire"/>); <paramref name="State"/>: 0 still learning,
 /// 1 good, 2 worth a look, 3 wrong.</summary>

@@ -59,6 +59,12 @@ namespace AgOpenWeb.Services.SmartSteering
         /// near the angle asked it slows down. NaN: not enough seen.
         /// </summary>
         public double AnswerPerS { get; private set; } = double.NaN;
+        /// <summary>
+        /// The motor as the angles sent explain its movement best: nothing for so many samples, then so much of the angle still
+        /// to go each second. The two belong together, unlike the figures above, each read off by itself. NaN: not known.
+        /// </summary>
+        public int MotorDeadSteps { get; private set; }
+        public double MotorAnswerPerS { get; private set; } = double.NaN;
         public const double AnswerFromDeg = 2, AnswerToDeg = 5;   // above the play and the dead zone, below the motor's limit
         public int Moving { get; private set; }
 
@@ -77,7 +83,7 @@ namespace AgOpenWeb.Services.SmartSteering
             s.Clear();
             lastT = -1e9;
             fresh = 0;
-            DelayS = MaxRateDegS = BacklashDeg = MaxRateRightDegS = MaxRateLeftDegS = RightMeasuredDegS = LeftMeasuredDegS = RightSeenDegS = LeftSeenDegS = AnswerPerS = double.NaN;
+            DelayS = MaxRateDegS = BacklashDeg = MaxRateRightDegS = MaxRateLeftDegS = RightMeasuredDegS = LeftMeasuredDegS = RightSeenDegS = LeftSeenDegS = AnswerPerS = MotorAnswerPerS = double.NaN;
             Moving = 0;
         }
 
@@ -101,6 +107,7 @@ namespace AgOpenWeb.Services.SmartSteering
             Moving = 0;
             for (int i = 2; i < n; i++)
                 if (Joined(i, 2) && Math.Abs(s[i][1] - s[i - 2][1]) / (2 * StepS) > 0.5) Moving++;
+            FitMotor(n);
             if (Moving < MinMoving) return;
 
             // the dead time: the shift at which the wheels' movement matches the asked angle's movement best (the
@@ -203,6 +210,33 @@ namespace AgOpenWeb.Services.SmartSteering
             {
                 double fit = PlayAt(k, n, out double play);
                 if (fit < least) { least = fit; BacklashDeg = play; }
+            }
+        }
+
+        private const double MotorMostUnexplained = 0.7, MotorWorthAStep = 0.97;
+        private void FitMotor(int n)
+        {
+            // (swinging evenly, as rocking on rough ground makes them, the wheels answer an angle half a swing old as well as the
+            // right one: no more dead time than a steering has, and none added that explains next to nothing more)
+            double least = MotorMostUnexplained / MotorWorthAStep;
+            for (int k = 0; k <= 5; k++)
+            {
+                double xy = 0, xx = 0, yy = 0;
+                int count = 0;
+                for (int i = k; i + 1 < n; i++)
+                {
+                    if (!Joined(i + 1, k + 1)) continue;
+                    double gap = s[i - k][1] - s[i][2], move = s[i + 1][2] - s[i][2];
+                    if (Math.Abs(gap) < 0.6 || Math.Abs(gap) > AnswerToDeg) continue;   // the dead band; the motor's own limit
+                    xy += gap * move; xx += gap * gap; yy += move * move;
+                    count++;
+                }
+                if (count < 200 || yy < 1e-6) continue;
+                double share = xy / xx, miss = 1 - xy * xy / (xx * yy);
+                if (miss >= least * MotorWorthAStep || share <= 0.02) continue;
+                least = miss;
+                MotorDeadSteps = k;
+                MotorAnswerPerS = -Math.Log(1 - Math.Min(0.95, share)) / StepS;
             }
         }
 

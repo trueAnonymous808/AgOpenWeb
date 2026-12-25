@@ -46,7 +46,26 @@ namespace AgOpenWeb.Services.SmartSteering
             return Math.Max(least, Math.Min(plain, 3 * Math.Pow(2, c * 0.5)));
         }
 
-        private readonly Dictionary<(double L, double V, int N, double E, double H, double S, double Step), double[]> gains = new();
+        /// <summary>
+        /// The share of the weight on the angle at a speed. Going slowly the dead time is a few centimetres of way, so the wheels may
+        /// be turned further for the same distance off the line: with one weight for all speeds, 4 cm off at 3 km/h asked for less
+        /// than the play in the steering, and the tractor drifted there for half a minute.
+        /// </summary>
+        public static double SlowerFirmer(double speedMs)
+        {
+            double share = Math.Round(Math.Abs(speedMs) * 4) / 4 / FullWeightMs;    // (in the steps the gains are kept in)
+            return Math.Max(0.15, Math.Min(1, share * share));
+        }
+        private const double FullWeightMs = 4;
+
+        /// <summary>
+        /// How firmly the wheels go for the angle still to go (1/s); 0: they stand there as soon as the dead time is gone. Known, the
+        /// angle they really stand at is part of the state. Without it a motor that eases onto its angle for half a second was
+        /// steered as if it were there already, and at 15 km/h the tractor swung a foot to either side.
+        /// </summary>
+        public double AnswerPerS;
+
+        private readonly Dictionary<(double L, double V, int N, double E, double H, double S, double A), double[]> gains = new();
 
         /// <summary>How many steps of dead time the state carries (at least one: the step itself).</summary>
         public int DelaySteps(double deadTimeS) => Math.Max(1, Math.Min(15, (int)Math.Round(deadTimeS / StepS)));
@@ -58,7 +77,7 @@ namespace AgOpenWeb.Services.SmartSteering
         public double[] Gains(double wheelbaseM, double speedMs, int delaySteps)
         {
             double v = Math.Max(0.5, Math.Round(Math.Abs(speedMs) * 4) / 4);
-            var key = (Math.Round(wheelbaseM, 2), v, delaySteps, WeightError, WeightHeading, WeightSteer, StepS);
+            var key = (Math.Round(wheelbaseM, 2), v, delaySteps, WeightError, WeightHeading, WeightSteer, AnswerPerS);
             if (gains.TryGetValue(key, out double[] k)) return k;
             k = Solve(wheelbaseM, v, delaySteps);
             if (gains.Count > 400) gains.Clear();
@@ -87,12 +106,13 @@ namespace AgOpenWeb.Services.SmartSteering
 
         /// <summary>The same with the path's angles worked out already (one more than the angles sent): nothing allocated.</summary>
         public double Steer(double offLineM, double headingOffRad, IList<double> sentRad, double speedMs, double wheelbaseM,
-            double[] feedForward, double maxRad)
+            double[] feedForward, double maxRad, double wheelRad = 0, double wheelWantedRad = 0)
         {
             int n = sentRad.Count;
             double[] k = Gains(wheelbaseM, speedMs, n);
             double u = -k[0] * offLineM - k[1] * headingOffRad;
             for (int i = 0; i < n; i++) u -= k[2 + i] * (sentRad[i] - feedForward[i + 1]);
+            if (AnswerPerS > 0) u -= k[2 + n] * (wheelRad - wheelWantedRad);
             if (EntryRateRadS > 0) u = WithinTheWayBack(u, offLineM, headingOffRad, k, Math.Max(0.5, Math.Abs(speedMs)), wheelbaseM, n * StepS);
             u += feedForward[0];
             // within the sideways grip at this speed (fast, that is tenths of a degree)
@@ -121,14 +141,24 @@ namespace AgOpenWeb.Services.SmartSteering
         // the discrete Riccati equation by iteration (one input: no matrix inverse)
         private double[] Solve(double L, double v, int n)
         {
-            int m = 2 + n;
+            bool eases = AnswerPerS > 0;
+            int m = 2 + n + (eases ? 1 : 0);
             double dt = StepS;
             var A = new double[m, m];
             A[0, 0] = 1;
             A[0, 1] = v * dt;                 // e' = e + v psi dt
             A[1, 1] = 1;
-            A[1, 1 + n] = v / L * dt;         // psi' = psi + v/L delta dt, delta = the oldest angle sent (dn)
-            A[0, 1 + n] = v * v / L * dt * dt / 2;   // and within the step the turn already moves it sideways (fast: metres a step)
+            int wheels = eases ? 2 + n : 1 + n;    // what turns it: where the wheels stand, or the oldest angle sent (dn)
+            A[1, wheels] = v / L * dt;         // psi' = psi + v/L delta dt
+            A[0, wheels] = v * v / L * dt * dt / 2;   // and within the step the turn already moves it sideways (fast: metres a step)
+            if (eases)
+            {
+                double part = 1 - Math.Exp(-AnswerPerS * dt);
+                A[wheels, wheels] = 1 - part;
+                A[wheels, 1 + n] = part;
+                A[1, wheels] = v / L * dt * (1 - part / 2);   // (they move within the step)
+                A[1, 1 + n] = v / L * dt * part / 2;
+            }
             for (int i = 1; i < n; i++) A[2 + i, 1 + i] = 1;   // the angles move on: d(i+1)' = d(i)
             var B = new double[m];
             B[2] = 1;                          // d1' = u

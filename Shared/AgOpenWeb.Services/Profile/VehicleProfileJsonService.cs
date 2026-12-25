@@ -264,13 +264,16 @@ public static class VehicleProfileJsonService
         double Kept(string name) => smart[name]?.GetValue<double>() ?? 0;
         string KeptText(string name) => smart[name]?.GetValue<string>() ?? string.Empty;
         if (learnt == new SteerLearnt(Kept("offsetDeg"), Kept("gearDelayS"), Kept("gearRightDegS"), Kept("gearLeftDegS"), Kept("centreM"), KeptText("turnShares"),
-                Kept("gearAnswerPerS"))
+                Kept("gearAnswerPerS"), Kept("motorDelayS"), Kept("motorAnswerPerS"), Kept("hiddenPlayDeg"))
             && zeroHistory == KeptText("zeroHistory")) return false;
         smart["offsetDeg"] = learnt.OffsetDeg;
         smart["gearDelayS"] = learnt.GearDelayS;
         smart["gearRightDegS"] = learnt.GearRightDegS;
         smart["gearLeftDegS"] = learnt.GearLeftDegS;
         smart["gearAnswerPerS"] = learnt.GearAnswerPerS;
+        smart["motorDelayS"] = learnt.MotorDelayS;
+        smart["motorAnswerPerS"] = learnt.MotorAnswerPerS;
+        smart["hiddenPlayDeg"] = learnt.HiddenPlayDeg;
         smart["centreM"] = learnt.CentreM;
         smart["turnShares"] = learnt.TurnShare;
         smart["zeroHistory"] = zeroHistory;
@@ -292,6 +295,9 @@ public static class VehicleProfileJsonService
             GearRightDegS = learnt.GearRightDegS,
             GearLeftDegS = learnt.GearLeftDegS,
             GearAnswerPerS = learnt.GearAnswerPerS,
+            MotorDelayS = learnt.MotorDelayS,
+            MotorAnswerPerS = learnt.MotorAnswerPerS,
+            HiddenPlayDeg = learnt.HiddenPlayDeg,
             CentreM = learnt.CentreM,
             TurnShares = learnt.TurnShare,
             ZeroHistory = s.ZeroHistory,
@@ -319,7 +325,8 @@ public static class VehicleProfileJsonService
         s.HorizonS = dto?.HorizonS ?? SmartSteeringConfig.DefaultHorizonS;
         s.AdaptiveLookAhead = dto?.AdaptiveLookAhead ?? false;
         s.Learnt = new SteerLearnt(dto?.OffsetDeg ?? 0, dto?.GearDelayS ?? 0, dto?.GearRightDegS ?? 0, dto?.GearLeftDegS ?? 0,
-            dto?.CentreM ?? 0, dto?.TurnShares ?? string.Empty, dto?.GearAnswerPerS ?? 0);
+            dto?.CentreM ?? 0, dto?.TurnShares ?? string.Empty, dto?.GearAnswerPerS ?? 0,
+            dto?.MotorDelayS ?? 0, dto?.MotorAnswerPerS ?? 0, dto?.HiddenPlayDeg ?? 0);
         s.ZeroHistory = dto?.ZeroHistory ?? string.Empty;
         s.AutoTune = dto?.AutoTune ?? false;
         s.TuneBaseline = dto?.TuneBaseline ?? string.Empty;
@@ -399,6 +406,9 @@ public static class VehicleProfileJsonService
         public double? GearRightDegS { get; set; }
         public double? GearLeftDegS { get; set; }
         public double? GearAnswerPerS { get; set; }
+        public double? MotorDelayS { get; set; }
+        public double? MotorAnswerPerS { get; set; }
+        public double? HiddenPlayDeg { get; set; }
         public double? CentreM { get; set; }
         public string? TurnShares { get; set; }
         public string? ZeroHistory { get; set; }
