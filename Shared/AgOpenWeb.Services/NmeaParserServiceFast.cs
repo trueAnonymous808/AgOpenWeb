@@ -274,11 +274,32 @@ public class NmeaParserServiceFast
         }
 
         // Pre-compute heading in radians for guidance calculations
+        LeaveOutWhatIsNone(ref state);
         state.HeadingRadians = state.Heading * (Math.PI / 180.0);
 
         state.MarkParseEnd();
         result = NmeaParseResult.Accepted;
         return true;
+    }
+
+    /// <summary>
+    /// The checksum says that a line came as it was sent, not that what was sent is a number: a firmware prints "nan" for a
+    /// heading or roll it could not work out, and that went on into the wheels' angle. A place off the earth is no fix, a
+    /// heading or roll that is none counts as not sent (as an empty field does), any other value as 0.
+    /// </summary>
+    private static void LeaveOutWhatIsNone(ref VehicleState s)
+    {
+        if (!(Math.Abs(s.Latitude) <= 90) || !(Math.Abs(s.Longitude) <= 180)) { s.Latitude = 0; s.Longitude = 0; s.FixQuality = 0; }
+        if (s.FixQuality is < 0 or > 9) s.FixQuality = 0;
+        if (!(Math.Abs(s.ImuHeading) <= 720)) { s.ImuHeading = 0; s.ImuValid = false; if (!s.HasDualHeading) s.Heading = 0; }
+        if (!(Math.Abs(s.Heading) <= 720)) { s.Heading = 0; s.HasDualHeading = false; }
+        if (!(Math.Abs(s.Roll) <= 180)) { s.Roll = 0; s.RollValid = false; }
+        if (!(s.Speed >= 0 && s.Speed < 150)) s.Speed = 0;   // (m/s)
+        if (!double.IsFinite(s.Altitude)) s.Altitude = 0;
+        if (!double.IsFinite(s.Hdop)) s.Hdop = 0;
+        if (!double.IsFinite(s.Pitch)) s.Pitch = 0;
+        if (!double.IsFinite(s.YawRate)) s.YawRate = 0;
+        if (double.IsInfinity(s.DifferentialAge)) s.DifferentialAge = double.NaN;   // (NaN: not known)
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -847,6 +868,7 @@ public class NmeaParserServiceFast
             result = NmeaParseResult.BadFields;
             return false;
         }
+        LeaveOutWhatIsNone(ref state);
         state.HeadingRadians = state.Heading * (Math.PI / 180.0);
         state.MarkParseEnd();
         result = NmeaParseResult.Accepted;

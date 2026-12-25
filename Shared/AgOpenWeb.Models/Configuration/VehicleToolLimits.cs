@@ -106,6 +106,19 @@ public static class VehicleToolLimits
         ["autosteer.manualTurnsSpeed"] = new(0, 20, Unit.KmH, "Manual turns speed"),
         ["autosteer.minSteerSpeed"] = new(0, 10, Unit.KmH, "Min steer speed"),
         ["autosteer.maxSteerSpeed"] = new(0, 50, Unit.KmH, "Max steer speed"),
+        // Below nothing the nudge arrows moved the line the other way.
+        ["autosteer.nudgeDistance"] = new(1, 500, Unit.Centimetre, "Nudge distance"),
+        ["autosteer.nextGuidanceTime"] = new(0, 10, Unit.Second, "Next guidance"),
+        ["gps.dualReverseDistance"] = new(0.01, 10, Unit.Metre, "Reverse distance"),
+        ["gps.dualSwitchSpeed"] = new(0, 50, Unit.KmH, "Switch speed"),
+        // One byte each on the way to the module: 300 was shown, and 255 sent.
+        ["machine.raiseTime"] = new(0, 255, Unit.Second, "Raise time"),
+        ["machine.lowerTime"] = new(0, 255, Unit.Second, "Lower time"),
+        ["machine.lookAhead"] = new(0, 60, Unit.Second, "Hydraulic look ahead"),
+        ["machine.user1"] = new(0, 255, Unit.None, "User 1"),
+        ["machine.user2"] = new(0, 255, Unit.None, "User 2"),
+        ["machine.user3"] = new(0, 255, Unit.None, "User 3"),
+        ["machine.user4"] = new(0, 255, Unit.None, "User 4"),
     };
 
     private static readonly string[] ToolTypes = { "front", "rear", "trailing", "tbt" };

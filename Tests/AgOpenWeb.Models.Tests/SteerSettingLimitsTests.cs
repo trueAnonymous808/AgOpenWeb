@@ -33,6 +33,13 @@ public class SteerSettingLimitsTests
     [TestCase("autosteer.minSteerSpeed", "3", true)]
     [TestCase("autosteer.maxSteerSpeed", "60", false)]
     [TestCase("autosteer.maxSteerSpeed", "25", true)]
+    [TestCase("autosteer.nudgeDistance", "-20", false)]
+    [TestCase("autosteer.nudgeDistance", "20", true)]
+    [TestCase("autosteer.nextGuidanceTime", "NaN", false)]
+    [TestCase("machine.raiseTime", "300", false)]
+    [TestCase("machine.raiseTime", "4", true)]
+    [TestCase("gps.dualSwitchSpeed", "-1", false)]
+    [TestCase("machine.user1", "256", false)]
     public void Steer_settings_take_AgOpenGPSs_ranges(string key, string value, bool ok)
     {
         var why = VehicleToolLimits.Check(key, value, Store());
