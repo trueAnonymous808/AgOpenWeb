@@ -141,6 +141,7 @@ internal sealed class GuidanceStep
     /// <summary>This many fixes in a row without a contour line turn AutoSteer off; a lock let go at a strip's end
     /// leaves one fix without a line and goes on after it.</summary>
     public const int ContourLostFixes = 3;
+    private readonly List<Vec3> _along = new();   // the contour's line or the route, in the way it is driven
     private int _contourLostFixes;
 
     /// <summary>AutoSteer on where there is no pass goes off after this long, as AgOpenGPS's CNoLineWatch: a line being built takes a moment.</summary>
@@ -349,7 +350,14 @@ internal sealed class GuidanceStep
                 hasGoal = !_configStore.Guidance.IsStanley;
                 if (autoSteerEngaged)
                 {
-                    steerAngle = _smart.Finish(cs.SteerAngle, pos.Speed * 3.6, isReverse, roll);
+                    double byModel = double.NaN;
+                    if (contourDisplay is { Points: { Count: > 2 } line })
+                    {
+                        IReadOnlyList<Vec3> way = line;
+                        if (!cs.SameWay) { _along.Clear(); _along.AddRange(line); _along.Reverse(); way = _along; }
+                        byModel = _smart.Along(way, new Vec3(driftedEasting, driftedNorthing, headingRad), pos.Speed * 3.6, isReverse, _configStore.Vehicle.MaxSteerAngle);
+                    }
+                    steerAngle = _smart.Finish(double.IsFinite(byModel) ? byModel : cs.SteerAngle, pos.Speed * 3.6, isReverse, roll);
                     hasGuidance = true;
                     Volatile.Write(ref _simulatorSteerAngle, steerAngle);
                     _autoSteerService.UpdateGuidanceResults(steerAngle, crossTrackError);
@@ -383,7 +391,9 @@ internal sealed class GuidanceStep
                 hasGoal = !_configStore.Guidance.IsStanley;
                 if (autoSteerEngaged)
                 {
-                    steerAngle = _smart.Finish(rp.SteerAngleDegrees, pos.Speed * 3.6, isReverse, roll, PursuitOf.RecordedPath);
+                    double byModel = recordedPath.Ahead(_along, 40)
+                        ? _smart.Along(_along, new Vec3(driftedEasting, driftedNorthing, headingRad), pos.Speed * 3.6, isReverse, cfgRp.MaxSteerAngle) : double.NaN;
+                    steerAngle = _smart.Finish(double.IsFinite(byModel) ? byModel : rp.SteerAngleDegrees, pos.Speed * 3.6, isReverse, roll, PursuitOf.RecordedPath);
                     hasGuidance = true;
                     Volatile.Write(ref _simulatorSteerAngle, steerAngle);
                     _autoSteerService.UpdateGuidanceResults(steerAngle, crossTrackError);

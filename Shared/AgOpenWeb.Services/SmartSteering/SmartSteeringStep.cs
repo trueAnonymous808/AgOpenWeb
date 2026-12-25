@@ -464,11 +464,21 @@ internal sealed class SmartSteeringStep
     /// </summary>
     public double Turn(IReadOnlyList<Vec3> turnPath, Vec3 pivot, double speedKmh, bool isReverse, double maxDeg)
     {
+        return TurnsByModel ? Along(turnPath, pivot, speedKmh, isReverse, maxDeg, false) : double.NaN;
+    }
+
+    /// <summary>
+    /// The same along any path of points, in the way it is driven: the contour's line, a recorded route. Their own Pure Pursuit
+    /// looks a few metres ahead whatever the wheels need: 24 cm beside a route, where a line is held within 5. NaN: theirs stays.
+    /// </summary>
+    public double Along(IReadOnlyList<Vec3> turnPath, Vec3 pivot, double speedKmh, bool isReverse, double maxDeg, bool calmed = true)
+    {
         double kmh = Math.Abs(speedKmh);
-        if (!TurnsByModel || isReverse || kmh < MinSpeedKmh || turnPath.Count < 3) return double.NaN;
+        if (!(_simulator || _moduleHere) || isReverse || kmh < MinSpeedKmh || turnPath.Count < 3) return double.NaN;
         if (!FillTurnPath(turnPath, pivot)) { NotNow(); return double.NaN; }
         AsideM = FieldShiftM = 0;
         _inTurn = true;
+        _calmed = calmed;
         double deg = ModelDeg(pivot, kmh / 3.6, 0, double.NaN, maxDeg);
         _inTurn = false;
         if (!double.IsFinite(deg)) return double.NaN;
@@ -476,7 +486,7 @@ internal sealed class SmartSteeringStep
         return Math.Clamp(deg, -maxDeg, maxDeg);
     }
 
-    private bool _inTurn;
+    private bool _inTurn, _calmed;
     // Neither an IMU nor two antennas: the heading comes from the fixes and jumps by a degree, and the wheels went after it, 9
     // degrees from side to side. Calmer by this much they stand still, as close to the line; not in a bend, which it would cut.
     private double _gpsCalm;   // 1 on a straight, 0 in a bend of 100 m and tighter, or with an IMU
@@ -547,7 +557,7 @@ internal sealed class SmartSteeringStep
         try
         {
             double wheels = _wheels - sideHill;
-            _gpsCalm = double.IsNaN(_imuHeadingDeg) && !_store.Connections.IsDualGps && !_simulator && !_inTurn
+            _gpsCalm = double.IsNaN(_imuHeadingDeg) && !_store.Connections.IsDualGps && !_simulator && (!_inTurn || _calmed)
                 ? Math.Round(Math.Clamp(1.5 - 150 * Math.Abs(AdaptiveLookAhead.TightestCurvature(_path, v * 3 + 5)), 0, 1) * 4) / 4 : 0;
             Learn(pivot.Heading, v, wheelbase, wheels, roll);
             StepBend(v, wheelbase, wheels);

@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using AgOpenWeb.Models.Base;
 using AgOpenWeb.Services.Contour;
 
@@ -293,6 +294,25 @@ public class ContourGuidanceTests
         // Round the corner the next strip is the one held.
         c.BuildContourGuidanceLine(new Vec3(12, 104.3, Math.PI / 2), Math.PI / 2, P(), 6, isAutoSteerOn: true);
         Assert.That(c.StripNum, Is.EqualTo(1));
+    }
+
+    /// <summary>The next lap begun beside the end of the last one: its own strip starts there too, but it is no strip to go on along.</summary>
+    [TestCase(North)]
+    [TestCase(South)]
+    public void AStripJustBegunBesideTheHeldOnesEnd_IsNotFollowed(double way)
+    {
+        var c = new ContourGuidance();
+        for (int k = 0; k <= 200; k++) c.Record(true, new Vec3(0, k, North), 0);
+        c.Record(false, new Vec3(0, 200, North), 0);
+        double dir = way == North ? 1 : -1, n = way == North ? 184 : 16;
+        for (int m = 0; m < 15; m++, n += dir)
+        {
+            c.Record(true, new Vec3(6.1, n, way), 0);
+            c.BuildContourGuidanceLine(new Vec3(6.1, n, way), way, P(), m, isAutoSteerOn: true);
+            if (m < 6) continue;
+            Assert.That(c.StripNum, Is.Zero, $"holds the first lap's strip, {m} m along");
+            Assert.That(c.Line.Where(q => Math.Abs(q.Easting - 6) > 0.01).Select(q => (m, q.Easting, q.Northing)), Is.Empty, "one width beside it, not beside its own track");
+        }
     }
 
     [Test]

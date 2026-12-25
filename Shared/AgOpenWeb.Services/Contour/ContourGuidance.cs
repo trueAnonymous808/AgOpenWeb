@@ -16,7 +16,8 @@ public readonly record struct ContourParams(
     double SideHillCompFactor, double GoalPointDistance);
 
 /// <summary>Steering result of <see cref="ContourGuidance.DistanceFromContourLine"/>.</summary>
-public readonly record struct ContourSteer(double SteerAngle, double CrossTrackError, Vec2 GoalPoint);
+/// <param name="SameWay">The line is driven from its first point to its last.</param>
+public readonly record struct ContourSteer(double SteerAngle, double CrossTrackError, Vec2 GoalPoint, bool SameWay = true);
 
 /// <summary>
 /// Contour guidance, ported from AgOpenGPS CContour (+ Core ContourPurePursuitGuidanceService)
@@ -374,6 +375,7 @@ public sealed class ContourGuidance
         if (ptCount <= 8) { _lastXte = 0; return null; }
 
         double xte, steerAngle;
+        bool sameWay;
         var goal = new Vec2(0, 0);
 
         if (p.UseStanley)
@@ -389,7 +391,7 @@ public sealed class ContourGuidance
 
             double abHeading = Math.Atan2(dx, dy);
             if (abHeading < 0) abHeading += TwoPI;
-            bool sameWay = _lineSameWay ?? Math.PI - Math.Abs(Math.Abs(pivot.Heading - abHeading) - Math.PI) < PIBy2;
+            sameWay = _lineSameWay ?? Math.PI - Math.Abs(Math.Abs(pivot.Heading - abHeading) - Math.PI) < PIBy2;
             if (LetGoAtStripEnd(sameWay, a, b, ptCount)) return null;
 
             double delta;
@@ -413,7 +415,7 @@ public sealed class ContourGuidance
         {
             var (a, b) = ClosestTwo(pivot);
 
-            bool sameWay = _lineSameWay ?? Math.PI - Math.Abs(Math.Abs(pivot.Heading - Line[a].Heading) - Math.PI) < PIBy2;
+            sameWay = _lineSameWay ?? Math.PI - Math.Abs(Math.Abs(pivot.Heading - Line[a].Heading) - Math.PI) < PIBy2;
             if (LetGoAtStripEnd(sameWay, a, b, ptCount)) return null;
 
             double dx = Line[b].Easting - Line[a].Easting;
@@ -474,7 +476,7 @@ public sealed class ContourGuidance
         }
 
         _lastXte = xte;
-        return new ContourSteer(steerAngle, xte, goal);
+        return new ContourSteer(steerAngle, xte, goal, sameWay);
     }
 
     /// <summary>
@@ -511,6 +513,9 @@ public sealed class ContourGuidance
         {
             var c = Strips[t];
             if (t == strip || c.Count < 4) continue;
+            // The strip being recorded ends under the tractor. It carries on only once a lap has been driven along it: just
+            // begun beside the held strip's end, the line jumped a width aside, off the tractor's own track.
+            if (IsRecording && ReferenceEquals(c, _ptList) && (!sameWay || LengthOf(c, 2 * reach) < 2 * reach)) continue;
             var from = sameWay ? c[0] : c[^1];
             double d = Sq(from.Easting - end.Easting) + Sq(from.Northing - end.Northing);
             if (d <= bestDist) { bestDist = d; best = t; }
@@ -556,6 +561,14 @@ public sealed class ContourGuidance
         }
         // Closest points: keep the first piece up to bi and the second from bj.
         if (bj - bi > 1) Line.RemoveRange(bi + 1, bj - bi - 1);
+    }
+
+    // How long the strip is (m), counted no further than enough.
+    private static double LengthOf(List<Vec3> s, double enough)
+    {
+        double l = 0;
+        for (int i = 1; i < s.Count && l < enough; i++) l += Math.Sqrt(Sq(s[i].Easting - s[i - 1].Easting) + Sq(s[i].Northing - s[i - 1].Northing));
+        return l;
     }
 
     // Within 90° of each other (AgOpenGPS: within 1.57 rad).

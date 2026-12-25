@@ -32,6 +32,17 @@ public sealed class RecordedPathFollower
 
     public IReadOnlyList<Vec3> Path => _path;
 
+    /// <summary>Adds the points from just behind the nearest one on; gives what is missing of the length at the path's end.</summary>
+    public double Ahead(List<Vec3> into, double lengthM)
+    {
+        for (int i = Math.Max(0, _closest - 2); i < _path.Count && lengthM > 0; i++)
+        {
+            into.Add(_path[i]);
+            if (i > _closest) lengthM -= Math.Sqrt((_path[i].Easting - _path[i - 1].Easting) * (_path[i].Easting - _path[i - 1].Easting) + (_path[i].Northing - _path[i - 1].Northing) * (_path[i].Northing - _path[i - 1].Northing));
+        }
+        return lengthM;
+    }
+
     /// <summary>Steer angle (degrees, + right), cross-track error (m, + right of the path), the goal point.</summary>
     public readonly record struct Steer(double SteerAngleDegrees, double CrossTrackError, double GoalE, double GoalN);
 
@@ -89,6 +100,9 @@ public interface IPathGuide
     /// <summary>The steer for the pivot at (e, n); null where it cannot be followed (any more).</summary>
     RecordedPathFollower.Steer? Follow(double e, double n, double headingRad, double wheelbase, double maxSteerDegrees);
 
+    /// <summary>The points ahead of where the last <see cref="Follow"/> was, for the model to plan along; false: none to give.</summary>
+    bool Ahead(List<Vec3> into, double lengthM) => false;
+
     /// <summary>Why AutoSteer goes off when <see cref="Follow"/> gives null.</summary>
     string EndReason { get; }
 }
@@ -114,6 +128,14 @@ public sealed class RecordedRouteGuide : IPathGuide
         _routeStart = routeStartIndex;
         _onRoute = approach is not { Count: >= 2 };
         _current = _onRoute ? new RecordedPathFollower(route, routeStartIndex, approach: false) : new RecordedPathFollower(approach!, 0, approach: true);
+    }
+
+    public bool Ahead(List<Vec3> into, double lengthM)
+    {
+        into.Clear();
+        double left = _current.Ahead(into, lengthM);
+        if (!_onRoute && left > 0) new RecordedPathFollower(_route, _routeStart, approach: false).Ahead(into, left);   // on to the route
+        return into.Count > 2;
     }
 
     /// <summary>The steer along the approach or the route; null at the route's end.</summary>

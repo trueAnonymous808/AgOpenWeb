@@ -72,7 +72,10 @@ public class RoughFieldWorkTests
     }
 
     /// <summary>One stretch of work, <paramref name="seconds"/> long.</summary>
-    internal Report Work(int seed, double seconds, StringBuilder? trace = null, SteerMethod? only = null)
+    /// <summary>What is followed: lines side by side, the edge of what is done (laps along the fence), a route driven before.</summary>
+    internal enum Job { Lines, Contour, Route }
+
+    internal Report Work(int seed, double seconds, StringBuilder? trace = null, SteerMethod? only = null, Job job = Job.Lines)
     {
         var rnd = new Random(seed);
         double U(double a, double b) => a + rnd.NextDouble() * (b - a);
@@ -173,6 +176,52 @@ public class RoughFieldWorkTests
         else track = TrackModel.FromCurve("Curve", CurveProcessing.CalculateHeadings(pts.ToList()));
         pipeline.SetActiveTrack(track, 0, 0);
         pipeline.SetYouTurnEnabled(!byHand);
+        var lane = new List<Vec3>();   // laps along the fence, as a driver would take them: corners he can turn
+        if (job != Job.Lines)
+        {
+            byHand = false;
+            pipeline.SetYouTurnEnabled(false); pipeline.SetHeadlandOn(false); pipeline.SetHeadlandLine(null);
+            sections.SetFieldContext(new SectionFieldContext(boundary, null, true, false));
+            List<Vec3> Lap(double inside)
+            {
+                var ring = offset.CreateInwardOffset(fence, inside)!;
+                var line = new List<Vec2>();
+                for (int i = 0; i < ring.Count; i++)
+                {
+                    var p = ring[i]; var q = ring[(i + 1) % ring.Count];
+                    double l = Math.Sqrt((q.Easting - p.Easting) * (q.Easting - p.Easting) + (q.Northing - p.Northing) * (q.Northing - p.Northing));
+                    for (double at = 0; at < l; at += 1) line.Add(new Vec2(p.Easting + (q.Easting - p.Easting) * at / l, p.Northing + (q.Northing - p.Northing) * at / l));
+                }
+                // driven by hand once round and a bit: corners as wide as the wheels need, a wander of up to a hand's breadth
+                double x = line[0].Easting, y = line[0].Northing, hd = Math.Atan2(line[1].Easting - x, line[1].Northing - y), bend = 0, a1 = U(0, 0.1), a2 = U(0, 6), gone = 0;
+                int near = 0;
+                var lap = new List<Vec3>();
+                while (near < line.Count + 40 && gone < line.Count * 3)
+                {
+                    for (int k = 0; k < 30; k++)
+                    {
+                        var c = line[(near + 1) % line.Count]; var c0 = line[near % line.Count];
+                        if ((c.Easting - x) * (c.Easting - x) + (c.Northing - y) * (c.Northing - y) > (c0.Easting - x) * (c0.Easting - x) + (c0.Northing - y) * (c0.Northing - y)) break;
+                        near++;
+                    }
+                    var to = line[(near + 7) % line.Count];
+                    double ang = Math.IEEERemainder(Math.Atan2(to.Easting - x, to.Northing - y) - hd, 2 * Math.PI);
+                    bend += Math.Clamp(Math.Clamp(2 * Math.Sin(ang) / 7, -1 / radius, 1 / radius) - bend, -0.03, 0.03);
+                    hd += bend * 0.5; x += 0.5 * Math.Sin(hd); y += 0.5 * Math.Cos(hd); gone += 0.5;
+                    if (near >= 40 && lap.Count * 1.0 <= gone - 20) { double w = a1 * Math.Sin(gone / 9 + a2); lap.Add(new Vec3(x + w * Math.Cos(hd), y - w * Math.Sin(hd), (hd % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI))); }
+                }
+                return lap;
+            }
+            pipeline.SetActiveTrack(null, 0, 0);
+            if (job == Job.Contour)
+            {
+                pipeline.LoadContours(new[] { Lap(width / 2 + 0.3) });
+                lane = Lap(width * 1.5 + 0.3);
+                pipeline.SetContourMode(true);
+            }
+            else lane = Lap(Math.Max(width, 6) + 2);
+        }
+        int LaneAt(double e, double n) => Enumerable.Range(0, lane.Count).MinBy(i => (lane[i].Easting - e) * (lane[i].Easting - e) + (lane[i].Northing - n) * (lane[i].Northing - n));
 
         // from anywhere in the field, looking anywhere
         double e, n, h = U(0, 2 * Math.PI);
@@ -189,6 +238,7 @@ public class RoughFieldWorkTests
         double turnHand = 0, turnGone = 0, turnWant = 180, stopUntil = -1;
         double turnedSinceQuiet = 0, lastHeading = h;
         string notice = "", turnState = "", lastEvent = ""; double turnKmh = 99, turnOff = 0, manualTurnT = -99, lastOff = 0, noticeT = -99;
+        double warnedT = -99, offWas = 0, offT = -99;
         int flips = 0; double lastExtreme = 0, extremeT = 0;
         var asked = new Queue<double>();
         for (int i = 0; i < (int)Math.Round(m.Dead / 0.01); i++) asked.Enqueue(0);
@@ -204,12 +254,12 @@ public class RoughFieldWorkTests
         {
             // ---- the operator ----
             double inside = Inside(fence, e, n);
-            if (engaged && inside < -4) { Find(t, "drove out of the field", $"{-inside:F1} m out, heading {h / D % 360:F0}, {t - quietSince:F0} s after anything, last event {lastEvent}, off {lastOff:F1}, turn {turnState}, notice {notice}"); HandOver(t); home = true; }
-            if (engaged && field.Obstacles.Any(q => Inside(q, e, n) > 1)) { Find(t, "drove into an obstacle", $"{t - quietSince:F0} s after anything, last event {lastEvent}, off {lastOff:F1}, turn {turnState}, notice {notice}"); HandOver(t); home = true; }
+            if (engaged && inside < -4 && (job == Job.Lines || Math.Abs(lastOff) > 2)) { Find(t, "drove out of the field", $"{-inside:F1} m out, heading {h / D % 360:F0}, {t - quietSince:F0} s after anything, last event {lastEvent}, off {lastOff:F1}, turn {turnState}, notice {notice}"); HandOver(t); home = true; }
+            if (engaged && (job == Job.Lines || Math.Abs(lastOff) > 2) && field.Obstacles.Any(q => Inside(q, e, n) > 1)) { Find(t, "drove into an obstacle", $"{t - quietSince:F0} s after anything, last event {lastEvent}, off {lastOff:F1}, turn {turnState}, notice {notice}"); HandOver(t); home = true; }
             double ahead = Inside(fence, e + 9 * Math.Sin(h), n + 9 * Math.Cos(h));
             bool blocked = ahead < 0 || field.Obstacles.Any(q => Inside(q, e + 9 * Math.Sin(h), n + 9 * Math.Cos(h)) > -2);
             bool told = t - noticeT < 60 && turnState != "driven";   // it said to take over
-            if (engaged && (byHand || told) && blocked && turnHand == 0 && reverseUntil < t)
+            if (job == Job.Lines && engaged && (byHand || told) && blocked && turnHand == 0 && reverseUntil < t)
             {
                 HandOver(t);
                 turnHand = rnd.Next(2) == 0 ? 1 : -1;
@@ -222,7 +272,23 @@ public class RoughFieldWorkTests
                 if (turnBack && Math.Abs(turnGone) > 80) { turnBack = false; reverseUntil = t + U(4, 8); }   // backs up in the middle of it
                 if (Math.Abs(turnGone) > turnWant || home) { turnHand = 0; handWheel = 0; handUntil = t + U(0.5, 3); }
             }
-            if (home)
+            if (job != Job.Lines && !engaged && t > handUntil && reverseUntil < t)
+            {
+                // drives along the lane by hand, and switches on once about on it
+                int near = LaneAt(e, n);
+                var to = lane[(near + 8) % lane.Count];
+                double across = (e - lane[near].Easting) * Math.Cos(lane[near].Heading) - (n - lane[near].Northing) * Math.Sin(lane[near].Heading);
+                double turned = Math.IEEERemainder(lane[near].Heading - h, 2 * Math.PI) / D;
+                handWheel = Math.Clamp(Math.IEEERemainder(Math.Atan2(to.Easting - e, to.Northing - n) - h, 2 * Math.PI) / D, -25, 25);
+                home = false;
+                if (Math.Abs(across) < 1.2 && Math.Abs(turned) < 25 && warnedT < t - 2)
+                {
+                    if (job == Job.Route) pipeline.SetRecordedPathGuidance(null, Enumerable.Range(0, 3).SelectMany(_ => lane.Where((_, i) => i % 2 == 0)).ToList(), near / 2);
+                    engaged = true; pipeline.SetAutoSteerEngaged(true); quietSince = t; turnedSinceQuiet = 0;
+                }
+            }
+            else if (job != Job.Lines) { }
+            else if (home)
             {
                 double want = Math.IEEERemainder(Math.Atan2(cE - e, cN - n) - h, 2 * Math.PI) / D;
                 handWheel = Math.Clamp(want, -25, 25);
@@ -232,6 +298,12 @@ public class RoughFieldWorkTests
             {
                 if (inside > 6 && !blocked) { engaged = true; pipeline.SetAutoSteerEngaged(true); quietSince = t; turnedSinceQuiet = 0; }
                 else home = true;
+            }
+            // told that the lap ahead is too tight to steer: takes that corner by hand
+            if (job == Job.Contour && last is { ContourAhead: not 0 } w1 && w1.ContourAheadM < Math.Max(8, v * 4))
+            {
+                warnedT = t;
+                if (engaged) { trace?.AppendLine($"# {t:F1} by hand: contour ahead {w1.ContourAhead} at {w1.ContourAheadM:F0} m"); HandOver(t); handUntil = t; }
             }
             if (t > nextEvent && !home && turnHand == 0)
             {
@@ -361,9 +433,13 @@ public class RoughFieldWorkTests
                 if (Math.Abs(sent) > maxSteer + 0.01) Find(t, "an angle over the limit", $"{sent:F1}");
                 double err = (r.Easting - e) * Math.Cos(h) - (r.Northing - n) * Math.Sin(h);
                 double off = g.CrossTrackError - err;
+                // a corner of the lap tighter than the tractor turns: nobody drives that one, and it takes a while to be back
+                if (job == Job.Contour && g.DisplayTrack is { Points.Count: > 4 } lap && TighterThan(radius * 1.1, lap.Points, e, n)) quietSince = Math.Max(quietSince, t - 18);
                 double quiet = t - quietSince;
+                if (job != Job.Lines && offT > t - 0.15 && Math.Abs(off - offWas) > 1) Find(t, "the line jumps", $"{offWas:F1} m off, then {off:F1} m, {inside:F0} m from the fence");
+                offWas = off; offT = t;
                 turnedSinceQuiet += Math.IEEERemainder(h - lastHeading, 2 * Math.PI) / D;
-                if (Math.Abs(turnedSinceQuiet) > 500 && !inTurn) { Find(t, "goes round in circles", $"{turnedSinceQuiet:F0} deg"); turnedSinceQuiet = 0; }
+                if (Math.Abs(turnedSinceQuiet) > 500 && !inTurn && job == Job.Lines) { Find(t, "goes round in circles", $"{turnedSinceQuiet:F0} deg"); turnedSinceQuiet = 0; }
                 if (quiet > 30)
                 {
                     rep.Held.Add(off);
@@ -385,6 +461,24 @@ public class RoughFieldWorkTests
         pipeline.Stop();
         gps.Stop();
         return rep;
+    }
+
+    /// <summary>Whether the line bends tighter than the radius within 15 m of here.</summary>
+    private static bool TighterThan(double radius, IReadOnlyList<Vec3> line, double e, double n)
+    {
+        const double chord = 4;
+        var near = line.Where(p => Math.Sqrt((p.Easting - e) * (p.Easting - e) + (p.Northing - n) * (p.Northing - n)) < 15 + chord).ToList();
+        for (int i = 0; i < near.Count; i++)
+        {
+            int j = i, k;
+            while (j < near.Count && Far(near[i], near[j]) < chord) j++;
+            for (k = j; k < near.Count && Far(near[j], near[k]) < chord; ) k++;
+            if (k >= near.Count) break;
+            double a = Math.Atan2(near[j].Easting - near[i].Easting, near[j].Northing - near[i].Northing), b = Math.Atan2(near[k].Easting - near[j].Easting, near[k].Northing - near[j].Northing);
+            if (Math.Abs(Math.IEEERemainder(b - a, 2 * Math.PI)) > chord / radius) return true;
+        }
+        return false;
+        static double Far(Vec3 a, Vec3 b) => Math.Sqrt((a.Easting - b.Easting) * (a.Easting - b.Easting) + (a.Northing - b.Northing) * (a.Northing - b.Northing));
     }
 
     /// <summary>How far inside the ring (m), negative outside.</summary>
@@ -428,6 +522,21 @@ public class RoughFieldWorkTests
         Assert.That(left.Select(f => f.Detail), Has.All.Contain("U-turn left: too far beside its path"));
     }
 
+    /// <summary>A recorded route and the contour are followed as a line is: their own look-ahead ran decimetres beside them.</summary>
+    [TestCase(2, Job.Route)]
+    [TestCase(14, Job.Route)]
+    [TestCase(25, Job.Route)]
+    [TestCase(37, Job.Route)]
+    [TestCase(15, Job.Contour)]
+    [TestCase(29, Job.Contour)]
+    public void A_route_and_the_contour_are_held_like_a_line(int seed, object job)
+    {
+        var r = Work(seed, 400, null, null, (Job)job);
+        TestContext.Out.WriteLine($"{r.Rms:F3} m | {r.Setup}");
+        Assert.That(r.Held, Has.Count.GreaterThan(500));
+        Assert.That(r.Rms, Is.LessThan(0.2));
+    }
+
     [Test, Explicit("looks for faults, run by name; ROUGH_SEEDS=from-to, ROUGH_TRACE=seed")]
     public void LookForFaults()
     {
@@ -435,7 +544,8 @@ public class RoughFieldWorkTests
         if (int.TryParse(Environment.GetEnvironmentVariable("ROUGH_TRACE"), out int one))
         {
             var sb = new StringBuilder();
-            var r = Work(one, 600, sb, Enum.TryParse(Environment.GetEnvironmentVariable("ROUGH_METHOD"), out SteerMethod sm) ? sm : null);
+            var r = Work(one, 600, sb, Enum.TryParse(Environment.GetEnvironmentVariable("ROUGH_METHOD"), out SteerMethod sm) ? sm : null,
+                Enum.TryParse(Environment.GetEnvironmentVariable("ROUGH_JOB"), out Job job) ? job : Job.Lines);
             File.WriteAllText(Path.Combine(dir, $"rough-trace-{one}.txt"), r.Setup + "\n" + sb);
             foreach (var f in r.Findings) TestContext.Out.WriteLine($"{f.T:F1} s {f.What}: {f.Detail}");
             return;
@@ -448,7 +558,8 @@ public class RoughFieldWorkTests
             string line;
             try
             {
-                var r = Work(s, 600, null, Enum.TryParse(Environment.GetEnvironmentVariable("ROUGH_METHOD"), out SteerMethod sm) ? sm : null);
+                var r = Work(s, 600, null, Enum.TryParse(Environment.GetEnvironmentVariable("ROUGH_METHOD"), out SteerMethod sm) ? sm : null,
+                Enum.TryParse(Environment.GetEnvironmentVariable("ROUGH_JOB"), out Job job) ? job : Job.Lines);
                 line = FormattableString.Invariant($"{s}: rms {r.Rms * 100:F1} cm, turns {r.Turns} lost {r.TurnsLost} rms {r.TurnRms * 100:F0} cm, engaged {100 * r.Engaged / Math.Max(1, r.Fixes)} % | {r.Setup}\n") + string.Concat(r.Findings.Select(f => $"   ! {f.T:F0} s {f.What}: {f.Detail}\n"));
             }
             catch (Exception ex) { line = $"{s}: THROWS {ex}\n"; }
