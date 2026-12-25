@@ -4,9 +4,12 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using AgOpenWeb.Models;
 using AgOpenWeb.Models.Base;
 using AgOpenWeb.Models.IsoXml;
+using AgOpenWeb.Services.Storage;
 using Dev4Agriculture.ISO11783.ISOXML.TaskFile;
 using Dev4Agriculture.ISO11783.ISOXML;
 
@@ -47,14 +50,31 @@ namespace AgOpenWeb.Services.IsoXml
             if (!Enum.IsDefined(typeof(IsoXmlVersion), version))
                 throw new ArgumentOutOfRangeException(nameof(version), version, "Invalid version");
 
-            var isoxml = ISOXML.Create(directoryName);
+            // Written elsewhere first: the library writes in place, and a power cut left an empty TASKDATA.XML in the field.
+            string made = Directory.CreateTempSubdirectory("aow-isoxml-").FullName;
+            try
+            {
+                Write(made);
+                // (the file that names the others last)
+                foreach (string file in Directory.EnumerateFiles(made).OrderBy(f => Path.GetFileName(f).Equals("TASKDATA.XML", StringComparison.OrdinalIgnoreCase)))
+                    AtomicFile.Write(Path.Combine(directoryName, Path.GetFileName(file)), File.ReadAllBytes(file));
+            }
+            finally
+            {
+                try { Directory.Delete(made, true); } catch (IOException) { }
+            }
 
-            SetFileInformation(isoxml, version, softwareVersion);
-            AddPartfield(isoxml, designator, area, boundaries, headlandLines, guidanceLines, localPlane, version);
-            if (devices != null)
-                foreach (var d in devices) AddDevice(isoxml, d);
+            void Write(string folder)
+            {
+                var isoxml = ISOXML.Create(folder);
 
-            isoxml.Save();
+                SetFileInformation(isoxml, version, softwareVersion);
+                AddPartfield(isoxml, designator, area, boundaries, headlandLines, guidanceLines, localPlane, version);
+                if (devices != null)
+                    foreach (var d in devices) AddDevice(isoxml, d);
+
+                isoxml.Save();
+            }
         }
 
         /// <summary>ISOBUS DDI 157 "Connector Type".</summary>

@@ -107,6 +107,7 @@ public static class AtomicJsonFile
         // 2. Promote the scratch file over the primary, preserving the prior
         //    good copy as the backup.
         Promote(tmp, path, bak);
+        DiskFolder.FlushOf(path);
     }
 
     private static void Promote(string tmp, string path, string bak)

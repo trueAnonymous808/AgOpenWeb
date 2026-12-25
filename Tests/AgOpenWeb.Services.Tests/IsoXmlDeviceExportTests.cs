@@ -42,4 +42,24 @@ public class IsoXmlDeviceExportTests
         }
         finally { Directory.Delete(dir, true); }
     }
+
+    /// <summary>A power cut while the export was written left an empty TASKDATA.XML in the field.</summary>
+    [Test]
+    public void An_export_that_fails_leaves_the_one_before()
+    {
+        string dir = Directory.CreateTempSubdirectory("aow-iso-").FullName, file = Path.Combine(dir, "TASKDATA.XML");
+        void Export(string name) => IsoXmlExporter.Export(dir, name, 10000, new List<IsoXmlBoundary>(), new List<List<Vec3>>(), new List<IsoXmlTrack>(),
+            new LocalPlane(new Wgs84(32.59, -87.17), new SharedFieldProperties()), IsoXmlExporter.IsoXmlVersion.V4, "test", null);
+        try
+        {
+            Export("First");
+            Export("Second");
+            Assert.That(File.ReadAllText(file), Does.Contain("Second").And.Not.Contain("First"));
+            Assert.That(Directory.GetFileSystemEntries(dir), Has.Length.EqualTo(1), "nothing left beside it");
+            Directory.CreateDirectory(file + ".tmp");   // nothing can be written there
+            Assert.Catch(() => Export("Third"));
+            Assert.That(File.ReadAllText(file), Does.Contain("Second"));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
 }

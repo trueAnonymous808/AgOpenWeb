@@ -7,6 +7,7 @@ using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using AgOpenWeb.Services.Storage;
@@ -220,6 +221,8 @@ internal sealed class CoverageTileStore
                 stream.Flush(flushToDisk: true);
         foreach (var (tmp, path) in _pending)
             File.Move(tmp, path, overwrite: true);
+        foreach (string? folder in _pending.Select(p => Path.GetDirectoryName(p.Path)).Distinct())
+            Storage.DiskFolder.Flush(folder);
         _pending.Clear();
     }
 

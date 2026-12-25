@@ -28,5 +28,6 @@ public static class AtomicFile
             file.Flush(flushToDisk: true);
         }
         File.Move(temp, path, overwrite: true);
+        DiskFolder.FlushOf(path);
     }
 }
