@@ -1506,6 +1506,8 @@
   "AutoSteer disengaged - below minimum steering speed ({0})": "Az automata kormányzás kikapcsolt – a legkisebb kormányzási sebesség alatt ({0})",
   "AutoSteer disengaged - end of the recorded path": "Az automata kormányzás kikapcsolt – vége a rögzített útvonalnak",
   "AutoSteer disengaged - past end of curve": "Az automata kormányzás kikapcsolt – túl a görbe végén",
+  "AutoSteer disengaged - the tractor turns otherwise than the wheel angle sensor says: check the sensor and its cable": "Az automata kormányzás kikapcsolt – a traktor nem úgy fordul, ahogy a kormányszögmérő mutatja: nézd meg az érzékelőt és a kábelét",
+  "AutoSteer disengaged - the wheels do not follow: check the steering motor, and the wheel angle sensor with its cable": "Az automata kormányzás kikapcsolt – a kerekek nem követik a parancsot: nézd meg a kormánymotort, a kormányszögmérőt és a kábelét",
   "AutoSteer disengaged - RTK fix lost": "Az automata kormányzás kikapcsolt – elveszett az RTK fix",
   "AutoSteer disengaged - {0}": "Az automata kormányzás kikapcsolt – {0}",
   "Autosteer has been disabled.": "Az automata kormányzás kikapcsolt.",

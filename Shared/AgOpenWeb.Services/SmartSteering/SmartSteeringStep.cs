@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using AgOpenWeb.Models;
 using AgOpenWeb.Models.Base;
 using AgOpenWeb.Models.Configuration;
 using AgOpenWeb.Models.Timing;
@@ -253,6 +254,25 @@ internal sealed class SmartSteeringStep
 
     // ---- the middle of the line, and the turning the wheels' angle is worth ----
 
+    private readonly SensorGuard _guard = new();
+    public static readonly string WheelSensorReason = OperatorText.Say("AutoSteer disengaged - the tractor turns otherwise than the wheel angle sensor says: check the sensor and its cable").Wire;
+    public static readonly string NotFollowingReason = OperatorText.Say("AutoSteer disengaged - the wheels do not follow: check the steering motor, and the wheel angle sensor with its cable").Wire;
+
+    /// <summary>
+    /// AutoSteer steers, and the tractor turns otherwise than the wheel angle sensor says, or the wheels do not follow
+    /// (<see cref="SensorGuard"/>): why it must go off; null: all is well.
+    /// </summary>
+    /// <param name="headingRad">By the IMU or two antennas; NaN: from the fixes only, which says too little.</param>
+    public string? SensorWrong(bool steering, double headingRad, double speedMs)
+    {
+        if (_moduleHere) _guard.Seen(_wheelsReading);
+        if (steering && _moduleHere && !_wheelsFree && !double.IsNaN(_sentDeg))
+            return _guard.NotFollowing(_t, _wheelsReading, _sentDeg, speedMs) ? NotFollowingReason
+                : _guard.Step(_t, _wheels + _offsetDeg, _sentDeg + _offsetDeg, headingRad, speedMs, WheelbaseM) ? WheelSensorReason : null;
+        _guard.Reset();
+        return null;
+    }
+
     /// <summary>
     /// How far to move the position the guidance sees (m, + right of the line in the driving direction) so that the tractor's
     /// own steady distance beside the line goes. Eased in and out; nothing in the simulator.
@@ -412,6 +432,7 @@ internal sealed class SmartSteeringStep
         double v = kmh / 3.6;
         FillPath(input.Track!, output, Math.Max(25, v * (Config.HorizonS + 1) + 10));
         LearnCentre(output.CrossTrackError - _centreM - FieldShiftM, v, false, !curved);
+        if (ModelSteers) JoinTurn();
         double sideHill = input.ImuRoll != 88888 ? input.ImuRoll * -input.SideHillCompFactor : 0;
         double deg;
         if (ModelSteers)
@@ -466,6 +487,40 @@ internal sealed class SmartSteeringStep
         PathAhead.DropPointAtStart(_path);
     }
 
+    /// <summary>The planned U-turn the tractor will leave its pass by, not begun yet; null: none.</summary>
+    public IReadOnlyList<Vec3>? TurnAhead { get; set; }
+
+    /// <summary>
+    /// The path ahead goes over into the planned turn where that leaves the pass. Known only once the tractor was on it, the turn
+    /// was begun from straight wheels: a motor of 9 degrees a second was metres late, and swung out of the turn.
+    /// </summary>
+    private void JoinTurn()
+    {
+        if (TurnAhead is not { Count: > 2 } turn || _path.Count < 2) return;
+        Vec3 start = turn[0];
+        for (int i = 0; i + 1 < _path.Count; i++)
+        {
+            double de = _path[i + 1].Easting - _path[i].Easting, dn = _path[i + 1].Northing - _path[i].Northing;
+            double len = Math.Sqrt(de * de + dn * dn);
+            if (len < 0.01) continue;
+            double along = ((start.Easting - _path[i].Easting) * de + (start.Northing - _path[i].Northing) * dn) / len;
+            double beside = ((start.Easting - _path[i].Easting) * dn - (start.Northing - _path[i].Northing) * de) / len;
+            if (along < 0 || along > len || Math.Abs(beside) > 0.5) continue;
+            if (Math.Abs(PathAhead.Wrap(Math.Atan2(turn[1].Easting - start.Easting, turn[1].Northing - start.Northing) - Math.Atan2(de, dn))) > 0.6) return;
+            _path.RemoveRange(i + 1, _path.Count - i - 1);
+            // (the pass's own points to the turn: the heading here is read off the next bend, which may be 20 m away)
+            Vec2 from = _path[i];
+            for (double d = Math.Max(1, along - 3); d < along - 0.5; d += 1) _path.Add(new Vec2(from.Easting + de / len * d, from.Northing + dn / len * d));
+            foreach (var p in turn)
+            {
+                double e = p.Easting - _path[^1].Easting, n = p.Northing - _path[^1].Northing;
+                if (e * e + n * n > 0.05 * 0.05) _path.Add(new Vec2(p.Easting, p.Northing));
+            }
+            PathAhead.DropPointAtStart(_path);
+            return;
+        }
+    }
+
     // ---- the angle along a U-turn ----
 
     private Vec3 _turnFirst;
@@ -506,7 +561,8 @@ internal sealed class SmartSteeringStep
     private double _gpsCalm;   // 1 on a straight, 0 in a bend of 100 m and tighter, or with an IMU
     private const double GpsOnlyCalmMpc = 6, GpsOnlyCalmLqr = 2;
     // (the wheels from one side to the other within it, and heavier on the heading: the pass after the turn is come onto straight)
-    private const double TurnHorizonS = 3.5, TurnWeightHeading = 2;
+    // (a slow motor needs longer than that: its whole way from lock to lock)
+    private const double TurnHorizonS = 3.5, TurnWeightHeading = 2, LockToLockDeg = 60;
 
     /// <summary>
     /// Whether the model drives the U-turns: with every method, half as far beside the path as Pure Pursuit. Not where Pure
@@ -635,7 +691,7 @@ internal sealed class SmartSteeringStep
         _mpc.WeightHeading = MpcSteering.EntryWeightHeading(off, headingOff);
         if (_inTurn)
         {
-            _mpc.HorizonS = dead + TurnHorizonS;
+            _mpc.HorizonS = dead + (_calmed ? TurnHorizonS : Math.Max(TurnHorizonS, LockToLockDeg / PlanRateDegS(double.NaN)));   // (a route is no turn)
             _mpc.WeightHeading = TurnWeightHeading;
         }
         if (fresh || _t - _lastMpcT > 1) _mpc.ForgetWarmStart();

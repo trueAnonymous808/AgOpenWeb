@@ -137,10 +137,11 @@ public partial class RoughFieldWorkTests
         var coverage = new CoverageMapService(cfg);
         coverage.SetFieldBounds(fence.Min(p => p.Easting) - 20, fence.Max(p => p.Easting) + 20, fence.Min(p => p.Northing) - 20, fence.Max(p => p.Northing) + 20);
         var sections = new SectionControlService(tool, coverage, cfg);
-        double wheel = 0, reading = 0;
+        double wheel = 0, reading = 0, seenAt = 0;
+        var faults = season?.Faults;
         var steer = Substitute.For<IAutoSteerService>();
-        steer.LastSteerDataUtc.Returns(_ => DateTime.UtcNow);
-        steer.LastSteerData.Returns(_ => new SteerModuleData(reading, 0, 0, false, false, false, false, 0));
+        steer.LastSteerDataUtc.Returns(_ => faults?.ModuleSilent(seenAt) == true ? DateTime.UtcNow.AddSeconds(-10) : DateTime.UtcNow);
+        steer.LastSteerData.Returns(_ => new SteerModuleData(faults?.Sensor(seenAt, reading) ?? reading, 0, 0, false, false, false, false, 0));
         var intents = new PipelineIntents();
         var offset = new PolygonOffsetService();
         using var planner = new TurnPlannerService(NullLogger<TurnPlannerService>.Instance, inline: true);
@@ -309,7 +310,8 @@ public partial class RoughFieldWorkTests
                 warnedT = t;
                 if (engaged) { trace?.AppendLine($"# {t:F1} by hand: contour ahead {w1.ContourAhead} at {w1.ContourAheadM:F0} m"); HandOver(t); handUntil = t; }
             }
-            if (t > nextEvent && !home && turnHand == 0)
+            seenAt = t;
+            if (t > nextEvent && !home && turnHand == 0 && faults == null)
             {
                 nextEvent = t + U(25, 90);
                 quietSince = t; turnedSinceQuiet = 0;
@@ -357,7 +359,7 @@ public partial class RoughFieldWorkTests
 
             // ---- the wheels, 100 a second ----
             double readScale = season?.ReadScale ?? 1, readShift = season?.ReadShift ?? 0, gain = m.Gain * (season?.GainFactor ?? 1);
-            double target = engaged ? sent : handWheel;
+            double target = !engaged ? handWheel : faults?.ModuleSilent(t) == true ? reading : sent, seenBy = (faults?.Sensor(t, reading) ?? reading) - reading;
             double e0 = e, n0 = n;
             for (int i = 0; i < 10; i++)
             {
@@ -366,8 +368,8 @@ public partial class RoughFieldWorkTests
                 double limit = 0;
                 if (engaged)
                 {
-                    limit = Math.Clamp(gain * (now - reading), -m.RateLeft, m.Rate);
-                    if (Math.Abs(now - reading) < 0.15) limit = 0;   // the module's own dead band
+                    limit = Math.Clamp(gain * (now - reading - seenBy), -m.RateLeft, m.Rate);
+                    if (Math.Abs(now - reading - seenBy) < 0.15) limit = 0;   // the module's own dead band
                 }
                 else limit = Math.Clamp(4 * (handWheel - reading), -30, 30);
                 double real = Math.Clamp(((reading - readShift) / readScale + m.ZeroOff) * m.Scale + limit * m.Scale * 0.01, -m.StopLeft, m.StopRight);
@@ -387,6 +389,7 @@ public partial class RoughFieldWorkTests
             drE += -drE * Dt / 60 + G() * 0.0004; drN += -drN * Dt / 60 + G() * 0.0004;
             imuDrift += G() * 0.002;
             if (t < silentUntil) { quietSince = t; continue; }
+            if (faults?.Silent(t) == true) continue;
             bool floating = t < floatUntil;
             double roll = lean + rock, side = m.AntennaHeight * Math.Sin(roll * D);
             double errE = G() * m.GpsNoise + drE + (floating ? floatE + G() * 0.03 : 0), errN = G() * m.GpsNoise + drN + (floating ? floatN + G() * 0.03 : 0);
@@ -394,13 +397,14 @@ public partial class RoughFieldWorkTests
             double course = Math.Atan2(e - e0, n - n0) / D, hd = h / D;
             double Deg(double a) => (a % 360 + 360) % 360;
             var w = plane.ConvertGeoCoordToWgs84(new GeoCoord(aN, aE));
-            gps.UpdateGpsData(new GpsData
+            var data = new GpsData
             {
                 CurrentPosition = new Position { Latitude = w.Latitude, Longitude = w.Longitude, Heading = Deg(m.Dual ? hd + G() * 0.1 : course + G() * 0.4), Speed = Math.Abs(v) + G() * 0.02 },
                 FixQuality = floating ? 5 : 4, DifferentialAge = 1, SatellitesInUse = 20, Hdop = 0.6, IsValid = true,
                 HasDualHeading = m.Dual, ImuValid = m.Imu, ImuHeading = Deg(hd + m.ImuOffset * (m.Dual ? 0 : 1) + imuDrift + G() * m.ImuNoise),
                 ImuRoll = m.Imu ? roll + m.RollZero + G() * 0.1 : 0,
-            });
+            };
+            gps.UpdateGpsData(faults?.Gps(t, data, hd) ?? data);
             var r = last!;
             rep.Fixes++;
             tool.Update(new Vec3(r.Easting, r.Northing, r.Heading * D), r.Heading * D);
@@ -433,6 +437,11 @@ public partial class RoughFieldWorkTests
                     Find(t, "AutoSteer off by itself", r.DisengageReason ?? "no reason given");
                 handWheel = 0; handUntil = t + U(1, 4); quietSince = t; home = inside < 8;
             }
+            if (faults != null)
+            {
+                var pass = r.Guidance?.CrossTrackError ?? 0;
+                faults.Step(t, engaged, inTurn, t - quietSince, pass - ((r.Easting - e) * Math.Cos(h) - (r.Northing - n) * Math.Sin(h)), r.Guidance?.SteerAngle ?? 0, r.DisengageReason);
+            }
             sent = 0;
             if (engaged && g is { HasGuidance: true })
             {
@@ -458,7 +467,7 @@ public partial class RoughFieldWorkTests
                     if (Math.Sign(sent - lastExtreme) != 0 && Math.Abs(sent - lastExtreme) > 9) { flips = t - extremeT < 6 ? flips + 1 : 0; lastExtreme = sent; extremeT = t; if (flips > 8) { Find(t, "weaves", $"steering swings over 9 degrees, {off:F2} m off, {v * 3.6:F1} km/h"); flips = 0; } }
                 }
                 else { flips = 0; lastExtreme = sent; }
-                trace?.AppendLine(FormattableString.Invariant($"{t:F1} e {e:F2} n {n:F2} h {Deg(hd):F1} seen {r.Heading:F1} v {v * 3.6:F1} off {off:F3} shown {g.CrossTrackError:F3} sent {sent:F1} reads {reading:F1} wheel {wheel:F1} pass {g.HowManyPathsAway} same {g.IsHeadingSameWay} {(inTurn ? "TURN" : "")} {(floating ? "FLOAT" : "")} roll {r.RollDegrees:F1}/{lean:F1} in {inside:F0} {r.YouTurnNotice} {turnState} learnt {cfg.SmartSteering.Learnt.OffsetDeg:F2} centre {cfg.SmartSteering.Learnt.CentreM * 100:F0} motor {cfg.SmartSteering.Learnt.MotorDelayS:F2}/{cfg.SmartSteering.Learnt.MotorAnswerPerS:F1} play {cfg.SmartSteering.Learnt.HiddenPlayDeg:F2} turning {cfg.SmartSteering.Learnt.TurnShare}"));
+                trace?.AppendLine(FormattableString.Invariant($"{t:F1} e {e:F2} n {n:F2} h {Deg(hd):F1} seen {r.Heading:F1} v {v * 3.6:F1} off {off:F3} shown {g.CrossTrackError:F3} sent {sent:F1} reads {reading:F1} wheel {wheel:F1} pass {g.HowManyPathsAway} same {g.IsHeadingSameWay} {(inTurn ? "TURN" : "")} {(floating ? "FLOAT" : "")} roll {r.RollDegrees:F1}/{lean:F1} in {inside:F0} {r.YouTurnNotice} {turnState} learnt {cfg.SmartSteering.Learnt.OffsetDeg:F2} centre {cfg.SmartSteering.Learnt.CentreM * 100:F0} motor {cfg.SmartSteering.Learnt.MotorDelayS:F2}/{cfg.SmartSteering.Learnt.MotorAnswerPerS:F1} play {cfg.SmartSteering.Learnt.HiddenPlayDeg:F2} turning {cfg.SmartSteering.Learnt.TurnShare} rate {cfg.SmartSteering.Learnt.GearRightDegS:F0}/{cfg.SmartSteering.Learnt.GearLeftDegS:F0} dead {cfg.SmartSteering.Learnt.GearDelayS:F2} answer {cfg.SmartSteering.Learnt.GearAnswerPerS:F1}"));
                 lastAngle = sent;
             }
             else

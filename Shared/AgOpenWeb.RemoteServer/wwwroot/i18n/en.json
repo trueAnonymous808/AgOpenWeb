@@ -212,6 +212,8 @@
   "AutoSteer disengaged - past end of curve": "AutoSteer disengaged - past end of curve",
   "AutoSteer disengaged - reversing on the route": "AutoSteer disengaged - reversing on the route",
   "AutoSteer disengaged - RTK fix lost": "AutoSteer disengaged - RTK fix lost",
+  "AutoSteer disengaged - the tractor turns otherwise than the wheel angle sensor says: check the sensor and its cable": "AutoSteer disengaged - the tractor turns otherwise than the wheel angle sensor says: check the sensor and its cable",
+  "AutoSteer disengaged - the wheels do not follow: check the steering motor, and the wheel angle sensor with its cable": "AutoSteer disengaged - the wheels do not follow: check the steering motor, and the wheel angle sensor with its cable",
   "AutoSteer disengaged - too far from the route": "AutoSteer disengaged - too far from the route",
   "AutoSteer disengaged - {0}": "AutoSteer disengaged - {0}",
   "AutoSteer follows the route (experimental)": "AutoSteer follows the route (experimental)",

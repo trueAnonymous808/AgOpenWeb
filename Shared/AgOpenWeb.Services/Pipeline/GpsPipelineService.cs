@@ -759,7 +759,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
 
         // ── Step 9: the AutoSteer rules, before the guidance ─────────────
         ApplyAutoSteerRules(pos, boundary, fieldLine, youTurnEnabled, hasValidHeadlandLine, simulatorEnabled,
-            driftedEasting, driftedNorthing, ref autoSteerEngaged, out bool autoSteerDisengaged, out string? disengageReason,
+            driftedEasting, driftedNorthing, headingRad, ref autoSteerEngaged, out bool autoSteerDisengaged, out string? disengageReason,
             ref isYouTurnTriggered, ref isInYouTurn, ref youTurnPath);
 
         // ── Step 10: the contour (#110, AgOpenGPS AddContourPoints + DistanceFromContourLine) ─
@@ -771,6 +771,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
 
         // ── Step 11: the guidance (GuidanceStep): the line shown, the steering, free drive ──
         bool engagedBeforeGuidance = autoSteerEngaged;
+        _guidance.Smart.TurnAhead = youTurnEnabled && !isYouTurnTriggered && !isInYouTurn ? youTurnPath : null;
         _guidance.Run(pos, track, hasTrack, noPassOffset, driftedEasting, driftedNorthing, headingRad,
             _poseStep.IsReverse, _poseStep.Roll, _cycleCounter,
             ref passNumber, nudgeOffset,
@@ -1123,7 +1124,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
     /// writes the host loop's flag under the state lock.
     /// </summary>
     private void ApplyAutoSteerRules(Position pos, Boundary? boundary, List<Vec3>? turnLine, bool youTurnEnabled,
-        bool hasValidHeadlandLine, bool simulatorEnabled, double driftedEasting, double driftedNorthing,
+        bool hasValidHeadlandLine, bool simulatorEnabled, double driftedEasting, double driftedNorthing, double headingRad,
         ref bool autoSteerEngaged, out bool autoSteerDisengaged, out string? disengageReason,
         ref bool isYouTurnTriggered, ref bool isInYouTurn, ref List<Vec3>? youTurnPath)
     {
@@ -1163,6 +1164,16 @@ public sealed class GpsPipelineService : IGpsPipelineService
         else
         {
             _autoSteerRules.NotSteering();
+        }
+
+        // (5b2) The wheel angle sensor stands still or its cable is off: the module would turn the wheels to the stop.
+        if (_guidance.Smart.SensorWrong(autoSteerEngaged && !simulatorEnabled && !_poseStep.IsReverse && !_poseStep.IsChangingDirection,
+                _poseStep.HeadingIsMeasured ? headingRad : double.NaN, Math.Abs(pos.Speed)) is { } sensorReason)
+        {
+            autoSteerEngaged = false;
+            autoSteerDisengaged = true;
+            disengageReason = sensorReason;
+            lock (_stateLock) _autoSteerEngaged = false;
         }
 
         // (5c) Reverse (#125), like AgOpenGPS: with Steer in reverse off, steering

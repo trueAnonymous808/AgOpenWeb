@@ -58,6 +58,10 @@ internal sealed class PoseStep
     // The RTK step smoothed and the good-data rule.
     private readonly SmartSteering.FixSmoothing _fixSmoothing = new();
     private bool _simulator;
+    private readonly SmartSteering.FixGlitch _glitch = new();
+    private long _glitchStart;
+    /// <summary>The heading comes from an IMU or two antennas, not from the fixes alone.</summary>
+    public bool HeadingIsMeasured { get; private set; }
     /// <summary>This fix is settled RTK data (the simulator's always): only then the steering learns from it.</summary>
     public bool GoodData => _fixSmoothing.GoodData;
     /// <summary>The GPS heading alone while the IMU is fused with it (radians, the way the vehicle points); NaN: not fused.</summary>
@@ -246,9 +250,22 @@ internal sealed class PoseStep
             _headingFusion.Reset();
             _fixSmoothing.NewPlane();
             Bridge.NewPlane();
+            _glitch.Reset();
             _headingPlane = headingPlane;
         }
         WatchImu(data, posEasting, posNorthing, pos.Speed);
+        if (_simulator || data.FixQuality <= 0) _glitch.Reset();
+        else
+        {
+            long now = Models.Timing.Clock.Current.GetTimestamp();
+            if (_glitchStart == 0) _glitchStart = now;
+            double roll = data.ImuRoll, speed = pos.Speed;
+            _glitch.Apply(Models.Timing.Clock.Current.ElapsedSeconds(_glitchStart, now), data.FixQuality, _lastHeadingRad, _isReverse,
+                ref roll, ref speed, ref posEasting, ref posNorthing);
+            data.ImuRoll = roll;
+            if (speed != pos.Speed) pos = pos with { Speed = speed };
+        }
+        HeadingIsMeasured = data.ImuValid || data.HasDualHeading;
         // RTK lost: the bridge carries the antenna's position on from the last RTK one
         double signedSpeed = _isReverse ? -Math.Abs(pos.Speed) : Math.Abs(pos.Speed);
         Bridge.Apply(_simulator, data, signedSpeed, _lastHeadingRad,

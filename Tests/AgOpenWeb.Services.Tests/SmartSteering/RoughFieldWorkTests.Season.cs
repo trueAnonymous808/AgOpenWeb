@@ -38,6 +38,8 @@ public partial class RoughFieldWorkTests
         public Ground Ground = Ground.Rough;
         /// <summary>The tuner on, from steering values as somebody might have left them.</summary>
         public bool Tune, WrongStart, Twin, WithImu;
+        /// <summary>The boxes failing one after another, in place of the operator's doings.</summary>
+        public Faults? Faults;
         /// <summary>How much it turned and steered on the line (deg/s, deg): to compare with recordings.</summary>
         public readonly List<double> Yaw = new(), Sent = new(), Shown = new();
         public double Softness => Ground == Ground.Good ? 0.15 : 1;
@@ -71,7 +73,7 @@ public partial class RoughFieldWorkTests
             // (from fix to fix 0.23 to 0.26 cm on the recordings of Dec 2026, four days; here 0.16 to 0.48)
             m.GpsNoise *= 0.4;
             if (WithImu) (m.Imu, m.Dual) = (true, false);
-            if (Environment.GetEnvironmentVariable("SEASON_KIND") is { Length: > 0 } kind) (m.Imu, m.Dual) = (kind == "imu", kind == "dual");
+            if (Environment.GetEnvironmentVariable("SEASON_KIND") is { Length: > 0 } kind) (m.Imu, m.Dual) = (kind is "imu" or "dual", kind == "dual");
             if (!Twin) return;
             // the machine the recordings were made with, by what they show of it (9 hours, Dec 2026)
             m.Dead = 0.15; m.Gain = 2.3; m.Rate = m.RateLeft = 22; m.ShareLeft = m.ShareRight = 0.7; m.YawLag = 0.1;
@@ -259,6 +261,22 @@ public partial class RoughFieldWorkTests
         }
         Assert.That(Last(false), Is.GreaterThan(0.2), "the case is worth testing only when it weaves");
         Assert.That(Last(true), Is.LessThan(0.1));
+    }
+
+    /// <summary>
+    /// A steering that needs five seconds and more from lock to lock: the turn was seen only once the tractor was on it, begun
+    /// from straight wheels, and left 4 to 6 m beside its path. Now the path ahead goes over into the turn before it begins.
+    /// </summary>
+    [TestCase(3020)]
+    [TestCase(3049)]
+    public void A_slow_motor_holds_the_U_turn(int seed)
+    {
+        Clock.Set(_clock = new TestClock());
+        var r = Work(seed, 480, null, SteerMethod.Hybrid, Job.Lines, new Season { WithImu = true, Tune = true });
+        TestContext.Out.WriteLine($"{r.Setup}\n{r.Turns} turns, {r.TurnsLost} left, rms {r.TurnRms:F2} m, most {r.InTurn.Max(Math.Abs):F1} m");
+        Assert.That(r.Turns, Is.GreaterThanOrEqualTo(3));
+        Assert.That(r.TurnsLost, Is.Zero);
+        Assert.That(r.TurnRms, Is.LessThan(1.0));
     }
 
     /// <summary>Whole stretches of work, one line for each: SEASON=from-to, SEASON_S=seconds, SEASON_TUNE=1, SEASON_METHOD, SEASON_GROUND.</summary>
