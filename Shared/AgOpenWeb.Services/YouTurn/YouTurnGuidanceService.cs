@@ -90,7 +90,7 @@ namespace AgOpenWeb.Services.YouTurn
             double minDistB = double.MaxValue;
             int A = 0, B = 0;
 
-            for (int t = 0; t < ptCount; t++)
+            for (int t = Math.Clamp(input.NearestFrom, 0, ptCount - 1); t < ptCount && t <= input.NearestTo; t++)
             {
                 double dist = ((pivot.Easting - input.TurnPath[t].Easting) * (pivot.Easting - input.TurnPath[t].Easting))
                                 + ((pivot.Northing - input.TurnPath[t].Northing) * (pivot.Northing - input.TurnPath[t].Northing));
@@ -215,7 +215,7 @@ namespace AgOpenWeb.Services.YouTurn
             double minDistB = double.MaxValue;
             int A = 0, B = 0;
 
-            for (int t = 0; t < ptCount; t++)
+            for (int t = Math.Clamp(input.NearestFrom, 0, ptCount - 1); t < ptCount && t <= input.NearestTo; t++)
             {
                 double dist = ((pivot.Easting - input.TurnPath[t].Easting) * (pivot.Easting - input.TurnPath[t].Easting))
                                 + ((pivot.Northing - input.TurnPath[t].Northing) * (pivot.Northing - input.TurnPath[t].Northing));

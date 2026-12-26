@@ -1,3 +1,7 @@
+// AgOpenWeb
+// Copyright (C) 2026 AgOpenWeb Contributors
+// SPDX-License-Identifier: Apache-2.0
+
 // Runs js/machines.js (its path is the argument) under node on a canvas that only remembers what was painted, and writes
 // what it found as JSON: MachinesPageTests.
 const fs = require('fs'), id = () => [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1];

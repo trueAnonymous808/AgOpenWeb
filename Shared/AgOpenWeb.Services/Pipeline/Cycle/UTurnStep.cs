@@ -99,6 +99,9 @@ internal sealed class UTurnStep
 
     public bool IsTriggered => _youTurn.IsTriggered;
     public bool IsExecuting => _youTurn.IsExecuting;
+
+    /// <summary>The points of the turn's path the tractor may be at.</summary>
+    public (int From, int To) PathWindow => _youTurnStateMachine.PathWindow;
     public List<Vec3>? TurnPath => _youTurn.TurnPath;
     /// <summary>A turn planned, triggered or driven: something to clear.</summary>
     public bool HasTurn => _youTurn.IsTriggered || _youTurn.IsExecuting || _youTurn.TurnPath != null;

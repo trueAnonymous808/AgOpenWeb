@@ -39,6 +39,13 @@ namespace AgOpenWeb.Models.YouTurn
         public double AvgSpeed { get; set; }
         public bool IsReverse { get; set; }
 
+        /// <summary>
+        /// Where on the path (its points) the tractor may be: as far as it has come, and a little on. A turn that crosses itself or
+        /// goes round twice has a nearer point on a part not driven yet, or long left behind.
+        /// </summary>
+        public int NearestFrom { get; set; }
+        public int NearestTo { get; set; } = int.MaxValue;
+
         // U-turn style
         public int UTurnStyle { get; set; }
 

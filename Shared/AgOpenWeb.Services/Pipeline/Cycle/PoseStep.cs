@@ -263,6 +263,9 @@ internal sealed class PoseStep
             _glitch.Apply(Models.Timing.Clock.Current.ElapsedSeconds(_glitchStart, now), data.FixQuality, _lastHeadingRad, _isReverse,
                 ref roll, ref speed, ref posEasting, ref posNorthing);
             data.ImuRoll = roll;
+            // The place left behind says nothing of the way the tractor faces: at the start it stood where it was last left, the
+            // first fixes came from 10 m behind, and driving forwards passed for reversing from then on (no section came on).
+            if (_glitch.Moved) _headingFusion.Reset();
             if (speed != pos.Speed) pos = pos with { Speed = speed };
         }
         HeadingIsMeasured = data.ImuValid || data.HasDualHeading;

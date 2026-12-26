@@ -525,6 +525,7 @@ internal sealed class SmartSteeringStep
 
     private Vec3 _turnFirst;
     private int _turnCount, _turnAt;
+    internal int TurnPoint => _turnAt;
 
     /// <summary>
     /// The angle along the path of a U-turn (degrees, within the limit): MPC plans it with the wheels'
@@ -544,7 +545,7 @@ internal sealed class SmartSteeringStep
     {
         double kmh = Math.Abs(speedKmh);
         if (!(_simulator || _moduleHere) || isReverse || kmh < MinSpeedKmh || turnPath.Count < 3) return double.NaN;
-        if (!FillTurnPath(turnPath, pivot)) { NotNow(); return double.NaN; }
+        if (!FillTurnPath(turnPath, pivot, !calmed)) { NotNow(); return double.NaN; }
         AsideM = FieldShiftM = 0;
         _inTurn = true;
         _calmed = calmed;
@@ -574,12 +575,12 @@ internal sealed class SmartSteeringStep
 
     // The path from where the tractor is on. A turn crosses itself or runs back beside its own beginning, so the place is
     // looked for only a little way on from the last one, and never where the path runs the other way.
-    private bool FillTurnPath(IReadOnlyList<Vec3> turn, Vec3 pivot)
+    private bool FillTurnPath(IReadOnlyList<Vec3> turn, Vec3 pivot, bool fromStart)
     {
         _path.Clear();
         bool same = turn.Count == _turnCount && turn[0].Easting == _turnFirst.Easting && turn[0].Northing == _turnFirst.Northing;
         int from = same ? Math.Max(0, _turnAt - 2) : 0;
-        double window = same ? 6 : double.MaxValue, gone = 0, best = double.MaxValue;
+        double window = same ? 6 : double.MaxValue, gone = 0, bestGone = 0, best = double.MaxValue;
         Vec2 at = default;
         int found = -1;
         for (int i = from; i + 1 < turn.Count && gone < window; i++)
@@ -593,7 +594,9 @@ internal sealed class SmartSteeringStep
             double askew = PathAhead.Wrap(Math.Atan2(de, dn) - pivot.Heading);
             if (Math.Abs(askew) > Math.PI / 2) continue;
             double d = Math.Sqrt((pivot.Easting - e) * (pivot.Easting - e) + (pivot.Northing - n) * (pivot.Northing - n)) + Math.Abs(askew);
-            if (d < best) { best = d; found = i; at = new Vec2(e, n); }
+            if (d < best) { best = d; bestGone = gone; found = i; at = new Vec2(e, n); }
+            // a turn just begun: on its first part, not where it comes by here again (a route may be taken up anywhere)
+            else if (!same && fromStart && best < 2.5 && gone - bestGone > 6) break;
         }
         if (found < 0) return false;
         _turnFirst = turn[0];

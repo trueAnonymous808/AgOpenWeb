@@ -20,13 +20,21 @@ public sealed class FixGlitch
     private double _t = double.NaN, _roll, _speed, _e, _n;
     private int _quality, _rollKept, _speedKept, _placeKept;
 
-    public void Reset() => _t = double.NaN;
+    /// <summary>This fix is somewhere else for good: nothing measured from the fixes before it says which way the tractor went.</summary>
+    public bool Moved { get; private set; }
+
+    public void Reset()
+    {
+        _t = double.NaN;
+        Moved = false;
+    }
 
     /// <summary>The next fix: what cannot be is put back to what was expected.</summary>
     /// <param name="headingRad">The way it points; the speed with its sign, as from the fix before.</param>
     public void Apply(double t, int quality, double headingRad, bool reverse, ref double roll, ref double speedMs, ref double e, ref double n)
     {
         double dt = t - _t;
+        Moved = false;
         if (dt is > 0 and <= MaxGapS)
         {
             if (Math.Abs(roll - _roll) > RollDeg && _rollKept < KeptFixes) { roll = _roll; _rollKept++; } else _rollKept = 0;
@@ -34,7 +42,13 @@ public sealed class FixGlitch
             double way = Math.Abs(_speed) * dt * (reverse ? -1 : 1);
             double toE = _e + way * Math.Sin(headingRad), toN = _n + way * Math.Cos(headingRad);
             double off = Math.Sqrt((e - toE) * (e - toE) + (n - toN) * (n - toN));
-            if (off > PlaceM + Math.Abs(way) && quality == _quality && _placeKept < KeptFixes) { e = toE; n = toN; _placeKept++; } else _placeKept = 0;
+            bool elsewhere = off > PlaceM + Math.Abs(way);
+            if (elsewhere && quality == _quality && _placeKept < KeptFixes) { e = toE; n = toN; _placeKept++; }
+            else
+            {
+                Moved = elsewhere;
+                _placeKept = 0;
+            }
         }
         else _rollKept = _speedKept = _placeKept = 0;
         _t = t;

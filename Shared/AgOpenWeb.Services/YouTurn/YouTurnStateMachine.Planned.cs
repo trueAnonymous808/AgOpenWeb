@@ -432,6 +432,9 @@ public sealed partial class YouTurnStateMachine
 
     private const double PlannedCompletionArc = 4.0;
 
+    /// <summary>The points of the planner turn's path the tractor may be at, for the steering: the same place as its completion goes by.</summary>
+    internal (int From, int To) PathWindow => _plannerTurn ? (Math.Max(0, _pathProgress - 4), _pathProgress + ProgressWindow) : (0, int.MaxValue);
+
     /// <summary>How far a planner turn's path goes on along the pass it lands on, metres.</summary>
     internal const double LeadOut = 10.0;
 

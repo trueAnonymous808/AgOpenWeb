@@ -1,0 +1,136 @@
+// AgOpenWeb
+// Copyright (C) 2026 AgOpenWeb Contributors
+// SPDX-License-Identifier: Apache-2.0
+
+using System.Collections.Generic;
+using System.Linq;
+using AgOpenWeb.Models;
+using AgOpenWeb.Models.Base;
+using AgOpenWeb.Models.Configuration;
+using AgOpenWeb.Models.Pipeline;
+using AgOpenWeb.Models.State;
+using AgOpenWeb.Models.Timing;
+using AgOpenWeb.Services;
+using AgOpenWeb.Services.AutoSteer;
+using AgOpenWeb.Services.Coverage;
+using AgOpenWeb.Services.Gps;
+using AgOpenWeb.Services.Interfaces;
+using AgOpenWeb.Services.Pipeline;
+using AgOpenWeb.Services.Section;
+using AgOpenWeb.Services.Tool;
+using AgOpenWeb.Services.Track;
+using AgOpenWeb.Services.YouTurn;
+using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
+
+namespace AgOpenWeb.Services.Tests.Pipeline;
+
+/// <summary>
+/// The place jumps back along the way the tractor drives: at the start (the program stands where the tractor was last left, the
+/// first fixes come from where it is now), or later when the receiver changes its solution. A direction taken across that jump
+/// turned the tractor round: driving forwards was reversing from then on, and no section came on.
+/// Real GPS cycle, real heading fusion, one antenna.
+/// </summary>
+[TestFixture]
+[NonParallelizable] // ConfigurationStore and Clock are singletons.
+public class PlaceJumpHeadingTests
+{
+    private const double Lat0 = 43.7128, Lon0 = -74.006;
+    private const double MetresPerDegLat = 111_132.0;
+
+    private TestClock _clock = null!;
+    private GpsService _gps = null!;
+    private GpsPipelineService _pipeline = null!;
+    private List<GpsCycleResult> _results = null!;
+
+    [SetUp]
+    public void SetUp()
+    {
+        Clock.Set(_clock = new TestClock());
+        ConfigurationStore.SetInstance(new ConfigurationStore());
+        var config = ConfigurationStore.Instance;
+        config.Vehicle.AntennaPivot = 0;
+        config.Vehicle.AntennaOffset = 0;
+        config.Vehicle.AntennaHeight = 0;
+        config.Tool.Width = 6;
+        config.NumSections = 1;
+        config.Tool.SetSectionWidth(0, 600);
+        config.Connections.IsDualGps = false;
+
+        _gps = new GpsService();
+        _gps.Start();
+        var toolPosition = new ToolPositionService(config);
+        var coverage = new CoverageMapService(config);
+        var sectionControl = new SectionControlService(toolPosition, coverage, config);
+        var autoSteer = new AutoSteerService(new TrackGuidanceService(),
+            Substitute.For<IUdpCommunicationService>(), _gps, config);
+
+        _pipeline = new GpsPipelineService(
+            _gps, toolPosition, new TrackGuidanceService(),
+            sectionControl, coverage, autoSteer,
+            new YouTurnGuidanceService(),
+            new YouTurnStateMachine(
+                new YouTurnCreationService(NullLogger<YouTurnCreationService>.Instance,
+                    Substitute.For<AgOpenWeb.Services.Geometry.IPolygonOffsetService>(), config),
+                new YouTurnPathingService(NullLogger<YouTurnPathingService>.Instance, config),
+                NullLogger<YouTurnStateMachine>.Instance, config),
+            Substitute.For<IAudioService>(),
+            new PipelineIntents(),
+            new GpsHeadingFusionService(config),
+            NullLogger<GpsPipelineService>.Instance,
+            config,
+            new PositionEstimator());
+        _pipeline.SetLocalPlane(new LocalPlane(new Wgs84(Lat0, Lon0), new SharedFieldProperties()));
+        _pipeline.SynchronousMode = true;
+        _pipeline.Start();
+        _results = new List<GpsCycleResult>();
+        _pipeline.CycleCompleted += r => _results.Add(r);
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        _pipeline.Stop();
+        _gps.Stop();
+        Clock.Reset();
+    }
+
+    private GpsCycleResult Fix(double north, double speedMs)
+    {
+        _clock.AdvanceMs(100);
+        _gps.UpdateGpsData(new GpsData
+        {
+            CurrentPosition = new Position { Latitude = Lat0 + north / MetresPerDegLat, Longitude = Lon0, Heading = 0, Speed = speedMs },
+            FixQuality = 4,
+            IsValid = true,
+        });
+        return _results.Last();
+    }
+
+    [Test]
+    public void The_first_fixes_far_from_where_it_was_left_do_not_turn_the_tractor_round([Values(-10.0, -3.0, 10.0)] double jump)
+    {
+        Fix(0, 0);
+        GpsCycleResult r = null!;
+        for (int i = 0; i < 100; i++) r = Fix(jump + i * 0.222, 2.22);
+
+        Assert.That(r.IsReverse, Is.False);
+        Assert.That(System.Math.Cos(r.Heading * System.Math.PI / 180), Is.GreaterThan(0.99), $"heading {r.Heading}");
+    }
+
+    [Test]
+    public void A_jump_along_the_way_while_driving_is_no_reversing([Values(-3.0, -1.2, 3.0)] double jump)
+    {
+        double n = 0;
+        for (int i = 0; i < 60; i++) Fix(n += 0.222, 2.22);
+        n += jump;
+        var wrong = new List<string>();
+        for (int i = 0; i < 100; i++)
+        {
+            var r = Fix(n += 0.222, 2.22);
+            if (r.IsReverse || System.Math.Cos(r.Heading * System.Math.PI / 180) < 0.99) wrong.Add($"fix {i}: heading {r.Heading:F0}, reverse {r.IsReverse}");
+        }
+
+        Assert.That(wrong, Is.Empty);
+    }
+}

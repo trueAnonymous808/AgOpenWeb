@@ -416,7 +416,7 @@ internal sealed class GuidanceStep
                 // YouTurn guidance — steer along turn path
                 // Use drifted local coordinates (not pos which has raw E=0,N=0)
                 var ytPos = pos with { Easting = driftedEasting, Northing = driftedNorthing };
-                var ytResult = CalculateYouTurnGuidance(ytPos, youTurnPath, isReverse);
+                var ytResult = CalculateYouTurnGuidance(ytPos, youTurnPath, isReverse, uTurn.PathWindow);
                 if (ytResult != null)
                 {
                     steerAngle = ytResult.Value.steerAngle;
@@ -1062,7 +1062,7 @@ internal sealed class GuidanceStep
     /// </summary>
     private (double steerAngle, double xte, double goalE, double goalN, bool turnComplete,
              int pointA, int pointB, int pathPointCount, bool antiTangentGuardFired)?
-        CalculateYouTurnGuidance(Position currentPosition, List<Vec3> turnPath, bool isReverse)
+        CalculateYouTurnGuidance(Position currentPosition, List<Vec3> turnPath, bool isReverse, (int From, int To) window)
     {
         if (turnPath.Count == 0) return null;
 
@@ -1081,6 +1081,8 @@ internal sealed class GuidanceStep
         var input = new YouTurnGuidanceInput
         {
             TurnPath = turnPath,
+            NearestFrom = window.From,
+            NearestTo = window.To,
             PivotPosition = new Vec3(currentPosition.Easting, currentPosition.Northing, headingRad),
             // Front (steer) axle — Stanley measures its error there; Pure Pursuit ignores it.
             SteerPosition = new Vec3(
