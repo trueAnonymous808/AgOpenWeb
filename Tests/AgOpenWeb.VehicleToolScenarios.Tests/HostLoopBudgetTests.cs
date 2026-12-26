@@ -329,7 +329,8 @@ public class HostLoopBudgetTests
     private static void CopyDir(string from, string to)
     {
         Directory.CreateDirectory(to);
-        foreach (var f in Directory.EnumerateFiles(from)) File.Copy(f, Path.Combine(to, Path.GetFileName(f)), true);
+        // (a .tmp is a file of the ISOXML the program is still writing beside this: it becomes the file itself)
+        foreach (var f in Directory.EnumerateFiles(from).Where(f => !f.EndsWith(".tmp", StringComparison.Ordinal))) File.Copy(f, Path.Combine(to, Path.GetFileName(f)), true);
         foreach (var d in Directory.EnumerateDirectories(from)) CopyDir(d, Path.Combine(to, Path.GetFileName(d)));
     }
 }
