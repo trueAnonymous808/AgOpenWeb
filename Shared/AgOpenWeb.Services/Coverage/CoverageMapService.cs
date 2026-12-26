@@ -268,6 +268,8 @@ public class CoverageMapService : ICoverageMapService
 
     public event EventHandler<BoundsExpandedEventArgs>? BoundsExpanded;
 
+    private const double JUMP_M = 20;   // no implement moves on so far between two positions
+
     public void AddCoveragePoint(int zoneIndex, Vec2 leftEdge, Vec2 rightEdge)
     {
         lock (_coverageLock)
@@ -325,6 +327,16 @@ public class CoverageMapService : ICoverageMapService
     /// </summary>
     private void AddCoveragePointCore(int zoneIndex, Vec2 leftEdge, Vec2 rightEdge)
     {
+        // The position jumped: nothing was worked in between. The strip ends where it was and a new one begins here. (Painted
+        // and counted, a wrong position hundreds of kilometres away held the program up for half a minute.)
+        if (_lastEdgesPerSection.TryGetValue(zoneIndex, out var from)
+            && Math.Max(Math.Abs(leftEdge.Easting + rightEdge.Easting - from.Left.E - from.Right.E), Math.Abs(leftEdge.Northing + rightEdge.Northing - from.Left.N - from.Right.N)) / 2 > JUMP_M)
+        {
+            _lastEdgesPerSection.Remove(zoneIndex);
+            _edgeRunByZone.Remove(zoneIndex);
+            _edgeGateLast.Remove(zoneIndex);
+        }
+
         // Check if we need to expand bounds (auto-initialized, vehicle near edge)
         if (_fieldBoundsSet)
         {
@@ -1691,6 +1703,8 @@ public class CoverageMapService : ICoverageMapService
         if (maxN > _fieldMaxN - EXPAND_MARGIN) { newMaxN = _fieldMaxN + EXPAND_AMOUNT; needsExpand = true; }
 
         if (!needsExpand) return;
+        // Too far away for one grid to hold both (a wrong position): it does not grow with every fix towards it.
+        if ((Math.Max(newMaxE, maxE) - Math.Min(newMinE, minE)) * (Math.Max(newMaxN, maxN) - Math.Min(newMinN, minN)) > MAX_LOAD_GRID_CELLS * BITMAP_CELL_SIZE * BITMAP_CELL_SIZE) return;
         ResizeKeepingCoverage(newMinE, newMaxE, newMinN, newMaxN);
     }
 
