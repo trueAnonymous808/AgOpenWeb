@@ -1272,6 +1272,7 @@
   "The steer wizard was closed": "A kormányzás varázsló bezárult",
   "The terminal could not start.": "A terminál nem tudott elindulni.",
   "The test that was running was stopped.": "A futó próba leállt.",
+  "The tractor has left the field and AutoSteer is still steering. Take over.": "A traktor elhagyta a táblát, és az automata kormány még kormányoz. Vedd át a kormányt!",
   "The tractor is too near the end of the pass to start the turn.": "A traktor túl közel van a menet végéhez, hogy elkezdje a fordulót.",
   "The turn was no longer needed.": "A fordulóra már nem volt szükség.",
   "The turn would be {needed} long; Max Turn Length is {have}.": "A forduló {needed} hosszú lenne; a legnagyobb fordulóhossz {have}.",

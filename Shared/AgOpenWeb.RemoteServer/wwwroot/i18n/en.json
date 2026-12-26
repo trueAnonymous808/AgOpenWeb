@@ -1965,6 +1965,7 @@
   "The stick itself": "The stick itself",
   "The terminal could not start.": "The terminal could not start.",
   "The test that was running was stopped.": "The test that was running was stopped.",
+  "The tractor has left the field and AutoSteer is still steering. Take over.": "The tractor has left the field and AutoSteer is still steering. Take over.",
   "The tractor is too near the end of the pass to start the turn.": "The tractor is too near the end of the pass to start the turn.",
   "The tractor must stand, autosteer off. While it installs (about 30 seconds at the end) do not switch the module off: then it can only be programmed over USB again.": "The tractor must stand, autosteer off. While it installs (about 30 seconds at the end) do not switch the module off: then it can only be programmed over USB again.",
   "The tractor runs wider in curves, so the implement does not cut inside": "The tractor runs wider in curves, so the implement does not cut inside",

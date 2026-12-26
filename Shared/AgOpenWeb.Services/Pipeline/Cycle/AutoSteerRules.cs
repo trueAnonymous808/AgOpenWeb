@@ -114,6 +114,29 @@ internal sealed class AutoSteerRules
         return OperatorText.Say("No room to come onto the line here: the tractor is about to leave the field. Take over.").Wire;
     }
 
+    // ── Steering on outside the field ───────────────────────────────────
+    private const double OutLeastM = 30, OutAgainS = 10;
+    private double _outM = double.NaN, _outT, _outToldT = double.NaN;   // driven since the boundary; NaN: not come from inside
+
+    /// <summary>
+    /// AutoSteer has taken the tractor out of the field and steers on: nobody took over at the end of the last pass (a simulated
+    /// tractor went 3.7 km on with one message at the boundary). Said with the alarm 30 m out; with automatic U-turns on again
+    /// every 10 s, until the operator takes over or it is back in the field. AutoSteer stays on, as in AgOpenGPS.
+    /// </summary>
+    public string? SteeringOutside(Boundary? boundary, SteerSample s, bool uTurnsOn)
+    {
+        double dt = s.T - _outT;
+        _outT = s.T;
+        if (!s.Engaged || s.FreeDrive || boundary?.OuterBoundary is not { IsValid: true }) { _outM = _outToldT = double.NaN; return null; }
+        if (boundary.OuterBoundary.IsPointInside(s.Easting, s.Northing)) { _outM = 0; _outToldT = double.NaN; return null; }
+        if (s.InUTurn || s.Reverse || s.SpeedKmh < 1) return null;
+        if (dt is > 0 and < 2) _outM += s.SpeedKmh / 3.6 * dt;
+        if (!(_outM > OutLeastM) || (!double.IsNaN(_outToldT) && (!uTurnsOn || s.T - _outToldT < OutAgainS))) return null;
+        _outToldT = s.T;
+        _audioService.Play(SoundEffect.BoundaryAlarm);
+        return OperatorText.Say("The tractor has left the field and AutoSteer is still steering. Take over.").Wire;
+    }
+
     private static bool Outside(Boundary boundary, double easting, double northing)
     {
         if (!boundary.OuterBoundary!.IsPointInside(easting, northing)) return true;

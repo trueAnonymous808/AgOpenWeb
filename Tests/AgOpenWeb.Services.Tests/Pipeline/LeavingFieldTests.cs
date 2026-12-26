@@ -2,6 +2,7 @@
 // Copyright (C) 2024-2026 AgOpenWeb Contributors
 // SPDX-License-Identifier: Apache-2.0
 
+using System;
 using System.Collections.Generic;
 using AgOpenWeb.Models;
 using AgOpenWeb.Models.Configuration;
@@ -106,5 +107,35 @@ public class LeavingFieldTests
         var pond = Field();
         pond.InnerBoundaries.Add(Square(10));
         Assert.That(_rules.LeavingField(pond, At(-20), 2.5), Is.Not.Null);
+    }
+
+    // Drives on north at 3 m/s from here: how far out of the field (its edge at 100 m) each message came.
+    private List<double> DrivenOut(double from, double to, bool uTurnsOn, Func<double, SteerSample>? at = null)
+    {
+        var said = new List<double>();
+        for (double n = from; n < to; n += 0.3)
+            if (_rules.SteeringOutside(Field(), (at ?? (x => At(x, off: 0)))(n), uTurnsOn) != null) said.Add(n - 100);
+        return said;
+    }
+
+    [Test]
+    public void SteeringOnOutsideTheFieldIsSaidUntilTheOperatorTakesOver()
+    {
+        var said = DrivenOut(0, 250, uTurnsOn: true);
+        Assert.That(said, Has.Count.EqualTo(4));
+        Assert.That(said[0], Is.EqualTo(30).Within(1));
+        Assert.That(said[1] - said[0], Is.EqualTo(30).Within(1), "10 s later");
+        _audio.Received(4).Play(SoundEffect.BoundaryAlarm);
+
+        Assert.That(DrivenOut(250, 400, true, n => At(n, off: 0, engaged: false)), Is.Empty, "taken over");
+        Assert.That(DrivenOut(250, 400, true), Is.Empty, "switched on out there on purpose");
+    }
+
+    [Test]
+    public void SteeringOutsideIsSaidOnceWithoutAutomaticUTurns_AndNotInOne()
+    {
+        Assert.That(DrivenOut(0, 250, uTurnsOn: false), Has.Count.EqualTo(1));
+        Assert.That(DrivenOut(0, 250, true, n => At(n, off: 0, turn: n > 100)), Is.Empty);
+        Assert.That(DrivenOut(0, 125, true), Is.Empty, "a boundary a little off");
     }
 }
