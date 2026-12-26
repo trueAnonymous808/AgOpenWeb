@@ -111,6 +111,7 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
     private bool _lastWasDual;       // the previous fix took its heading from the dual antenna
     private volatile bool _resetDirectionRequested;
     private double _imuNowDeg = double.NaN; // the IMU heading of this fix (or what stands in for it), kept with each step
+    private bool _hadImu;            // the fix before had an IMU heading
     private double _gpsHeading;      // radians, last fix-to-fix heading
     private double _fixHeading;      // radians, the output
     private double _imuGpsOffset;    // radians, IMU → GPS alignment
@@ -276,6 +277,14 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
 
         // ── Fix ──────────────────────────────────────────────────────────
         _lastWasDual = false;
+        if (imu is null && _hadImu && _hasHeading)
+        {
+            // The IMU went silent: on from the heading known now. The last course over the ground may be from before a
+            // reversing or a jump, and the tractor turned round against it while driving on straight.
+            _gpsHeading = _fixHeading;
+            _filteredDelta = IsReverse ? Math.PI : 0;
+        }
+        _hadImu = imu is not null;
         _imuNowDeg = imu is double now0 ? now0 * 180.0 / Math.PI : double.NaN;
 
         // A position jump: the receiver changed its solution (another base, a re-fix) and the
@@ -286,7 +295,11 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
         // is followed (it is where the receiver says the tractor is). AgOpenGPS's own jump
         // check is commented out.
         double jE = easting - _prevFixE, jN = northing - _prevFixN;
-        bool jumped = _hasPrevFix && _hasHeading && IsSidewaysJump(jE, jN, _fixHeading);
+        // The same step twice in a row is travel, whatever the heading says: a heading that was wrong (bad messages of the IMU)
+        // made every fix a jump, was kept for each, and never came right.
+        bool travels = _hasPrevFix && Math.Sqrt((jE - _lastStepE) * (jE - _lastStepE) + (jN - _lastStepN) * (jN - _lastStepN)) < JumpSidewaysM;
+        bool jumped = _hasPrevFix && _hasHeading && !travels && IsSidewaysJump(jE, jN, _fixHeading);
+        (_lastStepE, _lastStepN) = _hasPrevFix ? (jE, jN) : (0, 0);
         _prevFixE = easting; _prevFixN = northing; _hasPrevFix = true;
         if (jumped)
         {
@@ -584,7 +597,7 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
     public const double JumpSidewaysM = 0.5;
 
     private bool _hasPrevFix;
-    private double _prevFixE, _prevFixN;
+    private double _prevFixE, _prevFixN, _lastStepE, _lastStepN;
 
     /// <summary>How many position jumps the heading was kept across (<see cref="JumpSidewaysM"/>).</summary>
     public int JumpCount { get; private set; }

@@ -18,6 +18,7 @@ public sealed class FixGlitch
     private const double MaxGapS = 0.35;
 
     private double _t = double.NaN, _roll, _speed, _e, _n;
+    private double _rawE, _rawN, _rawStepE, _rawStepN;   // as it came in, and how fast that went (m/s)
     private int _quality, _rollKept, _speedKept, _placeKept;
 
     /// <summary>This fix is somewhere else for good: nothing measured from the fixes before it says which way the tractor went.</summary>
@@ -33,7 +34,7 @@ public sealed class FixGlitch
     /// <param name="headingRad">The way it points; the speed with its sign, as from the fix before.</param>
     public void Apply(double t, int quality, double headingRad, bool reverse, ref double roll, ref double speedMs, ref double e, ref double n)
     {
-        double dt = t - _t;
+        double dt = t - _t, rawE = e, rawN = n;
         Moved = false;
         if (dt is > 0 and <= MaxGapS)
         {
@@ -42,10 +43,12 @@ public sealed class FixGlitch
             double way = Math.Abs(_speed) * dt * (reverse ? -1 : 1);
             double toE = _e + way * Math.Sin(headingRad), toN = _n + way * Math.Cos(headingRad);
             bool elsewhere = Far(e - toE, n - toN, way);
-            // Reversing is only what the last places said: a tractor that goes forwards again is not somewhere else. Kept out
-            // for that, it stayed in reverse for good from half a metre a fix on (18 km/h at 10 Hz, 9 km/h at 5 Hz).
-            if (elsewhere && reverse) elsewhere = Far(e - 2 * _e + toE, n - 2 * _n + toN, way);
-            if (elsewhere && quality == _quality && _placeKept < KeptFixes) { e = toE; n = toN; _placeKept++; }
+            // The way it points may itself be wrong, and reversing too. The places as they came in, going on evenly, are right
+            // then. Kept out for the heading, they never corrected it: the tractor stayed turned round, or in reverse, for good
+            // from half a metre a fix on (18 km/h at 10 Hz, 9 km/h at 5 Hz).
+            bool evenly = !Far(e - _rawE - _rawStepE * dt, n - _rawN - _rawStepN * dt, way);
+            if (elsewhere && evenly && _placeKept == 0) elsewhere = false;
+            if (elsewhere && !evenly && quality == _quality && _placeKept < KeptFixes) { e = toE; n = toN; _placeKept++; }
             else
             {
                 Moved = elsewhere;
@@ -58,6 +61,10 @@ public sealed class FixGlitch
             // after a silence: further away than it can have driven
             if (dt > MaxGapS) Moved = Far(e - _e, n - _n, 2 * Math.Max(Math.Abs(_speed), Math.Abs(speedMs)) * dt);
         }
+        if (dt > 0) { _rawStepE = (rawE - _rawE) / dt; _rawStepN = (rawN - _rawN) / dt; }
+        else _rawStepE = _rawStepN = 0;
+        _rawE = rawE;
+        _rawN = rawN;
         _t = t;
         _roll = roll;
         _speed = speedMs;

@@ -28,7 +28,9 @@ namespace AgOpenWeb.Services.SmartSteering
         private const int Courses = 3;
 
         private double lastDeg = double.NaN, lastT = double.NaN, lastUptimeMs = -1;
-        private double lastE, lastN;
+        private double lastE, lastN, lastKmh;
+        private bool unsure;
+        private double beforeDeg = double.NaN, beforeCould;
         private double frozenDeg = double.NaN, sameS;
         private double stepE = double.NaN, stepN;
         private readonly List<double> courses = new List<double>();
@@ -38,7 +40,7 @@ namespace AgOpenWeb.Services.SmartSteering
 
         public void Reset()
         {
-            lastDeg = lastT = frozenDeg = double.NaN;
+            lastDeg = lastT = frozenDeg = beforeDeg = double.NaN;
             lastUptimeMs = -1;
             Forget();
         }
@@ -59,6 +61,9 @@ namespace AgOpenWeb.Services.SmartSteering
         {
             double dt = t - lastT;   // (NaN on the first fix)
             double moved = Math.Sqrt((east - lastE) * (east - lastE) + (north - lastN) * (north - lastN));
+            // (a place that leapt is no way driven: over 40 m it could have turned anywhere, and one wrong heading was believed)
+            moved = Math.Min(moved, 0.5 + 1.5 * Math.Max(speedKmh, lastKmh) / 3.6 * (dt > 0 ? dt : 0));
+            lastKmh = speedKmh;
             bool moduleRestarted = uptimeMs >= 0 && lastUptimeMs >= 0 && uptimeMs < lastUptimeMs;
             bool moduleRanOn = uptimeMs >= 0 && lastUptimeMs >= 0 && !moduleRestarted;
             if (uptimeMs >= 0) lastUptimeMs = uptimeMs;
@@ -78,6 +83,16 @@ namespace AgOpenWeb.Services.SmartSteering
 
             bool came = Lost || double.IsNaN(lastDeg);
             double jump = came ? 0 : Math.Abs(Wrap(imuDeg - lastDeg));
+            // the first heading after a silence was the wrong one, and this one goes on from before it
+            if (!came && !moduleRestarted && jump > JumpDeg && Math.Abs(Wrap(imuDeg - beforeDeg)) <= beforeCould)
+            {
+                lastDeg = imuDeg;
+                beforeDeg = double.NaN;
+                Forget();
+                return State.Ok;
+            }
+            double gapDeg = lastDeg;
+            beforeDeg = double.NaN;
             bool same = !came && imuDeg == lastDeg;
             lastDeg = imuDeg;
             frozenDeg = double.NaN;
@@ -86,12 +101,16 @@ namespace AgOpenWeb.Services.SmartSteering
             double could = !(dt > GapS) ? JumpDeg
                 : moduleRanOn ? 360
                 : JumpDeg + moved * Math.Tan(HeadingLead.MaxWheelDeg * Math.PI / 180) / Math.Max(1, wheelbaseM) * 180 / Math.PI;
-            if (came || moduleRestarted || jump > could)
+            // (a heading that leapt and was followed by a silence: nothing said yet that it was true)
+            if (came || moduleRestarted || jump > could || (unsure && dt > GapS))
             {
+                unsure = !came && !moduleRestarted;
                 Forget();
                 return State.Restarted;
             }
 
+            unsure = false;
+            if (dt > GapS && jump > JumpDeg) (beforeDeg, beforeCould) = (gapDeg, could);
             if (!same)
             {
                 Forget();
