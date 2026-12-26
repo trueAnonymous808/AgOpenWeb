@@ -84,6 +84,10 @@ public static partial class RemoteServerWiring
         bool wasFront = tool.IsToolFrontFixed;
 
         ApplyConfigSet(store, cfg, key, val);
+        // A harvester's header is front-mounted: AgOpenGPS ConfigTool forces the tool to Front Fixed (#111).
+        if (key == "vehicle.type"
+            && tool.SetForVehicle(harvester, store.Vehicle.Type == AgOpenWeb.Models.VehicleType.Harvester, store.ActiveToolProfileName ?? ""))
+            return "Implement set back to where it was before the combine";
         if (key is "tool.zones" or "tool.zoneEnd" or "tool.numSections" or "tool.isSectionsNotZones" && !tool.IsSectionsNotZones)
             tool.OrderZones(store.NumSections);
 
@@ -143,13 +147,7 @@ public static partial class RemoteServerWiring
             case "conn.ntripProfilePerField": con.NtripProfilePerField = B(); cfg.SaveAppSettings(); return; // the VM applies the mode
             // --- Vehicle config (Phase 9b). Live effect; persisted by a profile.save. ---
             case "vehicle.type":
-                if (I(out var ty))
-                {
-                    veh.Type = (AgOpenWeb.Models.VehicleType)ty;
-                    // A harvester's header is front-mounted: AgOpenGPS ConfigTool forces
-                    // the tool to Front Fixed and hides the other types (#111).
-                    if (veh.Type == AgOpenWeb.Models.VehicleType.Harvester) tool.SetToolType("front");
-                }
+                if (I(out var ty)) veh.Type = (AgOpenWeb.Models.VehicleType)ty;   // the implement follows: ApplyCheckedConfigSet
                 return;
             case "vehicle.look": veh.Look = val; cfg.SaveLooks(); return;   // kept at once, like the other display settings
             case "tool.look": tool.Look = val; cfg.SaveLooks(); return;

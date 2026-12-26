@@ -296,5 +296,7 @@ public static class UpgraderOperator
     public static bool IsVolatile(string key) =>
         key.Contains("LastRun", StringComparison.Ordinal) || key.Contains("Date", StringComparison.Ordinal)
         || key.Contains("Simulator", StringComparison.Ordinal) || key.Contains("LastOpenedField", StringComparison.Ordinal)
-        || key.EndsWith(".Camera", StringComparison.Ordinal) || key.Contains("NtripModeNoticeShown", StringComparison.Ordinal);
+        || key.EndsWith(".Camera", StringComparison.Ordinal) || key.Contains("NtripModeNoticeShown", StringComparison.Ordinal)
+        // whether the sensor zero last came with a loaded profile or went out to the module: not a setting, nothing saved
+        || key.EndsWith("ModuleZero.WithProfile", StringComparison.Ordinal);
 }

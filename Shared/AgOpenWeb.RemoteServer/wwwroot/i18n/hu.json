@@ -1600,6 +1600,7 @@
   "Headland distance must be a number": "A forgó távolsága szám legyen",
   "Headland too narrow for this U-turn: it leaves the pass {0} m before the headland line, still working.": "A forgó túl keskeny ehhez a fordulóhoz: {0} m-rel a forgó vonala előtt hagyja el a sort, még munka közben.",
   "Front hitch set to {0} m ahead of the rear axle: measure yours and enter it": "Az elülső függesztés a hátsó tengely előtt {0} m-re állítva: mérd le a sajátodat, és írd be",
+  "Implement set back to where it was before the combine": "A munkagép visszakerült oda, ahol a kombájn előtt volt",
   "Implement set to front: a combine takes only a front implement": "A munkagép elölre állítva: kombájnhoz csak elöl lévő munkagép választható",
   "implement settings changed": "megváltozott egy munkagép beállítás",
   "Implement type must be front, rear, trailing or TBT": "A munkagép típusa elöl, hátul, vontatott vagy TBT lehet",

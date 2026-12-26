@@ -535,6 +535,30 @@ public class ToolConfig : ObservableObject
         }
     }
 
+    private (string Type, string Implement)? _beforeCombine;
+
+    /// <summary>
+    /// The operator chose another vehicle type. A combine takes only a front implement; when it was a wrong tap, back on a
+    /// tractor the implement goes back too: left at the front, the tractor painted metres ahead of it. Not saved.
+    /// </summary>
+    /// <param name="wasCombine">The vehicle type before.</param>
+    /// <param name="implement">The implement profile in use: another one loaded meanwhile is left as it is.</param>
+    /// <returns>True when the implement went back to where it was.</returns>
+    public bool SetForVehicle(bool wasCombine, bool isCombine, string implement)
+    {
+        if (isCombine)
+        {
+            if (!wasCombine) _beforeCombine = IsToolFrontFixed ? null : (IsToolTrailing ? "trailing" : IsToolTBT ? "tbt" : "rear", implement);
+            if (!IsToolFrontFixed) SetToolType("front");
+            return false;
+        }
+        var before = _beforeCombine;
+        _beforeCombine = null;
+        if (!wasCombine || !IsToolFrontFixed || before is not { } b || b.Implement != implement) return false;
+        SetToolType(b.Type);
+        return true;
+    }
+
     /// <summary>
     /// Sets the tool type, clearing other flags
     /// </summary>
