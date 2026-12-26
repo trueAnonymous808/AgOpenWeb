@@ -136,6 +136,7 @@ public sealed class TakeOver : IAsyncDisposable
             fix++;
             double secs = fix * FixSeconds;
             Truth.Advance(FixSeconds, cmd);
+            _base.Steer.Wheels(Truth.Steer);
             _base.Clock = secs;
             if (PaceMs > 0)
             {

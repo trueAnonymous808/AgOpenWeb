@@ -186,6 +186,7 @@ public sealed partial class Day
         else if (_plane != null)
         {
             Truth.Advance(FixSeconds, Parked ? 0 : _steerCmd);
+            Steer.Wheels(Truth.Steer);
             var (ae, an) = Truth.Antenna;
             var w = Wgs(ae, an);
             (lat, lon, hdg, kmh) = (w.Latitude, w.Longitude, Truth.Heading * 180 / Math.PI, Math.Abs(Truth.SpeedKmh));

@@ -70,8 +70,9 @@ public sealed record JobSpec(
     /// <summary>U-turns switched on (AgOpenWeb refuses them on a closed track).</summary>
     public bool UTurns { get; init; } = true;
     /// <summary>AgOpenWeb's clock runs on the job's simulated time (<see cref="SimClock"/>), as
-    /// it must where AgOpenWeb times guidance itself (contour rebuilds its line every 2 s).</summary>
-    public bool SimulatedClock { get; init; }
+    /// it must where AgOpenWeb times guidance itself (contour rebuilds its line every 2 s) and wherever it
+    /// judges how fast the tractor turns: on the wall clock that was six times too fast, and AutoSteer went off.</summary>
+    public bool SimulatedClock { get; init; } = true;
     /// <summary>On an AB line too: the implement measured against the pass it should be on
     /// (<c>OFF-ITS-PASS</c>), from when it first reaches it, or 30 s after a turn at the latest.</summary>
     public bool PassCheck { get; init; }
@@ -538,6 +539,7 @@ public sealed class JobRun : IAsyncDisposable
     {
         // Before the app's recorder (3000 fixes) has gone round.
         if (++_fixesSent % 2000 == 0) Ev?.PullGpsLog();
+        Steer.Wheels(Truth.Steer);
         var (ae, an) = Truth.Antenna;
         var w = Wgs(ae, an);
         var sys = Spec.Sys;
@@ -646,9 +648,9 @@ public sealed class JobRun : IAsyncDisposable
 
     public async Task<bool> DriveAsync()
     {
+        SimTime?.Step();
         if (PathOp != null)
         {
-            SimTime?.Step();
             if (!await PathOp.StartAsync(this)) return false;
         }
         else
@@ -662,7 +664,7 @@ public sealed class JobRun : IAsyncDisposable
             EndedBy = F($"a run from pass {StartedAtPass} on (AGOPENWEB_SCENARIO_FROM_PASS), the passes before it not worked");
             Did(EndedBy);
         }
-        for (int i = 0; i < 30; i++) { Truth.Advance(FixSeconds, 0); SendFix(); await Task.Delay(PaceMs); }
+        for (int i = 0; i < 30; i++) { SimTime?.AdvanceMs(100); Truth.Advance(FixSeconds, 0); SendFix(); await Task.Delay(PaceMs); }
         await Rig.WaitForVmAsync();
         await SendAsync("autosteer.toggle");
         if (!await Rig.ReadAsync(() => Rig.Vm.IsAutoSteerEngaged)) { Harness("AutoSteer did not engage at the start: " + string.Join(" | ", Collect())); return false; }
