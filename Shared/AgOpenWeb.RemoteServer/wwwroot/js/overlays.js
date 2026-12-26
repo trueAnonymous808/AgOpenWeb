@@ -129,7 +129,12 @@ let lbSteerH = -1;
 const lbSteer = document.getElementById('lb-steer');
 const LB_TRAM_W = 38; // a tram dot and its gap from the readout, at HUD scale 1
 const LB_LEFT = '#ff7a3d', LB_RIGHT = '#39FF6A'; // as lightbarSk: steer left / steer right, on line
+// Its texts are written and its place is measured (which lays out the page) with each new tick, not with each frame.
+let _lbOf = [], _lbAt = 0;
 function updateLightbarText() {
+  const of = [tick, config, vw, vh, hudK], at = performance.now();
+  if (at - _lbAt < 500 && of.every((v, i) => v === _lbOf[i])) return;
+  _lbOf = of; _lbAt = at;
   const cfg = config && config.autosteer;
   // AgOpenGPS: On/Off shows or hides the bar, whatever its style; light bar or steer bar
   // is the style, and both show the distance from the line here (#479).

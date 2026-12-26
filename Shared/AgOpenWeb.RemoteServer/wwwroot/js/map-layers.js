@@ -439,32 +439,42 @@ function lightbarSk(canvas) {
   let k = hudK;
   while (k > 0.5 && inner0(k) + SIDE * (W + GAP) * k > 0.47 * vw) k -= 0.05;
   const inner = inner0(k), w = W * k, h = H * k, g = GAP * k, top = lbCy - h / 2;
+  // All cells of a colour in one path: a path each for 14 cells was a tenth of the map's time on a weak processor.
+  const paths = { shadow: [], dark: [], lit: [], upper: [], lower: [] };
   for (let i = 1; i <= SIDE; i++) {
     const off = inner + (i - 1) * (w + g);
     for (const left of [true, false]) {
       const on = left === steerLeft && i <= lit;
       const dir = left ? -1 : 1; // arrows point outwards, the way to steer
-      lbArrowSk(canvas, vw / 2 + dir * off, top, dir * w, h, k, on ? litCol : '#1c2230');
+      lightCell(paths, vw / 2 + dir * off, top, dir * w, h, k, on);
     }
   }
-}
-// One light bar cell: a notched arrow from its tail at x (w < 0 points left), faceted to look
-// 3D (upper half lighter, lower half darker) over a small shadow.
-function lbArrowSk(canvas, x, y, w, h, k, col) {
-  const tail = [x, y], tip = [x + w, y + h / 2], foot = [x, y + h], notch = [x + w * 0.3, y + h / 2];
-  const poly = (pts, color, dy = 0) => {
-    const cmds = pts.flatMap(([px, py], i) => [i ? CK.LINE_VERB : CK.MOVE_VERB, px, py + dy]);
-    const path = CK.Path.MakeFromCmds([...cmds, CK.CLOSE_VERB]);
+  const fill = (cmds, color) => {
+    const path = cmds.length && CK.Path.MakeFromCmds(cmds);
     if (!path) return;
     SKP.lbFill.setColor(ckColor(color));
     canvas.drawPath(path, SKP.lbFill);
     path.delete();
   };
+  fill(paths.shadow, 'rgba(0,0,0,0.45)');
+  fill(paths.dark, '#1c2230');
+  fill(paths.lit, litCol);
+  fill(paths.upper, 'rgba(255,255,255,0.28)');
+  fill(paths.lower, 'rgba(0,0,0,0.22)');
+}
+// One light bar cell: a notched arrow from its tail at x (w < 0 points left), faceted to look
+// 3D (upper half lighter, lower half darker) over a small shadow.
+function lightCell(paths, x, y, w, h, k, on) {
+  const tail = [x, y], tip = [x + w, y + h / 2], foot = [x, y + h], notch = [x + w * 0.3, y + h / 2];
+  const poly = (cmds, pts, dy = 0) => {
+    pts.forEach(([px, py], i) => cmds.push(i ? CK.LINE_VERB : CK.MOVE_VERB, px, py + dy));
+    cmds.push(CK.CLOSE_VERB);
+  };
   const all = [tail, tip, foot, notch];
-  poly(all, 'rgba(0,0,0,0.45)', 2 * k);
-  poly(all, col);
-  poly([tail, tip, notch], 'rgba(255,255,255,0.28)');
-  poly([notch, tip, foot], 'rgba(0,0,0,0.22)');
+  poly(paths.shadow, all, 2 * k);
+  poly(on ? paths.lit : paths.dark, all);
+  poly(paths.upper, [tail, tip, notch]);
+  poly(paths.lower, [notch, tip, foot]);
 }
 // Steer bar (AgOpenGPS DrawSteerBarText): the steer angle error (actual − commanded) as a
 // yellow bar from the centre, its length the error (up to 12°), lying on the side away from

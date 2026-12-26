@@ -626,8 +626,15 @@ const Machines = (() => {
   const ALONG = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
   let ways = ALONG;
   function boxed(it) {
-    const b = it.box = ways.flatMap(() => [1e9, -1e9]);
-    for (const f of it.faces) for (const p of f.at) for (let i = 0; i < ways.length; i++) { const v = i < 3 ? p[i + 3] : over(ways[i], 0, p); if (v < b[i * 2]) b[i * 2] = v; if (v > b[i * 2 + 1]) b[i * 2 + 1] = v; }
+    const m = ways.length, b = it.box = new Float64Array(m * 2);
+    for (let i = 0; i < m; i++) { b[i * 2] = 1e9; b[i * 2 + 1] = -1e9; }
+    for (const { at } of it.faces) for (let j = 0; j < at.length; j++) {
+      const p = at[j], x = p[3], y = p[4], z = p[5];
+      if (x < b[0]) b[0] = x; if (x > b[1]) b[1] = x;
+      if (y < b[2]) b[2] = y; if (y > b[3]) b[3] = y;
+      if (z < b[4]) b[4] = z; if (z > b[5]) b[5] = z;
+      for (let i = 3; i < m; i++) { const w = ways[i], v = w[0] * x + w[1] * y + w[2] * z; if (v < b[i * 2]) b[i * 2] = v; if (v > b[i * 2 + 1]) b[i * 2 + 1] = v; }
+    }
     return it;
   }
   const NEAR = 2e-3, over = (n, d, p) => n[0] * p[3] + n[1] * p[4] + n[2] * p[5] - d;
@@ -820,7 +827,9 @@ const Machines = (() => {
     return soil.side;
   }
 
-  const REBUILD_MS = 100, built = new Map();
+  // At most so often, and never more than a small part of the time: on a cheap tablet it takes 40 ms, and ten a second left
+  // little for the rest. Where the machine and its implement stand is drawn anew in each frame all the same.
+  const REBUILD_MS = 100, REBUILD_SHARE = 25, REBUILD_MOST = 500, built = new Map();
   let tints = null;
   function machine(canvas, p) {
     const veh = config && config.vehicle, tw = veh && veh.trackWidth, wb = veh && veh.wheelbase;
@@ -843,7 +852,7 @@ const Machines = (() => {
     const moving = [round(steer, 0.01), round(way, 0.02), round(p.heading, 0.01), ...(held ? [round(told[0], 0.02), round(told[1], 0.02), round(t.heading - p.heading, 0.01), round(cartBent, 0.01), round(pull, 0.05)] : [])];
     const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
     let made = was;
-    if (!was || !same(was.of, of) || (now - was.time >= REBUILD_MS && !same(was.moving, moving))) {
+    if (!was || !same(was.of, of) || (now - was.time >= limit(was.cost * REBUILD_SHARE, REBUILD_MS, REBUILD_MOST) && !same(was.moving, moving))) {
       const groups = [tractor, harvester, articulated][limit(wheels, 0, 2)](tw, wb, steer, way, MAKES[brand] || MAKES.aog), all = [], shades = [];
       const turns = [...groups.filter(g => g.turned).map(g => g.turned), ...(held && t.heading !== p.heading ? [t.heading - p.heading] : []), ...(wagon ? [cartBent] : [])];
       const bent = held ? t.heading - p.heading : 0, again = was && same(was.of.slice(0, 8), of.slice(0, 8)) && same(was.turned, groups.map(g => g.turned || 0)) && Math.abs(bent - was.bent) < 0.06 && Math.abs(cartBent - was.cartBent) < 0.06;
@@ -862,6 +871,7 @@ const Machines = (() => {
       if (built.size > 12) built.clear();
       built.set(slot, made = { of, moving, time: now, turned: groups.map(g => g.turned || 0), shades, tree: tree(all, 0, again ? was.tree : null), ways, bent: again ? was.bent : bent, cartBent: again ? was.cartBent : cartBent });
       ways = ALONG;
+      made.cost = again && was.cost ? was.cost * 0.7 + (performance.now() - now) * 0.3 : REBUILD_MS / REBUILD_SHARE;    // (the first one, with the search, tells nothing)
     }
     const groups = made.shades.map((shades, i) => ({ shades, frame: i < made.turned.length ? frame(p.e, p.n, p.heading + made.turned[i]) : i > made.turned.length && wagon ? wagon : place }));
     const sides = ordered(made.tree, at), tooled = made.turned.length, [body, work] = [ScreenView.opacity('solid'), ScreenView.opacity('tool')];

@@ -124,8 +124,22 @@ const MapLoad = (() => {
     asked = now;
     query = gl.createQuery(); gl.beginQuery(timer.TIME_ELAPSED_EXT, query); open = true;
   }
+  // The processor's part. More pixels or fewer make no difference to it, so only how often is drawn follows it: never more
+  // than half of its time, or the messages of the host and the operator's taps wait behind the picture. This one goes back up:
+  // it does not change the look, and a processor is often busy only for a while.
+  const RATES = [30, 20, 15, 10], BUSY = 0.5, EASY = 0.35, FRAMES = 20;
+  let rate = 0, works = [], work = 0, twice = 0;
+  function spent(ms) {
+    works.push(ms);
+    if (works.length < FRAMES) return;
+    works.sort((a, b) => a - b); work = works[FRAMES >> 1]; works = [];
+    const to = work * RATES[rate] > BUSY * 1000 ? 1 : rate && work * RATES[rate - 1] < EASY * 1000 ? -1 : 0;
+    twice = to && Math.sign(twice) === to ? twice + to : to;
+    if (Math.abs(twice) < 2) return;
+    rate = Math.min(rate + to, RATES.length - 1); twice = 0;
+  }
   function end() { if (open) { gl.endQuery(timer.TIME_ELAPSED_EXT); open = false; } }
-  return { begin, end, fps: () => STEPS[step].fps, plain: () => !!STEPS[step].plain, report: () => 'step ' + step + (last ? ', ' + last.toFixed(1) + ' ms a frame on the graphics chip' : '') };
+  return { begin, end, spent, fps: () => Math.min(STEPS[step].fps, RATES[rate]), plain: () => !!STEPS[step].plain, report: () => 'step ' + step + (last ? ', ' + last.toFixed(1) + ' ms a frame on the graphics chip' : '') + (work ? ', ' + work.toFixed(1) + ' ms on the processor, ' + RATES[rate] + ' a second' : '') };
 })();
 // Standing, with nobody at the screen, the picture hardly changes: then the map is drawn five
 // times a second, which spares the battery. Moving off, a touch, a new line or another view of the
@@ -165,7 +179,8 @@ function skFrame(ts) {
   noteCameraMs(performance.now() - _now);
   // Under a full card drawer the map isn't seen, so it isn't drawn (a tablet's battery); the
   // first frame after it opens draws from the latest state.
-  if (skSurface && !CardPane.coversMap && mapIsDue(_now)) {
+  const _drawn = skSurface && !CardPane.coversMap && mapIsDue(_now);
+  if (_drawn) {
     const _t0 = performance.now();
     try { MapLoad.begin(_now); renderSkia(skSurface.getCanvas(), rp); skSurface.flush(); noteDrawMs(performance.now() - _t0); }
     catch (e) { ckStatus = 'render err: ' + (e && e.message || e); }
@@ -202,6 +217,7 @@ function skFrame(ts) {
     if (msg !== _overlayError) { _overlayError = msg; console.error('[frame] overlay error', e); }
   }
   noteOverlayMs(performance.now() - _o0);
+  if (_drawn) MapLoad.spent(performance.now() - _now);
   requestAnimationFrame(skFrame);
 }
 // Start the connection and CanvasKit only now, with every script loaded: their callbacks reach into all of them.
