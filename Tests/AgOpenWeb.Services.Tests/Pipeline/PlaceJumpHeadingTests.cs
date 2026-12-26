@@ -95,14 +95,15 @@ public class PlaceJumpHeadingTests
         Clock.Reset();
     }
 
-    private GpsCycleResult Fix(double north, double speedMs)
+    private GpsCycleResult Fix(double north, double speedMs, bool dual = false, int ms = 100)
     {
-        _clock.AdvanceMs(100);
+        _clock.AdvanceMs(ms);
         _gps.UpdateGpsData(new GpsData
         {
             CurrentPosition = new Position { Latitude = Lat0 + north / MetresPerDegLat, Longitude = Lon0, Heading = 0, Speed = speedMs },
             FixQuality = 4,
             IsValid = true,
+            HasDualHeading = dual,
         });
         return _results.Last();
     }
@@ -132,5 +133,37 @@ public class PlaceJumpHeadingTests
         }
 
         Assert.That(wrong, Is.Empty);
+    }
+
+    /// <summary>Two antennas, the signal silent for a while and back further behind (the receiver's new solution). At
+    /// 0.5 m or more between two fixes the place expected for a reversing tractor kept the forward travel out for good.</summary>
+    [Test]
+    public void After_a_silence_and_a_jump_back_two_antennas_do_not_stay_in_reverse(
+        [Values(100, 200)] int ms, [Values(2.8, 5.56, 9.0)] double speed)
+    {
+        ConfigurationStore.Instance.Connections.IsDualGps = true;
+        double n = 0, step = speed * ms / 1000;
+        for (int i = 0; i < 60; i++) Fix(n += step, speed, true, ms);
+        _clock.AdvanceMs(1500);
+        n -= 35;
+        var wrong = new List<int>();
+        for (int i = 0; i < 60; i++) if (Fix(n += step, speed, true, ms).IsReverse) wrong.Add(i);
+
+        Assert.That(wrong, Is.Empty);
+    }
+
+    [Test]
+    public void From_reversing_to_fast_forwards_is_seen_at_once_and_reversing_still_too([Values(100, 200)] int ms)
+    {
+        ConfigurationStore.Instance.Connections.IsDualGps = true;
+        double n = 0;
+        for (int i = 0; i < 30; i++) Fix(n += 0.2, 2, true, ms);
+        GpsCycleResult r = null!;
+        for (int i = 0; i < 40; i++) r = Fix(n -= 1.5 * ms / 1000, 1.5, true, ms);
+        Assert.That(r.IsReverse, Is.True);
+
+        // the messages of the slow start were lost
+        for (int i = 0; i < 4; i++) r = Fix(n += 5.5 * ms / 1000, 5.5, true, ms);
+        Assert.That(r.IsReverse, Is.False);
     }
 }

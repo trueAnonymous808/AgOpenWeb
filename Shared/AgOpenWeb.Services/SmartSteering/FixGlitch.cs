@@ -41,8 +41,10 @@ public sealed class FixGlitch
             if (Math.Abs(speedMs - _speed) > SpeedMs && _speedKept < KeptFixes) { speedMs = _speed; _speedKept++; } else _speedKept = 0;
             double way = Math.Abs(_speed) * dt * (reverse ? -1 : 1);
             double toE = _e + way * Math.Sin(headingRad), toN = _n + way * Math.Cos(headingRad);
-            double off = Math.Sqrt((e - toE) * (e - toE) + (n - toN) * (n - toN));
-            bool elsewhere = off > PlaceM + Math.Abs(way);
+            bool elsewhere = Far(e - toE, n - toN, way);
+            // Reversing is only what the last places said: a tractor that goes forwards again is not somewhere else. Kept out
+            // for that, it stayed in reverse for good from half a metre a fix on (18 km/h at 10 Hz, 9 km/h at 5 Hz).
+            if (elsewhere && reverse) elsewhere = Far(e - 2 * _e + toE, n - 2 * _n + toN, way);
             if (elsewhere && quality == _quality && _placeKept < KeptFixes) { e = toE; n = toN; _placeKept++; }
             else
             {
@@ -50,7 +52,12 @@ public sealed class FixGlitch
                 _placeKept = 0;
             }
         }
-        else _rollKept = _speedKept = _placeKept = 0;
+        else
+        {
+            _rollKept = _speedKept = _placeKept = 0;
+            // after a silence: further away than it can have driven
+            if (dt > MaxGapS) Moved = Far(e - _e, n - _n, 2 * Math.Max(Math.Abs(_speed), Math.Abs(speedMs)) * dt);
+        }
         _t = t;
         _roll = roll;
         _speed = speedMs;
@@ -58,4 +65,6 @@ public sealed class FixGlitch
         _n = n;
         _quality = quality;
     }
+
+    private static bool Far(double de, double dn, double way) => Math.Sqrt(de * de + dn * dn) > PlaceM + Math.Abs(way);
 }
