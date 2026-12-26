@@ -264,6 +264,23 @@ public partial class RoughFieldWorkTests
     }
 
     /// <summary>
+    /// A motor that eases softly onto its angle, at 12 to 16 km/h: MPC planned with one longer dead time and full speed after it
+    /// and swung 14 to 26 cm to either side by itself. With the motor's own dead time and answer it holds the line.
+    /// </summary>
+    [TestCase(9018)]
+    [TestCase(9042)]
+    [TestCase(9032)]
+    public void A_soft_motor_does_not_swing_with_MPC(int seed)
+    {
+        Clock.Set(_clock = new TestClock());
+        var season = new Season { WithImu = true };
+        Work(seed, 400, null, SteerMethod.Mpc, Job.Lines, season);
+        double p95 = Season.P95(season.Off.Where(o => !o.Bend).Select(o => o.Off));
+        TestContext.Out.WriteLine($"{seed}: {season.Kmh:F1} km/h, {100 * p95:F1} cm");
+        Assert.That(p95, Is.LessThan(0.13));
+    }
+
+    /// <summary>
     /// A steering that needs five seconds and more from lock to lock: the turn was seen only once the tractor was on it, begun
     /// from straight wheels, and left 4 to 6 m beside its path. Now the path ahead goes over into the turn before it begins.
     /// </summary>
