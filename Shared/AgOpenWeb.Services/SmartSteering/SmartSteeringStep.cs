@@ -660,6 +660,7 @@ internal sealed class SmartSteeringStep
                     deg = LqrDeg(v, wheelbase, wheels, sideHill, maxDeg, off, headingOff);
                     break;
                 default:
+                    _blend.MotorKnown = _motorKnown;
                     double share = _blend.Update(_t, AdaptiveLookAhead.TightestCurvature(_path, v * 3 + 5), off, headingOff * 180 / Math.PI);
                     double lqr = LqrDeg(v, wheelbase, wheels, sideHill, maxDeg, off, headingOff);
                     double mpc = share > 0.001 ? MpcDeg(pivot, v, wheelbase, wheels, sideHill, maxDeg, off, headingOff, fresh) : double.NaN;
