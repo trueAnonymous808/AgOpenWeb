@@ -51,8 +51,8 @@ public sealed class AgIoRemote
             case "iso.check": _isobus.Check(); return true;
             case "iso.update": _isobus.Update(); return true;
             case "iso.choose":
-                string[] p = arg.Split('|', 2);
-                _isobus.Choose(p[0], p.Length > 1 && int.TryParse(p[1], NumberStyles.None, CultureInfo.InvariantCulture, out int c) ? c : 1);
+                string[] p = arg.Split('|', 3);   // adapter | channel | address
+                _isobus.Choose(p[0], p.Length > 1 && int.TryParse(p[1], NumberStyles.None, CultureInfo.InvariantCulture, out int c) ? c : 1, p.Length > 2 ? p[2] : null);
                 return true;
             case "udp.look": return _monitor.Look(number, arg.EndsWith("|nmea", StringComparison.Ordinal));
             case "upd.look": return _update.Look();

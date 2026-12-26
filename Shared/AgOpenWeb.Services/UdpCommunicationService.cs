@@ -343,8 +343,8 @@ public class UdpCommunicationService : IUdpCommunicationService, IDisposable
         SendPacket(data, _agIoGpsLoopbackEndpoint);
     }
 
-    // The task controller's own address, from its heartbeat (it binds <LAN-IP>:8888 only, so
-    // the localhost copy of the module PGNs never reaches it), and when it was last heard.
+    // The task controller's own address, from its heartbeat (one before 1.20 binds <LAN-IP>:8888 only,
+    // so the localhost copy of the module PGNs never reaches it), and when it was last heard.
     private IPEndPoint? _taskControllerEndpoint;
     private long _taskControllerHeardAt;   // Environment.TickCount64
     private const int TaskControllerTimeoutMs = 3000;

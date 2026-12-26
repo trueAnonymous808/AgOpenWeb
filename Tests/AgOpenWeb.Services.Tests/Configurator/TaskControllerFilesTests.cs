@@ -160,7 +160,7 @@ public class TaskControllerFilesTests
     }
 
     [Test]
-    public void On_linux_the_adapters_are_the_systems_own()
+    public void On_linux_the_adapters_are_the_systems_own_and_the_one_on_the_network()
     {
         var settings = Substitute.For<ISettingsService>();
         settings.Settings.Returns(new AppSettings());
@@ -168,7 +168,7 @@ public class TaskControllerFilesTests
         using var iso = new TaskControllerProcess(settings, null, Files(false, none), linux: true);
         iso.Choose("SocketCAN", 2);
         var s = iso.Look(0);
-        Assert.That((s.Adapters.Count, s.Adapter, s.Channel), Is.EqualTo((1, "SocketCAN", 2)));
+        Assert.That((string.Join(" ", s.Adapters.Select(a => a.Name)), s.Adapter, s.Channel), Is.EqualTo(("SocketCAN Proemion", "SocketCAN", 2)));
     }
 
     /// <summary>What Platforms/AgOpenWeb.Desktop puts beside the program is there, for each computer it is published for.</summary>

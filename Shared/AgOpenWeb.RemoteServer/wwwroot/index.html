@@ -1165,7 +1165,8 @@
     <div id="ai-use">
       <div class="ac-row">
         <label>CAN bus adapter<select id="ai-adapter" class="cfg-sel" translate="no"></select></label>
-        <label>Channel<select id="ai-channel" class="cfg-sel" translate="no"></select></label>
+        <label id="ai-channel-of">Channel<select id="ai-channel" class="cfg-sel" translate="no"></select></label>
+        <label id="ai-address-of" hidden>Address<input id="ai-address" type="text" maxlength="80" placeholder="192.168.5.60" translate="no"></label>
         <button id="ai-start" class="cfg-act ac-go">Start</button><button id="ai-stop" class="cfg-act">Stop</button>
       </div>
       <div class="nio-ntriprow"><span class="nio-dot" id="ai-dot"></span><span class="nio-mod" id="ai-state"></span></div>

@@ -53,11 +53,16 @@ internal sealed class TaskControllerFiles
     {
         _beside = Path.Combine(program, "taskcontroller");
         _downloaded = Path.Combine(data, "TaskController");
+        Settings = Path.Combine(data, "Isobus");
         _windows = windows ?? OperatingSystem.IsWindows();
         _web = web ?? ReleaseFile.NewClient;
         _installed = installed ?? Installed;
         _install = install ?? RunInstaller;
     }
+
+    /// <summary>What it keeps, its settings and the work it notes, is kept with the program's own data, apart from those of one
+    /// that AgOpenGPS starts on the same computer.</summary>
+    public string Settings { get; }
 
     private string FileName => _windows ? ProgramName + ".exe" : ProgramName;
 

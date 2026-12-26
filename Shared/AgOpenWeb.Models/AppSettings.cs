@@ -186,6 +186,7 @@ namespace AgOpenWeb.Models
         // (TaskControllerProcess): its CAN adapter, the channel (from 1), and whether it was left running
         public string IsobusAdapter { get; set; } = "";
         public int IsobusChannel { get; set; } = 1;
+        public string IsobusAddress { get; set; } = "";
         public bool IsobusRuns { get; set; } = false;
 
         /// <summary>AgIO's serial ports (SerialLinks): the receiver, modules and radio on a cable. Replaced whole on a change,

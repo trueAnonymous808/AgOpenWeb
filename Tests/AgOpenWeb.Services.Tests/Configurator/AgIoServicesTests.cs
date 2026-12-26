@@ -128,6 +128,49 @@ public class AgIoServicesTests
         Assert.That(settings.Settings.IsobusRuns, Is.False, "what never ran is not started with the program");
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void An_isobus_adapter_on_the_network_has_an_address_and_does_not_start_without_it(bool linux)
+    {
+        string dir = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+        Directory.CreateDirectory(Path.Combine(dir, "taskcontroller"));
+        try
+        {
+            File.WriteAllText(Path.Combine(dir, "taskcontroller", "AOG-TaskController"), "");
+            var settings = Substitute.For<ISettingsService>();
+            settings.Settings.Returns(new AppSettings());
+            using var iso = new TaskControllerProcess(settings, null, new TaskControllerFiles(dir, "nowhere", windows: false, installed: () => []), linux);
+            iso.Choose("Proemion", 1);
+            Assert.That((iso.Look(0).Adapter, iso.Look(0).Channel, iso.Look(0).Address), Is.EqualTo(("Proemion", 1, "")));
+            iso.Start();
+            if (iso.Look(0).Supported) Assert.That(iso.Look(0).Log.Single(), Does.Contain("address"));
+            Assert.That(settings.Settings.IsobusRuns, Is.False);
+
+            iso.Choose("Proemion", 1, " 192.168.5.60:2000 ");
+            Assert.That(iso.Look(0).Address, Is.EqualTo("192.168.5.60:2000"));
+            iso.Choose("Proemion", 1, "1.2.3.4 --log2file");
+            Assert.That(iso.Look(0).Address, Is.EqualTo("192.168.5.60:2000"), "not an address");
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [TestCase(null)]
+    [TestCase("{ damaged")]
+    [TestCase("{\"vtEnabled\": false, \"subnet\": [192, 168, 5]}")]
+    public void The_task_controller_is_told_to_answer_on_this_device_and_keeps_its_other_settings(string? before)
+    {
+        string dir = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()), file = Path.Combine(dir, "AOG-TaskController", "settings.json");
+        try
+        {
+            if (before != null) { Directory.CreateDirectory(Path.GetDirectoryName(file)!); File.WriteAllText(file, before); }
+            TaskControllerProcess.HeardOnThisDevice(file);
+            using var now = System.Text.Json.JsonDocument.Parse(File.ReadAllText(file));
+            Assert.That(now.RootElement.GetProperty("subnet").EnumerateArray().Select(n => n.GetInt32()), Is.EqualTo(new[] { 127, 0, 0 }));
+            Assert.That(now.RootElement.TryGetProperty("vtEnabled", out var vt) && !vt.GetBoolean(), Is.EqualTo(before?.Contains("vtEnabled") == true));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
     [Test]
     public void The_monitor_listens_only_while_it_is_looked_at()
     {

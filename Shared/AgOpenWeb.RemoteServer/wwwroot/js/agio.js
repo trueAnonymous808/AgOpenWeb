@@ -150,7 +150,9 @@ const AgIo = (() => {
       const channels = (s.adapters.find(a => a.name === s.adapter) || { channels: 1 }).channels;
       options($('ai-channel'), Array.from({ length: channels }, (_, i) => [i + 1, s.adapter === 'SocketCAN' ? 'can' + i : String(i + 1)]));
       if (document.activeElement !== $('ai-channel')) $('ai-channel').value = s.channel;
-      $('ai-adapter').disabled = $('ai-channel').disabled = s.running || !iHoldControl;
+      $('ai-channel-of').hidden = !channels; $('ai-address-of').hidden = !!channels;   // one on the network has an address
+      if (document.activeElement !== $('ai-address')) $('ai-address').value = s.address;
+      $('ai-adapter').disabled = $('ai-channel').disabled = $('ai-address').disabled = s.running || !iHoldControl;
       $('ai-start').hidden = s.running; $('ai-stop').hidden = !s.running;
       $('ai-start').disabled = $('ai-stop').disabled = !iHoldControl;
       $('ai-dot').style.background = s.running ? (statusBar && statusBar.isobus ? '#22c55e' : '#f59e0b') : '#6b7280';
@@ -162,6 +164,8 @@ const AgIo = (() => {
   $('ai-update').addEventListener('pointerdown', e => { e.stopPropagation(); if (iso.last && !$('ai-update').disabled) iso.update(iso.last); });
   $('ai-adapter').onchange = () => { $('ai-adapter').blur(); act('iso.choose', $('ai-adapter').value + '|1'); };
   $('ai-channel').onchange = () => { $('ai-channel').blur(); act('iso.choose', $('ai-adapter').value + '|' + $('ai-channel').value); };
+
+  $('ai-address').onchange = () => act('iso.choose', $('ai-adapter').value + '|1|' + $('ai-address').value);
 
   // ---- the serial ports ----
   const LINKS = { gps: tr('GPS receiver'), steer: tr('Steer module'), machine: tr('Machine module'), imu: tr('IMU module'), rtcm: tr('Corrections out'), radio: tr('Correction radio') };

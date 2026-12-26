@@ -12,11 +12,11 @@ the two run as separate processes and talk over UDP.
 - `win-x64`: the `bin` folder of the release's installer (unpacked with 7-Zip), unchanged. With it come the
   CAN adapter makers' own libraries and Microsoft's Visual C++ runtime.
 
-SHA-256 of the v1.10.0 release files these were taken from:
+SHA-256 of the v1.20.0 release files these were taken from:
 
-    49b1093b8cbdcebc9ce923acec37124b80eecf0abadc0b8f4f23d0a0c7426952  AOG-TaskController-1.10.0-win64.exe
-    7631ce24a27d8e3750c206ae6d5a3cf78a1457596018c4923125c0bbb0794d82  AOG-TaskController-v1.10.0-linux-x86_64.tar.gz
-    58ee71b5cd6006a8365d62e375190f93437237d7fbacedb428be3cff5ae22b65  AOG-TaskController-v1.10.0-linux-aarch64.tar.gz
+    78150fae92fb224c91c885d441e6d03fe3770035f21cd6a87cf217be2e99aab3  AOG-TaskController-1.20.0-win64.exe
+    a977c906d36c47f3295f60fdcad73cf64d1899c254739e869b302eb1f8eefa16  AOG-TaskController-v1.20.0-linux-x86_64.tar.gz
+    50acb4d68ec217d4a09c05999dd763659ff47a640705fbd169b29154dd35dca9  AOG-TaskController-v1.20.0-linux-aarch64.tar.gz
 
 `AgOpenWeb.Desktop.csproj` puts the folder of the computer it publishes for into `taskcontroller/` beside
 the program. To take a newer one: replace the files, `version.txt` and the sums above.
