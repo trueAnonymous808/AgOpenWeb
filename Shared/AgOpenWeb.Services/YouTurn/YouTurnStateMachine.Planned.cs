@@ -68,6 +68,8 @@ public sealed partial class YouTurnStateMachine
         /// <summary>A turn was taken, or the operator told there is none: nothing more is asked at this end.</summary>
         public bool Settled;
         public bool Accepted;
+        /// <summary>No turn at this end, to be told once more just before it; null: a turn, or told again.</summary>
+        public OperatorText? Again;
         public double LeavesAt;
         public NextStretch Onto;
     }
@@ -175,7 +177,7 @@ public sealed partial class YouTurnStateMachine
             open.Side?.CallOff();
             open.Side = null;
             var why = open.Why ?? new TurnRefusal(RefusalReason.TooLateToStart);
-            Settle(open, effects, NoTurnAtThisEnd(why));
+            Settle(open, turn, position.Speed, effects, NoTurnAtThisEnd(why));
         }
 
         // Past where a stretch of this pass ends, the way it is driven, with no turn from that end and nothing told of
@@ -226,7 +228,16 @@ public sealed partial class YouTurnStateMachine
             _plannedEnd?.Side?.CallOff();
             _plannedEnd = end = new PlannedEnd(planner, on, way);
         }
-        if (end.Settled) return;
+        if (end.Settled)
+        {
+            // Told as soon as it is known, on a long pass a minute before its end: once more when it comes.
+            if (end.Again is { } again && turn.DistanceToHeadland < TurnSpeed.AheadOf(ctx.CurrentPosition.Speed))
+            {
+                end.Again = null;
+                TellNoTurn(effects, again);
+            }
+            return;
+        }
 
         if (end.Question == null)
         {
@@ -254,13 +265,13 @@ public sealed partial class YouTurnStateMachine
                     _across = side.Answer!.Across;
                     if (_across == 0)
                     {
-                        Settle(end, effects, OperatorText.Say("No U-turn: there is no ground to work on either side of this pass - take over manually."));
+                        Settle(end, turn, ctx.CurrentPosition.Speed, effects, OperatorText.Say("No U-turn: there is no ground to work on either side of this pass - take over manually."));
                         return;
                     }
                 }
                 if (_across == 0)
                 {
-                    Settle(end, effects, OperatorText.Say("No U-turn: there is no ground to work on either side of this pass - take over manually."));
+                    Settle(end, turn, ctx.CurrentPosition.Speed, effects, OperatorText.Say("No U-turn: there is no ground to work on either side of this pass - take over manually."));
                     return;
                 }
                 view.IsWorked(on);
@@ -268,7 +279,7 @@ public sealed partial class YouTurnStateMachine
                 var next = planner.Next(on, way, mode, new DriveState(worked, _across, _plannerTurnsMade));
                 if (next.Candidates.Count == 0)
                 {
-                    Settle(end, effects, next.End == OrderEnd.FieldDone
+                    Settle(end, turn, ctx.CurrentPosition.Speed, effects, next.End == OrderEnd.FieldDone
                         ? OperatorText.Say("End of field reached")
                         : OperatorText.Say("No U-turn: the next pass in this mode is not in the field - take over manually at the end of this pass."));
                     return;
@@ -297,7 +308,7 @@ public sealed partial class YouTurnStateMachine
         _logger.LogDebug("[YouTurn] Planner: no turn from {From} onto {To}: {Why}", on, end.Candidates![end.Index].Stretch,
             question.Answer?.Refusal?.Sentence());
         if (++end.Index >= end.Candidates.Count)
-            Settle(end, effects, NoTurnAtThisEnd(end.Why));
+            Settle(end, turn, ctx.CurrentPosition.Speed, effects, NoTurnAtThisEnd(end.Why));
     }
 
     /// <summary>No turn at the end of this pass, and why.</summary>
@@ -356,9 +367,10 @@ public sealed partial class YouTurnStateMachine
     /// <summary>No turn at this end: the operator is told why, with the sound, once for each end. An end
     /// is settled once (a stretch and the way it is driven), so after a move by hand the next end without a
     /// turn is told too, where the present method's sound waits for a turn to be built.</summary>
-    private void Settle(PlannedEnd end, YouTurnEffects effects, OperatorText why)
+    private void Settle(PlannedEnd end, YouTurnWorkingState turn, double speed, YouTurnEffects effects, OperatorText why)
     {
         end.Settled = true;
+        if (turn.DistanceToHeadland is > 0 and < double.MaxValue && turn.DistanceToHeadland > 2 * TurnSpeed.AheadOf(speed)) end.Again = why;
         TellNoTurn(effects, why);
     }
 

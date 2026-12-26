@@ -114,6 +114,28 @@ public class PlannedTurnTests
         Assert.That(told, Is.GreaterThanOrEqualTo(2), "at least two ends without a turn, one after the other");
     }
 
+    /// <summary>The refusal is told as soon as it is known, on a long pass a minute before its end. In the simulated
+    /// season the operator had forgotten it by then, and the tractor drove on over the fence at 18 km/h.</summary>
+    [Test]
+    public void A_pass_end_with_no_turn_is_told_again_just_before_it()
+    {
+        using var rig = new PlannedTurnRig(Case("Olival|AB 159 deg|6m-r6|soft|normal"), configure: c => c.Guidance.MaxTurnLength = 12);
+        var (lo, hi) = rig.Planner!.PassRange!.Value;
+        var start = Enumerable.Range(lo, hi - lo + 1).Select(p => rig.Planner.Stretches(p)).Where(s => s.Count > 0)
+            .Select(s => s[^1]).Where(s => s.High.Cause == EndCause.Fence).MaxBy(s => s.Length)!;
+        Assert.That(start.Length, Is.GreaterThan(60), "a pass long enough to forget it on");
+        rig.PutOn(start.Id.Pass, start.Entry(Along.WithTrack) + 5, Along.WithTrack);
+        double toldAt = double.NaN;
+        rig.DriveUntil(r =>
+        {
+            if (r.YouTurnNotice != null) toldAt = rig.FenceDistance;
+            return rig.FenceDistance < 0 || !rig.AutoSteerOn;
+        }, 6000);
+        Assert.That(rig.Notices, Has.Count.EqualTo(2), "when it is known, and once more before the end");
+        Assert.That(rig.Notices[1].Text, Is.EqualTo(rig.Notices[0].Text));
+        Assert.That(toldAt, Is.InRange(10, 45), "in time to take the wheel");
+    }
+
     /// <summary>2.5: Max Turn Length is the operator's setting. A turn longer than it is not made, and the operator is
     /// told the length the turn needs and the setting, so the setting is raised or the end driven by hand.</summary>
     [Test]

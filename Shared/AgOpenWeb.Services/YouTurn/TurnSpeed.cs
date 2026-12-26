@@ -23,6 +23,8 @@ public static class TurnSpeed
     public const double MarginMs = 0.3;
     /// <summary>Told this long before the turn (s), and at the least this far (m).</summary>
     public const double AheadS = 6, AheadM = 20;
+    /// <summary>How far ahead of a turn, or of an end without one, the operator is told (m).</summary>
+    public static double AheadOf(double speedMs) => Math.Max(AheadM, Math.Abs(speedMs) * AheadS);
     /// <summary>Nobody is told to go slower than this (m/s).</summary>
     public const double LeastMs = 1;
 

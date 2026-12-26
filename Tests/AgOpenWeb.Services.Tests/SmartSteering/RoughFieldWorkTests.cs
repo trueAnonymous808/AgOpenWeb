@@ -178,7 +178,8 @@ public partial class RoughFieldWorkTests
             double h0 = Math.Atan2(pts[1].Easting - pts[0].Easting, pts[1].Northing - pts[0].Northing);
             track = TrackModel.FromABLine("AB", new Vec3(pts[0].Easting, pts[0].Northing, h0), new Vec3(pts[1].Easting, pts[1].Northing, h0));
         }
-        else track = TrackModel.FromCurve("Curve", CurveProcessing.CalculateHeadings(pts.ToList()));
+        // A driven curve is taken past the fence as it is made (MainViewModel.ExtendCurvePastBoundary).
+        else track = TrackModel.FromCurve("Curve", CurveProcessing.ExtendCurveEnds(CurveProcessing.CalculateHeadings(pts.ToList()), 300));
         pipeline.SetActiveTrack(track, 0, 0);
         pipeline.SetYouTurnEnabled(!byHand);
         var lane = new List<Vec3>();   // laps along the fence, as a driver would take them: corners he can turn
@@ -233,6 +234,11 @@ public partial class RoughFieldWorkTests
         do { e = U(fence.Min(p => p.Easting), fence.Max(p => p.Easting)); n = U(fence.Min(p => p.Northing), fence.Max(p => p.Northing)); }
         while (Inside(fence, e, n) < 15 || field.Obstacles.Any(q => Inside(q, e, n) > -10));
         double cE = fence.Average(p => p.Easting), cN = fence.Average(p => p.Northing);
+        if (Inside(fence, cE, cN) < 25)   // a field with a bay: its middle is outside it, and there he drove round and round
+            (cE, cN) = (from i in Enumerable.Range(0, 41) from j in Enumerable.Range(0, 41)
+                let x = fence.Min(p => p.Easting) + i / 40.0 * (fence.Max(p => p.Easting) - fence.Min(p => p.Easting))
+                let y = fence.Min(p => p.Northing) + j / 40.0 * (fence.Max(p => p.Northing) - fence.Min(p => p.Northing))
+                select (x, y)).MaxBy(p => Inside(fence, p.x, p.y));
 
         rep.Setup = $"{field.Name}, {field.Tracks[trackNo].Name}, {width} m {(trailed ? "trailed" : "mounted")}, U-turn radius {radius:F1}, {how}, {(byHand ? "turned by hand" : "U-turns")}, style {cfg.SmartSteering.Calm}: {m}";
 
