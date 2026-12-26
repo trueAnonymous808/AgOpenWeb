@@ -84,6 +84,20 @@ public class LeavingFieldTests
     }
 
     [Test]
+    public void InACornerTighterThanTheTractorTurnsItIsSaidEarlier()
+    {
+        double max = new ConfigurationStore().Vehicle.MaxSteerAngle;
+        var field = Field();
+        Assert.Multiple(() =>
+        {
+            Assert.That(_rules.LeavingField(field, At(98, off: 0.35, wheels: max / 2, sent: max), 2.5), Is.Null, "the wheels still turn in");
+            Assert.That(_rules.LeavingField(field, At(98, off: 0.15, wheels: max, sent: max), 2.5), Is.Null, "on the line");
+            Assert.That(_rules.LeavingField(field, At(85, off: 0.35, wheels: max, sent: max), 2.5), Is.Null, "it comes round in time");
+            Assert.That(_rules.LeavingField(field, At(98, off: 0.35, wheels: max, sent: max), 2.5), Is.Not.Null);
+        });
+    }
+
+    [Test]
     public void AnObstacleTooButNotOneDrivenThrough()
     {
         var through = Field();

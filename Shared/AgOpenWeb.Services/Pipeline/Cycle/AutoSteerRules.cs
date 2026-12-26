@@ -81,7 +81,7 @@ internal sealed class AutoSteerRules
     }
 
     // ── Leaving the field while coming onto a line ──────────────────────
-    private const double LeavingS = 4, LeavingLeastM = 6, OffLineM = 1, LeavingClearS = 3;
+    private const double LeavingS = 4, LeavingLeastM = 6, LeavingAtStopS = 1.5, LeavingAtStopLeastM = 3, OffLineM = 1, OffLineAtStopM = 0.25, AtStop = 0.85, LeavingClearS = 3;
     private bool _leavingTold;
     private double _leavingClearT;
 
@@ -89,14 +89,19 @@ internal sealed class AutoSteerRules
     /// AutoSteer is swinging the tractor onto a line that is more than a metre away and there is no room for it: with the
     /// wheels as they stand and as they are asked, the tractor crosses the boundary or drives into an obstacle in 4 s. Said once,
     /// with the alarm; again after 3 s without the danger. AutoSteer stays on, as in AgOpenGPS (switching it off would let the
-    /// tractor drive straight out). Close to the line the end of the pass is the U-turn's to tell, and one being driven checks itself.
+    /// tractor drive straight out). With the wheels all but at their stop it is said from 25 cm off: a contour's or a route's
+    /// corner tighter than the tractor turns (a metre off, it was over the fence already); only 1.5 s ahead then, it straightens out after. Close to the line the end of the pass is the U-turn's to tell, and one being driven checks itself.
     /// </summary>
     public string? LeavingField(Boundary? boundary, SteerSample s, double wheelbaseM)
     {
-        bool leaving = s.Engaged && !s.InUTurn && !s.Reverse && !s.FreeDrive && s.SpeedKmh > 1 && Math.Abs(s.OffLineM) > OffLineM
+        bool atStop = Math.Min(Math.Abs(s.WheelsDeg), Math.Abs(s.SentDeg)) > AtStop * Math.Abs(_configStore.Vehicle.MaxSteerAngle);
+        double off = Math.Abs(s.OffLineM), v = s.SpeedKmh / 3.6;
+        double way = off > OffLineM ? Math.Max(LeavingLeastM, LeavingS * v) : Math.Max(LeavingAtStopLeastM, LeavingAtStopS * v);
+        bool leaving = s.Engaged && !s.InUTurn && !s.Reverse && !s.FreeDrive && s.SpeedKmh > 1
+            && off > (atStop ? OffLineAtStopM : OffLineM)
             && boundary?.OuterBoundary is { IsValid: true }
             && !Outside(boundary, s.Easting, s.Northing)
-            && RunsOut(boundary, s, s.WheelsDeg, wheelbaseM) && RunsOut(boundary, s, s.SentDeg, wheelbaseM);
+            && RunsOut(boundary, s, s.WheelsDeg, wheelbaseM, way) && RunsOut(boundary, s, s.SentDeg, wheelbaseM, way);
         if (!leaving)
         {
             if (_leavingTold && s.T - _leavingClearT > LeavingClearS) _leavingTold = false;
@@ -118,10 +123,10 @@ internal sealed class AutoSteerRules
     }
 
     // Driven on with the wheels held at this angle.
-    private static bool RunsOut(Boundary boundary, SteerSample s, double wheelsDeg, double wheelbaseM)
+    private static bool RunsOut(Boundary boundary, SteerSample s, double wheelsDeg, double wheelbaseM, double way)
     {
         double perM = double.IsNaN(wheelsDeg) ? 0 : Math.Tan(wheelsDeg * Math.PI / 180) / Math.Max(1, wheelbaseM);
-        double way = Math.Max(LeavingLeastM, LeavingS * s.SpeedKmh / 3.6), e = s.Easting, n = s.Northing, h = s.HeadingRad;
+        double e = s.Easting, n = s.Northing, h = s.HeadingRad;
         for (double d = 1; d <= way; d++)
         {
             h += perM;
