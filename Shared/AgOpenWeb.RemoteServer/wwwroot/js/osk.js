@@ -11,7 +11,8 @@
 // every existing handler sees them; OK sends Enter and closes. Leaving the field another way
 // (tapping the next box, a button, the map) also commits it, as the OS keyboard does. Shift
 // works as on a phone: one tap capitalises the next letter, a second tap straight after locks
-// it (caps lock) until Shift is tapped again.
+// it (caps lock) until Shift is tapped again. The Caps key beside the A locks it with one tap: a
+// second tap on Shift is not found by who does not know of it (a password in capitals).
 // Replace or edit (#516): the keyboard opens with the value selected ("fresh"). The first
 // character key replaces the whole value; ⌫ first, or a tap in the field, keeps the value to
 // correct it. Cancel puts back the value the field had when the keyboard opened. A tap outside
@@ -48,8 +49,9 @@ const OSK = (() => {
     if (num) rows.push([{ k: 'CLR', t: tr('Clear') }, { k: 'BS', t: '⌫' }, { k: 'ESC', t: tr('Cancel'), c: 'esc' }, { k: 'OK', t: 'OK', c: 'ok' }]);
     else {
       if (!sym) rows[3].unshift({ k: 'SH', t: shift === 2 ? '⇪' : '⇧', c: ['wide', 'wide on', 'wide on lock'][shift] });
+      if (!sym) rows[2].unshift({ k: 'CAPS', t: '⇪ Caps', c: shift === 2 ? 'wide caps on lock' : 'wide caps' });
       rows[3].push({ k: 'BS', t: '⌫', c: 'wide' });
-      rows.push([{ k: 'SYM', t: sym ? 'abc' : '#+=', c: 'wide' }, { k: '-', t: '-' }, { k: '_', t: '_' }, { k: ' ', t: tr('Space'), c: 'xwide' }, { k: '.', t: '.' }, { k: 'CLR', t: 'Clear', c: 'wide' }, cancel, { k: 'OK', t: 'OK', c: 'wide ok' }]);
+      rows.push([{ k: 'SYM', t: sym ? 'abc' : '#+=', c: 'wide' }, { k: '-', t: '-' }, { k: '_', t: '_' }, { k: ' ', t: tr('Space'), c: 'xwide' }, { k: '.', t: '.' }, { k: 'CLR', t: tr('Clear'), c: 'wide' }, cancel, { k: 'OK', t: 'OK', c: 'wide ok' }]);
     }
     root.replaceChildren(pv);
     for (const r of rows) {
@@ -112,6 +114,7 @@ const OSK = (() => {
       shift = shift === 1 && now - shiftAt < SHIFT_LOCK_MS ? 2 : shift ? 0 : 1;
       shiftAt = now; render(); return;
     }
+    if (k === 'CAPS') { shift = shift === 2 ? 0 : 2; render(); return; }
     if (k === 'SYM') { sym = !sym; render(); return; }
     if (k === 'OK') {
       edited = false; fresh = false; // the 'change' below commits it
