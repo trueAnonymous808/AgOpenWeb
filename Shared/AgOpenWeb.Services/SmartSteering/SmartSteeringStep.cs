@@ -67,6 +67,7 @@ internal sealed class SmartSteeringStep
     private readonly GearMemory _gearKept = new();
     private readonly LineCentre _centre = new();
     private readonly TurnShare _turnShare = new();
+    private readonly PoseAge _age = new();
     private readonly BendTrim _bendTrim = new();
     private double _bendExtraDeg, _bendTrimT = -1e9, _imuHeadingDeg = double.NaN;
     private readonly WheelSteady _wheelSteady = new();
@@ -245,7 +246,7 @@ internal sealed class SmartSteeringStep
         // the sensor was turned or fitted anew: how the wheels turned the tractor at its old readings says nothing any more
         int scale = _autoSteer.LastSensorData.WasOffsetScale;
         bool sensorMoved = Math.Abs(zero.WasOffset - before.WasOffset) / Math.Max(1, zero.CountsPerDegree * scale) > SteerOffset.SensorMovedDeg;
-        if (sensorMoved) _turnShare.Forget();
+        if (sensorMoved) { _turnShare.Forget(); _age.Forget(); }
         // the scale first: the reading straight ahead is scaled with the rest, and the zero's step counts in the new one
         double offset = SteerOffset.AfterScaleChange(_offsetDeg, before.CountsPerDegree, zero.CountsPerDegree, before.Ackermann, zero.Ackermann, scale);
         int cpd = (int)Math.Round(zero.CountsPerDegree);
@@ -319,6 +320,9 @@ internal sealed class SmartSteeringStep
         _bendExtraDeg = dt > 1 ? now : _bendExtraDeg + (now - _bendExtraDeg) * Math.Min(1, dt / 0.3);
     }
 
+    /// <summary>How much later than usual the receiver's messages come (s), as measured; 0: as usual, or not known.</summary>
+    public double ReceiverLateS => _age.LateS;
+
     /// <summary>One fix, whoever steers: how the tractor leans (degrees; NaN: not measured).</summary>
     public void Lean(double rollDeg) => _sway.Lean(_t, rollDeg);
 
@@ -350,6 +354,8 @@ internal sealed class SmartSteeringStep
         }
         double wheels = (_moduleHere ? _hidden.Wheels(_wheels) : _wheels) - roll * -_store.AutoSteer.SideHillCompensation + _offsetDeg;
         _turnShare.Learn(_t, wheels, imuHeadingDeg, speedMs, WheelbaseM, !isReverse && speedMs * 3.6 > 3 && _moduleHere && _goodData);
+        _age.Learn(_t, WheelsToModel(wheels - _offsetDeg, speedMs) + _offsetDeg, _store.Connections.IsDualGps ? otherHeadingDeg : imuHeadingDeg, speedMs, WheelbaseM,
+            !isReverse && speedMs * 3.6 > 3 && _moduleHere && _goodData);
         if (_t - _shareSavedT < 120) return;
         _shareSavedT = _t;
         if (_turnShare.Save() != _learnt.TurnShare) Publish(true);
@@ -663,6 +669,15 @@ internal sealed class SmartSteeringStep
             bool learnSlide = _goodData && Math.Abs(AdaptiveLookAhead.TightestCurvature(_path, v + 3)) < SlideLearnCurvature;
             double off = _sway.Apply(_t, seen - aside, heading, v, learnSlide, way) + aside, headingOff = _sway.Course(heading, v);
             pivot = new Vec3(pivot.Easting + (off - seen) * pn, pivot.Northing - (off - seen) * pe, pivot.Heading + headingOff - heading);
+            if (_age.LateS > 0.02)
+            {
+                // the receiver is late: from where the tractor was then to where it is now, by the wheels
+                double late = _age.LateS, turned = v * Math.Tan((WheelsToModel(wheels, v) + _offsetDeg) * Math.PI / 180) / wheelbase * late;
+                double course = headingOff + turned / 2, side = v * Math.Sin(course) * late, along = v * Math.Cos(course) * late;
+                off += side;
+                headingOff = PathAhead.Wrap(headingOff + turned - v * late * _curve.At(_path, v * late / 2));
+                pivot = new Vec3(pivot.Easting + side * pn + along * pe, pivot.Northing - side * pe + along * pn, pivot.Heading + turned);
+            }
 
             bool fresh = _t - _lastSolveT > 1;
             double deg;
