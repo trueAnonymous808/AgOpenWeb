@@ -38,6 +38,11 @@ public partial class RoughFieldWorkTests
         public Ground Ground = Ground.Rough;
         /// <summary>The tuner on, from steering values as somebody might have left them.</summary>
         public bool Tune, WrongStart, Twin, WithImu;
+        /// <summary>The same day for every version compared: what happens, when, and all the noise hang on the seed and the time
+        /// alone. Otherwise a tractor steered a centimetre differently has other things happen to it from there on, and two
+        /// versions are compared over two different days.</summary>
+        public bool SameDay;
+        public static Random Of(int seed, long moment) => new(unchecked((int)(((ulong)seed * 0x9E3779B97F4A7C15UL ^ (ulong)moment * 0xC2B2AE3D27D4EB4FUL) * 0xFF51AFD7ED558CCDUL >> 33)));
         /// <summary>The receiver: a message each this many tenths of a second (1: 10 Hz, 2: 5 Hz), and how unevenly they
         /// come in over the network (ms, one standard deviation; the clock shows it, the place in them does not).</summary>
         public int FixEvery = 1;
@@ -291,6 +296,7 @@ public partial class RoughFieldWorkTests
     /// <summary>
     /// A motor that eases softly onto its angle, at 12 to 16 km/h: MPC planned with one longer dead time and full speed after it
     /// and swung 14 to 26 cm to either side by itself. With the motor's own dead time and answer it holds the line.
+    /// (20 minutes: in 400 s there were 9 s of straight for one of them, and 29 cm or 11 was a matter of luck.)
     /// </summary>
     [TestCase(9018)]
     [TestCase(9042)]
@@ -299,7 +305,8 @@ public partial class RoughFieldWorkTests
     {
         Clock.Set(_clock = new TestClock());
         var season = new Season { WithImu = true };
-        Work(seed, 400, null, SteerMethod.Mpc, Job.Lines, season);
+        Work(seed, 1200, null, SteerMethod.Mpc, Job.Lines, season);
+        Assert.That(season.Off.Count(o => !o.Bend), Is.GreaterThan(400), "enough of the straight to judge by");
         double p95 = Season.P95(season.Off.Where(o => !o.Bend).Select(o => o.Off));
         TestContext.Out.WriteLine($"{seed}: {season.Kmh:F1} km/h, {100 * p95:F1} cm");
         Assert.That(p95, Is.LessThan(0.13));
@@ -334,7 +341,7 @@ public partial class RoughFieldWorkTests
             foreach (var ground in Env("SEASON_GROUND", "Good,Rough").Split(',').Select(Enum.Parse<Ground>))
             {
                 Clock.Set(_clock = new TestClock());
-                var season = new Season { Ground = ground, Tune = Env("SEASON_TUNE", "0") == "1", WrongStart = Env("SEASON_WRONG", "0") == "1", Twin = Env("SEASON_TWIN", "0") == "1",
+                var season = new Season { Ground = ground, Tune = Env("SEASON_TUNE", "0") == "1", WrongStart = Env("SEASON_WRONG", "0") == "1", Twin = Env("SEASON_TWIN", "0") == "1", SameDay = Env("SEASON_SAMEDAY", "0") == "1",
                     FixEvery = int.Parse(Env("SEASON_FIXEVERY", "1")), JitterMs = double.Parse(Env("SEASON_JITTER", "0")), FixesLate = int.Parse(Env("SEASON_LATE", "0")) };
                 try
                 {

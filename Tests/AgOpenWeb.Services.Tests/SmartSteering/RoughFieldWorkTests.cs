@@ -283,6 +283,7 @@ public partial class RoughFieldWorkTests
 
         void turnedNow(double deg) => turnGone += deg;
         double memoryT = 0;
+        int events = 0;
         var clock = System.Diagnostics.Stopwatch.StartNew();
         for (double t = 0; t < seconds; t += Dt)
         {
@@ -294,6 +295,9 @@ public partial class RoughFieldWorkTests
                 if (seconds > 3600) TestContext.Progress.WriteLine(FormattableString.Invariant($"seed {seed} {t / 3600:F1} h heap {GC.GetTotalMemory(true) / 1048576.0:F1} MB, a second of work in {clock.Elapsed.TotalMilliseconds / 1800:F2} ms"));
                 clock.Restart();
             }
+            bool sameDay = season?.SameDay == true;
+            long step = (long)Math.Round(t / Dt);
+            if (sameDay) rnd = Season.Of(seed, 3 * step);
             // ---- the operator ----
             double inside = Inside(fence, e, n);
             if (engaged && inside < -4 && (job == Job.Lines || Math.Abs(lastOff) > 2)) { Find(t, "drove out of the field", $"{-inside:F1} m out, heading {h / D % 360:F0}, {t - quietSince:F0} s after anything, last event {lastEvent}, off {lastOff:F1}, turn {turnState}, notice {notice}"); HandOver(t); home = true; }
@@ -352,7 +356,8 @@ public partial class RoughFieldWorkTests
             seenAt = t;
             if (t > nextEvent && !home && turnHand == 0 && faults == null)
             {
-                nextEvent = t + U(25, 90);
+                if (sameDay) rnd = Season.Of(seed, -1 - events++);
+                nextEvent = (sameDay ? nextEvent : t) + U(25, 90);
                 quietSince = t; turnedSinceQuiet = 0;
                 int what = rnd.Next(14);
                 trace?.AppendLine($"# {t:F1} event {what}");
@@ -375,6 +380,7 @@ public partial class RoughFieldWorkTests
                 }
             }
 
+            if (sameDay) rnd = Season.Of(seed, 3 * step + 1);
             // ---- the ground and the engine ----
             speedDrift += -speedDrift * Dt / 6 + G() * 0.035;
             double wantV = m.Kmh / 3.6 * Math.Clamp(1 + speedDrift, 0.6, 1.25);
@@ -424,6 +430,7 @@ public partial class RoughFieldWorkTests
                 season?.Step(t + i * 0.01, e, n, h, v, last);
             }
 
+            if (sameDay) rnd = Season.Of(seed, 3 * step + 2);
             // ---- what is seen of it ----
             _clock.AdvanceSeconds(season?.ArrivesAfter(Dt) ?? Dt);
             drE += -drE * Dt / 60 + G() * 0.0004; drN += -drN * Dt / 60 + G() * 0.0004;
