@@ -19,7 +19,7 @@ function netEl(tag, cls, text, noTranslate) {
   if (noTranslate) e.setAttribute('translate', 'no');
   return e;
 }
-for (const cb of nioPanel.querySelectorAll('.nio-chk'))
+for (const cb of document.querySelectorAll('#networkio .nio-chk, #agionet .nio-chk'))
   cb.addEventListener('change', () => cfgSend(cb.dataset.key, cb.checked ? '1' : '0'));
 document.getElementById('nio-scan').addEventListener('pointerdown', e => { e.stopPropagation(); transport.send('net.scan'); });
 const nioO1 = document.getElementById('nio-o1'), nioO2 = document.getElementById('nio-o2'), nioO3 = document.getElementById('nio-o3');
@@ -66,8 +66,9 @@ function renderNetworkIo() {
   const elsewhere = !!s.moduleSubnet && (!!offer || (hostNets.length > 0 && !hostNets.includes(s.moduleSubnet)));
   const seed = offer || s.moduleSubnet;
   const mismatch = document.getElementById('nio-subnet-mismatch');
-  mismatch.hidden = !elsewhere;
-  if (elsewhere) mismatch.textContent = offer
+  const warn = document.getElementById('nio-net-warn'); // the same on AgIO's first window
+  mismatch.hidden = warn.hidden = !elsewhere;
+  if (elsewhere) warn.textContent = mismatch.textContent = offer
     ? tr('The modules are on {m}.x, this device is on {h}.x. Send moves the modules to {h}.x.', { m: s.moduleSubnet, h: offer })
     : tr('The modules are on {m}.x, which isn\'t one of this device\'s networks.', { m: s.moduleSubnet });
   const seedKey = (s.moduleSubnet || '') + '|' + (seed || '');
@@ -86,19 +87,22 @@ function renderNetworkIo() {
   document.getElementById('nio-hostips').textContent = s.hostIps || '—';
   document.getElementById('nio-ntrip-dot').style.background = s.ntripConnected ? '#22c55e' : '#6b7280';
   document.getElementById('nio-ntrip-status').textContent = ntripHeadline(s);
+  const p100 = document.getElementById('nio-pgn100');
+  if (document.activeElement !== p100) p100.checked = !!s.sendCorrectedPosition;
+  renderNtripSwitch(s);
+  nioSubnetBtn.classList.toggle('disabled', !iHoldControl);
+}
+// The profile and service in use, where the corrections go and what the receiver makes of them (NTRIP Settings).
+function renderNtripLines(s) {
   const who = document.getElementById('nio-ntrip-who'), ns0 = s.ntripSession;
-  who.textContent = s.ntripEnabled && ns0 && ns0.state !== 0 ? ntripWho(ns0) : '';
+  who.textContent = s.ntripEnabled && ns0 && ns0.state !== 0
+    ? ntripWho(ns0) + ' · ' + Math.floor((s.ntripBytes || 0) / 1024).toLocaleString() + ' KB' : '';
   who.hidden = !who.textContent;
-  document.getElementById('nio-ntrip-bytes').textContent = Math.floor((s.ntripBytes || 0) / 1024).toLocaleString() + ' KB';
   // Where the corrections go: the GPS module's own address, or the subnet broadcast.
   document.getElementById('nio-ntrip-dest').textContent = !s.ntripDestination ? ''
     : s.ntripUnicast ? tr('Corrections go to the GPS module at {ip}', { ip: s.ntripDestination })
     : tr('Corrections are broadcast to {ip}', { ip: s.ntripDestination });
-  const p100 = document.getElementById('nio-pgn100');
-  if (document.activeElement !== p100) p100.checked = !!s.sendCorrectedPosition;
   renderNtripRx(s);
-  renderNtripSwitch(s);
-  nioSubnetBtn.classList.toggle('disabled', !iHoldControl);
 }
 
 // The NTRIP session (NTRIP plan, Phase 4): a plain headline and what to do about it, the
@@ -228,10 +232,9 @@ for (const b of document.querySelectorAll('#nio-mode .cfg-act'))
 
 
 // NTRIP Settings — chain sub-panel of Network IO: the connection in detail, the mode, the options and the
-// profiles. The Network IO card keeps only the first lines and the two buttons.
+// profiles. AgIO's first window keeps only the state and the switch to the fallback.
 const ntsPanel = document.getElementById('ntripsettings');
 function openNtripSettings() { lnOpen('ntripsettings', 'ln-network', renderNtripSettings); }
-document.getElementById('nio-ntset').addEventListener('pointerdown', e => { e.stopPropagation(); openNtripSettings(); });
 document.getElementById('nts-back').addEventListener('pointerdown', e => { e.stopPropagation(); lnOpen('networkio', 'ln-network', renderNetworkIo); });
 document.getElementById('nts-x').addEventListener('pointerdown', e => { e.stopPropagation(); lnCloseAll(); });
 for (const cb of ntsPanel.querySelectorAll('.nio-chk'))
@@ -240,6 +243,7 @@ function renderNtripSettings() {
   const s = statusBar; if (!s) return;
   document.getElementById('nts-dot').style.background = s.ntripConnected ? '#22c55e' : '#6b7280';
   document.getElementById('nts-status').textContent = ntripHeadline(s);
+  renderNtripLines(s);
   renderNtripSession(s);
   renderNtripRtcm(s);
   const bc = document.getElementById('nio-rtcm-bc');
@@ -292,7 +296,7 @@ function ntripRtcmWarning(r) {
   if (base > 60) return tr('No base position received for {n} s.', { n: Math.round(base) });
   return '';
 }
-// The receiver's fix and the age of its corrections: the line of the Network IO card.
+// The receiver's fix and the age of its corrections.
 function renderNtripRx(s) {
   const r = s.ntripConnected ? s.ntripRtcm : null;
   const rx = document.getElementById('nio-ntrip-rx');
@@ -334,7 +338,6 @@ const SD = {};
 for (const id of ['lat', 'lon', 'e', 'n', 'alt', 'fix', 'sats', 'hdop', 'age', 'hz', 'missed', 'rej', 'joined', 'dropped', 'src', 'incomplete',
   'speed', 'roll', 'pitch', 'yaw', 'hdual', 'himu', 'hf2f', 'hused', 'sentences'])
   SD[id] = document.getElementById('sd-' + id);
-document.getElementById('nio-gps-more').addEventListener('pointerdown', e => { e.stopPropagation(); lnOpen('systemdata', 'ln-network', renderSystemData); });
 document.getElementById('sd-back').addEventListener('pointerdown', e => { e.stopPropagation(); lnOpen('networkio', 'ln-network', renderNetworkIo); });
 document.getElementById('sd-x').addEventListener('pointerdown', e => { e.stopPropagation(); lnCloseAll(); });
 // The data quality sensors, as the host judged them in the last second: how each stream

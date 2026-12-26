@@ -49,6 +49,7 @@ function populateScreenAlerts() {
   for (const b of saPanel.querySelectorAll('.sa-tgl[data-key]')) b.classList.toggle('active', !!d[b.dataset.key.split('.')[1]]);
   saImagery.classList.toggle('active', !!d.imageryVisible && !fieldLacksImagery());
   if (document.activeElement !== saExtra) saExtra.value = d.extraGuidelinesCount;
+  // The host's names (DisplayConfig.QualityLabel): tr('Ultra') tr('High') tr('Med') tr('Low') tr('Min')
   document.getElementById('sa-quality').textContent = d.resolutionLabel || '—';
   for (const b of saPanel.querySelectorAll('.sa-scale[data-scale]')) b.classList.toggle('active', +b.dataset.scale === (d.uiScale || 100));
   for (const b of saPanel.querySelectorAll('.sa-cardlay')) b.classList.toggle('active', b.dataset.lay === CardPane.layout);

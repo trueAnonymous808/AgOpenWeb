@@ -253,11 +253,7 @@ input.as-valbox { width: 80px; box-sizing: content-box; }
 .sw-green { background: #2e9e4f; } .sw-blue { background: #2f6fb0; }
 /* ===== Network IO panel + NTRIP modals ===== */
 .nio-panel { width: 360px; max-height: calc(100 * var(--vh) - var(--bar-bottom) - 26px); overflow-y: auto; box-sizing: border-box; }
-.nio-modgrid { display: grid; grid-template-columns: auto auto 1fr auto auto; gap: 7px 8px; align-items: center; margin-bottom: 10px; }
-.nio-more { width: 30px; height: 26px; border: 0; border-radius: 6px; background: rgba(var(--ov),0.10); color: var(--text-2);
-  font: 700 18px/1 system-ui, sans-serif; cursor: pointer; padding: 0; }
-.nio-more:hover { background: rgba(var(--ov),0.18); }
-/* System Data — chain sub-panel of Network IO (GPS line → arrow). */
+/* System Data — AgIO's "GPS data". */
 .nio-sysdata { width: 440px; max-height: calc(100 * var(--vh) - var(--bar-bottom) - 26px); overflow-y: auto; box-sizing: border-box; }
 .sd-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 20px; margin-bottom: 12px; }
 .sd-row { display: flex; justify-content: space-between; gap: 12px; padding: 1px 0; }
@@ -280,7 +276,6 @@ input.as-valbox { width: 80px; box-sizing: content-box; }
 .nio-dotsep { color: var(--text); font-weight: 700; }
 .nio-x { color: var(--text-dim); margin-left: 4px; }
 .nio-hostips { color: var(--text-2); font: 600 12px ui-monospace, monospace; white-space: pre-line; line-height: 1.5; }
-.nio-rule { border: 0; border-top: 1px solid var(--border); margin: 14px 0 10px; }
 .nio-ntriprow { display: flex; align-items: center; gap: 8px; }
 .nio-bcrow { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
 .nio-warn { color: #ef4444; font: 600 12px system-ui, sans-serif; margin-top: 4px; }

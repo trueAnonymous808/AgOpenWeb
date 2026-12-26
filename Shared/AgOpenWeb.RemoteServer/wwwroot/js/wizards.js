@@ -259,7 +259,7 @@ function renderSettings() {
   // Re-read the hub when a fresh profiles frame arrives.
   if (profilesDirty) { profilesDirty = false; Machines.choose(); if (document.getElementById('vehtoolhub').classList.contains('open')) refreshHub(); }
   // Network IO panel: module/NTRIP readouts ride the Status frame → refresh each frame.
-  if (nioPanel.classList.contains('open')) renderNetworkIo();
+  if (nioPanel.classList.contains('open') || document.getElementById('agionet').classList.contains('open')) renderNetworkIo();
   if (ntsPanel.classList.contains('open')) renderNtripSettings();
   if (sdPanel.classList.contains('open')) renderSystemData();
   // The profile list marks the one in use: redrawn only when that changes, not on every frame.

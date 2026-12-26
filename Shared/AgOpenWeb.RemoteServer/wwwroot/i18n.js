@@ -124,14 +124,17 @@ const I18n = (() => {
   }
 
   async function fetchDict(code) {
-    // "pt-BR" falls back to "pt".
-    for (const c of code.includes('-') ? [code, code.split('-')[0]] : [code]) {
+    // What "pt-BR" has no words for is shown in "pt".
+    let words = null;
+    for (const c of code.includes('-') ? [code.split('-')[0], code] : [code]) {
       try {
         const r = await fetch('/i18n/' + encodeURIComponent(c) + '.json', { cache: 'no-store' });
-        if (r.ok) return await r.json();
+        if (!r.ok) continue;
+        words = words || {};
+        for (const [k, v] of Object.entries(await r.json())) if (v) words[k] = v;
       } catch { /* offline or bad file: English */ }
     }
-    return null;
+    return words;
   }
 
   async function setLanguage(code) {

@@ -206,7 +206,8 @@ const AgIo = (() => {
         r.port.disabled = r.baud.disabled = r.on.disabled = !iHoldControl || !s.supported;
         r.dot.style.background = !l.on ? '#6b7280' : !l.open ? '#ef4444' : l.hears || l.use === 'rtcm' ? '#22c55e' : '#f59e0b';
         r.note.textContent = !l.on ? '' : !l.open && !l.error ? T(tr('Opening...')) : l.error && !l.open ? T(tr('Not open')) + ': ' + l.error
-          : (l.foundBaud ? l.foundBaud + ' · ' : '') + '↓ ' + kb(l.bytesIn) + '  ↑ ' + kb(l.bytesOut) + (l.hears || l.use === 'rtcm' ? '' : ' · ' + T(tr('nothing understood yet')));
+          : (l.hears || l.use === 'rtcm' ? '' : T(tr('nothing understood yet')) + ' · ') + (l.foundBaud ? l.foundBaud + ' · ' : '') + '↓ ' + kb(l.bytesIn) + '  ↑ ' + kb(l.bytesOut);
+        r.note.classList.toggle('am-bad', l.on && !l.open && !!l.error);
       }
       if (document.activeElement !== $('am-freq')) $('am-freq').value = s.frequency;
       $('am-freq').disabled = $('am-freqset').disabled = !iHoldControl || !s.supported;
@@ -276,6 +277,7 @@ const AgIo = (() => {
   }, 500);
   for (const [id, w] of [['nio-cfg', cfg], ['nio-iso', iso], ['nio-com', com], ['nio-udp', udp]]) $(id).addEventListener('pointerdown', e => { e.stopPropagation(); open(w); });
   for (const b of document.querySelectorAll('.agio-back')) b.addEventListener('pointerdown', e => { e.stopPropagation(); lnOpen('networkio', 'ln-network', renderNetworkIo); });
+  for (const id of ['nio-net', 'nio-net-warn']) $(id).addEventListener('pointerdown', e => { e.stopPropagation(); lnOpen('agionet', 'ln-network', renderNetworkIo); });
   $('nio-ntrip').addEventListener('pointerdown', e => { e.stopPropagation(); openNtripSettings(); });
   $('nio-gpsdata').addEventListener('pointerdown', e => { e.stopPropagation(); lnOpen('systemdata', 'ln-network', renderSystemData); });
   $('nio-log').addEventListener('pointerdown', e => { e.stopPropagation(); logViewerParent = 'networkio'; lnOpen('logviewer', 'ln-network', renderLogViewer); });

@@ -70,11 +70,11 @@ function renderViewSettings() {
     const sec = document.createElement('div'); sec.className = 'vs-section';
     const h = document.createElement('div'); h.className = 'vs-group'; h.textContent = name; sec.appendChild(h);
     // Nested objects and arrays (sections, pins, …) are flattened into path keys
-    // ("sections[0].width"); a list of plain values stays on one row (#112).
+    // ("Sections[0] · Width"); a list of plain values stays on one row (#112).
     const addRow = (k, v) => {
       const r = document.createElement('div'); r.className = 'vs-row';
       r.innerHTML = '<span class="vs-k"></span><span class="vs-v"></span>';
-      r.querySelector('.vs-k').textContent = k; r.querySelector('.vs-v').textContent = String(v);
+      r.querySelector('.vs-k').textContent = k; r.querySelector('.vs-v').textContent = v === true ? tr('Yes') : v === false ? tr('No') : String(v);
       sec.appendChild(r);
     };
     const walk = (prefix, v) => {
@@ -84,7 +84,7 @@ function renderViewSettings() {
         v.forEach((x, i) => walk(prefix + '[' + i + ']', x));
         return;
       }
-      for (const k in v) walk(prefix ? prefix + '.' + k : k, v[k]);
+      for (const k in v) walk(prefix ? prefix + ' · ' + I18n.text(settingName(k)) : settingName(k), v[k]);
     };
     walk('', obj);
     box.appendChild(sec);

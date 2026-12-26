@@ -334,20 +334,17 @@ body.look-aog .aog-pic { display: flex; flex-direction: column; align-items: cen
 .look-aog #hotkeys { width: 480px; }
 .look-aog .hk-label { font-size: 15px; color: var(--text); }
 .look-aog .hk-key { min-width: 84px; height: 42px; font-size: 18px; border-radius: 2px; border-color: var(--btn-line); }
-.look-aog #networkio { width: 460px; }
 /* AgIO's own window: each module's picture on green while it is heard, on red while it should be and is not. */
-.look-aog #networkio .nio-modgrid { grid-template-columns: auto auto 1fr auto auto; }
 .look-aog #networkio .nio-modgrid .nio-dot { display: none; }
 .look-aog #networkio .nio-pic { box-sizing: border-box; padding: 5px 0; text-align: center; width: 74px; height: 52px; border-radius: 4px; background: var(--tile); }
 .look-aog #networkio .nio-pic img { width: 42px; height: 42px; }
 .look-aog .nio-tiles .fo-btn { min-height: 92px; } .look-aog .nio-tiles .fo-ic { width: 50px; height: 50px; }
-.look-aog #networkio .nio-mod { font-size: 16px; }
+.look-aog :is(#networkio, #agionet) .nio-mod { font-size: 16px; }
 .look-aog #networkio .nio-ip { font: 700 16px system-ui, sans-serif; }
 .look-aog #networkio .nio-dot { width: 18px; height: 18px; }
-.look-aog #networkio .nio-oct { width: 78px; height: 46px; background: var(--val); color: var(--val-text); font: 700 22px system-ui, sans-serif; }
-.look-aog #networkio :is(.cfg-label, .nio-hostips) { font-size: 15px; color: var(--text); }
-.look-aog #networkio .cfg-act { min-height: 48px; font-size: 15px; }
-.look-aog #networkio .nio-more { width: 42px; height: 38px; }
+.look-aog #agionet .nio-oct { width: 78px; height: 46px; background: var(--val); color: var(--val-text); font: 700 22px system-ui, sans-serif; }
+.look-aog #agionet :is(.cfg-label, .nio-hostips) { font-size: 15px; color: var(--text); }
+.look-aog :is(#networkio, #agionet) .cfg-act { min-height: 48px; font-size: 15px; }
 
 /* The nudge panels: blue frame, the reference line's salmon (FormNudge, FormRefNudge). */
 .look-aog .rf-panel { border: 6px solid rgb(70,130,200); }

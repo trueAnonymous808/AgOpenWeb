@@ -1,0 +1,151 @@
+/* AgIO's windows, whole on the screen: what stood under one another stands side by side, and only the lists
+   and the logs scroll in themselves. After css/phone.css; a tablet first (1024x600 and up), then a phone. */
+.ln-panel:is(#systemdata, #ntripeditor) { width: 840px; }
+.nte-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; align-items: start; }
+
+/* The first window: the four modules, the other windows' buttons, the corrections in one line. */
+#networkio { width: 540px; }
+.nio-modgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; margin-bottom: 12px; }
+.nio-m { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.nio-m > * { flex: none; }
+.nio-m > .nio-mt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+#networkio .nio-ip { text-align: left; font-size: 14px; }
+#networkio .nio-chk { width: 24px; height: 24px; }
+#networkio .nio-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 0 12px; }
+#networkio .nio-tiles .fo-btn { min-height: 88px; font-size: 13px; overflow-wrap: anywhere; }
+#networkio .nio-tiles .fo-ic { width: 42px; height: 42px; }
+#networkio .nio-ntriprow { min-height: 44px; }
+#networkio .nio-ntstatus { flex: 1; min-width: 0; font-size: 14px; }
+#networkio #nio-svc-switch { flex: none; }
+#nio-net-warn { cursor: pointer; font-size: 14px; }
+
+#agionet { width: 440px; }
+#agionet > :not(.ln-hdr) { margin: 0 0 12px; }
+#agionet > :last-child { margin-bottom: 0; }
+#agionet .cfg-label { margin: 0; }
+.nio-hostrow { display: flex; align-items: baseline; gap: 12px; }
+#agionet .nio-hostips { flex: 1; font-size: 15px; text-align: right; }
+#agionet .nio-subnet .cfg-label { flex: 1; }
+#agionet .sa-hint, #agionet .nio-warn { margin-top: -4px; font-size: 13px; }
+#agionet .nio-chk { width: 24px; height: 24px; }
+
+.ln-panel:is(.agio-win, #ntripsettings, #ntripeditor, #ntripprofiles, #systemdata) > .ln-hdr > .ln-x:first-child { margin-right: 10px; }
+
+#agiocfg.open, #agioiso.open, #agiocom.open, #agioudp.open { display: flex; flex-direction: column; }
+.ln-panel:is(#agiocfg, #agioiso, #agiocom, #agioudp) > * { flex: none; }
+.ln-panel:is(#agiocfg, #agioiso, #agiocom, #agioudp) { --row: 46px; max-height: calc(100 * var(--vh) - var(--bar-bottom) - 26px); }
+#agiocfg { height: 640px; }
+#agiocfg .cfg-tabs { margin-bottom: 10px; }
+#agiocfg > .ac-cols { flex: 1 1 0; min-height: 0; margin: 0; grid-template-rows: minmax(0, 1fr); }
+#agiocfg .ac-left { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+#agiocfg .agio-list { flex: 1.5 1 0; height: auto; min-height: 0; }
+#agiocfg .agio-log { flex: 1 1 0; height: auto; min-height: 0; box-sizing: border-box; }
+#agiocfg:has(#ac-rxpage:not([hidden])) :is(#ac-list, .ac-legend) { display: none; }
+#agiocfg .ac-side { display: block; }
+#agiocfg .ac-side > div:not([hidden]), #ac-usbbox:not([hidden]) { display: flex; flex-direction: column; gap: 6px; }
+#agiocfg.ln-panel .ac-side :is(.ac-row, .cfg-label, .cfg-actwide.cfg-act) { margin: 0; }
+#agiocfg .ac-side .cfg-label { padding-top: 4px; }
+#agiocfg #ac-preset, #agiocfg #ac-cmd { flex: 2 1 0; }
+#agiocfg .ac-foot { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+#agiocfg .ac-prog { flex: 1; min-width: 0; height: 40px; margin: 0; }
+#agiocfg #ac-stop { flex: none; width: 140px; }
+
+:is(#ai-use, #am-mon, .au-both):not([hidden]) { display: flex; min-height: 0; }
+#agioiso > #ai-use, #agiocom > #am-mon { flex-direction: column; }
+#agioiso > #ai-use, #agiocom > #am-mon, #agioudp > .au-both { flex: 0 1 auto; }
+.ln-panel:is(#agioiso, #agiocom, #agioudp) .agio-log.tall { flex: 1 1 auto; min-height: 60px; box-sizing: border-box; }
+/* The serial ports two beside each other: the name and the state above, the port, its speed and the switch below. */
+#agiocom #am-rows { display: grid; align-items: start; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 20px; }
+#agiocom .am-row { grid-template-columns: 12px minmax(0, 1.2fr) minmax(0, 1fr) 72px; margin: 0; padding: 0; border: 0; gap: 4px 6px; }
+#agiocom .am-row > .nio-dot { grid-area: 1 / 1; }
+#agiocom .am-row > .nio-mod { grid-area: 1 / 2; }
+#agiocom .am-row > small { grid-area: 1 / 3 / 2 / 5; min-height: 0; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#agiocom .am-row > small.am-bad { grid-area: 3 / 1 / 4 / 5; text-align: left; white-space: normal; color: #ef4444; }
+#agiocom .am-row > select:first-of-type { grid-area: 2 / 1 / 3 / 3; }
+#agiocom .am-row > select:last-of-type { grid-area: 2 / 3; }
+#agiocom .am-row > .cfg-act { grid-area: 2 / 4; padding: 2px; }
+
+#systemdata.open { display: flex; flex-direction: column; }
+#systemdata > * { flex: none; }
+.sd-cols { columns: 2; column-gap: 24px; }
+#systemdata .cfg-label { break-after: avoid; margin-top: 0; margin-bottom: 4px; }
+.sd-cols > .sd-grid { margin-bottom: 8px; }
+/* The sentences under the data, one to a line; when there are too many for the screen, they scroll by themselves. */
+#systemdata > #sd-sentences { flex: 0 1 auto; min-height: 60px; overflow-y: auto; }
+#sd-sentences .sd-sent { display: flex; align-items: baseline; gap: 10px; margin-bottom: 3px; }
+#sd-sentences .sd-senthead { flex: 0 0 110px; }
+#sd-sentences .sd-senttext { flex: 1; min-width: 0; margin: 0; padding: 2px 6px; }
+
+@media (max-height: 640px) {
+  .ln-panel:is(#ntripeditor) { --row: 44px; }
+  #ntripeditor .nio-fld { margin-bottom: 8px; }
+}
+
+/* A phone: lower rows. Upright one column. */
+@media (max-width: 560px), (max-height: 480px) {
+  .ln-panel:is(#agiocfg, #agioiso, #agiocom, #agioudp, #ntripeditor, #ntripsettings) { --row: 40px; }
+  #ntripeditor .nio-fld { margin-bottom: 6px; }
+  #ntripeditor.ln-panel .fj-primary { min-height: 46px; margin-top: 8px; }
+  #ntripeditor .wn-more { margin-top: 8px; }
+  #ntripeditor .wn-more > summary { padding: 10px 0; }
+}
+@media (max-width: 560px) {
+  .nte-cols { grid-template-columns: minmax(0, 1fr); }
+  #networkio .nio-modgrid { gap: 8px 6px; }
+  #networkio .nio-m { gap: 5px; }
+  #networkio .nio-chk { width: 22px; height: 22px; }
+  #networkio .nio-m .nio-ip { font-size: 13px; letter-spacing: -0.2px; }
+  .look-aog #networkio .nio-pic { width: 40px; height: 42px; padding: 3px 0; }
+  .look-aog #networkio .nio-pic img { width: 34px; height: 34px; }
+  #agiocfg > .ac-cols { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: 8px; }
+  #agiocfg { height: 1000px; }
+  #agiocom #am-rows { grid-template-columns: minmax(0, 1fr); }
+  .sd-cols { columns: 1; }
+  #sd-sentences .sd-sent { display: block; }
+}
+@media (max-height: 480px) {
+  .ln-panel:is(#networkio, #agiocfg, #agiocom, #agioiso, #agioudp, #ntripsettings, #systemdata) { padding-bottom: 8px; }
+  .ln-panel:is(#agiocfg, #agiocom, #agioiso, #agioudp) { --row: 34px; max-height: calc(100 * var(--vh) - var(--bar-bottom) - 8px); }
+  #networkio .nio-modgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  #networkio .nio-m { gap: 6px; }
+  .look-aog #networkio .nio-pic { width: 44px; height: 44px; padding: 3px 0; }
+  .look-aog #networkio .nio-pic img { width: 36px; height: 36px; }
+  #networkio .nio-tiles .fo-btn { min-height: 64px; }
+  #networkio .nio-modgrid, #networkio .nio-tiles { margin-bottom: 6px; }
+  #networkio.ln-panel .nio-mod { font-size: 14px; }
+  #networkio .nio-tiles .fo-ic { width: 34px; height: 34px; }
+  .ln-panel:is(#networkio, #agionet) .ln-hdr { margin-bottom: 8px; }
+  #agionet.open { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 20px; align-items: center; }
+  #agionet > :is(.ln-hdr, .nio-warn) { grid-column: 1 / -1; }
+  #agionet > :not(.ln-hdr) { margin: 0; }
+  #agionet .nio-hostrow { grid-area: 2 / 2 / 4 / 3; }
+  .sd-cols { columns: 3; column-gap: 18px; }
+  #systemdata .sd-k { font-size: 11px; } #systemdata .sd-v { font-size: 12px; }
+  #systemdata .sd-row { padding: 0; gap: 6px; } #systemdata .sd-grid { gap: 0 12px; }
+  .nte-cols { gap: 0 16px; }
+  #ntripeditor.ln-panel { --row: 34px; padding-bottom: 8px; }
+  #ntripeditor .nio-fld { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }
+  #ntripeditor .nio-fld > label { flex: 0 0 56px; margin: 0; font-size: 12px; overflow-wrap: anywhere; line-height: 1.1; }
+  #ntripeditor .nio-fld > input { flex: 1; min-width: 0; height: 34px; min-height: 0; }
+  #ntripeditor .nte-cols > div > :is(.sa-hint) { display: none; }
+  #ntripeditor > .ln-hdr { margin-bottom: 8px; }
+  #ntripeditor .nte-cols > div > * { margin-block: 0 4px; }
+  #ntripeditor .wn-more > summary { padding: 7px 0; font-size: 14px; }
+  #ntripeditor .nio-cklbl { font-size: 13px; line-height: 1.2; }
+  #ntripeditor .nio-find.cfg-act { min-height: 36px; }
+  #ntripeditor.ln-panel .fj-primary { min-height: 40px; margin-top: 2px; }
+  .ln-panel:is(#agiocfg, #agiocom, #agioudp, #agioiso) .cfg-tabs { margin-bottom: 6px; }
+  .ln-panel:is(#agiocfg, #agiocom, #agioudp, #agioiso) .ln-hdr { margin-bottom: 6px; }
+  #agiocfg .ac-side .cfg-label, #agiocom .sa-hint, #agioudp > .sa-hint { display: none; }
+  #agiocfg.ln-panel :is(.cfg-act, select, input) { min-height: 0; height: 34px; padding-block: 2px; font-size: 14px; }
+  #agiocfg .ac-side > div:not([hidden]), #ac-usbbox:not([hidden]) { gap: 5px; }
+  #agiocfg .ac-prog { height: 30px; } #agiocfg .ac-foot { margin-top: 5px; }
+  #agiocom.ln-panel :is(.cfg-act, select, input) { min-height: 0; height: 36px; }
+  #agiocom #am-rows { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 12px; }
+  #agiocom .am-row { grid-template-columns: 12px minmax(0, 1fr) minmax(0, 1fr) 44px; }
+  #agiocom .am-row :is(select, .cfg-act) { font-size: 13px; padding-inline: 4px; }
+  #agiocom .am-row > .nio-mod { grid-column: 2 / 4; white-space: nowrap; }
+  #agiocom .am-row > small:not(.am-bad) { display: none; }
+  #ntripsettings :is(.sa-hint, .cfg-label) { margin: 2px 0; }
+  #ntripsettings.ln-panel :is(.cfg-actwide, .nio-bcrow) { margin-top: 4px !important; min-height: 38px; }
+}

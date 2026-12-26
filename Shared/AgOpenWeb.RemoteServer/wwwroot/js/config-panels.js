@@ -17,15 +17,16 @@ tcHitchSel.addEventListener('change', () => cfgSend('tool.hitchType', tcHitchSel
 tcSingleColor.addEventListener('change', () => cfgSend('tool.singleCoverageColor', tcSingleColor.value.slice(1)));
 document.getElementById('tc-resetpins').addEventListener('pointerdown', e => { e.stopPropagation(); cfgSend('machine.resetPins', '1'); });
 document.getElementById('tc-save').addEventListener('pointerdown', e => { e.stopPropagation(); saveProfile(); });
-// PinFunction enum labels (as the host's PinFunction).
-const PIN_FUNCS = ['None', 'Sec1', 'Sec2', 'Sec3', 'Sec4', 'Sec5', 'Sec6', 'Sec7', 'Sec8', 'Sec9', 'Sec10',
-  'Sec11', 'Sec12', 'Sec13', 'Sec14', 'Sec15', 'Sec16', 'HydUp', 'HydDown', 'TramRight', 'TramLeft', 'GeoStop'];
+// PinFunction enum labels, in the host's order (PinFunction).
+const PIN_FUNCS = [tr('None'), ...Array.from({ length: 16 }, (_, i) => i + 1),
+  tr('Hydraulics up'), tr('Hydraulics down'), tr('Tram right'), tr('Tram left'), tr('Geo Stop')];
+const pinName = f => typeof f === 'number' ? tr('Section {n}', { n: f }) : f;
 const _tcBuilt = { sw: -1, ze: -1, sc: false, pins: false };
 function tcDynInput(parent, idx, label, type, onChange, unit, step) {
   const c = document.createElement('div'); c.className = 'tc-cell';
   const sp = document.createElement('span'); sp.textContent = label;
   const inp = document.createElement(type === 'pin' ? 'select' : 'input');
-  if (type === 'pin') PIN_FUNCS.forEach((l, fi) => { const o = document.createElement('option'); o.value = fi; o.textContent = l; inp.appendChild(o); });
+  if (type === 'pin') PIN_FUNCS.forEach((l, fi) => { const o = document.createElement('option'); o.value = fi; o.textContent = pinName(l); inp.appendChild(o); });
   else { inp.type = type; if (type === 'number') inp.step = step || '1'; }
   if (unit) inp.dataset.unit = unit;   // stored-unit tag → applyUnits() re-steps it
   inp.dataset.idx = idx;

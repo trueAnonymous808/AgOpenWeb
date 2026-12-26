@@ -24,6 +24,7 @@
   <link rel="stylesheet" href="/css/windows.css">
   <link rel="stylesheet" href="/css/icons-night.css">
   <link rel="stylesheet" href="/css/phone.css">
+  <link rel="stylesheet" href="/css/agio.css">
 </head>
 <body class="fs-no-vt fs-no-webcards fs-no-agshare fs-no-planner"><!-- features switched off (FeatureSwitches): cleared by the Hello frame (onHello) for those the host runs -->
   <!-- Contents, top to bottom (each panel's look is in css/, its code in js/):
@@ -1056,31 +1057,54 @@
        host IPs, and the NTRIP status + Profiles launcher. -->
   <div id="networkio" class="ln-panel nio-panel">
     <div class="ln-hdr"><span class="ln-hdr-title">AgIO</span><button class="ln-x ln-closex" title="Close">✕</button></div>
-    <div class="cfg-label">Modules</div>
     <div class="nio-modgrid">
-      <input type="checkbox" class="nio-chk" id="nio-gps-cfg" data-key="conn.gpsConfigured" title="GPS module should be present">
-      <span class="nio-pic aog-only"><img src="/icons/AgIoGps.svg" alt=""></span><span class="nio-dot" id="nio-gps-dot"></span><span class="nio-mod">GPS</span><span class="nio-ip" id="nio-gps-ip">—</span>
-      <button class="nio-more" id="nio-gps-more" title="System Data">›</button>
-      <input type="checkbox" class="nio-chk" id="nio-as-cfg" data-key="conn.autoSteerConfigured" title="AutoSteer module should be present">
-      <span class="nio-pic aog-only"><img src="/icons/ConS_ModulesSteer.svg" alt=""></span><span class="nio-dot" id="nio-as-dot"></span><span class="nio-mod">AutoSteer</span><span class="nio-ip" id="nio-as-ip">—</span><span></span>
-      <input type="checkbox" class="nio-chk" id="nio-ma-cfg" data-key="conn.machineConfigured" title="Machine module should be present">
-      <span class="nio-pic aog-only"><img src="/icons/ConS_ModulesMachine.svg" alt=""></span><span class="nio-dot" id="nio-ma-dot"></span><span class="nio-mod">Machine</span><span class="nio-ip" id="nio-ma-ip">—</span><span></span>
-      <input type="checkbox" class="nio-chk" id="nio-imu-cfg" data-key="conn.imuConfigured" title="IMU module should be present">
-      <span class="nio-pic aog-only"><img src="/icons/AgIoImu.svg" alt=""></span><span class="nio-dot" id="nio-imu-dot"></span><span class="nio-mod">IMU</span><span class="nio-ip" id="nio-imu-ip">—</span><span></span>
+      <div class="nio-m">
+        <input type="checkbox" class="nio-chk" id="nio-gps-cfg" data-key="conn.gpsConfigured" title="GPS module should be present">
+        <span class="nio-pic aog-only"><img src="/icons/AgIoGps.svg" alt=""></span><span class="nio-dot" id="nio-gps-dot"></span>
+        <span class="nio-mt"><span class="nio-mod">GPS</span><span class="nio-ip" id="nio-gps-ip">—</span></span>
+      </div>
+      <div class="nio-m">
+        <input type="checkbox" class="nio-chk" id="nio-as-cfg" data-key="conn.autoSteerConfigured" title="AutoSteer module should be present">
+        <span class="nio-pic aog-only"><img src="/icons/ConS_ModulesSteer.svg" alt=""></span><span class="nio-dot" id="nio-as-dot"></span>
+        <span class="nio-mt"><span class="nio-mod">AutoSteer</span><span class="nio-ip" id="nio-as-ip">—</span></span>
+      </div>
+      <div class="nio-m">
+        <input type="checkbox" class="nio-chk" id="nio-ma-cfg" data-key="conn.machineConfigured" title="Machine module should be present">
+        <span class="nio-pic aog-only"><img src="/icons/ConS_ModulesMachine.svg" alt=""></span><span class="nio-dot" id="nio-ma-dot"></span>
+        <span class="nio-mt"><span class="nio-mod">Machine</span><span class="nio-ip" id="nio-ma-ip">—</span></span>
+      </div>
+      <div class="nio-m">
+        <input type="checkbox" class="nio-chk" id="nio-imu-cfg" data-key="conn.imuConfigured" title="IMU module should be present">
+        <span class="nio-pic aog-only"><img src="/icons/AgIoImu.svg" alt=""></span><span class="nio-dot" id="nio-imu-dot"></span>
+        <span class="nio-mt"><span class="nio-mod">IMU</span><span class="nio-ip" id="nio-imu-ip">—</span></span>
+      </div>
     </div>
     <!-- AgIO's other windows (js/agio.js) -->
     <div class="nio-tiles">
-      <button id="nio-cfg" class="fo-btn"><img class="fo-ic" src="/icons/AgIoConfigurator.svg" alt="">Module configurator</button>
-      <button id="nio-iso" class="fo-btn"><img class="fo-ic" src="/icons/IsobusSectionControlOn.svg" alt="">ISOBUS</button>
+      <button id="nio-net" class="fo-btn"><img class="fo-ic" src="/icons/AgIoNetwork.svg" alt="">Network</button>
       <button id="nio-ntrip" class="fo-btn"><img class="fo-ic" src="/icons/AgIoNtrip.svg" alt="">NTRIP</button>
       <button id="nio-gpsdata" class="fo-btn"><img class="fo-ic" src="/icons/GPSQuality.svg" alt="">GPS data</button>
       <button id="nio-com" class="fo-btn"><img class="fo-ic" src="/icons/AgIoCom.svg" alt="">COM ports</button>
+      <button id="nio-cfg" class="fo-btn"><img class="fo-ic" src="/icons/AgIoConfigurator.svg" alt="">Module configurator</button>
+      <button id="nio-iso" class="fo-btn"><img class="fo-ic" src="/icons/IsobusSectionControlOn.svg" alt="">ISOBUS</button>
       <button id="nio-udp" class="fo-btn"><img class="fo-ic" src="/icons/AgIoUdp.svg" alt="">UDP monitor</button>
       <button id="nio-log" class="fo-btn"><img class="fo-ic" src="/icons/AgIoLog.svg" alt="">Log Viewer</button>
     </div>
+    <div class="nio-ntriprow">
+      <span class="nio-dot" id="nio-ntrip-dot"></span>
+      <span class="nio-mod" style="font-weight:700">NTRIP</span>
+      <span class="nio-ntstatus" id="nio-ntrip-status">Not Connected</span>
+      <button id="nio-svc-switch" class="cfg-act rn-gated" hidden></button>
+    </div>
+    <div class="nio-warn" id="nio-net-warn" hidden></div>
+  </div>
+  <!-- AgIO's network: finding the modules and moving them to another subnet. -->
+  <div id="agionet" class="ln-panel agio-win">
+    <div class="ln-hdr"><button class="ln-x agio-back" title="Back">←</button><span class="ln-hdr-title">Network</span><button class="ln-x ln-closex" title="Close">✕</button></div>
     <button id="nio-scan" class="cfg-act cfg-actwide">Scan for Modules</button>
-    <div class="cfg-label" style="margin-top:14px">Subnet</div>
+    <div class="nio-hostrow"><span class="cfg-label">Host IPs</span><span class="nio-hostips" id="nio-hostips">—</span></div>
     <div class="nio-subnet">
+      <span class="cfg-label">Subnet</span>
       <input class="cfg-num nio-oct" id="nio-o1" type="number" min="0" max="255">
       <span class="nio-dotsep">.</span>
       <input class="cfg-num nio-oct" id="nio-o2" type="number" min="0" max="255">
@@ -1088,29 +1112,13 @@
       <input class="cfg-num nio-oct" id="nio-o3" type="number" min="0" max="255">
       <span class="nio-x">.x</span>
     </div>
+    <div class="nio-warn" id="nio-subnet-mismatch" hidden></div>
     <button id="nio-subnet" class="cfg-act cfg-actwide rn-gated">Send Subnet to Modules</button>
     <div class="sa-hint">Changes ALL modules at once, then restarts them.</div>
-    <div class="nio-warn" id="nio-subnet-mismatch" hidden></div>
-    <div class="cfg-label" style="margin-top:14px">Host IPs</div>
-    <div class="nio-hostips" id="nio-hostips">—</div>
     <label class="nio-bcrow" title="Send the position on every fix (PGN 100, and PGN 214 with speed, heading and fix quality), for seed monitors, rate controllers and GPS_Out">
       <input type="checkbox" class="nio-chk" id="nio-pgn100" data-key="conn.sendCorrectedPosition">
       <span class="nio-mod">Send corrected position</span>
     </label>
-    <hr class="nio-rule">
-    <div class="nio-ntriprow">
-      <span class="nio-dot" id="nio-ntrip-dot"></span>
-      <span class="nio-mod" style="font-weight:700">NTRIP</span>
-      <span class="nio-ntstatus" id="nio-ntrip-status">Not Connected</span>
-    </div>
-    <div class="sa-hint" id="nio-ntrip-who" translate="no" hidden></div>
-    <div class="sa-hint" id="nio-ntrip-bytes" translate="no">0 KB</div>
-    <div class="sa-hint" id="nio-ntrip-dest"></div>
-    <div class="sa-hint" id="nio-ntrip-rx"></div>
-    <div class="nio-btnrow">
-      <button id="nio-ntset" class="cfg-act">NTRIP Settings</button>
-      <button id="nio-svc-switch" class="cfg-act rn-gated" hidden></button>
-    </div>
   </div>
   <!-- AgIO's module configurator (js/agio.js): the Teensy's firmware over the network or USB, and the receivers' setup. -->
   <div id="agiocfg" class="ln-panel agio-win">
@@ -1119,11 +1127,15 @@
       <button class="cfg-tab active" data-page="ac-fwpage">Teensy firmware</button>
       <button class="cfg-tab" data-page="ac-rxpage">GNSS receiver</button>
     </div>
-    <div id="ac-fwpage">
-      <div class="ac-cols">
+    <div class="ac-cols">
+      <div class="ac-left">
         <div id="ac-list" class="agio-list" translate="no"></div>
-        <div class="ac-side">
-          <button id="ac-refresh" class="cfg-act cfg-actwide ac-do">Download / update list</button>
+        <div class="sa-hint ac-legend"><span class="ac-ours">★</span> AgOpenGPS firmware with network update · <span class="ac-orig">■</span> <span>original Config-O-Matic firmware</span></div>
+        <div id="ac-log" class="agio-log" translate="no"></div>
+      </div>
+      <div class="ac-side">
+        <div id="ac-fwpage">
+        <button id="ac-refresh" class="cfg-act cfg-actwide ac-do">Download / update list</button>
           <div class="cfg-label">Over the network (no USB)</div>
           <button id="ac-net" class="cfg-act cfg-actwide ac-do ac-go">Write over the network</button>
           <div id="ac-usbbox">
@@ -1131,12 +1143,8 @@
             <div class="ac-row"><select id="ac-com" class="cfg-sel" translate="no" title="Serial port of the Teensy"></select><button id="ac-boot" class="cfg-act ac-do">Start bootloader</button></div>
             <button id="ac-usbgo" class="cfg-act cfg-actwide ac-do ac-go">Write over USB</button>
           </div>
-          <button id="ac-stop" class="cfg-act cfg-actwide">Stop</button>
         </div>
-      </div>
-      <div class="sa-hint"><span class="ac-ours">★</span> AgOpenGPS firmware with network update · <span class="ac-orig">■</span> <span>original Config-O-Matic firmware</span></div>
-    </div>
-    <div id="ac-rxpage" hidden>
+        <div id="ac-rxpage" hidden>
       <div class="ac-row" id="ac-port"><button class="cfg-act ac-do" data-v="1">Position receiver</button><button class="cfg-act ac-do" data-v="2">Heading receiver</button></div>
       <div class="ac-row"><button id="ac-detect" class="cfg-act ac-do">Detect</button><b id="ac-receiver" translate="no">?</b></div>
       <div class="cfg-label">Setting to send</div>
@@ -1144,10 +1152,11 @@
       <button id="ac-save" class="cfg-act cfg-actwide ac-do">Save in the receiver</button>
       <div class="cfg-label">Command by hand (text, or bytes as B5 62 …)</div>
       <div class="ac-row"><input id="ac-cmd" type="text" maxlength="400" autocomplete="off" spellcheck="false"><button id="ac-cmdgo" class="cfg-act ac-do">Send</button></div>
+        </div>
+      </div>
     </div>
-    <div class="ac-prog"><div id="ac-bar"></div><span id="ac-status"></span></div>
     <div class="nio-warn" id="ac-keep" hidden>Do not switch the module off while it is written.</div>
-    <div id="ac-log" class="agio-log" translate="no"></div>
+    <div class="ac-foot"><div class="ac-prog"><div id="ac-bar"></div><span id="ac-status"></span></div><button id="ac-stop" class="cfg-act">Stop</button></div>
   </div>
   <!-- AgIO's ISOBUS window: AOG-TaskController, a program of its own on the host. -->
   <div id="agioiso" class="ln-panel agio-win">
@@ -1205,6 +1214,9 @@
       <span class="nio-mod" style="font-weight:700">NTRIP</span>
       <span class="nio-ntstatus" id="nts-status">Not Connected</span>
     </div>
+    <div class="sa-hint" id="nio-ntrip-who" translate="no" hidden></div>
+    <div class="sa-hint" id="nio-ntrip-dest"></div>
+    <div class="sa-hint" id="nio-ntrip-rx"></div>
     <div class="sa-hint" id="nio-ntrip-advice"></div>
     <div class="nio-mod" id="nio-svc-text" hidden></div>
     <div class="nio-note" id="nio-ntrip-notice" hidden></div>
@@ -1241,6 +1253,7 @@
        before fusion, and the module's latest raw sentences. Back reopens Network IO. -->
   <div id="systemdata" class="ln-panel nio-sysdata">
     <div class="ln-hdr"><button class="ln-x" id="sd-back" title="Back">←</button><span class="ln-hdr-title">System Data</span><button class="ln-x ln-closex" id="sd-x" title="Close">✕</button></div>
+    <div class="sd-cols">
     <div class="cfg-label">Position</div>
     <div class="sd-grid">
       <div class="sd-row"><span class="sd-k">Latitude</span><span class="sd-v" id="sd-lat" translate="no">—</span></div>
@@ -1279,6 +1292,7 @@
       <div class="sd-row"><span class="sd-k">Fix to fix</span><span class="sd-v" id="sd-hf2f" translate="no">—</span></div>
       <div class="sd-row"><span class="sd-k">In use</span><span class="sd-v" id="sd-hused" translate="no">—</span></div>
     </div>
+    </div>
     <div class="cfg-label">Sentences from the GPS module</div>
     <div id="sd-sentences"></div>
   </div>
@@ -1301,8 +1315,12 @@
        reopens the list, Close → map). Client-side buffer; Save sends every field. -->
   <div id="ntripeditor" class="ln-panel nio-ntedit">
     <div class="ln-hdr"><button class="ln-x" id="nte-back" title="Back">←</button><span class="ln-hdr-title" id="nte-title">Edit NTRIP Profile</span><button class="ln-x ln-closex" id="nte-x" title="Close">✕</button></div>
-      <div class="nio-fld"><label>Name</label><input class="cfg-num nio-tx" id="nte-name" placeholder="e.g., Local Base Station"></div>
-      <div class="nio-fld"><label>Host</label><input class="cfg-num nio-tx" id="nte-host" placeholder="e.g., rtk2go.com"></div>
+      <div class="nte-cols">
+      <div>
+      <div class="nio-row2">
+        <div class="nio-fld"><label>Name</label><input class="cfg-num nio-tx" id="nte-name" placeholder="e.g., Local Base Station"></div>
+        <div class="nio-fld"><label>Host</label><input class="cfg-num nio-tx" id="nte-host" placeholder="e.g., rtk2go.com"></div>
+      </div>
       <div class="nio-row2">
         <div class="nio-fld"><label>Port</label><input class="cfg-num nio-tx" id="nte-port" type="number" placeholder="2101"></div>
         <div class="nio-fld"><label>Mount</label><input class="cfg-num nio-tx" id="nte-mount" placeholder="NEAR-RTCM3" translate="no"></div>
@@ -1317,6 +1335,8 @@
         <button id="nte-test" class="sw-b sw-grey" style="flex:none;padding:8px 16px">Test Connection</button>
         <span id="nte-teststatus" class="sa-hint"></span>
       </div>
+      </div>
+      <div>
       <label class="nio-cklbl"><input type="checkbox" id="nte-fixed"> Tell the caster a fixed position instead of the receiver's</label>
       <div id="nte-fixedbox" hidden>
         <div class="nio-row2">
@@ -1352,6 +1372,8 @@
       <label class="nio-cklbl"><input type="checkbox" id="nte-auto"> Auto-connect when associated field is loaded</label>
       <label class="nio-cklbl"><input type="checkbox" id="nte-default"> Set as default profile (for fields without specific association)</label>
       <button id="nte-save" class="cfg-act cfg-actwide fj-primary">Save Profile</button>
+      </div>
+      </div>
   </div>
   <!-- Field Operations — fly-out launcher (field/job lifecycle). -->
   <div id="fieldops" class="ln-panel fo-panel">
@@ -2483,6 +2505,7 @@
   <script src="/js/config-panels.js"></script>
   <script src="/js/network.js"></script>
   <script src="/js/fields.js"></script>
+  <script src="/js/setting-names.js"></script>
   <script src="/js/app-menu.js"></script>
   <script src="/js/wizards.js"></script>
   <script src="/js/aog-windows.js"></script>
