@@ -112,6 +112,7 @@ internal sealed class RtkBridgeStep
         if ((source != _source || profile != _profile) && !_bridge.Active)
         {
             _bridge.ResetLearning();   // what was learnt belongs to the other sensor
+            if (profile != _profile) _bridge.ForgetVehicle();
             _exam.Bridge = _tdcpExam.Bridge = null;
             _source = source;
             _profile = profile;

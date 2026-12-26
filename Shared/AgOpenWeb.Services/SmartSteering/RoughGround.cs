@@ -25,7 +25,7 @@ internal sealed class RoughGround
     private readonly RollTune _tune = new();
     private readonly List<(double T, double Roll)> _history = new();
     private (double Shift, double Gain, double Height) _measuredWith;
-    private double _analyzedT = -1e9, _t;
+    private double _analyzedT = -1e9, _t, _slowRoll;
     private long _start;
 
     public RoughGround(SmartSteeringConfig config) => _config = config;
@@ -53,16 +53,25 @@ internal sealed class RoughGround
     {
         long now = Clock.Current.GetTimestamp();
         if (_start == 0) _start = now;
+        double before = _t;
         _t = Clock.Current.ElapsedSeconds(_start, now);
+        _slowRoll += (roll - _slowRoll) * (_t - before is > 0 and < 1 ? Math.Min(1, (_t - before) / RollTune.SmoothS) : 1);
         while (_history.Count > 0 && (_history[^1].T > _t || _t - _history[0].T > 2)) _history.RemoveAt(_history[^1].T > _t ? _history.Count - 1 : 0);
         if (_history.Count == 0 || _t - _history[^1].T > 0.02) _history.Add((_t, roll));
     }
 
     /// <summary>
     /// The roll for the compensation now, put on time: a reading that arrives late is carried forward by how fast it
-    /// changes; one that arrives early is taken from a moment ago.
+    /// changes; one that arrives early is taken from a moment ago. The measured height is of the quick rocking, about a point
+    /// above the ground, and for that alone: a side slope leans the tractor from the ground up.
     /// </summary>
     public double CompensationRoll(double roll)
+    {
+        double onTime = OnTime(roll);
+        return _config.RollGain == 1 ? onTime : _slowRoll + _config.RollGain * (onTime - _slowRoll);
+    }
+
+    private double OnTime(double roll)
     {
         double shift = _config.RollShiftS;
         if (Math.Abs(shift) < 0.005) return roll;

@@ -121,6 +121,8 @@ namespace AgOpenWeb.Services.SmartSteering
 
         // learning while RTK is good: the IMU heading's offset from the GPS heading and how fast it drifts
         private readonly List<double> learnT = new List<double>(), learnDiff = new List<double>();
+        // without a heading sensor: how this tractor turns by its wheels' angle
+        private readonly SteerReckoner bySteer = new SteerReckoner();
         private bool hadGood;
         private double lastGoodT, lastE, lastN, lastHeading;
 
@@ -206,6 +208,7 @@ namespace AgOpenWeb.Services.SmartSteering
             learnDiff.Clear();
             learnT.AddRange(other.learnT);
             learnDiff.AddRange(other.learnDiff);
+            bySteer.CopyFrom(other.bySteer);
         }
 
         /// <summary>
@@ -218,6 +221,9 @@ namespace AgOpenWeb.Services.SmartSteering
             if (Now == Phase.Bridging && UsesImu && !double.IsNaN(sensorDeg))
                 imuOffset = heading * 180 / Math.PI - sensorDeg - imuDrift * Seconds;
         }
+
+        /// <summary>Another vehicle: how it turns by its wheels is forgotten too.</summary>
+        public void ForgetVehicle() => bySteer.Forget();
 
         /// <summary>Forget what was learnt (the heading sensor changed: IMU, dual antenna or none).</summary>
         public void ResetLearning()
@@ -305,6 +311,7 @@ namespace AgOpenWeb.Services.SmartSteering
                 }
                 if (Now != Phase.Idle) way.Clear();   // (what lies between was not driven on RTK)
                 FollowWay(t, rawE, rawN, speedMs, imuHeadingDeg);
+                bySteer.Learn(t, gpsHeading, speedMs, steerDeg, wheelbase);
                 Now = Phase.Idle;
                 hadGood = true;
                 lastGoodT = t;
@@ -363,6 +370,7 @@ namespace AgOpenWeb.Services.SmartSteering
                 }
                 UsesImu = !double.IsNaN(imuHeadingDeg) && ready;
                 if (!UsesImu) imuDrift = 0;
+                bySteer.Start();
             }
 
             double dt = Math.Max(0, Math.Min(1, t - prevT));
@@ -370,11 +378,15 @@ namespace AgOpenWeb.Services.SmartSteering
             Seconds = t - startT;
 
             double headingWas = heading;
+            bool bySteerAlone = false;
             // the heading: the IMU with its learnt offset and drift, or the steering geometry
             if (UsesImu && !double.IsNaN(imuHeadingDeg))
                 heading = (imuHeadingDeg + imuOffset + imuDrift * Seconds) * Math.PI / 180;
             else if (wheelbase > 0.5 && !double.IsNaN(steerDeg))
-                heading += speedMs * dt * Math.Tan(Math.Max(-60, Math.Min(60, steerDeg)) * Math.PI / 180) / wheelbase;
+            {
+                heading += bySteer.Turned(dt, speedMs, steerDeg, wheelbase);
+                bySteerAlone = !(UseExternal && (extValid || waitingFresh));
+            }
 
             steps++;
             if (UseExternal && (extValid || waitingFresh)) extSteps++;
@@ -431,6 +443,8 @@ namespace AgOpenWeb.Services.SmartSteering
             ErrorCm = !double.IsNaN(LearnedRateCmPerS) ? 1 + LearnedRateCmPerS * Seconds
                 : UseExternal ? 1 + 0.03 * Seconds
                 : EstimateCm(Seconds, startQuality == 5, UsesImu);
+            // (what the exams measured stands, but most of them were on the line: they say nothing of the turn it is in now)
+            if (bySteerAlone) ErrorCm = double.IsNaN(LearnedRateCmPerS) ? Math.Max(ErrorCm, bySteer.ErrorCm) : ErrorCm + bySteer.TurnErrorCm;
             if (double.IsNaN(drE) || double.IsNaN(drN) || double.IsInfinity(drE) || double.IsInfinity(drN))
             {
                 Expire();   // something went wrong in the sums: the raw position again

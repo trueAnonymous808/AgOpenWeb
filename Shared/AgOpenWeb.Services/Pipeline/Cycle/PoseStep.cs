@@ -134,6 +134,7 @@ internal sealed class PoseStep
     private double _sentenceHeading;   // heading field of this cycle's sentence, before fusion
     private double _lastHeadingRad;    // the fused heading of the fix before
     private double _roll;              // filtered roll, degrees (#110)
+    private double _swayHeadingRad;
 
     // One-shot latch so the field-far warning fires once per loaded field.
     // SetHasActiveField clears it on the false->true transition (new field
@@ -283,6 +284,21 @@ internal sealed class PoseStep
 
         _headingFusion.SetMayTurnRound(!_simulator && !_engaged);
 
+        // Roll filter (AgOpenGPS ahrs.rollFilter: roll = roll × f + new × (1 − f)). AgOpenGPS
+        // smooths the steer module's IMU roll; AgOpenWeb's roll comes with the GPS
+        // sentence, so it's filtered here (#110). 0 = no filtering (the default).
+        double rollFilter = Math.Clamp(_configStore.Ahrs.RollFilter, 0, 0.99);
+        _roll = _roll * rollFilter + data.ImuRoll * (1 - rollFilter);
+        Rough.NextFix(_roll);
+        double compensationRoll = Rough.CompensationRoll(_roll), height = _configStore.Vehicle.AntennaHeight;
+
+        // The heading goes by where the tractor is, not by where its antenna swings (AgOpenGPS takes the roll off first too): 4 m
+        // up a rocking of one degree a second moved it by 7 cm/s sideways, at 3 km/h a heading 5 degrees off.
+        double sway = Math.Sin(compensationRoll * Math.PI / 180) * height;
+        if (Math.Cos(_lastHeadingRad - _swayHeadingRad) < 0) _headingFusion.Reset();   // (faces the other way: the ways gone were taken off to the other side)
+        _swayHeadingRad = _lastHeadingRad;
+        double groundE = posEasting - Math.Cos(_lastHeadingRad) * sway, groundN = posNorthing + Math.Sin(_lastHeadingRad) * sway;
+
         // Stage 3 (Phase B C2): Heading fusion. Replaces the raw NMEA heading
         // with the dual-antenna-aware / fix-to-fix / IMU-blended value.
         // Receives real local easting/northing — see TMP-009 in the parking lot.
@@ -295,7 +311,7 @@ internal sealed class PoseStep
             ? signedSpeed * gone * Math.Tan(_turnDeg * Math.PI / 180) / _configStore.Vehicle.Wheelbase : double.NaN);
         double fusedHeading = _headingFusion.FuseHeading(
             pos.Heading, data.ImuHeading, data.ImuValid,
-            pos.Speed, posEasting, posNorthing, data.HasDualHeading);
+            pos.Speed, groundE, groundN, data.HasDualHeading);
         _headingFusion.UpdateDualHeadingWarning(data.FixQuality);
         pos = pos with { Heading = fusedHeading };
         Forward.After(_simulator, data, fusedHeading);
@@ -329,12 +345,6 @@ internal sealed class PoseStep
         _isReverse = _headingFusion.IsReverse;
         GpsHeadingRad = data.ImuValid && !data.HasDualHeading ? _headingFusion.GpsHeadingDeg * Math.PI / 180 : double.NaN;
 
-        // Roll filter (AgOpenGPS ahrs.rollFilter: roll = roll × f + new × (1 − f)). AgOpenGPS
-        // smooths the steer module's IMU roll; AgOpenWeb's roll comes with the GPS
-        // sentence, so it's filtered here (#110). 0 = no filtering (the default).
-        double rollFilter = Math.Clamp(_configStore.Ahrs.RollFilter, 0, 0.99);
-        _roll = _roll * rollFilter + data.ImuRoll * (1 - rollFilter);
-
         // Antenna in local metres (AgOpenGPS pn.fix): contour Pure Pursuit measures its
         // distance from the line here (#110).
         antennaE = posEasting + driftE; antennaN = posNorthing + driftN;
@@ -343,8 +353,6 @@ internal sealed class PoseStep
         // Single source of truth for the antenna-to-pivot transform. Runs
         // here on local-plane (E, N) so the math is consistent regardless
         // of how the GPS data arrived (real NMEA, simulator, replay).
-        Rough.NextFix(_roll);
-        double compensationRoll = Rough.CompensationRoll(_roll), height = _configStore.Vehicle.AntennaHeight * _configStore.SmartSteering.RollGain;
         double beforeE = posEasting, beforeN = posNorthing, heading = pos.Heading * Math.PI / 180.0;
         AntennaToPivotTransform.Apply(
             ref posEasting,

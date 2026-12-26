@@ -28,6 +28,12 @@ public sealed class IlqrSteering
     /// </summary>
     public const double Ahead = 2;
     private const double MinAheadRad = 3 * Math.PI / 180;
+    /// <summary>
+    /// What the measured motor is planned with: a little later and slower than measured. Believed 0.1 s too quick, half of 60
+    /// machines never came to rest from 0.6 m off, a combine swung 0.7 m to either side for half a minute; believed too slow
+    /// costs nothing. With these 1 of the 60 is left, and the straights on rough ground are no worse.
+    /// </summary>
+    public const double LaterS = 0.05, RateShare = 0.8;
     public int Steps => N;
 
     private readonly double[] _w = new double[N], _wNew = new double[N], _k = new double[N];

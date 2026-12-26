@@ -218,6 +218,7 @@ internal sealed class SmartSteeringStep
         _motorAnswerPerS = known ? Math.Clamp(learnt.MotorAnswerPerS, 0.8, 15) : UsualMotorAnswerPerS;
         _motorKnown = known;
         _bendTrim.Reset();
+        _weave.Forget();
         _shareCpd = 0;
         _shareMiddle = _shareBig = 0;
     }
@@ -588,6 +589,8 @@ internal sealed class SmartSteeringStep
     private bool _inTurn, _calmed, _onWay;   // _onWay: along a contour or a route, held as a line is
     // Neither an IMU nor two antennas: the heading comes from the fixes and jumps by a degree, and the wheels went after it, 9
     // degrees from side to side. Calmer by this much they stand still, as close to the line; not in a bend, which it would cut.
+    private readonly WeaveWatch _weave = new();
+    private double WeaveCalm => Math.Round(_weave.Calm * 2) / 2;
     private double _gpsCalm;   // 1 on a straight, 0 in a bend of 100 m and tighter, or with an IMU
     private const double GpsOnlyCalmMpc = 6, GpsOnlyCalmLqr = 2;
     // (the wheels from one side to the other within it, and heavier on the heading: the pass after the turn is come onto straight)
@@ -730,8 +733,12 @@ internal sealed class SmartSteeringStep
                 case SteerMethod.Auto:
                     // (Not an articulated tractor: it turns with half its bend at once, which the plan's tractor does not; it swung on the
                     // line on 13 of 28 machines, MPC on few. Once it steers it keeps the line from farther off: no going to and fro.)
+                    // (And where the line kinks sharper than any steering follows, the inner passes of a wave: it cut from stop to
+                    // stop and swung out by 1 to 2 m, MPC cut the corner. Not round the corners of a route or along a contour, which were
+                    // driven once: there it ran wide 13 times on 28 machines, MPC 20 times.)
                     double wide = _ilqrSteers ? 1.5 * IlqrNearM : IlqrNearM;
-                    _ilqrSteers = !Articulated && !(Config.Method == SteerMethod.Auto && _fixS > SlowFixS) && Math.Abs(off) < wide && Math.Abs(headingOff) < 0.35 * wide;
+                    bool kinks = !_onWay && Math.Abs(AdaptiveLookAhead.TightestCurvature(_path, v * 3 + 5)) > (_ilqrSteers ? KinkCurvature : 0.7 * KinkCurvature);
+                    _ilqrSteers = !Articulated && !(Config.Method == SteerMethod.Auto && (_fixS > SlowFixS || kinks)) && Math.Abs(off) < wide && Math.Abs(headingOff) < 0.35 * wide;
                     deg = _ilqrSteers ? IlqrDeg(v, wheelbase, wheels, sideHill, maxDeg, off, headingOff, fresh)
                         : MpcDeg(pivot, v, wheelbase, wheels, sideHill, maxDeg, off, headingOff, fresh);
                     break;
@@ -747,6 +754,7 @@ internal sealed class SmartSteeringStep
                     break;
             }
             if (!double.IsFinite(deg)) return double.NaN;
+            _weave.Step(_t, deg, !_simulator && !_inTurn && Math.Abs(off) < NearLineM && Math.Abs(headingOff) < NearLineRad);
             _lastSolveT = _t;
             return deg;
         }
@@ -777,7 +785,7 @@ internal sealed class SmartSteeringStep
         if (_pending.Length != steps) _pending = new double[steps];
         for (int k = 0; k < steps; k++) _pending[k] = WheelsToModel(AskedAt(_t - dead + k * _mpc.StepS, (fresh ? wheels : _lastDeg) + sideHill) - sideHill, v);
 
-        _mpc.WeightMove = 3e-5 * Math.Pow(2, (Config.Calm - 5) * 0.6) * (1 + (GpsOnlyCalmMpc - 1) * _gpsCalm);
+        _mpc.WeightMove = 3e-5 * Math.Pow(2, (Config.Calm - 5) * 0.6) * (1 + (GpsOnlyCalmMpc - 1) * _gpsCalm) * WeaveCalm;
         _mpc.HorizonS = MpcSteering.EntryHorizonS(Config.HorizonS, dead, PlanRateDegS(double.NaN), off, headingOff);
         _mpc.WeightHeading = MpcSteering.EntryWeightHeading(off, headingOff);
         if (_inTurn)
@@ -808,6 +816,8 @@ internal sealed class SmartSteeringStep
             // (what the steering's limit is worth in turning: planned with more, a tight bend is begun too late)
             MaxRightDeg = WheelsToModel(maxDeg, v),
             MaxLeftDeg = -WheelsToModel(-maxDeg, v),
+            SureRight = ShareUsed ? _turnShare.Sure(maxDeg, v * 3.6) : 1,
+            SureLeft = ShareUsed ? _turnShare.Sure(-maxDeg, v * 3.6) : 1,
             RateDegS = RateToModel(PlanRateDegS(double.NaN), v),
             RateRightDegS = RateToModel(PlanRateDegS(_gearKept.RightDegS), v),
             RateLeftDegS = RateToModel(PlanRateDegS(_gearKept.LeftDegS), v),
@@ -825,6 +835,7 @@ internal sealed class SmartSteeringStep
     }
 
     private const double SlowFixS = 0.15;       // a receiver slower than this: MPC holds bends better, and straights as well (28 machines at 5 Hz)
+    private const double KinkCurvature = 1 / 20.0;
     private const double IlqrNearM = 0.5;        // from farther off MPC comes onto the line
     private const double IlqrGpsCalm = 5;       // times firmer on the angle with the receiver alone
     private const double TyreRollM = 0.3, HeavyTyreRollM = 0.5;   // rolled until a new angle turns the machine; a combine's
@@ -838,16 +849,16 @@ internal sealed class SmartSteeringStep
         fresh |= _t - _ilqrT > 0.5;
         _ilqrT = _t;
         bool eases = !_simulator && _moduleHere;
-        double motor = eases ? _motorAnswerPerS : 20, dead = (eases ? _motorDelayS : DeadTimeS) + _fixS;
+        double motor = eases ? _motorAnswerPerS : 20, dead = (eases ? _motorDelayS + IlqrSteering.LaterS : DeadTimeS) + _fixS;
         double tyre = _simulator ? 0 : (_store.Vehicle.Type == VehicleType.Harvester ? HeavyTyreRollM : TyreRollM) / Math.Max(0.5, v);
         double lag = (eases ? 1 / motor : WheelLagS) + tyre;
         _ilqr.WheelbaseM = wheelbase;
         _ilqr.SpeedMs = Math.Max(0.5, v);
         _ilqr.MotorPerS = motor;
         _ilqr.AnswerPerS = 1 / (1 / motor + tyre);
-        _ilqr.RateRadS = RateToModel(PlanRateDegS(double.NaN), v) * R;
+        _ilqr.RateRadS = RateToModel(PlanRateDegS(double.NaN), v) * R * IlqrSteering.RateShare;
         _ilqr.WeightAngle = 0.15 * LqrSteering.SlowerFirmer(v) * LqrSteering.StyleWeight(Config.Calm, true, Math.Round(DeadTimeS, 1)) * Math.Max(1, Math.Pow(v / 4, 4))
-            * (1 + (IlqrGpsCalm - 1) * _gpsCalm);
+            * (1 + (IlqrGpsCalm - 1) * _gpsCalm) * WeaveCalm;
         // (a receiver of 5 Hz that is late as well: 30 times it weaved on 28 machines, planned as firmly as at 10 Hz)
         if (_fixS > 0.1) _ilqr.WeightAngle *= _fixS * _fixS / 0.01;
         _ilqr.WeightMove = 2 * _ilqr.WeightAngle;
@@ -898,7 +909,7 @@ internal sealed class SmartSteeringStep
         // the path's angle where each of them acts, and where the one asked now will
         double lag = eases ? 1 / _lqr.AnswerPerS : WheelLagS;
         for (int i = 0; i <= n; i++) _feedForward[i] = Math.Atan(wheelbase * _curve.At(_path, v * ((n - i) * LqrStepS + lag)));
-        _lqr.WeightSteer = LqrSteering.SlowerFirmer(v) * LqrSteering.StyleWeight(Config.Calm, Config.Method == SteerMethod.Hybrid, Math.Round(DeadTimeS, 1)) * (1 + (GpsOnlyCalmLqr - 1) * _gpsCalm);
+        _lqr.WeightSteer = LqrSteering.SlowerFirmer(v) * LqrSteering.StyleWeight(Config.Calm, Config.Method == SteerMethod.Hybrid, Math.Round(DeadTimeS, 1)) * (1 + (GpsOnlyCalmLqr - 1) * _gpsCalm) * WeaveCalm;
         // (alone it comes onto the line too; in the hybrid MPC does that)
         _lqr.EntryRateRadS = Config.Method == SteerMethod.Lqr ? RateToModel(PlanRateDegS(double.NaN), v) * Math.PI / 180 : 0;
         double deg = _lqr.Steer(off, headingOff, _chain, v, wheelbase, _feedForward, maxDeg * Math.PI / 180,
@@ -1025,7 +1036,8 @@ internal sealed class SmartSteeringStep
     {
         if (!(_gear.MotorAnswerPerS > 0)) return;
         double part = _motorKnown ? 0.2 : 1, answer = Math.Clamp(_gear.MotorAnswerPerS, 0.8, 15);
-        _motorDelayS += (_gear.MotorDeadSteps * SteerDynamics.StepS - _motorDelayS) * part;
+        // (less the one step every plan adds: the angle worked out now acts until the next fix)
+        _motorDelayS += (Math.Max(0, _gear.MotorDeadS - SteerDynamics.StepS) - _motorDelayS) * part;
         _motorAnswerPerS += (answer - _motorAnswerPerS) * part;
         _motorKnown = true;
     }

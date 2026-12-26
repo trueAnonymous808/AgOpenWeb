@@ -12,6 +12,61 @@ namespace AgOpenWeb.Services.Tests.SmartSteering;
 [TestFixture]
 public class IlqrSteeringTests
 {
+    // A machine with a dead time, a motor, play and tyres of its own, steered with the dead time measured too short: how far off
+    // it still is after 40 s (m).
+    private static double Swing(double v, double dead, double gain, double rateDegS, double tyreM, double playDeg, double measuredDead, double laterS, double rateShare)
+    {
+        const double R = Math.PI / 180, L = 4;
+        double motor = gain * 1.15, rate = rateDegS * rateShare * R, tyre = 0.4 / v;
+        var plan = new IlqrSteering { WheelbaseM = L, SpeedMs = v, MotorPerS = motor, AnswerPerS = 1 / (1 / motor + tyre), RateRadS = rate, LimitRad = 27 * R };
+        double off = 0.6, heading = 12 * R, gear = 0, wheels = 0, turning = 0, turns = 0, asked = 0, worst = 0;
+        var sent = new System.Collections.Generic.List<double>();
+        double At(double t) { int k = (int)Math.Floor(t * 10 + 1e-6); return k < 0 || sent.Count == 0 ? 0 : sent[Math.Min(k, sent.Count - 1)]; }
+        for (int n = 0; n < 600; n++)
+        {
+            double t = n * 0.1, late = measuredDead + laterS + 0.1, e = off, h = heading, stand = gear;
+            turns += (gear - turns) * (1 - Math.Exp(-0.1 / tyre));
+            double will = turns;
+            for (double gone = 0; gone < late - 1e-9;)
+            {
+                double dt = Math.Min(0.05, late - gone), was = At(t - late + gone);
+                plan.Move(ref e, ref h, ref will, was, 0, dt);
+                stand += Math.Clamp((1 - Math.Exp(-motor * dt)) * (was - stand), -rate * dt, rate * dt);
+                gone += dt;
+            }
+            plan.WheelsRad = stand;
+            asked = plan.Solve(e, h, will, asked);
+            sent.Add(asked);
+            for (int i = 0; i < 10; i++)
+            {
+                gear += Math.Clamp(gain * (At(t + i * 0.01 - dead) - gear), -rateDegS * R, rateDegS * R) * 0.01;
+                wheels = Math.Clamp(wheels, gear - playDeg / 2 * R, gear + playDeg / 2 * R);
+                turning += (wheels - turning) * 0.01 * v / tyreM;
+                heading += v * Math.Tan(turning) / L * 0.01;
+                off += v * Math.Sin(heading) * 0.01;
+            }
+            if (t > 40) worst = Math.Max(worst, Math.Abs(off));
+        }
+        return worst;
+    }
+
+    [Test]
+    public void With_the_dead_time_measured_too_short_it_comes_to_rest_all_the_same()
+    {
+        var rnd = new Random(3);
+        double U(double a, double b) => a + (b - a) * rnd.NextDouble();
+        int plain = 0, planned = 0;
+        for (int i = 0; i < 40; i++)
+        {
+            double v = U(1, 4), dead = U(0.1, 0.4), gain = U(1.5, 4), rate = U(6, 20), tyre = U(0.2, 0.8), play = U(0.1, 1.2);
+            if (Swing(v, dead, gain, rate, tyre, play, Math.Max(0, dead - 0.1), 0, 1) > 0.15) plain++;
+            if (Swing(v, dead, gain, rate, tyre, play, Math.Max(0, dead - 0.1), IlqrSteering.LaterS, IlqrSteering.RateShare) > 0.15) planned++;
+        }
+        TestContext.Out.WriteLine($"swinging without end: {plain} of 40 planned as measured, {planned} planned later and slower");
+        Assert.That(plain, Is.GreaterThan(10), "the case is worth testing only when it swings as measured");
+        Assert.That(planned, Is.LessThanOrEqualTo(2));
+    }
+
     private static IlqrSteering Plan(double rateDegS = 15) => new()
     {
         WheelbaseM = 2.8, SpeedMs = 2, AnswerPerS = 2.3, MotorPerS = 2.3, RateRadS = rateDegS * Math.PI / 180, LimitRad = 0.6,

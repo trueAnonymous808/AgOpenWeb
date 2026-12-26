@@ -403,7 +403,11 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
             double lead = !double.IsNaN(_turnNowRad) && !IsReverse
                 ? SmartSteering.HeadingLead.FromImuRad(AheadM(veh), veh.Wheelbase, Math.Sqrt(d2), _steps[stepIdx].ImuDeg, _imuNowDeg, false) : double.NaN;
             double miss = double.IsNaN(lead) ? 0 : AngleDelta(_fixHeading, Wrap(newHeading - lead));
-            _fixHeading = double.IsNaN(lead) || Math.Abs(miss) > WheelsWrongRad ? newHeading : Wrap(_fixHeading + miss * CourseShare);
+            // far off what the wheels say: they are wrong once it stays so. A single such fix is the antenna, tossed on its mast by
+            // the ground (3.5 m up at 18 km/h: 10 degrees for a fix or two, taken as they came the wheels went over by as much)
+            _wheelsWrong = Math.Abs(miss) <= WheelsWrongRad ? 0 : _wheelsWrong * miss > 0 ? _wheelsWrong + Math.Sign(miss) : Math.Sign(miss);
+            _fixHeading = double.IsNaN(lead) || Math.Abs(_wheelsWrong) >= WheelsWrongFixes ? newHeading
+                : Wrap(_fixHeading + Math.Clamp(miss, -WheelsWrongRad, WheelsWrongRad) * CourseShare);
         }
 
         PushStep(easting, northing);
@@ -603,6 +607,8 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
     private double _turnedDeg, _turnNowRad = double.NaN;
     private const double CourseShare = 0.3;
     private const double WheelsWrongRad = 6 * Math.PI / 180;
+    private const int WheelsWrongFixes = 5;
+    private int _wheelsWrong;   // fixes in a row, by side
     /// <inheritdoc/>
     public void SetWheelTurn(double turnedRad) => _turnNowRad = turnedRad;
 

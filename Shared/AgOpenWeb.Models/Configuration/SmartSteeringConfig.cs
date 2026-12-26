@@ -104,7 +104,7 @@ public class SmartSteeringConfig : ObservableObject
     public double RollShiftS { get => _rollShiftS; set => SetProperty(ref _rollShiftS, In(value, -0.3, 0.3, 0)); }
 
     private double _rollGain = 1;
-    /// <summary>The antenna height that really cancels the swing, as a factor of the one set. 1: the one set.</summary>
+    /// <summary>The antenna height that really cancels the swing as the tractor rocks, as a factor of the one set. 1: the one set.</summary>
     public double RollGain { get => _rollGain; set => SetProperty(ref _rollGain, In(value, 0.5, 1.5, 1)); }
 
     private double _wasLinMiddle = 1, _wasLinBig = 1;

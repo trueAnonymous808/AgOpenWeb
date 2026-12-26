@@ -227,4 +227,70 @@ public class Issue478PipelineTests
         Assert.That(h, Is.EqualTo(headingDeg).Within(0.5),
             $"Published heading should equal input heading ({headingDeg}°) across the wrap.");
     }
+
+    /// <summary>A combine at 3.6 km/h, its antenna 4 m up, rocked by the ground: it goes straight, and its heading has to say so. (It
+    /// swung by several degrees with the antenna, the steering followed it, and the wheel angle sensor was taken for broken.)</summary>
+    [Test]
+    public void Rocking_from_side_to_side_is_no_turning([Values] bool imu)
+    {
+        var clock = new Models.Timing.TestClock();
+        Models.Timing.Clock.Set(clock);
+        try
+        {
+            var plane = new LocalPlane(new Wgs84(43.7128, -74.006), new SharedFieldProperties());
+            _pipeline.SetLocalPlane(plane);
+            ConfigurationStore.Instance.Vehicle.AntennaHeight = 4;
+            const double Deg = Math.PI / 180, Heading = 20;
+            double worst = 0;
+            for (int i = 0; i < 400; i++)
+            {
+                double gone = i * 0.1, roll = 1.5 * Math.Sin(2 * Math.PI * i / 40), side = 4 * Math.Sin(roll * Deg);
+                var at = plane.ConvertGeoCoordToWgs84(new GeoCoord(gone * Math.Cos(Heading * Deg) - side * Math.Sin(Heading * Deg),
+                    gone * Math.Sin(Heading * Deg) + side * Math.Cos(Heading * Deg)));
+                var fix = Fix(Heading, roll, 1, imu);
+                fix.CurrentPosition = fix.CurrentPosition with { Latitude = at.Latitude, Longitude = at.Longitude };
+                clock.AdvanceSeconds(0.1);
+                _gps.UpdateGpsData(fix);
+                if (i > 150) worst = Math.Max(worst, Math.Abs(Math.IEEERemainder(_lastResult!.Heading - Heading, 360)));
+            }
+            Assert.That(worst, Is.LessThan(0.3));
+        }
+        finally { Models.Timing.Clock.Reset(); }
+    }
+
+    /// <summary>A tractor rocks on its tyres, about a point 0.9 m up: 3.4 m of antenna swing like 2.5. That is measured from the
+    /// rocking and holds for the rocking alone. On a side slope the whole tractor leans with the ground, and all of the 3.4 m counts:
+    /// with the 2.5 it was shown, and steered, 8 cm beside where it is on 5 degrees.</summary>
+    [Test]
+    public void The_height_measured_from_rocking_is_not_used_for_a_side_slope()
+    {
+        var clock = new Models.Timing.TestClock();
+        Models.Timing.Clock.Set(clock);
+        var store = ConfigurationStore.Instance;
+        try
+        {
+            var plane = new LocalPlane(new Wgs84(43.7128, -74.006), new SharedFieldProperties());
+            _pipeline.SetLocalPlane(plane);
+            store.Vehicle.AntennaHeight = 3.4;
+            store.SmartSteering.RollGain = 2.5 / 3.4;
+            const double Deg = Math.PI / 180;
+            double worst = 0;
+            for (int i = 0; i < 300; i++)
+            {
+                double rock = Math.Sin(2 * Math.PI * i / 10), side = 3.4 * Math.Sin(5 * Deg) + 2.5 * Math.Sin(rock * Deg);
+                var at = plane.ConvertGeoCoordToWgs84(new GeoCoord(i * 0.2, side));   // to the north
+                var fix = Fix(0, 5 + rock, 2);
+                fix.CurrentPosition = fix.CurrentPosition with { Latitude = at.Latitude, Longitude = at.Longitude };
+                clock.AdvanceSeconds(0.1);
+                _gps.UpdateGpsData(fix);
+                if (i > 150) worst = Math.Max(worst, Math.Abs(_lastResult!.Easting));
+            }
+            Assert.That(worst, Is.LessThan(0.02));
+        }
+        finally
+        {
+            store.SmartSteering.RollGain = 1;
+            Models.Timing.Clock.Reset();
+        }
+    }
 }

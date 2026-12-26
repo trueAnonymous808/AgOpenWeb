@@ -140,10 +140,41 @@ namespace AgOpenWeb.Services.Tests.SmartSteering
                 wheels += (onWay.Dequeue() - wheels) * answer * dt;
             }
             d.Analyze();
-            TestContext.Out.WriteLine($"{fixMs} ms: delay {d.DelayS:F2}, motor {d.MotorDeadSteps * SteerDynamics.StepS:F2} s and {d.MotorAnswerPerS:F2} /s");
+            TestContext.Out.WriteLine($"{fixMs} ms: delay {d.DelayS:F2}, motor {d.MotorDeadS:F2} s and {d.MotorAnswerPerS:F2} /s");
             // (the fixes are too far apart at 5 Hz to tell the dead time from the easing: what they come to together counts)
-            Assert.That(d.MotorDeadSteps * SteerDynamics.StepS + 1 / d.MotorAnswerPerS, Is.EqualTo(dead + 1 / answer).Within(0.12));
+            Assert.That(d.MotorDeadS + 1 / d.MotorAnswerPerS, Is.EqualTo(dead + 1 / answer).Within(0.12));
             Assert.That(d.MotorAnswerPerS, Is.EqualTo(answer).Within(0.8));
+        }
+
+        // A slow hydraulic steering at its top speed most of the time, as a combine's on rough ground: a dead time of 0.33 s
+        // came out as 0.02 to 0.08, and the plan made with it swung the combine 4 m off the line.
+        [TestCase(0.33, 2.8, 7.5)]
+        [TestCase(0.2, 2.8, 7.5)]
+        [TestCase(0.4, 1.7, 12)]
+        [TestCase(0.25, 4, 22)]
+        public void TheMotorsDeadTimeIsFoundAtItsTopSpeedToo(double dead, double gain, double rate)
+        {
+            var rnd = new Random(7);
+            double G() => Math.Sqrt(-2 * Math.Log(1 - rnd.NextDouble())) * Math.Cos(2 * Math.PI * rnd.NextDouble());
+            var d = new SteerDynamics();
+            var sent = new System.Collections.Generic.List<double>();
+            double wheels = 0, asked = 0, noise = 0;
+            for (int k = 0; k < 1700; k++)
+            {
+                double t = k * 0.1;
+                d.AddSample(t, asked, wheels + G() * 0.05, true);   // (the angle sent a fix ago)
+                noise += -noise * 0.1 / 0.8 + G() * 2;
+                asked = noise + 8 * Math.Sin(t / 1.5);
+                sent.Add(asked);
+                for (int i = 0; i < 20; i++)
+                {
+                    int j = (int)Math.Floor((t + i * 0.005 - dead) * 10 + 1e-6);
+                    wheels += Math.Clamp(gain * ((j >= 0 ? sent[j] : 0) - wheels), -rate, rate) * 0.005;
+                }
+            }
+            d.Analyze();
+            Assert.That(d.MotorDeadS, Is.EqualTo(dead).Within(0.07));
+            Assert.That(d.MotorAnswerPerS, Is.EqualTo(gain).Within(gain * 0.4));
         }
 
         // big steps, as coming out of a turn: the wheels far behind the angle asked, right and left at their own speed

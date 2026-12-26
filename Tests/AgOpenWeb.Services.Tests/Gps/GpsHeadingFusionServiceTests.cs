@@ -152,6 +152,32 @@ public class GpsHeadingFusionServiceTests
         Assert.That(with, Is.LessThan(without * share));
     }
 
+    /// <summary>Without an IMU, 18 km/h over rough ground: the antenna is tossed 8 cm aside on its mast for a fix. Taken as it came the
+    /// heading leapt by 9 degrees and the wheels after it. Off for good (the heading was wrong, or the sensor is), the course has it.</summary>
+    [Test]
+    public void WithoutAnImu_OneTossOfTheAntennaIsNoTurn_ButACourseThatStaysIs()
+    {
+        var store = new ConfigurationStore();
+        store.Connections.IsDualGps = false;
+        store.Connections.FixToFixDistance = 0.5;
+        store.Vehicle.AntennaPivot = 1;
+        store.Vehicle.Wheelbase = 2.8;
+        var fusion = new GpsHeadingFusionService(store);
+        double e = 0, n = 0, h = 0, worst = 0, seen = 0;
+        for (int i = 0; i < 200; i++)
+        {
+            if (i == 150) h = 20 * Math.PI / 180;   // turned without the wheels having shown it
+            e += 0.5 * Math.Sin(h);
+            n += 0.51 * Math.Cos(h);
+            fusion.SetWheelTurn(0);
+            double toss = i % 20 == 10 && i < 150 ? 0.08 : 0;
+            seen = Math.IEEERemainder(fusion.FuseHeading(0, 0, false, 5, e + Math.Sin(h) + toss, n + Math.Cos(h), false), 360);
+            if (i is > 20 and < 150) worst = Math.Max(worst, Math.Abs(seen));
+            if (i == 165) Assert.That(seen, Is.EqualTo(20).Within(1.5), "a second and a half later");
+        }
+        Assert.That(worst, Is.LessThan(2));
+    }
+
     [Test]
     public void BeforeAFirstHeading_TheSentenceHeadingPassesThrough()
     {

@@ -37,6 +37,7 @@ namespace AgOpenWeb.Services.Tests.SmartSteering
             public double Calm = 4, Horizon = 4.5, HeadingWeight = double.NaN,   // (NaN: as the program weighs it)
                  LqrScale = 1, LqrHeading = 0.5;
             public bool PlayComp;
+            public bool FirstTimeOut;   // nothing learnt on passes before
         }
 
         internal struct Start { public double Off, HeadDeg, Kmh; }
@@ -107,8 +108,10 @@ namespace AgOpenWeb.Services.Tests.SmartSteering
                         MaxDeg = 30,
                         MaxRightDeg = Model(30, kmh),
                         MaxLeftDeg = -Model(-30, kmh),
+                        SureRight = Share.Sure(30, kmh),
+                        SureLeft = Share.Sure(-30, kmh),
                         RateDegS = p.Rate * Answer * (c.TurnShare ? Share.RateShare(kmh) : 1),
-                        AnswerPerS = c.LongEntry ? MpcSteering.EntryAnswer(p.Gain * Answer, shifted, head) : 0,
+                        AnswerPerS = c.LongEntry ? MpcSteering.EntryAnswer(c.FirstTimeOut ? double.NaN : p.Gain * Answer, shifted, head) : 0,
                         BiasDeg = Bias,
                         LastDeg = Model(Last, kmh),
                         Pending = pending
@@ -131,7 +134,7 @@ namespace AgOpenWeb.Services.Tests.SmartSteering
             TurnShare share = hybrid.Share;
             var centre = new LineCentre();
             // learnt on the passes before (as kept in the vehicle's settings)
-            for (int s = -1; s <= 1; s += 2)
+            for (int s = -1; s <= 1 && !c.FirstTimeOut; s += 2)
                 foreach (double kmh in new[] { 4.0, 10.0 })
                     foreach (double a in new[] { 4.0, 8, 13, 22, 32 })
                     {
@@ -149,6 +152,7 @@ namespace AgOpenWeb.Services.Tests.SmartSteering
                     hybrid.LearnBias(Math.Atan(rate * L / v) / D - reading, false, false);
                 double shifted = seen + (c.Centre ? centre.Apply(t, true) : 0);
                 if (c.Centre) centre.Learn(t, seen, true);
+                if (c.FirstTimeOut) share.Learn(t, reading + hybrid.Bias, head / D, v, L, true);
                 double last = hybrid.Last, u = hybrid.Angle(t, shifted, head, reading, v);
                 busy += Math.Abs(u - last);
                 hybrid.Sent.Add(new[] { t, c.PlayComp ? play.Apply(u, p.Play) : u });
@@ -303,6 +307,25 @@ namespace AgOpenWeb.Services.Tests.SmartSteering
             }).ToList();
             foreach (string l in lines) sb.AppendLine(l);
             System.IO.File.WriteAllText(System.IO.Path.Combine(TestContext.CurrentContext.WorkDirectory, "field-hold.txt"), sb.ToString());
+        }
+
+        /// <summary>
+        /// Autosteer on for the very first time, across the line: how little the wheels turn this tractor is not known yet, and
+        /// it came at the line as if they turned it fully - 0.6 to 2 m over it.
+        /// </summary>
+        [TestCase(3.5), TestCase(4.5), TestCase(6)]
+        public void TheFirstTimeOut_ItComesOnWithoutRunningFarOver(double kmh)
+        {
+            foreach (var (share, left) in new[] { (0.62, 1.15), (0.75, 0.75), (0.95, 0.95) })
+                foreach (var a in new[] { (4.0, 20.0), (4.0, 80.0), (6.0, 0.0), (-4.0, 0.0) })
+                {
+                    var p = new Plant { Share = share, ShareLeft = left, Gain = 2.5, Rate = 14, Dead = 0.3, ZeroOff = 1 };
+                    var st = new Start { Off = a.Item1, HeadDeg = a.Item2, Kmh = kmh };
+                    var runs = Enumerable.Range(1, 4).AsParallel().WithDegreeOfParallelism(4).Select(q => Drive(p, new Set { FirstTimeOut = true }, st, 60, q)).ToList();
+                    string what = share + ", from " + a;
+                    TestContext.Out.WriteLine($"{kmh} {what}: over {runs.Average(q => q.OverCm):F0} cm, there after {runs.Average(q => q.SettleS):F0} s");
+                    Assert.That(runs.Average(q => q.OverCm), Is.LessThan(kmh > 5 ? 50 : 25), what);   // (it was 40 to 117)
+                }
         }
 
         /// <summary>Slow wheels, far turned away from the line: it went from lock to lock over it, metres wide, without end.</summary>

@@ -60,10 +60,10 @@ namespace AgOpenWeb.Services.SmartSteering
         /// </summary>
         public double AnswerPerS { get; private set; } = double.NaN;
         /// <summary>
-        /// The motor as the angles sent explain its movement best: nothing for so many samples, then so much of the angle still
+        /// The motor as the angles sent explain its movement best: nothing for so long (s), then so much of the angle still
         /// to go each second. The two belong together, unlike the figures above, each read off by itself. NaN: not known.
         /// </summary>
-        public int MotorDeadSteps { get; private set; }
+        public double MotorDeadS { get; private set; }
         public double MotorAnswerPerS { get; private set; } = double.NaN;
         public const double AnswerFromDeg = 2, AnswerToDeg = 5;   // above the play and the dead zone, below the motor's limit
         public int Moving { get; private set; }
@@ -262,31 +262,77 @@ namespace AgOpenWeb.Services.SmartSteering
             LeftMeasuredDegS = left.Count >= 10 ? left[left.Count * 3 / 4] : double.NaN;
         }
 
-        private const double MotorMostUnexplained = 0.7, MotorWorthAStep = 0.97;
+        // The motor's dead time, how firmly it goes for the angle still to go, and its top speed, all three at once: let run free
+        // from a reading for a second with the angles that were sent, it has to come to where the wheels were read. (Each tenth
+        // of a second by itself, and only within 5 degrees of the angle asked, a slow combine's 0.33 s came out as 0.02: with its
+        // steering at top speed all the way, the plan swung it 4 m off the line.)
+        private const int RunSteps = 10, RunParts = 2, MostDeadSteps = 7, MinRunSamples = 60;
+        private const double RunsFromDeg = 0.6, MostLeftShare = 0.5;
+        private static readonly double[] Answers = { 0.8, 1.2, 1.7, 2.3, 3, 4, 5.5, 8, 12 }, Speeds = { 5, 7, 9, 12, 16, 22, 30, 45 };
+        private const int Deads = MostDeadSteps * 2 + 1;   // half a step apart
+        private readonly List<int> _runs = new List<int>();
+
         private void FitMotor(int n)
         {
-            // (swinging evenly, as rocking on rough ground makes them, the wheels answer an angle half a swing old as well as the
-            // right one: no more dead time than a steering has, and none added that explains next to nothing more)
-            double least = MotorMostUnexplained / MotorWorthAStep;
-            for (int k = 0; k <= 5; k++)
+            _runs.Clear();
+            double all = 0;
+            for (int i = MostDeadSteps + 1; i + RunSteps < n; i += RunSteps)
             {
-                double xy = 0, xx = 0, yy = 0;
-                int count = 0;
-                for (int i = k; i + 1 < n; i++)
-                {
-                    if (!Joined(i + 1, k + 1)) continue;
-                    double gap = s[i - k][1] - s[i][2], move = s[i + 1][2] - s[i][2];
-                    if (Math.Abs(gap) < 0.6 || Math.Abs(gap) > AnswerToDeg) continue;   // the dead band; the motor's own limit
-                    xy += gap * move; xx += gap * gap; yy += move * move;
-                    count++;
-                }
-                if (count < 200 || yy < 1e-6) continue;
-                double share = xy / xx, miss = 1 - xy * xy / (xx * yy);
-                if (miss >= least * MotorWorthAStep || share <= 0.02) continue;
-                least = miss;
-                MotorDeadSteps = k;
-                MotorAnswerPerS = -Math.Log(1 - Math.Min(0.95, share)) / StepS;
+                if (!Joined(i + RunSteps, MostDeadSteps + 1 + RunSteps)) continue;
+                double far = 0;
+                for (int k = 0; k < RunSteps; k++) far = Math.Max(far, Math.Abs(s[i + k][1] - s[i][2]));
+                if (far < RunsFromDeg) continue;   // (the dead band)
+                _runs.Add(i);
+                for (int k = 1; k <= RunSteps; k++) all += (s[i + k][2] - s[i][2]) * (s[i + k][2] - s[i][2]);
             }
+            if (_runs.Count * RunSteps < MinRunSamples || all < 1e-6) return;
+
+            // downhill from two starts, a step of one figure at a time: some 40 tries instead of a thousand
+            double least = double.MaxValue;
+            int dead = 0, answer = 0;
+            foreach (int start in new[] { 3, 8 })
+            {
+                int d = start, a = 3, r = 3;
+                double here = Left(d, a, r);
+                for (bool better = true; better;)
+                {
+                    better = false;
+                    foreach (var (dd, da, dr) in Tries)
+                    {
+                        int d2 = d + dd, a2 = a + da, r2 = r + dr;
+                        if (d2 < 0 || d2 >= Deads || a2 < 0 || a2 >= Answers.Length || r2 < 0 || r2 >= Speeds.Length) continue;
+                        double there = Left(d2, a2, r2);
+                        if (there >= here * 0.999) continue;
+                        (d, a, r, here, better) = (d2, a2, r2, there, true);
+                    }
+                }
+                if (here < least) (least, dead, answer) = (here, d, a);
+            }
+            if (least > all * MostLeftShare) return;
+            MotorDeadS = dead * StepS / 2;
+            MotorAnswerPerS = Answers[answer];
+        }
+        private static readonly (int, int, int)[] Tries = { (1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1), (1, 1, 0), (-1, -1, 0) };
+
+        // what the free runs of such a motor miss the readings by (deg², all of them together)
+        private double Left(int dead, int answer, int speed)
+        {
+            double h = StepS / RunParts, part = 1 - Math.Exp(-Answers[answer] * h), most = Speeds[speed] * h, left = 0;
+            foreach (int i in _runs)
+            {
+                double w = s[i][2];
+                for (int k = 0; k < RunSteps; k++)
+                {
+                    for (int j = 0; j < RunParts; j++)
+                    {
+                        // (the angle of a sample is the one sent a step before it: it acted until then)
+                        int half = 2 * (i + k) + j - dead;
+                        w += Math.Clamp(part * (s[(half >> 1) + 1][1] - w), -most, most);
+                    }
+                    left += (w - s[i + k + 1][2]) * (w - s[i + k + 1][2]);
+                }
+            }
+            return left;
         }
 
         // the play as seen with the asked angle k steps earlier, and how badly the lines fit (their mean square miss)

@@ -30,7 +30,7 @@ public static class AntennaToPivotTransform
         VehicleConfig vehicle,
         double imuRollDegrees) => Apply(ref easting, ref northing, headingRadians, vehicle, imuRollDegrees, vehicle.AntennaHeight);
 
-    /// <summary>The same with the height the roll correction uses (the measured one: SmartSteeringConfig.RollGain).</summary>
+    /// <summary>The same with the height the roll correction uses.</summary>
     public static void Apply(
         ref double easting,
         ref double northing,

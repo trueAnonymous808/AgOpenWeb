@@ -43,7 +43,7 @@ public partial class RoughFieldWorkTests
         /// a second (0.19 degrees a second), and the rocking on its tyres about 1.45 times a second (0.40). Null: a push that
         /// lasts some seconds, as from soft ground under one wheel.
         /// </summary>
-        /// <summary>SEASON_FIELD=1: the implement holds the tractor while it is in the ground, and the speed wanders as on the recordings.</summary>
+        /// <summary>SEASON_FIELD=1: as on the recordings (LikeTheField), and the speed wanders as little as there.</summary>
         public bool RealField = Environment.GetEnvironmentVariable("SEASON_FIELD") == "1";
         public Shaking? Shakes = Environment.GetEnvironmentVariable("SEASON_REAL") == "1" ? new Shaking() : null;
         public sealed class Shaking
@@ -220,9 +220,13 @@ public partial class RoughFieldWorkTests
             if (WithImu) (m.Imu, m.Dual) = (true, false);
             if (Environment.GetEnvironmentVariable("SEASON_KIND") is { Length: > 0 } kind) (m.Imu, m.Dual) = (kind is "imu" or "dual", kind == "dual");
             BuildAs(m, Kind ?? Environment.GetEnvironmentVariable("SEASON_MACHINE") ?? "");
+            SetUpAs(m, Environment.GetEnvironmentVariable("SEASON_LEVEL") ?? "");
+            if (double.TryParse(Environment.GetEnvironmentVariable("SEASON_PLAY"), System.Globalization.CultureInfo.InvariantCulture, out double play)) m.Play = play;
             if (!Twin) return;
             // the machine the recordings were made with, by what they show of it (9 hours, Dec 2026)
-            m.Dead = 0.15; m.Gain = 2.3; m.Rate = m.RateLeft = 22; m.ShareLeft = m.ShareRight = 0.7; m.YawLag = 0.1;
+            if (play == 0) m.Play = 0.5;
+            m.TyreM = 0.2; m.GpsNoise = 0.0017;
+            m.Dead = 0.15; m.Gain = 4; m.Rate = m.RateLeft = 22; m.ShareLeft = m.ShareRight = 0.7; m.YawLag = 0.1;
             m.Kmh = Kmh = 8.3; m.Wheelbase = m.WheelbaseSet = 2.8; m.Imu = true; m.Dual = false;
         }
 
@@ -259,6 +263,25 @@ public partial class RoughFieldWorkTests
             if (combine) m.Kmh = Kmh = A(3, 9);
             else { m.JointM = m.Wheelbase / 2; m.ShareLeft = m.ShareRight = A(0.85, 1); }
         }
+        /// <summary>How well its owner set the same machine up, SEASON_LEVEL: precise (measured and calibrated with care), roughly (by eye
+        /// and with a tape) or badly (hardly at all; with SEASON_SETUP and SEASON_WRONG=1). The machine itself stays as it is.</summary>
+        private void SetUpAs(Machine m, string level)
+        {
+            if (level.Length == 0) return;
+            var rnd = new Random(_seed * 17 + 3);
+            double Side() => rnd.Next(2) == 0 ? -1 : 1;
+            double Off(double from, double to) => Side() * (from + rnd.NextDouble() * (to - from));
+            (double zero, double scale, double tape, double roll) = level switch
+            {
+                "precise" => (Off(0, 0.15), Off(0, 0.015), 0.01, Off(0, 0.05)),
+                "roughly" => (Off(0.3, 1), Off(0.02, 0.06), 0.08, Off(0.1, 0.4)),
+                "badly" => (Off(1.5, 3), Off(0.07, 0.15), 0.15, Off(0.5, 1.2)),
+                _ => throw new ArgumentException(level),
+            };
+            (m.ZeroOff, m.Scale, m.RollZero) = (zero, 1 + scale, roll);
+            m.WheelbaseSet = m.Wheelbase + Side() * tape; m.AntennaPivotSet = m.AntennaPivot + Side() * tape;
+        }
+
         /// <summary>Measured badly by its owner, SEASON_SETUP=base,pivot,height,side: more than the tape's few centimetres, either way.</summary>
         public void SetUpBadly(ConfigurationStore cfg, int seed)
         {
@@ -312,6 +335,8 @@ public partial class RoughFieldWorkTests
                 cfg.AutoSteer.ProportionalGain = 15 + _own.Next(90);
                 cfg.Guidance.GoalPointLookAheadHold = 2.5 + 4 * _own.NextDouble();
             }
+            if (double.TryParse(Environment.GetEnvironmentVariable("SEASON_HOLD"), out double hold)) cfg.Guidance.GoalPointLookAheadHold = hold;
+            if (double.TryParse(Environment.GetEnvironmentVariable("SEASON_INTEGRAL"), out double integral)) cfg.Guidance.PurePursuitIntegralGain = integral;
             _countsAtStart = cfg.AutoSteer.CountsPerDegree; _offsetAtStart = cfg.AutoSteer.WasOffset;
         }
 
@@ -342,7 +367,10 @@ public partial class RoughFieldWorkTests
             if (r.Steer is not { } s) return;
             Tuner?.Feed(s);
             Each?.Invoke(s);
+            if (Recording != null && s.SpeedKmh >= AgOpenWeb.Services.Logging.DriveRecorder.MovingKmh) Recording.Append(AgOpenWeb.Services.Logging.DriveRecorder.Line(r, s, _cfg)).Append('\n');
         }
+        /// <summary>The job as the program records a real one (SEASON_RECORD=1): the same sums then measure both.</summary>
+        public StringBuilder? Recording;
         public Action<AgOpenWeb.Models.State.SteerSample>? Each;
         private ToolPositionService? _tool;
         private ulong _open;
@@ -445,7 +473,8 @@ public partial class RoughFieldWorkTests
     public void Machines_that_are_not_perfect_are_held_on_the_line(object ground, double within, double share)
     {
         int held = 0, all = 0;
-        foreach (int seed in new[] { 2002, 2005, 2007, 2010, 2014, 2018 })
+        // (every machine from 2001 on, not six of them: one alone moved the share by 5 points when it did its passes in another order)
+        foreach (int seed in Enumerable.Range(2001, 18))
         {
             Clock.Set(_clock = new TestClock());
             var season = new Season { Ground = (Ground)ground, WithImu = true };
@@ -486,42 +515,53 @@ public partial class RoughFieldWorkTests
     /// <summary>
     /// The motor set to a third of what it needs: the tractor weaves half a metre wide and no angle is ever held, which the motor's
     /// tuner waited for. It is made strong enough within minutes, and the line is held.
-    /// (With LQR alone: hybrid steering holds the line within 17 cm even with such a motor, since MPC plans with how it answers.)
+    /// (With LQR alone: hybrid steering holds the line within 17 cm even with such a motor, since MPC plans with how it answers. LQR
+    /// too, once the motor is measured: it weaves in the first ten minutes only, so the motor itself is looked at as well.)
     /// </summary>
-    [TestCase(753, SteerMethod.Lqr, true)]
-    [TestCase(749, SteerMethod.Hybrid, false)]
-    [TestCase(753, SteerMethod.Hybrid, false)]
-    public void The_tuner_makes_a_weak_motor_strong_enough_while_the_tractor_weaves(int seed, SteerMethod method, bool weaves)
+    [Test]
+    public void The_tuner_makes_a_weak_motor_strong_enough_while_the_tractor_weaves_with_LQR()
     {
-        double Last(bool tune)
-        {
-            Clock.Set(_clock = new TestClock());
-            var season = new Season { WithImu = true, WrongStart = true, Tune = tune };
-            Work(seed, 1200, null, method, Job.Lines, season);
-            TestContext.Out.WriteLine($"{seed} tuner {tune}: {100 * Season.P95(season.Off.Where(o => !o.Bend && o.T > 600).Select(o => o.Off)):F1} cm; {string.Join(" / ", season.Said)}");
-            return Season.P95(season.Off.Where(o => !o.Bend && o.T > 600).Select(o => o.Off));
-        }
-        if (weaves) Assert.That(Last(false), Is.GreaterThan(0.2), "the case is worth testing only when it weaves");
-        Assert.That(Last(true), Is.LessThan(0.1));
+        Assert.That(WeakMotor(753, SteerMethod.Lqr, false, 0, 600), Is.GreaterThan(0.2), "the case is worth testing only when it weaves");
+        Assert.That(WeakMotor(753, SteerMethod.Lqr, true, 600, 1200), Is.LessThan(0.1));
+    }
+
+    [Test]
+    public void The_tuner_makes_a_weak_motor_strong_enough_with_hybrid_steering() =>
+        Assert.That(Enumerable.Range(746, 8).Average(seed => WeakMotor(seed, SteerMethod.Hybrid, true, 600, 1200)), Is.LessThan(0.1));
+
+    // how far off the straight it is from one time to another (m, 95 % of it)
+    private double WeakMotor(int seed, SteerMethod method, bool tune, double from, double to)
+    {
+        Clock.Set(_clock = new TestClock());
+        var season = new Season { WithImu = true, WrongStart = true, Tune = tune };
+        Work(seed, 1200, null, method, Job.Lines, season);
+        if (seed is 749 or 753) Assert.That(season.Said.Any(s => s.Contains("Motor strength")), Is.EqualTo(tune), "only the tuner makes the motor stronger");
+        double p95 = Season.P95(season.Off.Where(o => !o.Bend && o.T > from && o.T <= to).Select(o => o.Off));
+        TestContext.Out.WriteLine($"{seed} tuner {tune}: {100 * p95:F1} cm; {string.Join(" / ", season.Said)}");
+        return p95;
     }
 
     /// <summary>
     /// A motor that eases softly onto its angle, at 12 to 16 km/h: MPC planned with one longer dead time and full speed after it
     /// and swung 14 to 26 cm to either side by itself. With the motor's own dead time and answer it holds the line.
-    /// (20 minutes: in 400 s there were 9 s of straight for one of them, and 29 cm or 11 was a matter of luck.)
+    /// (20 minutes, and every machine from 9001 to 9304 with such a motor at that speed: how often one alone has to come back onto the
+    /// line after its operator took over makes 10 cm or 15 of the same steering.)
     /// </summary>
-    [TestCase(9018)]
-    [TestCase(9042)]
-    [TestCase(9032)]
-    public void A_soft_motor_does_not_swing_with_MPC(int seed)
+    [Test]
+    public void A_soft_motor_does_not_swing_with_MPC()
     {
-        Clock.Set(_clock = new TestClock());
-        var season = new Season { WithImu = true };
-        Work(seed, 1200, null, SteerMethod.Mpc, Job.Lines, season);
-        Assert.That(season.Off.Count(o => !o.Bend), Is.GreaterThan(400), "enough of the straight to judge by");
-        double p95 = Season.P95(season.Off.Where(o => !o.Bend).Select(o => o.Off));
-        TestContext.Out.WriteLine($"{seed}: {season.Kmh:F1} km/h, {100 * p95:F1} cm");
-        Assert.That(p95, Is.LessThan(0.13));
+        var all = new List<double>();
+        foreach (int seed in new[] { 9018, 9032, 9042, 9065, 9125, 9135, 9218, 9228 })
+        {
+            Clock.Set(_clock = new TestClock());
+            var season = new Season { WithImu = true };
+            Work(seed, 1200, null, SteerMethod.Mpc, Job.Lines, season);
+            Assert.That(season.Off.Count(o => !o.Bend), Is.GreaterThan(200), $"{seed}: enough of the straight to judge by");
+            all.Add(Season.P95(season.Off.Where(o => !o.Bend).Select(o => o.Off)));
+            TestContext.Out.WriteLine($"{seed}: {season.Kmh:F1} km/h, {100 * all[^1]:F1} cm");
+        }
+        TestContext.Out.WriteLine($"on average {100 * all.Average():F1} cm");
+        Assert.That(all.Average(), Is.LessThan(0.12));   // (16 cm with the one longer dead time)
     }
 
     /// <summary>
@@ -542,16 +582,22 @@ public partial class RoughFieldWorkTests
 
     /// <summary>
     /// A recorded route round an 8 m corner: weighted as if it were coming onto a line, the tractor ran 1.3 m wide of it with
-    /// half its steering unused.
+    /// half its steering unused. (The corner is measured itself, 70 to 85 s. The findings only begin 30 s after the operator last
+    /// did something, here at 80 s: they saw the last of the way back and nothing of the corner.)
     /// </summary>
     [Test]
     public void A_tight_corner_of_a_route_is_not_run_wide()
     {
         Clock.Set(_clock = new TestClock());
-        var r = Work(31010, 95, null, SteerMethod.Hybrid, Job.Route, new Season { WithImu = true, SameDay = true });
-        foreach (var f in r.Findings) TestContext.Out.WriteLine($"{f.T:F0} s {f.What}: {f.Detail}");
+        var trace = new StringBuilder();
+        var r = Work(31010, 95, trace, SteerMethod.Hybrid, Job.Route, new Season { WithImu = true, SameDay = true });
         Assert.That(r.Held, Has.Count.GreaterThan(100));
-        Assert.That(r.Findings.Select(f => f.What), Has.None.EqualTo("beside the line"));
+        var off = trace.ToString().Split('\n').Select(l => System.Text.RegularExpressions.Regex.Match(l, @"^(\S+) e .* off (\S+) shown")).Where(m => m.Success)
+            .Select(m => (T: double.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture), Off: Math.Abs(double.Parse(m.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture)))).ToList();
+        double wide = off.Where(o => o.T is > 70 and < 85).Max(o => o.Off), back = off.Where(o => o.T > 82).Max(o => o.Off);
+        TestContext.Out.WriteLine($"{wide:F2} m wide in the corner, {back:F2} m after it");
+        Assert.That(wide, Is.LessThan(1));
+        Assert.That(back, Is.LessThan(0.15));
     }
 
     /// <summary>Whole stretches of work, one line for each: SEASON=from-to, SEASON_S=seconds, SEASON_TUNE=1, SEASON_METHOD, SEASON_GROUND,
@@ -572,12 +618,14 @@ public partial class RoughFieldWorkTests
                 try
                 {
                     var trace = Env("SEASON_TRACE", "0") == "1" ? new StringBuilder() : null;
+                    if (Env("SEASON_RECORD", "0") == "1") season.Recording = new StringBuilder(AgOpenWeb.Services.Logging.DriveRecorder.Header + "\n");
                     var r = Work(s, seconds, trace, Enum.Parse<SteerMethod>(Env("SEASON_METHOD", "Hybrid")), Enum.Parse<Job>(Env("SEASON_JOB", "Lines")), season);
                     double Sd(IEnumerable<double> v) { var a = v.ToList(); if (a.Count == 0) return double.NaN; double mid = a.Average(); return Math.Sqrt(a.Average(x => (x - mid) * (x - mid))); }
                     int Within(bool bend, double limit) => season.Off.Count(o => o.Bend == bend && Math.Abs(o.Off) <= limit);
                     double P95(List<double> v) { if (v.Count == 0) return double.NaN; var a = v.Select(x => Math.Abs(x) * 100).OrderBy(x => x).ToList(); return a[(int)(a.Count * 0.95)]; }
                     double Part(bool bend, double from, double to) => 100 * Season.P95(season.Off.Where(o => o.Bend == bend && o.T >= from && o.T < to).Select(o => o.Off));
                     text.Append(FormattableString.Invariant($"{s};{ground};{season.Kmh:F1};{Part(false, 0, 1e9):F1};{Part(true, 0, 1e9):F1};{Part(false, 0, seconds / 3):F1};{Part(false, seconds * 2 / 3, 1e9):F1};{season.Off.Count(o => !o.Bend)};{season.Off.Count(o => o.Bend)};{season.MissedPct:F2};{season.TwicePct:F2};{season.OutsideM2:F0};{season.MapWrongPct:F2};{season.WorkedHa:F2};{season.ValveS:F2};{r.Turns};{r.TurnsLost};{r.TurnRms * 100:F0};{string.Join(" / ", r.Findings.Select(f => f.What))};{r.Setup.Replace(';', ',')};{string.Join(" / ", season.Said)};{Sd(season.Off.Select(o => o.Off * 100)):F2};{Sd(season.Yaw):F2};{Sd(season.Sent):F2};{Within(false, 0.03)};{Within(false, 0.06)};{Within(true, 0.06)};{Within(true, 0.12)};{(season.Off.Count > 0 ? season.Off.Average(o => o.Off) * 100 : double.NaN):F2};{P95(season.Shown):F2};{P95(season.Off.Select((o, i) => o.Off - season.Shown[i]).ToList()):F2};{season.Off.Where((o, i) => Math.Abs(o.Off - season.Shown[i]) <= (ground == Ground.Good ? 0.03 : 0.06)).Count()}\n"));
+                    if (season.Recording != null) File.WriteAllText(Path.Combine(Env("SEASON_DIR", "."), $"rec-{s}-{ground}.csv"), season.Recording.ToString());
                     if (trace != null) File.WriteAllText(Path.Combine(Env("SEASON_DIR", "."), $"trace-{s}-{ground}.txt"), r.Setup + "\n" + trace);
                     foreach (var f in r.Findings) text.Append($"! {s} {ground} {f.T:F0} s {f.What}: {f.Detail}\n");
                 }

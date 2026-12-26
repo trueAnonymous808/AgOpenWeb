@@ -170,6 +170,26 @@ namespace AgOpenWeb.Services.SmartSteering
         public double Turning(double wheelsDeg, double kmh) => wheelsDeg * (1 + (Measured(wheelsDeg, kmh) - 1) * Strength);
 
         /// <summary>
+        /// How much of Turning can be counted on where running short of it would take the tractor over the line: less while the
+        /// angle was not driven for long enough to know. Coming onto the line right after the start, one that turned only
+        /// 0.7 of its wheel angle to that side ran 2 m over it.
+        /// </summary>
+        public double Sure(double deg, double kmh)
+        {
+            var cell = new int[4];
+            var weight = new double[4];
+            Around(deg, kmh, cell, weight);
+            double known = 0;
+            for (int i = 0; i < 4; i++)
+            {
+                int c = cell[i], other = c % (Knots * 2) >= Knots ? c - Knots : c + Knots;
+                known += weight[i] * Math.Min(1, (seconds[c] + seconds[other]) / TauS);
+            }
+            return 1 - Care * (1 - known);
+        }
+        private const double Care = 0.5;   // (0.25 and 0.4 ran half as far over again; it costs a second at most)
+
+        /// <summary>
         /// How fast the turning changes for a wheel speed of 1, at middling angles: planned with the wheels' own speed, the
         /// way back seemed shorter than it is, and on soft ground the tractor ran 20 cm over the line coming onto it.
         /// </summary>

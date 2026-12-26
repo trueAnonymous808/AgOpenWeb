@@ -670,11 +670,11 @@ namespace AgOpenWeb.Services.Tests.SmartSteering
             var bridge = new RtkBridge { MaxSeconds = 120, MaxErrorCm = 50, UseExternal = true };
             const double Dt = 0.1;
             double t = 0, n = 0, worst = 0;
-            for (; t < 60; t += Dt, n += 3 * Dt) bridge.Step(t, true, 4, 0, n, 3, 0, double.NaN, 0, 3, out _, out _);
+            for (; t < 60; t += Dt, n += 3 * Dt) bridge.Step(t, true, 4, 0, n, 3, 0, 0, 0, 3, out _, out _);
             for (double end = t + 20; t < end; t += Dt, n += 3 * Dt)
             {
                 bridge.SetExternalStep(double.NaN, 0, (int)(t * 10) % 2 == 0);   // garbage or nothing
-                bridge.Step(t, false, 5, 0.5, n - 0.3, 3, 0, double.NaN, 0, 3, out double be, out double bn);
+                bridge.Step(t, false, 5, 0.5, n - 0.3, 3, 0, 0, 0, 3, out double be, out double bn);
                 Assert.That(bridge.Active, Is.True);
                 worst = Math.Max(worst, Math.Sqrt(be * be + (bn - n) * (bn - n)));
             }

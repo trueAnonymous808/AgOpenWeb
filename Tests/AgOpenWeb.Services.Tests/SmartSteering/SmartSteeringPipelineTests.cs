@@ -46,7 +46,7 @@ public class SmartSteeringPipelineTests
 
     private sealed class Run
     {
-        public readonly List<double> Off = new(), Angle = new();
+        public readonly List<double> Off = new(), Angle = new(), ByMpc = new();
         public bool EverModel;
         public double SlideMs;
         public GpsCycleResult? Last;
@@ -123,6 +123,7 @@ public class SmartSteeringPipelineTests
             double angle = result!.Guidance!.HasGuidance ? result.Guidance.SteerAngle : 0;
             run.EverModel |= pipeline.Guidance.Smart.LastByModel;
             run.Angle.Add(angle);
+            run.ByMpc.Add(pipeline.Guidance.Smart.MpcShare);
             run.Off.Add(offLine == null ? e : offLine(e, n));
             sent.Enqueue(angle - sensorErrorDeg);   // the module turns until its reading is the angle asked for
             double target = sent.Dequeue();
@@ -147,7 +148,7 @@ public class SmartSteeringPipelineTests
 
     private const double Radius = 40;
     // a curve: 60 m straight north, then a bend to the right of 40 m radius
-    private static TrackModel Bend()
+    private static TrackModel Bend(double Radius = Radius)
     {
         var p = new List<Vec3>();
         for (double n = -60; n < 0; n += 2) p.Add(new Vec3(-Half, n, 0));
@@ -168,6 +169,19 @@ public class SmartSteeringPipelineTests
         }
         return new TrackModel { Name = "winding", Type = AgOpenWeb.Models.Track.TrackType.Curve, Points = p };
     }
+    /// <summary>The inner passes of a wave bend sharper than a machine follows: there the automatic choice gives the line to MPC.</summary>
+    [TestCase(SteerMethod.Auto, 40, 0)]
+    [TestCase(SteerMethod.Auto, 12, 1)]
+    [TestCase(SteerMethod.Ilqr, 12, 0)]
+    public void Automatic_takes_MPC_in_a_kink(SteerMethod method, double radius, double byMpc)
+    {
+        var run = Drive(s => s.SmartSteering.Method = method, Bend(radius), new Vec3(0, -40, 0), 20,
+            offLine: (e, n) => n < 0 ? e : radius - Math.Sqrt((e - radius) * (e - radius) + n * n));
+        Assert.That(run.ByMpc.Skip(30).Take(20).Max(), Is.EqualTo(0), "on the straight before it");
+        Assert.That(run.ByMpc.Skip(170).Average(), Is.EqualTo(byMpc).Within(0.05), "in the bend");
+        Assert.That(run.WorstAfter(5), Is.LessThan(0.3));
+    }
+
     // the fixes on which the angle asked for moved by more than half a degree a second
     private static int Moves(Run run)
     {

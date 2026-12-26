@@ -286,14 +286,18 @@ namespace AgOpenWeb.Services.SmartSteering
         public static double PlanAnswer(double measuredPerS) =>
             double.IsNaN(measuredPerS) || measuredPerS <= 0 || measuredPerS > 2.6 ? 0 : Math.Max(1.5, measuredPerS * 1.3);
 
+        public const double UnknownAnswerPerS = 1.6;
+
         /// <summary>
         /// PlanAnswer here: as measured while coming onto the line, firmer the closer to it, full speed on it. The measured
         /// dead time has about half of the way the wheels lag behind in it already; reckoned with twice, a softly answering
         /// steering was asked for ever more on an even bend, back and forth (40 degrees a second at 12 km/h).
+        /// NaN: not measured yet, right after the first start. Reckoned as a soft one then: as a firm one it brought a
+        /// combine onto the line too steeply, 1.9 m over it instead of 0.9.
         /// </summary>
         public static double EntryAnswer(double measuredPerS, double offLineM, double headingOffRad)
         {
-            double plan = PlanAnswer(measuredPerS), share = EntryShare(offLineM, headingOffRad);
+            double plan = PlanAnswer(double.IsNaN(measuredPerS) ? UnknownAnswerPerS : measuredPerS), share = EntryShare(offLineM, headingOffRad);
             return share < 0.01 ? 0 : plan / share;
         }
 
@@ -332,6 +336,8 @@ namespace AgOpenWeb.Services.SmartSteering
             public double WheelDeg;            // where the wheels are now (the model's angle, the offset not in it)
             public double MaxDeg, RateDegS;
             public double MaxRightDeg, MaxLeftDeg;   // the most it can really turn each way, when known apart (0: MaxDeg)
+            /// <summary>How much of the turning at full lock to count on for the way back, by side (0 or 1: all of it).</summary>
+            public double SureRight, SureLeft;
             public double RateRightDegS, RateLeftDegS;   // the turning speed each way, when measured apart (0: RateDegS)
             public double AnswerPerS;          // near the angle asked the wheels slow down: deg/s per degree still to go (0: not known, full speed to the end)
             public double BiasDeg;             // learnt: the angle the tractor drives straight with
@@ -454,6 +460,7 @@ namespace AgOpenWeb.Services.SmartSteering
             int lookBackAt = KeepWayBack > 0 ? pending + (int)Math.Round(WayBackCheckS / dt) : -1;
             double maxRight = Math.Max(5, st.MaxRightDeg > 0 ? st.MaxRightDeg : st.MaxDeg);
             double maxLeft = Math.Max(5, st.MaxLeftDeg > 0 ? st.MaxLeftDeg : st.MaxDeg);
+            double sureRight = st.SureRight > 0 ? st.SureRight : 1, sureLeft = st.SureLeft > 0 ? st.SureLeft : 1;
             double x = st.East, y = st.North, h = st.HeadingRad, d = st.WheelDeg;
             double v = st.SpeedMs, rate = Math.Max(1, st.RateDegS) * dt;
             double rateRight = st.RateRightDegS > 0 ? Math.Max(1, st.RateRightDegS) * dt : rate;
@@ -493,8 +500,8 @@ namespace AgOpenWeb.Services.SmartSteering
                 if (k == lookBackAt && side * psi < 0)
                 {
                     double room = side > 0
-                        ? WayBackRoomM(Math.Abs(psi), d + st.BiasDeg, maxRight + st.BiasDeg, rateRight / dt, v, st.WheelbaseM)
-                        : WayBackRoomM(Math.Abs(psi), -d - st.BiasDeg, maxLeft - st.BiasDeg, rateLeft / dt, v, st.WheelbaseM);
+                        ? WayBackRoomM(Math.Abs(psi), d + st.BiasDeg, (maxRight + st.BiasDeg) * sureRight, rateRight / dt, v, st.WheelbaseM)
+                        : WayBackRoomM(Math.Abs(psi), -d - st.BiasDeg, (maxLeft - st.BiasDeg) * sureLeft, rateLeft / dt, v, st.WheelbaseM);
                     double missing = room - Math.Abs(side);
                     if (missing > 0) cost += KeepWayBack * WayBackWeight * missing * missing;
                 }

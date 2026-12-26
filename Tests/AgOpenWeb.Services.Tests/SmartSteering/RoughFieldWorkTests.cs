@@ -266,8 +266,8 @@ public partial class RoughFieldWorkTests
 
         rep.Setup = $"{field.Name}, {field.Tracks[trackNo].Name}, {width} m {(trailed ? "trailed" : "mounted")}, U-turn radius {radius:F1}, {how}, {(byHand ? "turned by hand" : "U-turns")}, style {cfg.SmartSteering.Calm}: {m}";
 
-        var ground = season?.RealField == true ? new InTheGround(seed, trailed) : null;
-        if (ground != null) rep.Setup += $", held {100 * ground.Holds:F0} %";
+        var ground = season?.RealField == true ? new LikeTheField(seed, trailed, season.Ground == Ground.Rough, season.Twin) : null;
+        if (ground != null) rep.Setup += ", " + ground;
         double v = 0, turning = 0, push = 0, speedDrift = 0, bogUntil = -1, floatUntil = -1, silentUntil = -1, floatE = 0, floatN = 0, imuDrift = 0;
         double drE = 0, drN = 0;
         double handUntil = U(4, 10), handWheel = 0, reverseUntil = -1, nextEvent = U(30, 60), quietSince = 0, sent = 0, lastAngle = 0;
@@ -416,11 +416,12 @@ public partial class RoughFieldWorkTests
             var worn = season?.Wear;
             worn?.Step(t, Dt, lean, v);
             lean += worn?.LeanDeg ?? 0;
-            double rock = G() * 0.3 * m.Push;
+            double rock = G() * (ground == null ? 0.3 * m.Push : 0);
 
             if (season != null) soft *= season.Softness;
 
-            double held = ground?.Turns(Dt, !wasInTurn && turnHand == 0 && !back && (headLine == null || inside > headland - 1)) ?? 1;
+            ground?.Step(t, Dt, v, !wasInTurn && turnHand == 0 && !back && (headLine == null || inside > headland - 1), G());
+            if (ground != null) { lean += ground.Tip; rock = ground.Rock; }
 
             // ---- the wheels, 100 a second ----
             double readScale = season?.ReadScale ?? 1, readShift = season?.ReadShift ?? 0, gain = m.Gain * (season?.GainFactor ?? 1) * (worn?.MotorShare ?? 1), power = worn?.MotorShare ?? 1;
@@ -435,6 +436,7 @@ public partial class RoughFieldWorkTests
                 {
                     limit = Math.Clamp(gain * (now - reading - seenBy), -m.RateLeft * power, m.Rate * power);
                     if (Math.Abs(now - reading - seenBy) < 0.15) limit = 0;   // the module's own dead band
+                    if (ground != null) limit = ground.Motor(now - reading - seenBy, gain, m.RateLeft * power, m.Rate * power);
                     if (season?.Drive is { } drive) limit = drive.Move(t, now - reading - seenBy, power, true);
                 }
                 else limit = Math.Clamp(4 * (handWheel - reading), -30, 30);
@@ -442,9 +444,10 @@ public partial class RoughFieldWorkTests
                 reading = (real / m.Scale - m.ZeroOff) * readScale + readShift;
                 wheel = Math.Clamp(wheel, real - m.Play / 2, real + m.Play / 2);
                 double share = (wheel < 0 ? m.ShareLeft : m.ShareRight) * (1 - 0.25 * soft * m.Push);
-                share *= held;
+                double pulled = wheel;
+                if (ground != null) { share *= ground.Held * ground.AtAngle(wheel); pulled += ground.Pull; }
                 double turningWas = turning;
-                turning += (wheel * share - turning) * Math.Min(1, 0.01 / (m.TyreM > 0 ? 0.05 + m.TyreM / Math.Max(0.3, Math.Abs(v)) : m.YawLag));
+                turning += (pulled * share - turning) * Math.Min(1, 0.01 / (m.TyreM > 0 ? 0.05 + m.TyreM / Math.Max(0.3, Math.Abs(v)) : m.YawLag));
                 double bends = v * Math.Tan(turning * D) / m.Wheelbase;
                 if (m.JointM > 0)
                 {
@@ -453,7 +456,7 @@ public partial class RoughFieldWorkTests
                     e -= m.JointM * bends * Math.Cos(h) * 0.01; n += m.JointM * bends * Math.Sin(h) * 0.01;
                 }
                 h += (bends + push * Math.Min(1, Math.Abs(v)) + v * (worn?.PullPerM(soft) ?? 0)) * 0.01;
-                double slide = m.Slide * Math.Sin(lean * D) * Math.Abs(v) * (0.5 + soft);
+                double slide = m.Slide * Math.Sin(lean * D) * Math.Abs(v) * (0.5 + soft) + (ground?.Crab ?? 0) * D * v;
                 e += (v * Math.Sin(h) + slide * Math.Cos(h)) * 0.01;
                 n += (v * Math.Cos(h) - slide * Math.Sin(h)) * 0.01;
                 season?.Step(t + i * 0.01, e, n, h, v, last);
@@ -463,14 +466,14 @@ public partial class RoughFieldWorkTests
             // ---- what is seen of it ----
             _clock.AdvanceSeconds(season?.ArrivesAfter(Dt) ?? Dt);
             drE += -drE * Dt / 60 + G() * 0.0004; drN += -drN * Dt / 60 + G() * 0.0004;
-            imuDrift += G() * 0.002;
+            imuDrift += G() * (ground?.ImuWalk ?? 0.002);
             var cab = season?.Cab;
             cab?.Step(t, Dt, lean, h, v, rock);
             if (t < silentUntil) { quietSince = t; continue; }
             if (faults?.Silent(t) == true) continue;
             if (season is { FixEvery: > 1 } && (int)Math.Round(t / Dt) % season.FixEvery != 0) continue;
             bool floating = t < floatUntil;
-            double roll = lean + rock, side = m.AntennaHeight * Math.Sin(roll * D);
+            double roll = lean + rock, side = m.AntennaHeight * Math.Sin(roll * D) - (ground?.RocksAboutM ?? 0) * Math.Sin((rock + (ground?.Tip ?? 0)) * D);
             if (cab != null) { side += Math.Max(0.5, m.AntennaHeight - 1.3) * Math.Sin(cab.CabDeg * D); roll += cab.SeenRoll; }   // (it swings about its floor)
             double errE = G() * m.GpsNoise + drE + (floating ? floatE + G() * 0.03 : 0), errN = G() * m.GpsNoise + drN + (floating ? floatN + G() * 0.03 : 0);
             double aE = e + m.AntennaPivot * Math.Sin(h) + side * Math.Cos(h) + errE, aN = n + m.AntennaPivot * Math.Cos(h) - side * Math.Sin(h) + errN;
@@ -481,8 +484,8 @@ public partial class RoughFieldWorkTests
             {
                 CurrentPosition = new Position { Latitude = w.Latitude, Longitude = w.Longitude, Heading = Deg(m.Dual ? hd + G() * 0.1 : course + G() * 0.4), Speed = Math.Abs(v) + G() * 0.02 },
                 FixQuality = floating ? 5 : 4, DifferentialAge = 1, SatellitesInUse = 20, Hdop = 0.6, IsValid = true,
-                HasDualHeading = m.Dual, ImuValid = m.Imu, ImuHeading = Deg(hd + m.ImuOffset * (m.Dual ? 0 : 1) + (cab?.SeenTurn ?? 0) + imuDrift + G() * m.ImuNoise),
-                ImuRoll = m.Imu ? roll + m.RollZero + G() * 0.1 - cfg.Ahrs.RollZero : 0,   // (the parser takes the zero off)
+                HasDualHeading = m.Dual, ImuValid = m.Imu, ImuHeading = Deg(hd + m.ImuOffset * (m.Dual ? 0 : 1) + (cab?.SeenTurn ?? 0) + (ground?.SeenTurn ?? 0) + imuDrift + G() * (ground?.ImuNoise ?? m.ImuNoise)),
+                ImuRoll = m.Imu ? roll + m.RollZero + G() * (ground?.RollNoise ?? 0.1) - cfg.Ahrs.RollZero : 0,   // (the parser takes the zero off)
             };
             if (season != null) { if (season.ComesIn(data) is not { } came) continue; data = came; }
             gps.UpdateGpsData(faults?.Gps(t, data, hd) ?? data);
