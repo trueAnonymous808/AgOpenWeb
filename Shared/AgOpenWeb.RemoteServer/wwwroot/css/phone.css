@@ -122,3 +122,12 @@
     max-width: calc(100 * var(--vw) - var(--rb) - 8px); max-height: calc(100 * var(--vh) - var(--bar-bottom) - 8px); overflow-y: auto; }
 }
 @media (max-width: 560px) { #dlg-tracks .trk-toolbar { flex-wrap: wrap; } }
+/* COM ports: the line's name and its switch above, its port and baud rate below. */
+@media (max-width: 560px) {
+  .am-row { grid-template-columns: 16px minmax(0, 1.2fr) minmax(0, 1fr) 84px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+  .am-row > .nio-mod { grid-column: 2 / 4; }
+  .am-row > .cfg-act { grid-area: 1 / 4; }
+  .am-row > select:first-of-type { grid-column: 2; grid-row: 2; }
+  .am-row > select:last-of-type { grid-column: 3 / 5; grid-row: 2; }
+  .am-row > small { min-height: 0; }
+}
