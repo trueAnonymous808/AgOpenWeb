@@ -60,9 +60,9 @@ public sealed class RemoteServerHost
     public void ResendConfig() => _broadcaster?.ResendConfig();
 
     /// <summary>Broadcast a one-shot notification (a refusal or failure, #109) to every
-    /// connected client.</summary>
-    public void ShowToast(string message)
-        => _ = _ws?.BroadcastAsync(WireCodec.EncodeToast(message));
+    /// connected client. One that <paramref name="stays"/> is on the screen until it is tapped.</summary>
+    public void ShowToast(string message, bool stays = false)
+        => _ = _ws?.BroadcastAsync(WireCodec.EncodeToast(message, stays));
 
     /// <summary>List the Import folder for the pickers, in the background (<c>import.scan</c>);
     /// a new listing goes out in the next FieldOps frame.</summary>

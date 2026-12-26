@@ -429,7 +429,37 @@ public class CoverageMapService : ICoverageMapService
                 EmitPerimeterSide(run.Right, run.Left, result);
             }
         }
+        for (int i = 0; i < result.Count; i++) result[i] = WithoutPointsOnTheWay(result[i]);
         return result;
+    }
+
+    private const double EDGE_TOLERANCE = 0.05;   // metres, half a cell of the map; the stroke is 0.6 wide
+
+    // The points that lie on the straight between the ones kept go (within the tolerance): a pass is a few points instead of
+    // one every two metres. From each point kept, as far as one direction runs by all the points passed within the tolerance.
+    private static IReadOnlyList<Vec2> WithoutPointsOnTheWay(IReadOnlyList<Vec2> line)
+    {
+        if (line.Count < 3) return line;
+        var kept = new List<Vec2> { line[0] };
+        double way = 0, from = 0, to = 0;   // the directions that do, as angles off the first one
+        bool open = false;
+        for (int i = 1; i < line.Count; i++)
+        {
+            for (; ; )
+            {
+                var a = kept[^1];
+                double de = line[i].Easting - a.Easting, dn = line[i].Northing - a.Northing, far = Math.Sqrt(de * de + dn * dn);
+                if (far <= EDGE_TOLERANCE) break;
+                double spread = Math.Asin(EDGE_TOLERANCE / far), here = Math.Atan2(de, dn);
+                if (!open) { (way, from, to, open) = (here, -spread, spread, true); break; }
+                double off = Math.IEEERemainder(here - way, 2 * Math.PI);
+                if (off >= from && off <= to) { from = Math.Max(from, off - spread); to = Math.Min(to, off + spread); break; }
+                kept.Add(line[i - 1]);
+                open = false;
+            }
+        }
+        kept.Add(line[^1]);
+        return kept;
     }
 
     // Emit contiguous runs of `edge` vertices whose outward side (away from `other`) is

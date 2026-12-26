@@ -74,6 +74,7 @@ public sealed class MapBroadcaster : IAsyncDisposable
     public Func<(double Pitch, double Zoom, int CameraMode)?>? ViewPrefsProvider { get; set; }
     private volatile bool _coverageInitSent;
     private double _lastCellSize;
+    private byte[]? _lastEdge;
     // Last coverage grid announced to clients (origin + dims). A change here with the SAME cell
     // size is a bounds-EXPANSION: the added ground is empty, so we send a new init only and the
     // client re-anchors its existing coverage — no rescan, no resend. A cell-size change or a
@@ -137,6 +138,7 @@ public sealed class MapBroadcaster : IAsyncDisposable
             if (_coverageProjector.Snapshot() is { } snap)
                 frames.Add(WireCodec.EncodeCoverageCells(snap));
             frames.Add(WireCodec.EncodeWorkTrail(_coverage.GetWorkTrail(1)));
+            frames.Add(WireCodec.EncodeCoverageEdge(_coverage.GetCoveragePerimeter()));
         }
         return frames;
     }
@@ -444,6 +446,7 @@ public sealed class MapBroadcaster : IAsyncDisposable
                 _coverageInitSent = false;
                 _coverageReload = false;
                 _lastCellSize = 0;
+                _lastEdge = null;   // (the page drops its own)
                 _coverageProjector.ResetSent();
                 await _ws.BroadcastAsync(WireCodec.EncodeCoverageClear(), ct).ConfigureAwait(false);
             }
@@ -453,12 +456,17 @@ public sealed class MapBroadcaster : IAsyncDisposable
         // Crisp worked-area edge: the vector perimeter (bounded by perimeter length,
         // not area). ~2 Hz — it shifts slowly as passes are laid, and the client just
         // replaces its set. Only once a field/coverage grid exists.
-        if (++_perimTick >= 5)
+        // A long one less often (about 100 KB a second, every 5 s at the least): the cells under it are there at once.
+        if (++_perimTick >= Math.Clamp((_lastEdge?.Length ?? 0) / 10_000, 5, 50))
         {
             _perimTick = 0;
-            if (_coverageInitSent)
-                await _ws.BroadcastAsync(WireCodec.EncodeCoverageEdge(_coverage.GetCoveragePerimeter()), ct)
-                    .ConfigureAwait(false);
+            if (_coverageInitSent && _ws.ClientCount > 0)
+            {
+                // Only when it changed: a new screen gets it in its seed.
+                var edge = WireCodec.EncodeCoverageEdge(_coverage.GetCoveragePerimeter());
+                if (_lastEdge is null || !edge.AsSpan().SequenceEqual(_lastEdge))
+                    await _ws.BroadcastAsync(_lastEdge = edge, ct).ConfigureAwait(false);
+            }
         }
 
         // Status bar changes slowly (fix/age/modules) — send at ~2 Hz, not

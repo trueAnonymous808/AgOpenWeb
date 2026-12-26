@@ -161,6 +161,42 @@ public class WebSocketHubTests
         Assert.That(revoked, Is.EqualTo(new[] { "client disconnected" }), "it held control: the failsafe ran");
     }
 
+    /// <summary>
+    /// A screen that draws slower than the frames come: the old ticks, edges and statuses waited in line for it, so it showed
+    /// the tractor ever further back, until 64 MB waited (after 7.5 hours in the VM) and it was cut off with the sections working.
+    /// </summary>
+    [Test]
+    public async Task A_slow_browser_gets_the_newest_state_and_everything_that_adds_up()
+    {
+        var hub = new WebSocketHub(new ControlAuthority());
+        var slow = new FakeSocket();
+        var task = hub.HandleAsync(slow, CancellationToken.None);
+        await Until(() => slow.Received.Count == 1);   // (hello)
+        slow.StopReading();
+        await hub.BroadcastAsync(Frame(0));             // this one is on its way
+        await Task.Delay(50);
+        var edge = new byte[1024 * 1024];
+        edge[0] = WireCodec.CoverageEdge;
+        for (byte i = 1; i <= 100; i++)                 // 100 MB of edges
+        {
+            await hub.BroadcastAsync(new[] { WireCodec.Tick, i });
+            await hub.BroadcastAsync(edge);
+            await hub.BroadcastAsync(new[] { WireCodec.CoverageCells, i });
+            await hub.BroadcastAsync(new[] { WireCodec.Status, i });
+        }
+        slow.Read();
+        await Until(() => slow.Received.Any(f => f[0] == WireCodec.Status));
+
+        Assert.That(slow.Aborted, Is.False, "cut off");
+        IEnumerable<byte> Of(byte kind) => slow.Received.Where(f => f[0] == kind).Select(f => f[1]);
+        Assert.That(Of(WireCodec.Tick), Is.EqualTo(new byte[] { 100 }));
+        Assert.That(Of(WireCodec.Status), Is.EqualTo(new byte[] { 100 }));
+        Assert.That(slow.Received.Count(f => f[0] == WireCodec.CoverageEdge), Is.EqualTo(1));
+        Assert.That(Of(WireCodec.CoverageCells), Is.EqualTo(Enumerable.Range(1, 100).Select(i => (byte)i)), "the painted cells add up: each one, in order");
+        slow.Leave();
+        await task;
+    }
+
     [Test]
     public async Task What_is_broadcast_while_the_seed_is_built_goes_out_after_the_seed()
     {

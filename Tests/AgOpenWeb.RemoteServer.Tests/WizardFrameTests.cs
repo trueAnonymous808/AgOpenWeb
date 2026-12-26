@@ -31,22 +31,42 @@ public class WizardFrameTests
         });
     }
 
-    /// <summary>The host takes no wizard.open from a screen that only watches: the wizard opened there all black, with nothing in it.</summary>
-    [TestCase(false, "shut,said")]
-    [TestCase(true, "open,sent")]
-    public void The_wizard_opens_only_on_the_screen_in_control(bool control, string expected)
+    /// <summary>
+    /// The link was lost and the sections turned off: the notice was up for four seconds, and the machine went on for 27 minutes
+    /// without working (the VM's 8 hour run). It stays until it is tapped; another notice in between does not take it away.
+    /// </summary>
+    [Test]
+    public void What_was_turned_off_with_the_screen_lost_stays_on_the_screen_until_it_is_tapped()
+    {
+        Assert.That(WireCodec.EncodeToast("x", stays: true)[^1], Is.EqualTo(1));
+        Assert.That(WireCodec.EncodeToast("x")[^1], Is.EqualTo(0));
+
+        string js = File.ReadAllText(Path.Combine(Js(), "alerts.js"));
+        int from = js.IndexOf("let toastMsg = ", StringComparison.Ordinal), to = js.IndexOf("// ---- Alert sounds", StringComparison.Ordinal);
+        string output = Node($$"""
+            let toastTimer = null, later = null, tap = null;
+            const set = new Set(), el = { textContent: '', classList: { add: c => set.add(c), remove: c => set.delete(c), toggle: (c, on) => on ? set.add(c) : set.delete(c) }, addEventListener: (_, f) => { tap = f; } };
+            const document = { getElementById: () => el }, setTimeout = f => { later = f; return 1; }, clearTimeout = () => { later = null; };
+            {{js[from..to]}}
+            const seen = [], look = () => seen.push(set.has('show') ? el.textContent : '-');
+            showToast('short'); look(); later(); look();
+            showToast('sections off', Infinity); look(); if (later) later(); look();
+            showToast('short'); look(); later(); look();
+            tap({ stopPropagation() {} }); look();
+            process.stdout.write(seen.join('|'));
+            """);
+        Assert.That(output, Is.EqualTo("short|-|sections off|sections off|short|sections off|-"));
+    }
+
+    private static string Js()
     {
         var dir = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
         while (dir != null && !File.Exists(Path.Combine(dir.FullName, "AgOpenWeb.sln"))) dir = dir.Parent;
-        string open = File.ReadLines(Path.Combine(dir!.FullName, "Shared", "AgOpenWeb.RemoteServer", "wwwroot", "js", "wizards.js")).Single(l => l.StartsWith("function openSteerWizard("));
-        string script = $$"""
-            let _wzKey, wizard, opened = 'shut', told = '';
-            const iHoldControl = {{(control ? "true" : "false")}}, tr = s => s, showToast = () => { told = 'said'; }, wzGoneReset = () => {};
-            const transport = { send() { told = 'sent'; } }, wzOverlay = { classList: { add() { opened = 'open'; } } };
-            {{open}}
-            openSteerWizard();
-            process.stdout.write(opened + ',' + told);
-            """;
+        return Path.Combine(dir!.FullName, "Shared", "AgOpenWeb.RemoteServer", "wwwroot", "js");
+    }
+
+    private static string Node(string script)
+    {
         var psi = new ProcessStartInfo("node") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
         psi.ArgumentList.Add("-e");
         psi.ArgumentList.Add(script);
@@ -55,7 +75,25 @@ public class WizardFrameTests
         catch (System.ComponentModel.Win32Exception) { Assert.Ignore("node is not installed"); throw; }
         string output = p.StandardOutput.ReadToEnd(), error = p.StandardError.ReadToEnd();
         p.WaitForExit();
-        Assert.That(output, Is.EqualTo(expected), error);
+        Assert.That(error, Is.Empty);
+        return output;
+    }
+
+    /// <summary>The host takes no wizard.open from a screen that only watches: the wizard opened there all black, with nothing in it.</summary>
+    [TestCase(false, "shut,said")]
+    [TestCase(true, "open,sent")]
+    public void The_wizard_opens_only_on_the_screen_in_control(bool control, string expected)
+    {
+        string open = File.ReadLines(Path.Combine(Js(), "wizards.js")).Single(l => l.StartsWith("function openSteerWizard("));
+        string output = Node($$"""
+            let _wzKey, wizard, opened = 'shut', told = '';
+            const iHoldControl = {{(control ? "true" : "false")}}, tr = s => s, showToast = () => { told = 'said'; }, wzGoneReset = () => {};
+            const transport = { send() { told = 'sent'; } }, wzOverlay = { classList: { add() { opened = 'open'; } } };
+            {{open}}
+            openSteerWizard();
+            process.stdout.write(opened + ',' + told);
+            """);
+        Assert.That(output, Is.EqualTo(expected));
     }
 
     [Test]

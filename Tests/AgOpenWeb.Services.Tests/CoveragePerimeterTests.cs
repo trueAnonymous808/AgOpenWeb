@@ -40,6 +40,35 @@ public class CoveragePerimeterTests
         Assert.That(eastings, Is.EqualTo(new[] { 10.3, 15.7 }).Within(1e-9));
     }
 
+    /// <summary>
+    /// The edge goes to every screen again and again: with a point every two metres it was half a megabyte twice a second at the
+    /// end of a day, and a weak computer fell behind.
+    /// </summary>
+    [Test]
+    public void A_straight_edge_is_a_few_points_and_a_bend_stays_within_five_centimetres()
+    {
+        Assert.That(PaintStrip(10, 16, -80, 80).GetCoveragePerimeter().Select(l => l.Count), Is.All.EqualTo(2));
+
+        var store = new ConfigurationStore();
+        ConfigurationStore.SetInstance(store);
+        var svc = new CoverageMapService(store);
+        svc.SetFieldBounds(-10, 220, -10, 220);
+        Vec2 At(double r, double a) => new(r * Math.Sin(a), r * Math.Cos(a));
+        svc.StartMapping(0, At(200, 0), At(206, 0));
+        for (double a = 0.01; a < 1.5; a += 0.01) svc.AddCoveragePoint(0, At(200, a), At(206, a));
+        svc.StopMapping(0);
+
+        var inner = svc.GetCoveragePerimeter().MinBy(l => l.Max(p => p.GetLength()))!;
+        Assert.That(inner, Has.Count.LessThan(100), "points of 150");
+        for (int i = 1; i < inner.Count; i++)
+        {
+            var mid = new Vec2((inner[i - 1].Easting + inner[i].Easting) / 2, (inner[i - 1].Northing + inner[i].Northing) / 2);
+            Assert.That(mid.GetLength(), Is.EqualTo(200.3).Within(0.055), "the 5 cm, and the chord of the points two metres apart");
+        }
+        Assert.That(inner[0].GetLength(), Is.EqualTo(200.3).Within(1e-6));
+        Assert.That(Math.Atan2(inner[^1].Easting, inner[^1].Northing), Is.GreaterThan(1.48), "to its end");
+    }
+
     [Test]
     public void Perimeter_of_a_section_narrower_than_the_stroke_runs_down_its_middle()
     {

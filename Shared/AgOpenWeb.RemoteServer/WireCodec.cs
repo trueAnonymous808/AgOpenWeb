@@ -114,12 +114,14 @@ public static class WireCodec
         return frame;
     }
 
-    public static byte[] EncodeToast(string message)
+    /// <param name="stays">On the screen until it is tapped, not for a few seconds.</param>
+    public static byte[] EncodeToast(string message, bool stays = false)
     {
         using var ms = new MemoryStream();
         using var w = new BinaryWriter(ms);
         w.Write(Toast);
         WriteStr(w, message);
+        w.Write((byte)(stays ? 1 : 0));
         return ms.ToArray();
     }
 

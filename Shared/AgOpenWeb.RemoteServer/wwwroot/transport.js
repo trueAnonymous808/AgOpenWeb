@@ -572,7 +572,8 @@ window.RemoteTransport = {
         }
         case TYPE.TOAST: {
           // One-shot refusal/failure notification (#109).
-          handlers.onToast && handlers.onToast(str());
+          const text = str(), stays = u8() === 1;
+          handlers.onToast && handlers.onToast(text, stays);
           break;
         }
         case TYPE.DRIVE_PICK: {

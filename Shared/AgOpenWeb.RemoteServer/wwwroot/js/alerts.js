@@ -74,7 +74,7 @@ function syncDualHeadingWarning(s) {
   dualHeadingMissingShown = missing;
   if (missing) { showToast(DUAL_HEADING_MISSING_MSG, 10000); return; }
   const t = document.getElementById('toast');
-  if (toastMsg === DUAL_HEADING_MISSING_MSG) { clearTimeout(toastTimer); t.classList.remove('show'); }
+  if (toastMsg === DUAL_HEADING_MISSING_MSG) { clearTimeout(toastTimer); t.classList.remove('show'); if (toastStays) showToast(toastStays, Infinity); }
 }
 // GPS data lost: the host's debounced flag (it has already switched autosteer and the
 // sections off); the line clears as soon as data flows again, module or simulator.
@@ -98,14 +98,21 @@ function syncRtkLost(s) {
   set('.rl-time', time + (r.bridged ? ' · ±' + (s.isMetric ? r.errorCm + ' cm' : (r.errorCm / 2.54).toFixed(0) + ' in') : ''));
   set('.rl-why', r.linkDown ? tr('The corrections stopped arriving') : tr('The receiver lost the fix: trees, buildings, sky view'));
 }
-let toastMsg = '';
+let toastMsg = '', toastStays = ''; // toastStays: what was turned off with the screen lost, up until it is tapped
 function showToast(msg, ms = 4000) {
+  if (ms === Infinity) toastStays = msg;
   const t = document.getElementById('toast');
   toastMsg = msg; // what was asked for; the element's text may be a translation
   t.textContent = msg; t.classList.add('show');
+  t.classList.toggle('stays', msg === toastStays);
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), ms);
+  if (msg === toastStays) return;
+  toastTimer = setTimeout(() => { if (toastStays) showToast(toastStays, Infinity); else t.classList.remove('show'); }, ms);
 }
+document.getElementById('toast').addEventListener('pointerdown', e => {
+  e.stopPropagation(); toastStays = '';
+  document.getElementById('toast').classList.remove('show');
+});
 
 // ---- Alert sounds ----------------------------------------------------------
 // The host (which may be a headless box with no speaker) decides WHAT is audible

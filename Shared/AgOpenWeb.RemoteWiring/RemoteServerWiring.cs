@@ -894,7 +894,7 @@ public static partial class RemoteServerWiring
                     // state lives in the browser.)
                     // ControlAuthority raises Revoked just before Changed, on the same thread,
                     // so the failsafe's reason is here when the release below runs.
-                    string? controlLostReason = null;
+                    string? controlLostReason = null, controlLostNotice = null;
                     server.AuthorityChangedHandler = (held, name) =>
                     {
                         vt?.AbortKeys(); // a VT key held by the last holder ends here
@@ -905,7 +905,9 @@ public static partial class RemoteServerWiring
                             // that has control now (the one that came back, or another).
                             dispatcher.Post(() =>
                             {
-                                if (vm.TakeControlLostNotice() is { } notice) vm.ReportFailure(notice);
+                                if (vm.TakeControlLostNotice() is not { } notice) return;
+                                controlLostNotice = notice;   // (up until it is tapped: the machine may be driving on, not working)
+                                vm.ReportFailure(notice);
                             });
                             return;
                         }
@@ -962,7 +964,7 @@ public static partial class RemoteServerWiring
                     };
 
                     // Refusals and failures (#109): shown as a short notification on the web.
-                    vm.FailureReported += msg => server.ShowToast(msg);
+                    vm.FailureReported += msg => server.ShowToast(msg, stays: msg == controlLostNotice);
                     vm.NtripNoticeReported += msg => server.ShowToast(msg);
 
                     // AiO board messages (PGN 221), when "AiO Board Msgs" is on (#110).

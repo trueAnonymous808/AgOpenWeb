@@ -499,7 +499,7 @@ const transport = RemoteTransport.create({
   onSound(id) { Sounds.play(id); },
   onRoadNav(route, data) { onRoadNavFrame(route, data); }, // js/road-nav.js
   onPrompt(p) { hostPrompt = p; renderHostPrompt(); },
-  onToast(msg) { showToast(hostText(msg)); }, // js/wizard-text.js
+  onToast(msg, stays) { showToast(hostText(msg), stays ? Infinity : undefined); }, // js/wizard-text.js
   onHardwareMessage(text, seconds, warning) { showHardwareMessage(text, seconds, warning); },
   onDrivePick(fields) { showDrivePick(fields); },
   onVt(m, t) { Vt.message(m, t); },

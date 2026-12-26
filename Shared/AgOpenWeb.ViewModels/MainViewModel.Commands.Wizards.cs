@@ -3,12 +3,11 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Windows.Input;
-
 using AgOpenWeb.ViewModels.Wizards;
 using AgOpenWeb.ViewModels.Wizards.SteerWizard;
-using CommunityToolkit.Mvvm.Input;
-
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
 
 namespace AgOpenWeb.ViewModels;
 
@@ -136,6 +135,7 @@ public partial class MainViewModel
         }
         // The screen that comes back (or the next one to take control) is told why, once:
         // otherwise AutoSteer and the sections are just off, and the reason only in the log.
+        if (off.Count > 0) _logger.LogWarning("[Browser] {Off} turned off: {Reason}", JoinAnd(off), offReason);
         if (involuntary && off.Count > 0)
             ControlLostNotice = FormattableString.Invariant(
                 $"{JoinAnd(off)} turned off at {DateTime.Now:HH:mm:ss}: the screen in control {ScreenLostWords(offReason)}");
@@ -158,8 +158,8 @@ public partial class MainViewModel
     /// <summary>The notice, once: the caller shows it to the screen that now holds control.</summary>
     public string? TakeControlLostNotice()
     {
-        var n = ControlLostNotice;
-        ControlLostNotice = null;
+        (var n, ControlLostNotice) = (ControlLostNotice, null);
+        if (n != null) _logger.LogInformation("[Browser] Told to the screen in control: {Notice}", n);
         return n;
     }
 

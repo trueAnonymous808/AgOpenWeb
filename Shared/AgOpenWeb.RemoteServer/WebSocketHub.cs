@@ -41,6 +41,65 @@ public sealed class WebSocketHub
     /// <summary>The stall limit in use (<see cref="StalledMs"/>; shorter in tests).</summary>
     public int StallLimitMs { get; set; } = StalledMs;
 
+    /// <summary>
+    /// The frames waiting for one client, in order. Of the kinds that hold a whole state, each newer than the last (the tick, the
+    /// status, the worked area's edge, the wizard), only the newest waits: a screen slower than the frames come got every old one
+    /// too, showed the tractor ever further back, and was cut off in the end. What adds up (painted cells) or happens once waits whole.
+    /// </summary>
+    private sealed class OutQueue
+    {
+        private readonly LinkedList<byte[]> _frames = new();
+        private readonly LinkedListNode<byte[]>?[] _newest = new LinkedListNode<byte[]>?[256];
+        private readonly Channel<bool> _wake = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
+        private bool _complete;
+
+        private static bool HoldsWholeState(byte[] frame) =>
+            frame.Length > 0 && frame[0] is WireCodec.Tick or WireCodec.Status or WireCodec.CoverageEdge or WireCodec.Wizard;
+
+        public bool TryWrite(byte[] frame, out byte[]? replaced)
+        {
+            replaced = null;
+            lock (_frames)
+            {
+                if (_complete) return false;
+                if (HoldsWholeState(frame))
+                {
+                    if (_newest[frame[0]] is { } old) { replaced = old.Value; _frames.Remove(old); }
+                    _newest[frame[0]] = _frames.AddLast(frame);   // (last: after what it refers to, a newer scene)
+                }
+                else _frames.AddLast(frame);
+            }
+            _wake.Writer.TryWrite(true);
+            return true;
+        }
+
+        public bool TryRead(out byte[] frame)
+        {
+            lock (_frames)
+            {
+                if (_frames.First is not { } first) { frame = Array.Empty<byte>(); return false; }
+                frame = first.Value;
+                if (HoldsWholeState(frame)) _newest[frame[0]] = null;
+                _frames.RemoveFirst();
+                return true;
+            }
+        }
+
+        /// <summary>Until there may be frames to read; false once complete.</summary>
+        public async ValueTask<bool> WaitAsync(CancellationToken ct)
+        {
+            if (!await _wake.Reader.WaitToReadAsync(ct).ConfigureAwait(false)) return false;
+            _wake.Reader.TryRead(out _);
+            return true;
+        }
+
+        public void Complete()
+        {
+            lock (_frames) _complete = true;
+            _wake.Writer.TryComplete();
+        }
+    }
+
     private sealed class Client
     {
         public required WebSocket Socket { get; init; }
@@ -54,8 +113,7 @@ public sealed class WebSocketHub
         public int PageNotes;
         /// <summary>The page is in the background (another tab over it, minimized, the screen off).</summary>
         public volatile bool Hidden;
-        public Channel<byte[]> Out { get; } = Channel.CreateUnbounded<byte[]>(
-            new UnboundedChannelOptions { SingleReader = true, SingleWriter = false });
+        public OutQueue Out { get; } = new();
         public long QueuedBytes;
         public int Pending;
         /// <summary>When the queue last moved (a send finished, or it went from empty to not).</summary>
@@ -248,7 +306,7 @@ public sealed class WebSocketHub
             _authority.Drop(id); // revoke + failsafe if this connection held control
             _clients.TryRemove(id, out _);
             Diagnostics.Left(id);
-            client.Out.Writer.TryComplete();
+            client.Out.Complete();
             // Let the sender write what is queued, briefly; a socket that does not take it
             // is aborted (the close below would otherwise wait on it too).
             if (client.Sender is { } sender && await Task.WhenAny(sender, Task.Delay(1000)).ConfigureAwait(false) != sender)
@@ -268,9 +326,10 @@ public sealed class WebSocketHub
     {
         try
         {
-            var reader = c.Out.Reader;
-            while (await reader.WaitToReadAsync(ct).ConfigureAwait(false))
-                while (reader.TryRead(out var frame))
+            for (bool more = true; more;)
+            {
+                more = await c.Out.WaitAsync(ct).ConfigureAwait(false);   // (false: complete; what is left still goes out)
+                while (c.Out.TryRead(out var frame))
                 {
                     await c.Socket.SendAsync(frame, WebSocketMessageType.Binary, endOfMessage: true, ct)
                         .ConfigureAwait(false);
@@ -279,6 +338,7 @@ public sealed class WebSocketHub
                     Volatile.Write(ref c.ProgressTicks, Environment.TickCount64);
                     Volatile.Write(ref c.SentTicks, Environment.TickCount64);
                 }
+            }
         }
         catch (Exception ex)
         {
@@ -303,7 +363,12 @@ public sealed class WebSocketHub
         long now = Environment.TickCount64;
         if (Interlocked.Increment(ref c.Pending) == 1) Volatile.Write(ref c.ProgressTicks, now);
         long queued = Interlocked.Add(ref c.QueuedBytes, frame.Length);
-        if (!c.Out.Writer.TryWrite(frame)) return; // completed: the client is leaving
+        if (!c.Out.TryWrite(frame, out var replaced)) return; // completed: the client is leaving
+        if (replaced != null)
+        {
+            Interlocked.Decrement(ref c.Pending);
+            queued = Interlocked.Add(ref c.QueuedBytes, -replaced.Length);
+        }
         long stalled = now - Volatile.Read(ref c.ProgressTicks);
         if (queued > MaxQueuedBytes || stalled > StallLimitMs)
             CutOff(c, $"it took nothing it was sent for {Secs(stalled)}, {queued / 1024} KB waiting");
@@ -314,7 +379,7 @@ public sealed class WebSocketHub
     private static void CutOff(Client c, string why)
     {
         if (Interlocked.CompareExchange(ref c.CutOff, why, null) != null) return;
-        c.Out.Writer.TryComplete();
+        c.Out.Complete();
         try { c.Socket.Abort(); } catch { /* already gone */ }
     }
 

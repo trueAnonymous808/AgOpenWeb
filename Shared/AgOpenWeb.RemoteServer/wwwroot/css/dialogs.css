@@ -54,6 +54,10 @@
   font: 600 15px system-ui, sans-serif; text-align: center; pointer-events: none; z-index: 70;
   box-shadow: 0 4px 16px rgba(0,0,0,0.5); }
 #toast.show { display: block; }
+/* (Above the section buttons: they are what turns the sections on again.) */
+#toast.stays { bottom: calc(160px + var(--sab, 0px)); width: max-content; box-sizing: border-box; pointer-events: auto; cursor: pointer; font-size: 17px; border-width: 2px; }
+#toast.stays::after { content: '✕'; margin-left: 14px; opacity: 0.8; }
+@media (max-width: 600px) { #toast.stays { max-width: 270px; } } /* (beside the right buttons) */
 /* No link to the host: a red panel over the map (the map stays). Below the nav and dialogs, no pointer events. */
 #linklost { position: fixed; top: 50%; left: calc(50% + var(--map-dx)); transform: translate(-50%, -50%); z-index: 10;
   width: min(420px, calc(100 * var(--vw) - var(--map-l) - var(--map-r) - 32px)); padding: 26px 24px; border-radius: 14px; display: none;
