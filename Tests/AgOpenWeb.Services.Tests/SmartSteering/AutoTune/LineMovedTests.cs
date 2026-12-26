@@ -27,6 +27,29 @@ namespace AgOpenWeb.Services.Tests.SmartSteering
             Assert.That(s.Moved, Is.False);
         }
 
+        /// <summary>Coming on from the side the tractor crosses the line and runs over it: that is no weave of the line held.</summary>
+        [Test]
+        public void RunningOverTheLineWhileComingOntoItIsNotHoldingIt()
+        {
+            var s = new LineSettle();
+            double north = 0;
+            int heldFarOff = 0;
+            for (double way = 0; way < 40; way += 0.25)
+                if (s.Update(0, north += 0.25, 2 * System.Math.Exp(-way / 6) * System.Math.Cos(way / 4), true) && System.Math.Exp(-way / 6) > 0.05) heldFarOff++;
+            Assert.That(heldFarOff, Is.Zero);
+            Assert.That(s.Settled, Is.True, "on the line in the end");
+        }
+
+        /// <summary>A setting that weaves wide never stays on the line: it is judged all the same.</summary>
+        [Test]
+        public void AWideWeaveIsJudged()
+        {
+            var s = new LineSettle();
+            double north = 0;
+            for (int i = 0; i < 260; i++) s.Update(0, north += 0.25, 0.5 * System.Math.Sin(north / 6), true);
+            Assert.That(s.Settled, Is.True);
+        }
+
         [Test]
         public void ANudgeNeverReachedIsJudgedAfter30m()
         {
