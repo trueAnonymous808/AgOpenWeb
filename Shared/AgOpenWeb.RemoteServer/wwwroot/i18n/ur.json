@@ -1455,6 +1455,7 @@
   "Public": "عوامی",
   "Pure Pursuit default; Stanley more responsive at low speed": "Pure Pursuit ڈیفالٹ؛ Stanley کم رفتار پر زیادہ تیز ردعمل",
   "Pure Pursuit is a good default; Stanley is more responsive at low speeds.": "Pure Pursuit اچھا ڈیفالٹ ہے؛ Stanley کم رفتار پر زیادہ تیز ردعمل دیتا ہے۔",
+  "iLQR holds the line, MPC comes onto it and does the turns": "iLQR لائن پر رکھتا ہے، MPC لائن پر لاتا اور موڑ کاٹتا ہے",
   "Pure Pursuit: shorter in curves, longer when it weaves": "Pure Pursuit: خم میں چھوٹا، لہرائے تو لمبا",
   "Purple": "جامنی",
   "Put the curve back as it was": "خم کو پہلے جیسا کریں",
@@ -2395,5 +2396,11 @@
   "✕ Cancel": "✕ منسوخ",
   "＋ Add": "＋ نیا",
   "Address": "پتہ",
-  "Give the address of the CAN adapter first": "پہلے CAN اڈاپٹر کا پتہ درج کریں"
+  "Give the address of the CAN adapter first": "پہلے CAN اڈاپٹر کا پتہ درج کریں",
+  "Antenna to the side": "اینٹینا کی دائیں بائیں جگہ",
+  "{off} right of where it is set, give or take {within}": "مقررہ جگہ سے {off} دائیں، ±{within}",
+  "{off} left of where it is set, give or take {within}": "مقررہ جگہ سے {off} بائیں، ±{within}",
+  "Set the measured antenna offset": "ناپا ہوا اینٹینا آفسیٹ مقرر کریں",
+  "The antenna seems to stand elsewhere than set. Measure it, or set the antenna offset to {offset}": "اینٹینا مقررہ جگہ سے الگ لگتا ہے۔ اسے ناپیں یا اینٹینا آفسیٹ {offset} مقرر کریں",
+  "For a quick result drive a steady 5 km/h on level ground and swing left and right for 3 minutes, one swing in 5 seconds": "جلد نتیجے کے لیے ہموار زمین پر یکساں 5 km/h سے چلائیں اور 3 منٹ دائیں بائیں لہرائیں، ایک جھول 5 سیکنڈ میں"
 }

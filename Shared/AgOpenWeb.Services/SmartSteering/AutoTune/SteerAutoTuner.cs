@@ -46,7 +46,7 @@ public sealed class SteerAutoTuner
     public bool WizardOpen { get; set; }
 
     private SmartSteeringConfig Smart => _store.SmartSteering;
-    // MPC, LQR and the hybrid make up for what the tyres lose, side by side, angle by angle: the sensor's scale must not be
+    // Every method but Pure Pursuit makes up for what the tyres lose, side by side, angle by angle: the sensor's scale must not be
     // moved for it as well. (The straight ahead is learnt whoever steers.)
     private bool LostTurningMadeUpFor => !_store.Guidance.IsStanley && Smart.Method != SteerMethod.PurePursuit;
     private bool PurePursuitSteers => !_store.Guidance.IsStanley && Smart.Method == SteerMethod.PurePursuit;
@@ -275,7 +275,7 @@ public sealed class SteerAutoTuner
 
         bool holding = steering && s.OnTrack && s.SpeedKmh > 1;
         if (_useOf != Smart.Method) { _useOf = Smart.Method; _mpcUse.Reset(); }
-        if (holding && held) _mpcUse.Add(Smart.Method == SteerMethod.Hybrid ? s.MpcShare : Smart.Method == SteerMethod.Mpc ? 1 : 0);
+        if (holding && held) _mpcUse.Add(Smart.Method is SteerMethod.Hybrid or SteerMethod.Ilqr or SteerMethod.Auto ? s.MpcShare : Smart.Method == SteerMethod.Mpc ? 1 : 0);
         _deadTimeS = s.DeadTimeS;
         // (the method in the key: another one is another pass; the direction: the way back is one too)
         if (_passes.Feed(s.T, holding, s.Pass + (s.SameWay ? "+" : "-"), Smart.Method.ToString(), s.Easting, s.Northing, s.OffLineM, onLine && !_settle.Moved) is { } pass) TurnsPass(pass);
@@ -831,7 +831,7 @@ public sealed class SteerAutoTuner
         ? _mpcUse.Matters
         : (Smart.Method != SteerMethod.Lqr && _mpcUse.Matters)
             || (Smart.Method != SteerMethod.Mpc && MethodUse.StyleMovesLqr((int)Math.Round(now), (int)Math.Round(next),
-                Smart.Method == SteerMethod.Hybrid, Math.Round(_deadTimeS, 1)));
+                Smart.Method is SteerMethod.Hybrid or SteerMethod.Ilqr or SteerMethod.Auto, Math.Round(_deadTimeS, 1)));
 
     private double Get(Tuned what) => what == Tuned.Style ? Smart.Calm : Smart.HorizonS;
     private void Set(Tuned what, double v)

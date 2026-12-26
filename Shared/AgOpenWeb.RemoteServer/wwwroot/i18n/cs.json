@@ -1592,6 +1592,7 @@
   "Proportional gain, fast": "Proporcionální zesílení, rychle",
   "Pure Pursuit default; Stanley more responsive at low speed": "Výchozí je Pure Pursuit; Stanley reaguje při nízké rychlosti svižněji",
   "Pure Pursuit is a good default; Stanley is more responsive at low speeds.": "Pure Pursuit je dobrá výchozí volba; Stanley reaguje při nízkých rychlostech svižněji.",
+  "iLQR holds the line, MPC comes onto it and does the turns": "iLQR drží linii, MPC na ni najíždí a otáčí",
   "Pure Pursuit: shorter in curves, longer when it weaves": "Pure Pursuit: v zatáčkách kratší, při vlnění delší",
   "Put the curve back as it was": "Vrátit křivku, jak byla",
   "QZSS ephemeris": "Efemeridy QZSS",
@@ -2423,5 +2424,11 @@
   "✕ Cancel": "✕ Zrušit",
   "＋ Add": "＋ Přid.",
   "Address": "Adresa",
-  "Give the address of the CAN adapter first": "Nejprve zadejte adresu CAN adaptéru"
+  "Give the address of the CAN adapter first": "Nejprve zadejte adresu CAN adaptéru",
+  "Antenna to the side": "Anténa do strany",
+  "{off} right of where it is set, give or take {within}": "{off} vpravo od nastavení, ±{within}",
+  "{off} left of where it is set, give or take {within}": "{off} vlevo od nastavení, ±{within}",
+  "Set the measured antenna offset": "Nastavit změřené posunutí antény",
+  "The antenna seems to stand elsewhere than set. Measure it, or set the antenna offset to {offset}": "Anténa zřejmě stojí jinde, než je nastaveno. Změřte ji nebo nastavte posunutí antény na {offset}",
+  "For a quick result drive a steady 5 km/h on level ground and swing left and right for 3 minutes, one swing in 5 seconds": "Pro rychlý výsledek jeďte stálých 5 km/h po rovině a 3 minuty kličkujte vlevo a vpravo, jeden výkyv za 5 sekund"
 }

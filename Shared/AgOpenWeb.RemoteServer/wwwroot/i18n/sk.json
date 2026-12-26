@@ -1455,6 +1455,7 @@
   "Public": "Verejné",
   "Pure Pursuit default; Stanley more responsive at low speed": "Predvolené Pure Pursuit; Stanley reaguje rýchlejšie pri nízkej rýchlosti",
   "Pure Pursuit is a good default; Stanley is more responsive at low speeds.": "Pure Pursuit je dobrá predvoľba; Stanley reaguje rýchlejšie pri nízkych rýchlostiach.",
+  "iLQR holds the line, MPC comes onto it and does the turns": "iLQR drží líniu, MPC na ňu nabieha a otáča",
   "Pure Pursuit: shorter in curves, longer when it weaves": "Pure Pursuit: v oblúkoch kratší, pri kľučkovaní dlhší",
   "Purple": "Fialová",
   "Put the curve back as it was": "Vrátiť krivku, ako bola",
@@ -2395,5 +2396,11 @@
   "✕ Cancel": "✕ Zrušiť",
   "＋ Add": "＋ Nové",
   "Address": "Adresa",
-  "Give the address of the CAN adapter first": "Najprv zadajte adresu CAN adaptéra"
+  "Give the address of the CAN adapter first": "Najprv zadajte adresu CAN adaptéra",
+  "Antenna to the side": "Anténa do strany",
+  "{off} right of where it is set, give or take {within}": "{off} vpravo od nastavenia, ±{within}",
+  "{off} left of where it is set, give or take {within}": "{off} vľavo od nastavenia, ±{within}",
+  "Set the measured antenna offset": "Nastaviť zmerané posunutie antény",
+  "The antenna seems to stand elsewhere than set. Measure it, or set the antenna offset to {offset}": "Anténa zrejme stojí inde, než je nastavené. Zmerajte ju alebo nastavte posunutie antény na {offset}",
+  "For a quick result drive a steady 5 km/h on level ground and swing left and right for 3 minutes, one swing in 5 seconds": "Pre rýchly výsledok jazdite stálych 5 km/h po rovine a 3 minúty kľučkujte vľavo a vpravo, jeden výkyv za 5 sekúnd"
 }

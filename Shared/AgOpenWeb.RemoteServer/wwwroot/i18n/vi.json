@@ -1505,6 +1505,7 @@
   "Public": "Công khai",
   "Pure Pursuit default; Stanley more responsive at low speed": "Mặc định Pure Pursuit; Stanley nhạy hơn ở tốc độ thấp",
   "Pure Pursuit is a good default; Stanley is more responsive at low speeds.": "Pure Pursuit là mặc định tốt; Stanley nhạy hơn ở tốc độ thấp.",
+  "iLQR holds the line, MPC comes onto it and does the turns": "iLQR giữ đường, MPC vào đường và quay đầu",
   "Pure Pursuit: shorter in curves, longer when it weaves": "Pure Pursuit: ngắn hơn khi vào cong, dài hơn khi lượn",
   "Purple": "Tím",
   "Put the curve back as it was": "Trả đường cong về như cũ",
@@ -2396,5 +2397,11 @@
   "✕ Cancel": "✕ Hủy",
   "＋ Add": "＋ Thêm",
   "Address": "Địa chỉ",
-  "Give the address of the CAN adapter first": "Hãy nhập địa chỉ của bộ chuyển đổi CAN trước"
+  "Give the address of the CAN adapter first": "Hãy nhập địa chỉ của bộ chuyển đổi CAN trước",
+  "Antenna to the side": "Ăng-ten lệch ngang",
+  "{off} right of where it is set, give or take {within}": "{off} về bên phải so với cài đặt, ±{within}",
+  "{off} left of where it is set, give or take {within}": "{off} về bên trái so với cài đặt, ±{within}",
+  "Set the measured antenna offset": "Đặt độ lệch ăng-ten đã đo",
+  "The antenna seems to stand elsewhere than set. Measure it, or set the antenna offset to {offset}": "Ăng-ten có vẻ ở vị trí khác với cài đặt. Hãy đo lại hoặc đặt độ lệch ăng-ten là {offset}",
+  "For a quick result drive a steady 5 km/h on level ground and swing left and right for 3 minutes, one swing in 5 seconds": "Để có kết quả nhanh, chạy đều 5 km/h trên đất bằng và lượn trái phải trong 3 phút, mỗi nhịp 5 giây"
 }

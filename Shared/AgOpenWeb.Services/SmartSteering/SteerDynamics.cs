@@ -233,6 +233,35 @@ namespace AgOpenWeb.Services.SmartSteering
             }
         }
 
+        /// <summary>Before there is enough for the rest: the speeds and the motor's answer.</summary>
+        public void AnalyzeEarly()
+        {
+            FitMotor(s.Count);
+            EarlySpeeds();
+        }
+
+        public const double FarBehindDeg = 8;       // the motor at its limit for certain, whatever its dead time
+        private const int EarlyDeadSteps = 3;
+        // A slow steering far behind the angle asked: that one stands at its limit, so nothing "moves" for the figures above, and
+        // the steering went on planning with a speed it does not have (a combine of 7 deg/s taken for 10 swung 2 m either way for
+        // minutes). How fast the wheels go then is all there is to know, and is known in a few seconds.
+        private void EarlySpeeds()
+        {
+            int n = s.Count;
+            var right = new List<double>();
+            var left = new List<double>();
+            for (int i = EarlyDeadSteps + 1; i < n; i++)
+            {
+                if (!Joined(i, EarlyDeadSteps + 1)) continue;
+                double move = (s[i][2] - s[i - 1][2]) / StepS, gap = s[i - EarlyDeadSteps][1] - s[i - 1][2];
+                if (Math.Abs(gap) > FarBehindDeg && Math.Sign(move) == Math.Sign(gap) && Math.Abs(move) > MovingDegS) (move > 0 ? right : left).Add(Math.Abs(move));
+            }
+            right.Sort();
+            left.Sort();
+            RightMeasuredDegS = right.Count >= 10 ? right[right.Count * 3 / 4] : double.NaN;
+            LeftMeasuredDegS = left.Count >= 10 ? left[left.Count * 3 / 4] : double.NaN;
+        }
+
         private const double MotorMostUnexplained = 0.7, MotorWorthAStep = 0.97;
         private void FitMotor(int n)
         {
@@ -326,6 +355,14 @@ namespace AgOpenWeb.Services.SmartSteering
             RightDegS = Kept(rights, rightDegS, 100);
             LeftDegS = Kept(lefts, leftDegS, 100);
             AnswerPerS = Kept(answers, answerPerS, 50);
+        }
+
+        /// <summary>The speeds seen before the rest is known: until they are measured properly, and then forgotten (no measurement
+        /// among the others).</summary>
+        public void TakeEarly(SteerDynamics gear)
+        {
+            if (rights.Count == 0 && !double.IsNaN(gear.RightMeasuredDegS)) RightDegS = gear.RightMeasuredDegS;
+            if (lefts.Count == 0 && !double.IsNaN(gear.LeftMeasuredDegS)) LeftDegS = gear.LeftMeasuredDegS;
         }
 
         public void Take(SteerDynamics gear)

@@ -47,6 +47,9 @@ public sealed class OperatorText
     /// <summary>A length in metres, shown to the operator in the units they use, to the metre.</summary>
     public static OperatorValue Metres(string name, double metres) => new(name, metres.ToString("F0", CultureInfo.InvariantCulture), "m");
 
+    /// <summary>A small length in metres, shown to the operator in whole centimetres (or inches).</summary>
+    public static OperatorValue Centimetres(string name, double metres) => new(name, (metres * 100).ToString("F0", CultureInfo.InvariantCulture), "cm");
+
     /// <summary>A speed in km/h, shown to the operator in the units they use, whole.</summary>
     public static OperatorValue KmH(string name, double kmh) => new(name, kmh.ToString("F0", CultureInfo.InvariantCulture), "kmh");
 

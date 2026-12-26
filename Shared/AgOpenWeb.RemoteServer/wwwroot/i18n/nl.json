@@ -1880,6 +1880,7 @@
   "Proportional Gain must be between 1 and 200": "Proportionele versterking moet tussen 1 en 200 liggen",
   "Proportional gain, fast": "Proportionele versterking, snel",
   "Pure Pursuit is a good default; Stanley is more responsive at low speeds.": "Pure Pursuit is een goede standaard; Stanley reageert sneller bij lage snelheid.",
+  "iLQR holds the line, MPC comes onto it and does the turns": "iLQR houdt de lijn, MPC rijdt erop en keert",
   "Pure Pursuit: shorter in curves, longer when it weaves": "Pure Pursuit: korter in bochten, langer als hij slingert",
   "Put the curve back as it was": "Curve terugzetten zoals hij was",
   "Radio channel (MHz)": "Radiokanaal (MHz)",
@@ -2436,5 +2437,11 @@
   "• The {0} profile": "• Het {0}-profiel",
   "• The {0} profile ({1})": "• Het {0}-profiel ({1})",
   "Address": "Adres",
-  "Give the address of the CAN adapter first": "Geef eerst het adres van de CAN-adapter op"
+  "Give the address of the CAN adapter first": "Geef eerst het adres van de CAN-adapter op",
+  "Antenna to the side": "Antenne zijwaarts",
+  "{off} right of where it is set, give or take {within}": "{off} rechts van de ingestelde plek, ±{within}",
+  "{off} left of where it is set, give or take {within}": "{off} links van de ingestelde plek, ±{within}",
+  "Set the measured antenna offset": "Gemeten antenne-offset instellen",
+  "The antenna seems to stand elsewhere than set. Measure it, or set the antenna offset to {offset}": "De antenne lijkt ergens anders te staan dan ingesteld. Meet na of stel de antenne-offset in op {offset}",
+  "For a quick result drive a steady 5 km/h on level ground and swing left and right for 3 minutes, one swing in 5 seconds": "Rijd voor een snel resultaat met constant 5 km/h op vlakke grond en slinger 3 minuten naar links en rechts, één slingering in 5 seconden"
 }

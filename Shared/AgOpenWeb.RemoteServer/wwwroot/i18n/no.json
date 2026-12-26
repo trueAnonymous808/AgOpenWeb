@@ -1455,6 +1455,7 @@
   "Public": "Offentlig",
   "Pure Pursuit default; Stanley more responsive at low speed": "Pure Pursuit er standard; Stanley reagerer raskere i lav fart",
   "Pure Pursuit is a good default; Stanley is more responsive at low speeds.": "Pure Pursuit er et godt standardvalg; Stanley reagerer raskere ved lave hastigheter.",
+  "iLQR holds the line, MPC comes onto it and does the turns": "iLQR holder linjen, MPC kjører inn på den og snur",
   "Pure Pursuit: shorter in curves, longer when it weaves": "Pure Pursuit: kortere i kurver, lengre når den slingrer",
   "Purple": "Lilla",
   "Put the curve back as it was": "Sett kurven tilbake slik den var",
@@ -2395,5 +2396,11 @@
   "✕ Cancel": "✕ Avbryt",
   "＋ Add": "＋ Ny",
   "Address": "Adresse",
-  "Give the address of the CAN adapter first": "Oppgi først adressen til CAN-adapteren"
+  "Give the address of the CAN adapter first": "Oppgi først adressen til CAN-adapteren",
+  "Antenna to the side": "Antenne til siden",
+  "{off} right of where it is set, give or take {within}": "{off} til høyre for det innstilte, ±{within}",
+  "{off} left of where it is set, give or take {within}": "{off} til venstre for det innstilte, ±{within}",
+  "Set the measured antenna offset": "Still inn målt antenneforskyvning",
+  "The antenna seems to stand elsewhere than set. Measure it, or set the antenna offset to {offset}": "Antennen ser ut til å stå et annet sted enn innstilt. Mål etter, eller sett antenneforskyvningen til {offset}",
+  "For a quick result drive a steady 5 km/h on level ground and swing left and right for 3 minutes, one swing in 5 seconds": "For et raskt resultat: kjør jevnt 5 km/t på flat mark og sving til venstre og høyre i 3 minutter, én svingning på 5 sekunder"
 }

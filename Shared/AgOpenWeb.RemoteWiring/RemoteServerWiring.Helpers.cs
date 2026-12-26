@@ -160,6 +160,9 @@ public static partial class RemoteServerWiring
             case "vehicle.antennaPivot": if (D(out var d4)) veh.AntennaPivot = d4; return;
             case "vehicle.antennaHeight": if (D(out var d5)) veh.AntennaHeight = d5; return;
             case "vehicle.antennaOffset": if (D(out var d6)) veh.AntennaOffset = d6; return;
+            case "vehicle.antennaOffsetFound":   // as measured while driving (WorkWatchService)
+                if (double.IsFinite(store.SmartSteering.AntennaOffsetFound)) veh.AntennaOffset = store.SmartSteering.AntennaOffsetFound;
+                return;
             case "vehicle.imuPivot": if (D(out var di1)) veh.ImuPivot = di1; return;
             case "vehicle.imuHeight": if (D(out var di2)) veh.ImuHeight = di2; return;
             case "vehicle.imuOffset": if (D(out var di3)) veh.ImuOffset = di3; return;
@@ -292,9 +295,9 @@ public static partial class RemoteServerWiring
             case "autosteer.steerResponseHold": if (D(out var a1)) { gd.GoalPointLookAheadHold = a1; store.MarkChanged(); } return;
             case "autosteer.integralGain": if (D(out var a2)) { gd.PurePursuitIntegralGain = a2; store.MarkChanged(); } return;
             case "autosteer.isStanleyMode": gd.IsPurePursuit = !B(); store.MarkChanged(); return;
-            // The steering method: 0 Pure Pursuit, 1 Stanley, 2 MPC, 3 LQR, 4 Hybrid (AgOpenGPS's order), and the smart switches.
+            // The steering method: 0 Pure Pursuit, 1 Stanley, 2 MPC, 3 LQR, 4 Hybrid (AgOpenGPS's order), 5 iLQR, 6 Automatic, and the smart switches.
             case "autosteer.steerMethod":
-                if (I(out var am) && am is >= 0 and <= 4)
+                if (I(out var am) && am is >= 0 and <= 6)
                 {
                     gd.IsPurePursuit = am != 1;
                     store.SmartSteering.Method = (AgOpenWeb.Models.Configuration.SteerMethod)Math.Max(0, am - 1);

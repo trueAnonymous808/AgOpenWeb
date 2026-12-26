@@ -43,6 +43,10 @@ public sealed class WorkWatchService
     private readonly HealthMessages _messages = new();
     private readonly BaseWatch _base = new();
     private readonly WeakRecording _weak = new();
+    private readonly AntennaSide _side = new();
+    private (string?, double, double) _sideOf;
+    private int _sidePlane;
+    private bool _sideTold;
     private string? _profile;
     private (int, double, int) _sensor;
     private SteerZero? _zero;
@@ -100,6 +104,7 @@ public sealed class WorkWatchService
             }
             try
             {
+                Side(s);
                 Health(s);
                 Recordings(s);
                 if (s.T - _baseT >= 5 || s.T < _baseT)
@@ -171,9 +176,49 @@ public sealed class WorkWatchService
         gear.Load(smart.Learnt.GearDelayS, smart.Learnt.GearRightDegS, smart.Learnt.GearLeftDegS, smart.Learnt.GearAnswerPerS);
         var items = _health.Items(s.OffsetDeg, ZeroHistory.WanderDeg(smart.ZeroHistory, a.CountsPerDegree * s.WasScale), _play, gear,
             SignalEndDeg(false, s.WasScale), SignalEndDeg(true, s.WasScale));
-        var lines = items.Select(i => new TractorCheckLine(i.State, Name(i.Check).Wire, Detail(i).Wire, i.State >= HealthState.Attention ? Advice(i).Wire : "")).ToArray();
+        var lines = items.Select(i => new TractorCheckLine(i.State, Name(i.Check).Wire, Detail(i).Wire, i.State >= HealthState.Attention ? Advice(i).Wire : "")).Append(SideLine()).ToArray();
         if (!lines.SequenceEqual(smart.TractorChecks)) smart.TractorChecks = lines;
         if (_messages.Next(s.T, DateTime.Now, items) is { } tell) Tell(OperatorText.Say("Tractor check:").Then(Advice(tell)));
+    }
+
+    // ---- the antenna's place to the side ----
+
+    public const double SideSureM = 0.05, SideWorthM = 0.02;   // sure enough to say; less is not worth a change
+
+    private void Side(SteerSample s)
+    {
+        var v = _store.Vehicle;
+        var of = (_store.ActiveVehicleProfileName, v.AntennaOffset, v.AntennaPivot);
+        if (of != _sideOf)
+        {
+            _sideOf = of;
+            _side.Forget();
+            _sideTold = false;
+            _store.SmartSteering.AntennaOffsetFound = double.NaN;
+        }
+        bool usable = s.GoodData && !s.Reverse && s.Plane == _sidePlane;
+        _sidePlane = s.Plane;
+        _side.Add(s.T, s.Easting, s.Northing, s.HeadingRad, s.ImuHeadingDeg * Math.PI / 180, s.SpeedKmh / 3.6, usable);
+    }
+
+    private TractorCheckLine SideLine()
+    {
+        double off = _side.OffM, within = _side.WithinM;
+        string name = OperatorText.Say("Antenna to the side").Wire;
+        bool sure = within <= SideSureM, wrong = sure && Math.Abs(off) > SideWorthM + within;
+        _store.SmartSteering.AntennaOffsetFound = wrong ? Math.Round(_store.Vehicle.AntennaOffset + off, 2) : double.NaN;
+        if (!sure)
+            return new TractorCheckLine(HealthState.Learning, name, OperatorText.Say("Learning...").Wire,
+                OperatorText.Say("For a quick result drive a steady 5 km/h on level ground and swing left and right for 3 minutes, one swing in 5 seconds").Wire);
+        var detail = off > 0
+            ? OperatorText.Say("{off} right of where it is set, give or take {within}", Centimetres("off", off), Centimetres("within", within))
+            : OperatorText.Say("{off} left of where it is set, give or take {within}", Centimetres("off", -off), Centimetres("within", within));
+        if (!wrong) return new TractorCheckLine(HealthState.Ok, name, detail.Wire, "");
+        var advice = OperatorText.Say("The antenna seems to stand elsewhere than set. Measure it, or set the antenna offset to {offset}",
+            Centimetres("offset", _store.SmartSteering.AntennaOffsetFound));
+        if (!_sideTold) Tell(OperatorText.Say("Tractor check:").Then(advice));
+        _sideTold = true;
+        return new TractorCheckLine(HealthState.Attention, name, detail.Wire, advice.Wire);
     }
 
     private double SignalEndDeg(bool right, int scale)

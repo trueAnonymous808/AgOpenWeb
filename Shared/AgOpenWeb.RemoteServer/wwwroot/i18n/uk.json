@@ -1499,6 +1499,7 @@
   "Public": "Публічне",
   "Pure Pursuit default; Stanley more responsive at low speed": "За замовчуванням Pure Pursuit; Stanley чутливіший на малій швидкості",
   "Pure Pursuit is a good default; Stanley is more responsive at low speeds.": "Pure Pursuit — добрий стандартний вибір; Stanley чутливіший на малих швидкостях.",
+  "iLQR holds the line, MPC comes onto it and does the turns": "iLQR тримає лінію, MPC виходить на неї і розвертається",
   "Pure Pursuit: shorter in curves, longer when it weaves": "Pure Pursuit: коротше в кривих, довше, коли виляє",
   "Purple": "Фіолетовий",
   "Put the curve back as it was": "Повернути криву, як була",
@@ -2396,5 +2397,11 @@
   "✕ Cancel": "✕ Скасувати",
   "＋ Add": "＋ Дод.",
   "Address": "Адреса",
-  "Give the address of the CAN adapter first": "Спочатку вкажіть адресу CAN-адаптера"
+  "Give the address of the CAN adapter first": "Спочатку вкажіть адресу CAN-адаптера",
+  "Antenna to the side": "Антена вбік",
+  "{off} right of where it is set, give or take {within}": "{off} праворуч від заданого, ±{within}",
+  "{off} left of where it is set, give or take {within}": "{off} ліворуч від заданого, ±{within}",
+  "Set the measured antenna offset": "Встановити виміряне зміщення антени",
+  "The antenna seems to stand elsewhere than set. Measure it, or set the antenna offset to {offset}": "Антена, схоже, стоїть не там, де задано. Виміряйте її або встановіть зміщення антени {offset}",
+  "For a quick result drive a steady 5 km/h on level ground and swing left and right for 3 minutes, one swing in 5 seconds": "Для швидкого результату рухайтеся рівно 5 км/год рівною землею і 3 хвилини виляйте вліво та вправо, одне хитання за 5 секунд"
 }

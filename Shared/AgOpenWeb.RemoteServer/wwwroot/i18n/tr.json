@@ -1503,6 +1503,7 @@
   "Public": "Herkese açık",
   "Pure Pursuit default; Stanley more responsive at low speed": "Varsayılan Pure Pursuit; Stanley düşük hızda daha tepkili",
   "Pure Pursuit is a good default; Stanley is more responsive at low speeds.": "Pure Pursuit iyi bir varsayılandır; Stanley düşük hızlarda daha tepkilidir.",
+  "iLQR holds the line, MPC comes onto it and does the turns": "iLQR hattı tutar, MPC hatta girer ve dönüşleri yapar",
   "Pure Pursuit: shorter in curves, longer when it weaves": "Pure Pursuit: eğride daha kısa, yalpalarsa daha uzun",
   "Purple": "Mor",
   "Put the curve back as it was": "Eğriyi eski haline getir",
@@ -2396,5 +2397,11 @@
   "✕ Cancel": "✕ İptal",
   "＋ Add": "＋ Ekle",
   "Address": "Adres",
-  "Give the address of the CAN adapter first": "Önce CAN adaptörünün adresini girin"
+  "Give the address of the CAN adapter first": "Önce CAN adaptörünün adresini girin",
+  "Antenna to the side": "Antenin yandaki yeri",
+  "{off} right of where it is set, give or take {within}": "Ayarlanandan {off} sağda, ±{within}",
+  "{off} left of where it is set, give or take {within}": "Ayarlanandan {off} solda, ±{within}",
+  "Set the measured antenna offset": "Ölçülen anten kaymasını ayarla",
+  "The antenna seems to stand elsewhere than set. Measure it, or set the antenna offset to {offset}": "Anten ayarlanandan farklı bir yerde görünüyor. Ölçün veya anten kaymasını {offset} yapın",
+  "For a quick result drive a steady 5 km/h on level ground and swing left and right for 3 minutes, one swing in 5 seconds": "Hızlı sonuç için düz zeminde sabit 5 km/h ile gidin ve 3 dakika sağa sola salının, bir salınım 5 saniyede"
 }

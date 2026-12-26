@@ -840,6 +840,7 @@
   "LQR": "LQR",
   "MPC": "MPC",
   "Plans ahead (s)": "Előre tervez (mp)",
+  "iLQR holds the line, MPC comes onto it and does the turns": "A vonalat az iLQR tartja, a ráállás és a forduló az MPC dolga",
   "Pure Pursuit: shorter in curves, longer when it weaves": "Pure Pursuit: ívben rövidebb, kígyózásnál hosszabb",
   "Sharp": "Határozott",
   "Steering method": "Kormányzási mód",
@@ -2422,5 +2423,11 @@
   "Working point from the hitch": "Munkapont a függesztéstől",
   "Zone ranges": "Zónák határai",
   "Address": "Cím",
-  "Give the address of the CAN adapter first": "Előbb add meg a CAN-átalakító címét"
+  "Give the address of the CAN adapter first": "Előbb add meg a CAN-átalakító címét",
+  "Antenna to the side": "Antenna oldalirányú helye",
+  "{off} right of where it is set, give or take {within}": "{off} a beállítottól jobbra, ±{within}",
+  "{off} left of where it is set, give or take {within}": "{off} a beállítottól balra, ±{within}",
+  "Set the measured antenna offset": "A mért antennaeltolás beállítása",
+  "The antenna seems to stand elsewhere than set. Measure it, or set the antenna offset to {offset}": "Az antenna máshol lehet, mint ahogy be van állítva. Mérd le, vagy állítsd az eltolást erre: {offset}",
+  "For a quick result drive a steady 5 km/h on level ground and swing left and right for 3 minutes, one swing in 5 seconds": "Gyors méréshez sík talajon, egyenletes 5 km/h-val kígyózz jobbra-balra 3 percig, egy kilengés 5 másodperc"
 }

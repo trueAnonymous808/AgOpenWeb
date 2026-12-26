@@ -1569,6 +1569,7 @@
   "Public": "Открытый",
   "Pure Pursuit default; Stanley more responsive at low speed": "По умолчанию Pure Pursuit; Stanley отзывчивее на малой скорости",
   "Pure Pursuit is a good default; Stanley is more responsive at low speeds.": "Pure Pursuit — хороший вариант по умолчанию; Stanley отзывчивее на малых скоростях.",
+  "iLQR holds the line, MPC comes onto it and does the turns": "iLQR держит линию, MPC выходит на неё и разворачивается",
   "Pure Pursuit: shorter in curves, longer when it weaves": "Pure Pursuit: короче в поворотах, длиннее при рыскании",
   "Purple": "Фиолетовый",
   "Put the curve back as it was": "Вернуть кривую как была",
@@ -2399,5 +2400,11 @@
   "✎ Edit": "✎ Изм.",
   "＋ Add": "＋ Доб.",
   "Address": "Адрес",
-  "Give the address of the CAN adapter first": "Сначала укажите адрес CAN-адаптера"
+  "Give the address of the CAN adapter first": "Сначала укажите адрес CAN-адаптера",
+  "Antenna to the side": "Антенна вбок",
+  "{off} right of where it is set, give or take {within}": "{off} правее заданного, ±{within}",
+  "{off} left of where it is set, give or take {within}": "{off} левее заданного, ±{within}",
+  "Set the measured antenna offset": "Установить измеренное смещение антенны",
+  "The antenna seems to stand elsewhere than set. Measure it, or set the antenna offset to {offset}": "Антенна, похоже, стоит не там, где задано. Измерьте её или установите смещение антенны {offset}",
+  "For a quick result drive a steady 5 km/h on level ground and swing left and right for 3 minutes, one swing in 5 seconds": "Для быстрого результата двигайтесь ровно 5 км/ч по ровной земле и 3 минуты виляйте влево и вправо, одно качание за 5 секунд"
 }

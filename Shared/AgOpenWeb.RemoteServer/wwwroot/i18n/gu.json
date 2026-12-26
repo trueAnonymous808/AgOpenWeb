@@ -1491,6 +1491,7 @@
   "Public": "જાહેર",
   "Pure Pursuit default; Stanley more responsive at low speed": "Pure Pursuit મૂળ; ઓછી ઝડપે Stanley વધુ પ્રતિભાવી",
   "Pure Pursuit is a good default; Stanley is more responsive at low speeds.": "Pure Pursuit સારું મૂળ છે; ઓછી ઝડપે Stanley વધુ પ્રતિભાવી છે.",
+  "iLQR holds the line, MPC comes onto it and does the turns": "iLQR લાઇન પર રાખે છે, MPC લાઇન પર લાવે છે અને વળાંક લે છે",
   "Pure Pursuit: shorter in curves, longer when it weaves": "Pure Pursuit: વળાંકમાં ટૂંકું, લહેરાય ત્યારે લાંબું",
   "Purple": "જાંબલી",
   "Put the curve back as it was": "વળાંક જેમ હતો તેમ પાછો મૂકો",
@@ -2396,5 +2397,11 @@
   "✕ Cancel": "✕ રદ",
   "＋ Add": "＋ ઉમેરો",
   "Address": "સરનામું",
-  "Give the address of the CAN adapter first": "પહેલાં CAN એડેપ્ટરનું સરનામું આપો"
+  "Give the address of the CAN adapter first": "પહેલાં CAN એડેપ્ટરનું સરનામું આપો",
+  "Antenna to the side": "એન્ટેના બાજુ પર",
+  "{off} right of where it is set, give or take {within}": "સેટ કરેલા સ્થાનથી {off} જમણે, ±{within}",
+  "{off} left of where it is set, give or take {within}": "સેટ કરેલા સ્થાનથી {off} ડાબે, ±{within}",
+  "Set the measured antenna offset": "માપેલું એન્ટેના ઓફસેટ સેટ કરો",
+  "The antenna seems to stand elsewhere than set. Measure it, or set the antenna offset to {offset}": "એન્ટેના સેટ કરેલા સ્થાનથી અલગ જગ્યાએ લાગે છે. તેને માપો અથવા એન્ટેના ઓફસેટ {offset} સેટ કરો",
+  "For a quick result drive a steady 5 km/h on level ground and swing left and right for 3 minutes, one swing in 5 seconds": "ઝડપી પરિણામ માટે સમતલ જમીન પર સ્થિર 5 km/h થી ચલાવો અને 3 મિનિટ ડાબે-જમણે વળો, એક ઝૂલો 5 સેકન્ડમાં"
 }

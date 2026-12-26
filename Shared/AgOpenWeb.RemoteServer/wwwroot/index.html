@@ -886,7 +886,10 @@
             <button class="cfg-typebtn" data-key="autosteer.steerMethod" data-val="2">MPC</button>
             <button class="cfg-typebtn" data-key="autosteer.steerMethod" data-val="3">LQR</button>
             <button class="cfg-typebtn" data-key="autosteer.steerMethod" data-val="4">Hybrid</button>
+            <button class="cfg-typebtn" data-key="autosteer.steerMethod" data-val="5">iLQR</button>
+            <button class="cfg-typebtn" data-key="autosteer.steerMethod" data-val="6">Automatic</button>
           </div>
+          <div class="as-hint" data-show="autosteers">iLQR holds the line, MPC comes onto it and does the turns</div>
           <div data-show="modelsteer">
             <div class="as-lblrow"><span class="lblfast">Sharp</span><span class="lblmid">Steering style</span><span class="lblslow">Calm</span></div>
             <div class="as-valrow"><span class="as-valbox cfg-ro" data-for="autosteer.smartCalm" data-fmt="f0">—</span><input class="cfg-slider" data-key="autosteer.smartCalm" data-fmt="f0" type="range" min="1" max="10" step="1"></div>

@@ -1803,6 +1803,7 @@
   "Proportional Gain must be between 1 and 200": "O ganho proporcional deve estar entre 1 e 200",
   "Proportional gain, fast": "Ganho proporcional, rápido",
   "Pure Pursuit is a good default; Stanley is more responsive at low speeds.": "Pure Pursuit é um bom padrão; Stanley responde mais em baixas velocidades.",
+  "iLQR holds the line, MPC comes onto it and does the turns": "iLQR mantém a linha; MPC entra nela e faz as viragens",
   "Pure Pursuit: shorter in curves, longer when it weaves": "Pure Pursuit: mais curta nas curvas, mais longa quando oscila",
   "Put the curve back as it was": "Repor a curva como estava",
   "Radio channel (MHz)": "Canal do rádio (MHz)",
@@ -2430,5 +2431,11 @@
   "✎ Edit": "✎ Mudar",
   "＋ Add": "＋ Novo",
   "Address": "Endereço",
-  "Give the address of the CAN adapter first": "Indique primeiro o endereço do adaptador CAN"
+  "Give the address of the CAN adapter first": "Indique primeiro o endereço do adaptador CAN",
+  "Antenna to the side": "Antena para o lado",
+  "{off} right of where it is set, give or take {within}": "{off} à direita do definido, ±{within}",
+  "{off} left of where it is set, give or take {within}": "{off} à esquerda do definido, ±{within}",
+  "Set the measured antenna offset": "Aplicar o desvio de antena medido",
+  "The antenna seems to stand elsewhere than set. Measure it, or set the antenna offset to {offset}": "A antena parece estar noutro sítio que o definido. Meça-a ou defina o desvio da antena para {offset}",
+  "For a quick result drive a steady 5 km/h on level ground and swing left and right for 3 minutes, one swing in 5 seconds": "Para um resultado rápido, conduza a 5 km/h constantes em terreno plano e ziguezagueie à esquerda e à direita durante 3 minutos, uma oscilação em 5 segundos"
 }

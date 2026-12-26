@@ -1617,6 +1617,7 @@
   "Public": "Público",
   "Pure Pursuit default; Stanley more responsive at low speed": "Pure Pursuit por defecto; Stanley responde más a baja velocidad",
   "Pure Pursuit is a good default; Stanley is more responsive at low speeds.": "Pure Pursuit es buena opción por defecto; Stanley responde más a baja velocidad.",
+  "iLQR holds the line, MPC comes onto it and does the turns": "iLQR mantiene la línea; MPC entra en ella y hace los giros",
   "Pure Pursuit: shorter in curves, longer when it weaves": "Pure Pursuit: más corta en curvas, más larga si serpentea",
   "Purple": "Morado",
   "Put the curve back as it was": "Dejar la curva como estaba",
@@ -2397,5 +2398,11 @@
   "✕ Cancel": "✕ Cancelar",
   "＋ Add": "＋ Añad.",
   "Address": "Dirección",
-  "Give the address of the CAN adapter first": "Indique primero la dirección del adaptador CAN"
+  "Give the address of the CAN adapter first": "Indique primero la dirección del adaptador CAN",
+  "Antenna to the side": "Antena hacia el lado",
+  "{off} right of where it is set, give or take {within}": "{off} a la derecha de lo ajustado, ±{within}",
+  "{off} left of where it is set, give or take {within}": "{off} a la izquierda de lo ajustado, ±{within}",
+  "Set the measured antenna offset": "Aplicar el desplazamiento de antena medido",
+  "The antenna seems to stand elsewhere than set. Measure it, or set the antenna offset to {offset}": "La antena parece estar en otro sitio que el ajustado. Mídala o ajuste el desplazamiento de antena a {offset}",
+  "For a quick result drive a steady 5 km/h on level ground and swing left and right for 3 minutes, one swing in 5 seconds": "Para un resultado rápido, conduzca a 5 km/h constantes en terreno llano y zigzaguee a izquierda y derecha durante 3 minutos, un vaivén en 5 segundos"
 }

@@ -1505,6 +1505,7 @@
   "Public": "公開",
   "Pure Pursuit default; Stanley more responsive at low speed": "標準はPure Pursuit。Stanleyは低速で反応が速い",
   "Pure Pursuit is a good default; Stanley is more responsive at low speeds.": "通常はPure Pursuitが適します。Stanleyは低速で反応がより機敏です。",
+  "iLQR holds the line, MPC comes onto it and does the turns": "iLQRがラインを保持し、MPCがラインへの進入と旋回を行います",
   "Pure Pursuit: shorter in curves, longer when it weaves": "Pure Pursuit：カーブでは短く、蛇行する時は長く",
   "Purple": "紫",
   "Put the curve back as it was": "カーブを元に戻す",
@@ -2396,5 +2397,11 @@
   "✕ Cancel": "✕ 中止",
   "＋ Add": "＋ 追加",
   "Address": "アドレス",
-  "Give the address of the CAN adapter first": "先にCANアダプターのアドレスを入力してください"
+  "Give the address of the CAN adapter first": "先にCANアダプターのアドレスを入力してください",
+  "Antenna to the side": "アンテナの横位置",
+  "{off} right of where it is set, give or take {within}": "設定より右に {off}（±{within}）",
+  "{off} left of where it is set, give or take {within}": "設定より左に {off}（±{within}）",
+  "Set the measured antenna offset": "測定したアンテナオフセットを設定",
+  "The antenna seems to stand elsewhere than set. Measure it, or set the antenna offset to {offset}": "アンテナの位置が設定と違うようです。実測するか、アンテナオフセットを {offset} に設定してください",
+  "For a quick result drive a steady 5 km/h on level ground and swing left and right for 3 minutes, one swing in 5 seconds": "早く測るには、平らな場所を一定の 5 km/h で走り、5 秒で 1 往復の蛇行を左右に 3 分間続けてください"
 }

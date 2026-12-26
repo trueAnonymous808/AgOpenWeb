@@ -1503,6 +1503,7 @@
   "Public": "公开",
   "Pure Pursuit default; Stanley more responsive at low speed": "默认 Pure Pursuit；Stanley 低速时反应更快",
   "Pure Pursuit is a good default; Stanley is more responsive at low speeds.": "Pure Pursuit 是不错的默认选择；Stanley 低速时反应更灵敏。",
+  "iLQR holds the line, MPC comes onto it and does the turns": "iLQR保持航线，MPC负责上线和掉头",
   "Pure Pursuit: shorter in curves, longer when it weaves": "Pure Pursuit：弯道中缩短，蛇行时加长",
   "Purple": "紫色",
   "Put the curve back as it was": "将曲线恢复原样",
@@ -2396,5 +2397,11 @@
   "✕ Cancel": "✕ 取消",
   "＋ Add": "＋ 添加",
   "Address": "地址",
-  "Give the address of the CAN adapter first": "请先输入 CAN 适配器的地址"
+  "Give the address of the CAN adapter first": "请先输入 CAN 适配器的地址",
+  "Antenna to the side": "天线横向位置",
+  "{off} right of where it is set, give or take {within}": "在设定位置右侧 {off}，误差 ±{within}",
+  "{off} left of where it is set, give or take {within}": "在设定位置左侧 {off}，误差 ±{within}",
+  "Set the measured antenna offset": "应用测得的天线偏移",
+  "The antenna seems to stand elsewhere than set. Measure it, or set the antenna offset to {offset}": "天线似乎不在设定的位置。请实际测量，或将天线偏移设为 {offset}",
+  "For a quick result drive a steady 5 km/h on level ground and swing left and right for 3 minutes, one swing in 5 seconds": "想快速得到结果：在平地上以稳定的 5 km/h 行驶，左右摆动 3 分钟，每 5 秒摆动一次"
 }

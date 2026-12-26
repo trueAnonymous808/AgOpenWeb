@@ -1500,6 +1500,7 @@
   "Public": "Public",
   "Pure Pursuit default; Stanley more responsive at low speed": "Pure Pursuit implicit; Stanley reacționează mai rapid la viteză mică",
   "Pure Pursuit is a good default; Stanley is more responsive at low speeds.": "Pure Pursuit este o bună alegere implicită; Stanley reacționează mai rapid la viteze mici.",
+  "iLQR holds the line, MPC comes onto it and does the turns": "iLQR ține linia, MPC intră pe ea și face întoarcerile",
   "Pure Pursuit: shorter in curves, longer when it weaves": "Pure Pursuit: mai scurt în curbe, mai lung când șerpuiește",
   "Purple": "Violet",
   "Put the curve back as it was": "Pune curba cum era",
@@ -2396,5 +2397,11 @@
   "✕ Cancel": "✕ Anulează",
   "＋ Add": "＋ Nou",
   "Address": "Adresă",
-  "Give the address of the CAN adapter first": "Introduceți mai întâi adresa adaptorului CAN"
+  "Give the address of the CAN adapter first": "Introduceți mai întâi adresa adaptorului CAN",
+  "Antenna to the side": "Antena în lateral",
+  "{off} right of where it is set, give or take {within}": "{off} la dreapta față de setare, ±{within}",
+  "{off} left of where it is set, give or take {within}": "{off} la stânga față de setare, ±{within}",
+  "Set the measured antenna offset": "Setează decalajul măsurat al antenei",
+  "The antenna seems to stand elsewhere than set. Measure it, or set the antenna offset to {offset}": "Antena pare să fie în alt loc decât cel setat. Măsurați-o sau setați decalajul antenei la {offset}",
+  "For a quick result drive a steady 5 km/h on level ground and swing left and right for 3 minutes, one swing in 5 seconds": "Pentru un rezultat rapid mergeți constant cu 5 km/h pe teren plan și șerpuiți stânga-dreapta 3 minute, o oscilație în 5 secunde"
 }

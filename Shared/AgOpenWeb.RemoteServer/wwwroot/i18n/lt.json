@@ -1819,6 +1819,7 @@
   "Proportional Gain must be between 1 and 200": "Proporcinis stiprinimas turi būti nuo 1 iki 200",
   "Proportional gain, fast": "Proporcinis stiprinimas, greitas",
   "Pure Pursuit is a good default; Stanley is more responsive at low speeds.": "„Pure Pursuit“ – geras numatytasis pasirinkimas; „Stanley“ geriau reaguoja važiuojant mažu greičiu.",
+  "iLQR holds the line, MPC comes onto it and does the turns": "iLQR laiko liniją, MPC į ją įvažiuoja ir apsisuka",
   "Pure Pursuit: shorter in curves, longer when it weaves": "Pure Pursuit: kreivėse trumpesnis, vingiuojant ilgesnis",
   "Put the curve back as it was": "Grąžinti kreivę, kokia buvo",
   "Radio channel (MHz)": "Radijo kanalas (MHz)",
@@ -2433,5 +2434,11 @@
   "✎ Edit": "✎ Keist",
   "＋ Add": "＋ Dėti",
   "Address": "Adresas",
-  "Give the address of the CAN adapter first": "Pirmiausia įveskite CAN adapterio adresą"
+  "Give the address of the CAN adapter first": "Pirmiausia įveskite CAN adapterio adresą",
+  "Antenna to the side": "Antena į šoną",
+  "{off} right of where it is set, give or take {within}": "{off} dešiniau nei nustatyta, ±{within}",
+  "{off} left of where it is set, give or take {within}": "{off} kairiau nei nustatyta, ±{within}",
+  "Set the measured antenna offset": "Nustatyti išmatuotą antenos poslinkį",
+  "The antenna seems to stand elsewhere than set. Measure it, or set the antenna offset to {offset}": "Panašu, kad antena yra kitur, nei nustatyta. Išmatuokite ją arba nustatykite antenos poslinkį {offset}",
+  "For a quick result drive a steady 5 km/h on level ground and swing left and right for 3 minutes, one swing in 5 seconds": "Greitam rezultatui važiuokite tolygiai 5 km/h lygia žeme ir 3 minutes vingiuokite į kairę ir dešinę, vienas svyravimas per 5 sekundes"
 }

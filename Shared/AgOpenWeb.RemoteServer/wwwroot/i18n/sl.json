@@ -1455,6 +1455,7 @@
   "Public": "Javno",
   "Pure Pursuit default; Stanley more responsive at low speed": "Privzeto Pure Pursuit; Stanley je odzivnejši pri nizki hitrosti",
   "Pure Pursuit is a good default; Stanley is more responsive at low speeds.": "Pure Pursuit je dobra privzeta izbira; Stanley je odzivnejši pri nizkih hitrostih.",
+  "iLQR holds the line, MPC comes onto it and does the turns": "iLQR drži linijo, MPC zapelje nanjo in obrača",
   "Pure Pursuit: shorter in curves, longer when it weaves": "Pure Pursuit: krajše v ovinkih, daljše, ko vijuga",
   "Purple": "Vijolična",
   "Put the curve back as it was": "Povrni krivuljo, kot je bila",
@@ -2395,5 +2396,11 @@
   "✕ Cancel": "✕ Prekliči",
   "＋ Add": "＋ Dodaj",
   "Address": "Naslov",
-  "Give the address of the CAN adapter first": "Najprej vnesite naslov vmesnika CAN"
+  "Give the address of the CAN adapter first": "Najprej vnesite naslov vmesnika CAN",
+  "Antenna to the side": "Antena vstran",
+  "{off} right of where it is set, give or take {within}": "{off} desno od nastavljenega, ±{within}",
+  "{off} left of where it is set, give or take {within}": "{off} levo od nastavljenega, ±{within}",
+  "Set the measured antenna offset": "Nastavi izmerjeni odmik antene",
+  "The antenna seems to stand elsewhere than set. Measure it, or set the antenna offset to {offset}": "Antena je verjetno drugje, kot je nastavljeno. Izmerite jo ali nastavite odmik antene na {offset}",
+  "For a quick result drive a steady 5 km/h on level ground and swing left and right for 3 minutes, one swing in 5 seconds": "Za hiter rezultat vozite enakomerno 5 km/h po ravnem in 3 minute vijugajte levo in desno, en nihaj v 5 sekundah"
 }

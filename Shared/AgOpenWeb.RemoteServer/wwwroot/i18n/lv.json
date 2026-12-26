@@ -1791,6 +1791,7 @@
   "Proportional Gain must be between 1 and 200": "Proporcionālajam pastiprinājumam jābūt no 1 līdz 200",
   "Proportional gain, fast": "Proporc. pastiprinājums, ātri",
   "Pure Pursuit is a good default; Stanley is more responsive at low speeds.": "Pure Pursuit ir laba noklusējuma izvēle; Stanley ir atsaucīgāks mazā ātrumā.",
+  "iLQR holds the line, MPC comes onto it and does the turns": "iLQR notur līniju, MPC uz tās uzbrauc un apgriežas",
   "Pure Pursuit: shorter in curves, longer when it weaves": "Pure Pursuit: līknēs īsāk, ja līkumo - garāk",
   "Put the curve back as it was": "Atjaunot līkni, kāda bija",
   "Radio channel (MHz)": "Radio kanāls (MHz)",
@@ -2432,5 +2433,11 @@
   "✎ Edit": "✎ Lab.",
   "＋ Add": "＋ Jauns",
   "Address": "Adrese",
-  "Give the address of the CAN adapter first": "Vispirms norādiet CAN adaptera adresi"
+  "Give the address of the CAN adapter first": "Vispirms norādiet CAN adaptera adresi",
+  "Antenna to the side": "Antena uz sāniem",
+  "{off} right of where it is set, give or take {within}": "{off} pa labi no iestatītā, ±{within}",
+  "{off} left of where it is set, give or take {within}": "{off} pa kreisi no iestatītā, ±{within}",
+  "Set the measured antenna offset": "Iestatīt izmērīto antenas nobīdi",
+  "The antenna seems to stand elsewhere than set. Measure it, or set the antenna offset to {offset}": "Antena, šķiet, ir citur, nekā iestatīts. Izmēriet to vai iestatiet antenas nobīdi {offset}",
+  "For a quick result drive a steady 5 km/h on level ground and swing left and right for 3 minutes, one swing in 5 seconds": "Ātram rezultātam brauciet vienmērīgi 5 km/h pa līdzenu zemi un 3 minūtes līkumojiet pa kreisi un pa labi, viena svārstība 5 sekundēs"
 }

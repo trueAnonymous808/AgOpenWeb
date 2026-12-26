@@ -181,6 +181,8 @@ public class SmartSteeringPipelineTests
     [TestCase(SteerMethod.Mpc)]
     [TestCase(SteerMethod.Lqr)]
     [TestCase(SteerMethod.Hybrid)]
+    [TestCase(SteerMethod.Ilqr)]
+    [TestCase(SteerMethod.Auto)]
     public void Comes_onto_the_line_and_holds_it_both_ways(SteerMethod method)
     {
         foreach (bool south in new[] { false, true })
@@ -197,6 +199,8 @@ public class SmartSteeringPipelineTests
 
     [TestCase(SteerMethod.PurePursuit)]
     [TestCase(SteerMethod.Hybrid)]
+    [TestCase(SteerMethod.Ilqr)]
+    [TestCase(SteerMethod.Auto)]
     public void A_trailed_implement_is_kept_on_the_bend(SteerMethod method)
     {
         const double Hitch = 1, Drawbar = 6;
@@ -237,6 +241,8 @@ public class SmartSteeringPipelineTests
 
     [TestCase(SteerMethod.Mpc)]
     [TestCase(SteerMethod.Hybrid)]
+    [TestCase(SteerMethod.Ilqr)]
+    [TestCase(SteerMethod.Auto)]
     public void Follows_a_bend_better_than_pure_pursuit(SteerMethod method)
     {
         var start = new Vec3(0, -55, 0);
@@ -290,6 +296,8 @@ public class SmartSteeringPipelineTests
     [TestCase(SteerMethod.Mpc)]
     [TestCase(SteerMethod.Lqr)]
     [TestCase(SteerMethod.Hybrid)]
+    [TestCase(SteerMethod.Ilqr)]
+    [TestCase(SteerMethod.Auto)]
     public void Learns_a_sensor_zero_that_is_off(SteerMethod method)
     {
         var run = Drive(s => s.SmartSteering.Method = method, North(), new Vec3(0.5, -900, 0), 120, sensorErrorDeg: 2);
@@ -373,6 +381,8 @@ public class SmartSteeringPipelineTests
 
     [TestCase(SteerMethod.PurePursuit)]
     [TestCase(SteerMethod.Hybrid)]
+    [TestCase(SteerMethod.Ilqr)]
+    [TestCase(SteerMethod.Auto)]
     public void Kept_to_the_middle_a_heading_that_is_off_no_longer_shifts_the_line(SteerMethod method)
     {
         foreach (bool south in new[] { false, true })
@@ -392,6 +402,8 @@ public class SmartSteeringPipelineTests
     [TestCase(SteerMethod.Mpc)]
     [TestCase(SteerMethod.Lqr)]
     [TestCase(SteerMethod.Hybrid)]
+    [TestCase(SteerMethod.Ilqr)]
+    [TestCase(SteerMethod.Auto)]
     public void Lost_turning_counted_in_a_bend_is_held_closer(SteerMethod method)
     {
         // soft ground: the tractor turns only as if its wheels stood at 60 % of their angle
@@ -475,6 +487,8 @@ public class SmartSteeringPipelineTests
     [TestCase(SteerMethod.Mpc)]
     [TestCase(SteerMethod.Lqr)]
     [TestCase(SteerMethod.Hybrid)]
+    [TestCase(SteerMethod.Ilqr)]
+    [TestCase(SteerMethod.Auto)]
     public void Sliding_sideways_it_still_runs_on_the_line(SteerMethod method)
     {
         foreach (bool south in new[] { false, true })
@@ -493,6 +507,8 @@ public class SmartSteeringPipelineTests
     [TestCase(SteerMethod.Mpc)]
     [TestCase(SteerMethod.Lqr)]
     [TestCase(SteerMethod.Hybrid)]
+    [TestCase(SteerMethod.Ilqr)]
+    [TestCase(SteerMethod.Auto)]
     public void Rocking_on_rough_ground_hardly_moves_the_wheels(SteerMethod method)
     {
         var there = new LocalPlane(_origin, new SharedFieldProperties());
@@ -509,7 +525,8 @@ public class SmartSteeringPipelineTests
         Assert.That(asked / 40, Is.LessThan(Most[method]));
     }
     // (steering after the swing itself it is 6.9, 2.1 and 3.6)
-    private static readonly Dictionary<SteerMethod, double> Most = new() { [SteerMethod.Mpc] = 5.5, [SteerMethod.Lqr] = 1.75, [SteerMethod.Hybrid] = 2.9 };
+    private static readonly Dictionary<SteerMethod, double> Most = new() { [SteerMethod.Mpc] = 5.5, [SteerMethod.Lqr] = 1.75, [SteerMethod.Hybrid] = 2.9,
+        [SteerMethod.Ilqr] = 4.1, [SteerMethod.Auto] = 4.1 };
 
     [Test]
     public void The_new_switches_and_figures_are_kept_with_the_vehicle()

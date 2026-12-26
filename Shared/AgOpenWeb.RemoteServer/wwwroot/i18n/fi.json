@@ -1509,6 +1509,7 @@
   "Public": "Julkinen",
   "Pure Pursuit default; Stanley more responsive at low speed": "Pure Pursuit oletuksena; Stanley reagoi herkemmin hitaalla nopeudella",
   "Pure Pursuit is a good default; Stanley is more responsive at low speeds.": "Pure Pursuit on hyvä oletus; Stanley reagoi herkemmin pienillä nopeuksilla.",
+  "iLQR holds the line, MPC comes onto it and does the turns": "iLQR pitää linjan, MPC ajaa sille ja tekee käännökset",
   "Pure Pursuit: shorter in curves, longer when it weaves": "Pure Pursuit: kaarteissa lyhyempi, mutkitellessa pidempi",
   "Purple": "Violetti",
   "Put the curve back as it was": "Palauta käyrä ennalleen",
@@ -2397,5 +2398,11 @@
   "✕ Cancel": "✕ Peru",
   "＋ Add": "＋ Uusi",
   "Address": "Osoite",
-  "Give the address of the CAN adapter first": "Anna ensin CAN-sovittimen osoite"
+  "Give the address of the CAN adapter first": "Anna ensin CAN-sovittimen osoite",
+  "Antenna to the side": "Antenni sivusuunnassa",
+  "{off} right of where it is set, give or take {within}": "{off} oikealla asetetusta, ±{within}",
+  "{off} left of where it is set, give or take {within}": "{off} vasemmalla asetetusta, ±{within}",
+  "Set the measured antenna offset": "Aseta mitattu antennin siirtymä",
+  "The antenna seems to stand elsewhere than set. Measure it, or set the antenna offset to {offset}": "Antenni näyttää olevan muualla kuin asetettu. Mittaa se tai aseta antennin siirtymäksi {offset}",
+  "For a quick result drive a steady 5 km/h on level ground and swing left and right for 3 minutes, one swing in 5 seconds": "Nopea tulos: aja tasaisesti 5 km/h tasaisella maalla ja mutkittele vasemmalle ja oikealle 3 minuuttia, yksi heilahdus 5 sekunnissa"
 }

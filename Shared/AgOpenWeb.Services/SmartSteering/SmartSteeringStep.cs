@@ -95,7 +95,7 @@ internal sealed class SmartSteeringStep
 
     private SteerLearnt _learnt = new();     // the object the figures here came from, or went to
     private double _offsetDeg, _lastDeg, _sentDeg = double.NaN;
-    private double _lastSolveT = -1e9, _lastMpcT = -1e9, _analyzedT = -1e9;
+    private double _lastSolveT = -1e9, _lastMpcT = -1e9, _analyzedT = -1e9, _earlyT = -1e9;
     private double _learnT = -1e9, _fastLearnUntil = -1e9;
     private double _solveMs, _errorLoggedT = -1e9;
     private double _centreM;                 // how far the guidance was moved this fix for the learnt centre
@@ -107,6 +107,8 @@ internal sealed class SmartSteeringStep
 
     private SmartSteeringConfig Config => _store.SmartSteering;
     private bool Stanley => _store.Guidance.IsStanley;
+    /// <summary>By iLQR near the line, MPC coming onto it and in turns: asked for, or chosen by the automatic mode.</summary>
+    private bool Planned => Config.Method is SteerMethod.Ilqr or SteerMethod.Auto;
     private bool ModelSteers => !Stanley && Config.Method != SteerMethod.PurePursuit;
     private bool Adaptive => !Stanley && !ModelSteers && Config.AdaptiveLookAhead;
 
@@ -135,7 +137,7 @@ internal sealed class SmartSteeringStep
 
     /// <summary>The learnt own offset (degrees), MPC's share in the hybrid and whether the model gave the last angle: for tests.</summary>
     public double OffsetDeg => _offsetDeg;
-    public double MpcShare => _blend.MpcShare;
+    public double MpcShare => Planned ? _ilqrSteers ? 0 : 1 : _blend.MpcShare;
     public bool LastByModel { get; private set; }
 
     /// <summary>This fix's time (s), what was sent on the fix before (NaN: nothing) and the wheels' reading, for the sample.</summary>
@@ -717,11 +719,21 @@ internal sealed class SmartSteeringStep
             }
 
             bool fresh = _t - _lastSolveT > 1;
+            if (_t - _lastSolveT is > 0.02 and < 0.5) _fixS += (_t - _lastSolveT - _fixS) * 0.1;
             double deg;
             switch (_inTurn ? SteerMethod.Mpc : Config.Method)
             {
                 case SteerMethod.Mpc:
                     deg = MpcDeg(pivot, v, wheelbase, wheels, sideHill, maxDeg, off, headingOff, fresh);
+                    break;
+                case SteerMethod.Ilqr:
+                case SteerMethod.Auto:
+                    // (Not an articulated tractor: it turns with half its bend at once, which the plan's tractor does not; it swung on the
+                    // line on 13 of 28 machines, MPC on few. Once it steers it keeps the line from farther off: no going to and fro.)
+                    double wide = _ilqrSteers ? 1.5 * IlqrNearM : IlqrNearM;
+                    _ilqrSteers = !Articulated && !(Config.Method == SteerMethod.Auto && _fixS > SlowFixS) && Math.Abs(off) < wide && Math.Abs(headingOff) < 0.35 * wide;
+                    deg = _ilqrSteers ? IlqrDeg(v, wheelbase, wheels, sideHill, maxDeg, off, headingOff, fresh)
+                        : MpcDeg(pivot, v, wheelbase, wheels, sideHill, maxDeg, off, headingOff, fresh);
                     break;
                 case SteerMethod.Lqr:
                     deg = LqrDeg(v, wheelbase, wheels, sideHill, maxDeg, off, headingOff);
@@ -810,6 +822,63 @@ internal sealed class SmartSteeringStep
         else if (_mpc.Quick && _solveMs < 6) _mpc.Quick = false;
         _lastMpcT = _t;
         return ModelToWheels(deg, v, maxDeg);
+    }
+
+    private const double SlowFixS = 0.15;       // a receiver slower than this: MPC holds bends better, and straights as well (28 machines at 5 Hz)
+    private const double IlqrNearM = 0.5;        // from farther off MPC comes onto the line
+    private const double IlqrGpsCalm = 5;       // times firmer on the angle with the receiver alone
+    private const double TyreRollM = 0.3, HeavyTyreRollM = 0.5;   // rolled until a new angle turns the machine; a combine's
+    private readonly IlqrSteering _ilqr = new();
+    private bool _ilqrSteers;
+    private double _ilqrT = -1e9, _fixS = 0.1, _turnsRad;
+
+    private double IlqrDeg(double v, double wheelbase, double wheels, double sideHill, double maxDeg, double off, double headingOff, bool fresh)
+    {
+        const double R = Math.PI / 180;
+        fresh |= _t - _ilqrT > 0.5;
+        _ilqrT = _t;
+        bool eases = !_simulator && _moduleHere;
+        double motor = eases ? _motorAnswerPerS : 20, dead = (eases ? _motorDelayS : DeadTimeS) + _fixS;
+        double tyre = _simulator ? 0 : (_store.Vehicle.Type == VehicleType.Harvester ? HeavyTyreRollM : TyreRollM) / Math.Max(0.5, v);
+        double lag = (eases ? 1 / motor : WheelLagS) + tyre;
+        _ilqr.WheelbaseM = wheelbase;
+        _ilqr.SpeedMs = Math.Max(0.5, v);
+        _ilqr.MotorPerS = motor;
+        _ilqr.AnswerPerS = 1 / (1 / motor + tyre);
+        _ilqr.RateRadS = RateToModel(PlanRateDegS(double.NaN), v) * R;
+        _ilqr.WeightAngle = 0.15 * LqrSteering.SlowerFirmer(v) * LqrSteering.StyleWeight(Config.Calm, true, Math.Round(DeadTimeS, 1)) * Math.Max(1, Math.Pow(v / 4, 4))
+            * (1 + (IlqrGpsCalm - 1) * _gpsCalm);
+        // (a receiver of 5 Hz that is late as well: 30 times it weaved on 28 machines, planned as firmly as at 10 Hz)
+        if (_fixS > 0.1) _ilqr.WeightAngle *= _fixS * _fixS / 0.01;
+        _ilqr.WeightMove = 2 * _ilqr.WeightAngle;
+
+        // to where it will be when the angle asked now begins to act: the wheels themselves, and what they turn the machine by
+        double e = off, h = headingOff, stand = (WheelsToModel(wheels, v) + _offsetDeg) * R;
+        _turnsRad = fresh || tyre <= 0 ? stand : _turnsRad + (stand - _turnsRad) * (1 - Math.Exp(-_fixS / tyre));
+        double turns = _turnsRad;
+        for (double gone = 0; gone < dead - 1e-9;)
+        {
+            double dt = Math.Min(0.05, dead - gone);
+            double asked = (WheelsToModel(AskedAt(_t - dead + gone + 1e-6, wheels + sideHill) - sideHill, v) + _offsetDeg) * R;
+            _ilqr.Move(ref e, ref h, ref turns, asked, _curve.At(_path, v * (gone + dt / 2)), dt);
+            double most = _ilqr.RateRadS * dt;
+            stand += Math.Clamp((1 - Math.Exp(-motor * dt)) * (asked - stand), -most, most);
+            gone += dt;
+        }
+        _ilqr.WheelsRad = stand;
+        double bend = 0;
+        for (int i = 0; i <= _ilqr.Steps; i++)
+        {
+            double t = dead + i * IlqrSteering.StepS;
+            _ilqr.Curvature[i] = _curve.At(_path, v * (t + IlqrSteering.StepS / 2));
+            _ilqr.Wanted[i] = Math.Atan(wheelbase * _curve.At(_path, v * (t + lag)));
+            if (i < 20) bend = Math.Max(bend, Math.Abs(_ilqr.Wanted[i]));
+        }
+        _ilqr.LimitRad = Math.Min(Math.Min(WheelsToModel(maxDeg, v) + _offsetDeg, -(WheelsToModel(-maxDeg, v) + _offsetDeg)) * R,
+            MpcSteering.LateralLimitDeg(v, wheelbase) * R + bend);
+        if (fresh) _ilqr.Forget();
+        double last = (WheelsToModel(fresh ? wheels : _lastDeg, v) + _offsetDeg) * R;
+        return ModelToWheels(_ilqr.Solve(e, h, turns, last, _fixS) / R - _offsetDeg, v, maxDeg);
     }
 
     private double LqrDeg(double v, double wheelbase, double wheels, double sideHill, double maxDeg, double off, double headingOff)
@@ -933,19 +1002,32 @@ internal sealed class SmartSteeringStep
     {
         if (!_moduleHere || _wheelsFree || double.IsNaN(_sentDeg)) return;
         _gear.AddSample(_t, _sentDeg, _wheelsReading, driving);
-        if (_t - _analyzedT < 10) return;
+        if (_t - _analyzedT < 10)
+        {
+            // its speed and its motor's answer are wanted at once; the other figures not: a dead time from too few movements, taken in
+            // again and again, stayed wrong. (For iLQR, which pushes hard on a motor it takes for a slow one; the others do well without.)
+            if (!Planned || _gear.Ready || (_motorKnown && !double.IsNaN(_gearKept.SlowerDegS)) || _t - _earlyT < 2) return;
+            _earlyT = _t;
+            _gear.AnalyzeEarly();
+            if (double.IsNaN(_gearKept.SlowerDegS)) _gearKept.TakeEarly(_gear);
+            if (!_motorKnown) TakeMotor();
+            return;
+        }
         _analyzedT = _t;
         if (!_gear.TakeNew()) return;
         _gear.Analyze();
         _gearKept.Take(_gear);
-        if (_gear.MotorAnswerPerS > 0)
-        {
-            double part = _motorKnown ? 0.2 : 1, answer = Math.Clamp(_gear.MotorAnswerPerS, 0.8, 15);
-            _motorDelayS += (_gear.MotorDeadSteps * SteerDynamics.StepS - _motorDelayS) * part;
-            _motorAnswerPerS += (answer - _motorAnswerPerS) * part;
-            _motorKnown = true;
-        }
+        TakeMotor();
         Publish(false);
+    }
+
+    private void TakeMotor()
+    {
+        if (!(_gear.MotorAnswerPerS > 0)) return;
+        double part = _motorKnown ? 0.2 : 1, answer = Math.Clamp(_gear.MotorAnswerPerS, 0.8, 15);
+        _motorDelayS += (_gear.MotorDeadSteps * SteerDynamics.StepS - _motorDelayS) * part;
+        _motorAnswerPerS += (answer - _motorAnswerPerS) * part;
+        _motorKnown = true;
     }
 
     // what was learnt, for the profile, once it moved enough to matter

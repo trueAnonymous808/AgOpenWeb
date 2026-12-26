@@ -1455,6 +1455,7 @@
   "Public": "Avalik",
   "Pure Pursuit default; Stanley more responsive at low speed": "Vaikimisi Pure Pursuit; Stanley on madalal kiirusel tundlikum",
   "Pure Pursuit is a good default; Stanley is more responsive at low speeds.": "Pure Pursuit on hea vaikevalik; Stanley on madalatel kiirustel tundlikum.",
+  "iLQR holds the line, MPC comes onto it and does the turns": "iLQR hoiab joont, MPC sõidab sellele ja teeb pöörded",
   "Pure Pursuit: shorter in curves, longer when it weaves": "Pure Pursuit: kurvides lühem, looklemisel pikem",
   "Purple": "Lilla",
   "Put the curve back as it was": "Taasta kõver",
@@ -2395,5 +2396,11 @@
   "✕ Cancel": "✕ Tühista",
   "＋ Add": "＋ Lisa",
   "Address": "Aadress",
-  "Give the address of the CAN adapter first": "Sisesta kõigepealt CAN-adapteri aadress"
+  "Give the address of the CAN adapter first": "Sisesta kõigepealt CAN-adapteri aadress",
+  "Antenna to the side": "Antenn küljele",
+  "{off} right of where it is set, give or take {within}": "{off} seatust paremal, ±{within}",
+  "{off} left of where it is set, give or take {within}": "{off} seatust vasakul, ±{within}",
+  "Set the measured antenna offset": "Määra mõõdetud antenni nihe",
+  "The antenna seems to stand elsewhere than set. Measure it, or set the antenna offset to {offset}": "Antenn näib olevat mujal kui seatud. Mõõda see üle või määra antenni nihkeks {offset}",
+  "For a quick result drive a steady 5 km/h on level ground and swing left and right for 3 minutes, one swing in 5 seconds": "Kiire tulemuse jaoks sõida ühtlaselt 5 km/h tasasel maal ja loogle 3 minutit vasakule-paremale, üks võnge 5 sekundiga"
 }

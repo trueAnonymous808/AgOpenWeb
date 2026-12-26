@@ -19,6 +19,10 @@ public enum SteerMethod
     Lqr = 2,
     /// <summary>LQR holds the line, MPC takes the curves and coming onto the line.</summary>
     Hybrid = 3,
+    /// <summary>iterative LQR: a plan of its own for every tenth of a second, worked out anew at each fix.</summary>
+    Ilqr = 4,
+    /// <summary>The program chooses: whichever of them measured best for what is done now.</summary>
+    Auto = 5,
 }
 
 /// <summary>
@@ -150,6 +154,11 @@ public class SmartSteeringConfig : ObservableObject
         set => Volatile.Write(ref _tractorChecks, value ?? Array.Empty<TractorCheckLine>());
     }
 
+    private double _antennaOffsetFound = double.NaN;
+    /// <summary>The antenna offset as measured while driving (m, + right), once it is sure and another than the one set; NaN: nothing
+    /// to set. Not kept. Written on the host loop.</summary>
+    public double AntennaOffsetFound { get => Volatile.Read(ref _antennaOffsetFound); set => Volatile.Write(ref _antennaOffsetFound, value); }
+
     private SteerTuneReport _tuneReport = SteerTuneReport.None;
     /// <summary>What the automatic tuner is doing, for the panel; not kept. Written on the host loop.</summary>
     public SteerTuneReport TuneReport
@@ -174,11 +183,11 @@ public class SmartSteeringConfig : ObservableObject
     public bool TryLearn(SteerLearnt from, SteerLearnt now) =>
         ReferenceEquals(Interlocked.CompareExchange(ref _learnt, now, from), from);
 
-    /// <summary>The switches and values back to the defaults (all off); what was learnt stays.</summary>
+    /// <summary>The switches and values back to the defaults: the method chosen by the program, the rest off; what was learnt stays.</summary>
     public void ResetSettings()
     {
         Trial = null;
-        Method = SteerMethod.PurePursuit;
+        Method = SteerMethod.Auto;
         Calm = DefaultCalm;
         HorizonS = DefaultHorizonS;
         AdaptiveLookAhead = AutoTune = FieldLearning = PerTool = RtkBridge = false;

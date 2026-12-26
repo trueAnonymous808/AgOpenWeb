@@ -138,10 +138,10 @@ document.getElementById('as-reset').addEventListener('pointerdown', e => { e.sto
 document.getElementById('as-reset-no').addEventListener('pointerdown', e => { e.stopPropagation(); hideAsResetConfirm(); });
 document.getElementById('as-reset-yes').addEventListener('pointerdown', e => { e.stopPropagation(); hideAsResetConfirm(); rnSend('autosteer.reset'); });
 // Algorithm mode switch: one button on the Algorithm tab, each tap the next method
-// (Pure Pursuit, Stanley, MPC, LQR, Hybrid); the Smart steering tab has them side by side.
+// (Pure Pursuit, Stanley, MPC, LQR, Hybrid, iLQR, Automatic); the Smart steering tab has them side by side.
 document.getElementById('as-modeswitch').addEventListener('pointerdown', e => {
   e.stopPropagation();
-  if (config && config.autosteer) cfgSend('autosteer.steerMethod', String((config.autosteer.steerMethod + 1) % 5));
+  if (config && config.autosteer) cfgSend('autosteer.steerMethod', String((config.autosteer.steerMethod + 1) % 7));
 });
 // What the steering learnt forgotten, to be learnt again (another tractor, a repaired steering).
 document.getElementById('as-learnt-forget').addEventListener('pointerdown', e => { e.stopPropagation(); cfgSend('autosteer.smartForget', '1'); });
@@ -192,9 +192,10 @@ function renderSetupStatus() {
   else add(LEARN, tr('Steering gear'), T(tr('learning')));
   const checks = a.tractorChecks ? a.tractorChecks.split('\n').map(l => l.split('\t')) : [];
   if (!sim && checks.length) {
+    const learns = checks.some(c => c[0] === '0' && !c[3]);   // (one that asks for something to be driven is no waiting)
     const worst = checks.reduce((x, y) => +y[0] > +x[0] ? y : x);
-    add(+worst[0] >= LOOK ? +worst[0] : checks.some(c => c[0] === '0') ? LEARN : OK, tr('Tractor check'),
-      +worst[0] >= LOOK ? T(operatorText(worst[1])) + ': ' + T(operatorText(worst[2])) : T(checks.some(c => c[0] === '0') ? tr('learning') : tr('ready')));
+    add(+worst[0] >= LOOK ? +worst[0] : learns ? LEARN : OK, tr('Tractor check'),
+      +worst[0] >= LOOK ? T(operatorText(worst[1])) + ': ' + T(operatorText(worst[2])) : T(learns ? tr('learning') : tr('ready')));
   }
   add(a.autoTune ? OK : LOOK, tr('Automatic tuning'), a.autoTune ? (a.tuneStatus ? T(operatorText(a.tuneStatus)) : T(tr('On'))) : T(tr('Off')));
   asFillLines('as-setup', T(tr('Setup status')) + ': ' + T(tr('{n} of {m} ready', { n: rows.filter(r => r[0] === OK).length, m: rows.length })),
@@ -215,6 +216,14 @@ function renderSmartReports(a) {
     const mark = SETUP_MARK[+state] || '', T = I18n.text;
     return [mark + ' ' + T(operatorText(name)) + ': ' + T(operatorText(detail)) + (advice ? '. ' + T(operatorText(advice)) : ''), 'st' + state];
   }));
+  const side = split(a.tractorChecks).map(l => l.split('\t')).find(l => l[1] === 'Antenna to the side' && l[0] === '2');
+  if (side) {
+    const set = document.createElement('button');
+    set.className = 'cfg-act cfg-actwide rn-gated' + (iHoldControl ? '' : ' disabled');
+    set.textContent = I18n.text(tr('Set the measured antenna offset'));
+    set.addEventListener('pointerdown', e => { e.stopPropagation(); if (iHoldControl) { cfgSend('vehicle.antennaOffsetFound', '1'); saveProfile(); } });
+    document.getElementById('as-checks').append(set);
+  }
 }
 
 function asSetText(id, t) { const el = document.getElementById(id); if (el) el.textContent = t; }
@@ -227,8 +236,8 @@ function populateAutoSteer(force) {
   const a = config.autosteer;
   populateCfgControls(asPanel, force);
   // Mode title + tab icon track Pure Pursuit / Stanley.
-  const method = [tr('Pure Pursuit'), tr('Stanley'), 'MPC', 'LQR', tr('Hybrid')][a.steerMethod] || tr('Pure Pursuit');
-  const methodIcon = '/icons/' + (['ModePurePursuit', 'ModeStanley', 'ModeMpc', 'ModeLqr', 'ModeHybrid'][a.steerMethod] || 'ModePurePursuit') + '.png';
+  const method = [tr('Pure Pursuit'), tr('Stanley'), 'MPC', 'LQR', tr('Hybrid'), 'iLQR', tr('Automatic')][a.steerMethod] || tr('Pure Pursuit');
+  const methodIcon = '/icons/' + (['ModePurePursuit', 'ModeStanley', 'ModeMpc', 'ModeLqr', 'ModeHybrid', 'ModeIlqr', 'ModeAuto'][a.steerMethod] || 'ModePurePursuit') + '.png';
   asSetText('as-modetitle', method);
   renderSmartReports(a);
   asSetText('as-learnt-centre', a.learntCentreCm ? a.learntCentreCm.toFixed(1) + ' cm' : '—');
@@ -246,7 +255,8 @@ function populateAutoSteer(force) {
   show('purepursuit', !a.isStanleyMode);
   show('stanley', a.isStanleyMode);
   show('modelsteer', a.steerMethod >= 2);
-  show('mpchorizon', a.steerMethod === 2 || a.steerMethod === 4);
+  show('mpchorizon', a.steerMethod === 2 || a.steerMethod >= 4);
+  show('autosteers', a.steerMethod === 6);
   show('adaptivepp', a.steerMethod === 0);
   show('autotune', a.autoTune);
   show('fieldlearn', a.fieldLearning);

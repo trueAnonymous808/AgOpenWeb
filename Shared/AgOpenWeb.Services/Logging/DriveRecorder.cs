@@ -80,6 +80,8 @@ public sealed class DriveRecorder : IDisposable
             SteerMethod.Mpc => "MPC",
             SteerMethod.Lqr => "LQR",
             SteerMethod.Hybrid => "Hybrid",
+            SteerMethod.Ilqr => "iLQR",
+            SteerMethod.Auto => "Automatic",
             _ => smart.AdaptiveLookAhead ? "Adaptive PP" : "Pure pursuit",
         };
         bool guided = r.Guidance?.HasGuidance ?? false;

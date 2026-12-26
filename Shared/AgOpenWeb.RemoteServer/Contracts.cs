@@ -462,7 +462,7 @@ public record AutoSteerConfigDto(
     bool LightbarEnabled, bool SteerBarEnabled, bool GuidanceBarOn,
     // Ref Nudge panel step, cm (moves the reference line; NudgeDistance offsets the guidance line).
     int RefNudgeDistance,
-    // Smart steering: 0 Pure Pursuit, 1 Stanley, 2 MPC, 3 LQR, 4 Hybrid; then its switches, and what it learnt (read only).
+    // Smart steering: 0 Pure Pursuit, 1 Stanley, 2 MPC, 3 LQR, 4 Hybrid, 5 iLQR, 6 Automatic; then its switches, and what it learnt (read only).
     int SteerMethod, int SmartCalm, double SmartHorizon,
     bool AdaptiveLookAhead,
     double LearntOffset, double LearntDeadTime, double LearntTurnRate, double LearntCentreCm,

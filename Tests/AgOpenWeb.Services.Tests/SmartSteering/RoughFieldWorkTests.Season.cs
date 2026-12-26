@@ -43,6 +43,8 @@ public partial class RoughFieldWorkTests
         /// a second (0.19 degrees a second), and the rocking on its tyres about 1.45 times a second (0.40). Null: a push that
         /// lasts some seconds, as from soft ground under one wheel.
         /// </summary>
+        /// <summary>SEASON_FIELD=1: the implement holds the tractor while it is in the ground, and the speed wanders as on the recordings.</summary>
+        public bool RealField = Environment.GetEnvironmentVariable("SEASON_FIELD") == "1";
         public Shaking? Shakes = Environment.GetEnvironmentVariable("SEASON_REAL") == "1" ? new Shaking() : null;
         public sealed class Shaking
         {
@@ -257,6 +259,21 @@ public partial class RoughFieldWorkTests
             if (combine) m.Kmh = Kmh = A(3, 9);
             else { m.JointM = m.Wheelbase / 2; m.ShareLeft = m.ShareRight = A(0.85, 1); }
         }
+        /// <summary>Measured badly by its owner, SEASON_SETUP=base,pivot,height,side: more than the tape's few centimetres, either way.</summary>
+        public void SetUpBadly(ConfigurationStore cfg, int seed)
+        {
+            var which = (Environment.GetEnvironmentVariable("SEASON_SETUP") ?? "").Split(',');
+            var rnd = new Random(seed * 31 + 7);
+            double Wrong(string name, double by) { double d = rnd.Next(2) == 0 ? by : -by; return which.Contains(name) ? d : 0; }
+            cfg.Vehicle.Wheelbase += Wrong("base", 0.4);
+            cfg.Vehicle.AntennaPivot += Wrong("pivot", 0.3);
+            cfg.Vehicle.AntennaHeight += Wrong("height", 0.4);
+            cfg.Vehicle.AntennaOffset += Wrong("side", 0.05) + SideWrongM;
+        }
+
+        public double SideWrongM;
+        /// <summary>So long he swings the tractor by hand at first, 20 degrees to either side every five seconds.</summary>
+        public double SwingS;
         public SteerDrive? Drive { get; private set; }
         private int _seed;
         /// <summary>tractor, combine, articulated or sprayer, with real figures; null: as the environment says.</summary>
@@ -322,8 +339,11 @@ public partial class RoughFieldWorkTests
         {
             _fixE = r.Easting; _fixN = r.Northing; _fixH = r.Heading * D; _fixV = r.IsReverse ? -r.Speed : r.Speed; _sinceFix = 0;
             _tool = tool;
-            if (r.Steer is { } s) Tuner?.Feed(s);
+            if (r.Steer is not { } s) return;
+            Tuner?.Feed(s);
+            Each?.Invoke(s);
         }
+        public Action<AgOpenWeb.Models.State.SteerSample>? Each;
         private ToolPositionService? _tool;
         private ulong _open;
 

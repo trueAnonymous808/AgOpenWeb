@@ -116,6 +116,7 @@ public partial class RoughFieldWorkTests
         ConfigurationStore.SetInstance(cfg);
         cfg.Vehicle.Wheelbase = m.WheelbaseSet; cfg.Vehicle.MaxSteerAngle = maxSteer; cfg.Vehicle.TrackWidth = 1.9;
         cfg.Vehicle.AntennaPivot = m.AntennaPivotSet; cfg.Vehicle.AntennaHeight = m.AntennaHeight; cfg.Vehicle.AntennaOffset = 0;
+        season?.SetUpBadly(cfg, seed);
         cfg.Vehicle.HitchLength = 1; cfg.Vehicle.ThreePointHitchLength = 1;
         cfg.Tool.Width = width; cfg.NumSections = 1; cfg.Tool.SetSectionWidth(0, (int)(width * 100)); cfg.Tool.Overlap = 0;
         cfg.Tool.SetToolType(trailed ? "trailing" : "rear");
@@ -265,6 +266,8 @@ public partial class RoughFieldWorkTests
 
         rep.Setup = $"{field.Name}, {field.Tracks[trackNo].Name}, {width} m {(trailed ? "trailed" : "mounted")}, U-turn radius {radius:F1}, {how}, {(byHand ? "turned by hand" : "U-turns")}, style {cfg.SmartSteering.Calm}: {m}";
 
+        var ground = season?.RealField == true ? new InTheGround(seed, trailed) : null;
+        if (ground != null) rep.Setup += $", held {100 * ground.Holds:F0} %";
         double v = 0, turning = 0, push = 0, speedDrift = 0, bogUntil = -1, floatUntil = -1, silentUntil = -1, floatE = 0, floatN = 0, imuDrift = 0;
         double drE = 0, drN = 0;
         double handUntil = U(4, 10), handWheel = 0, reverseUntil = -1, nextEvent = U(30, 60), quietSince = 0, sent = 0, lastAngle = 0;
@@ -319,6 +322,13 @@ public partial class RoughFieldWorkTests
                 handUntil = t + 0.5;
                 if (turnBack && Math.Abs(turnGone) > 80) { turnBack = false; reverseUntil = t + U(4, 8); }   // backs up in the middle of it
                 if (Math.Abs(turnGone) > turnWant || home) { turnHand = 0; handWheel = 0; handUntil = t + U(0.5, 3); }
+            }
+            if (season is { SwingS: > 0 } && t > 10 && t < 10 + season.SwingS)
+            {
+                if (engaged) HandOver(t);
+                turnHand = 0; reverseUntil = -1; handUntil = t + 0.5;
+                bool fenceNear = Inside(fence, e + 25 * Math.Sin(h), n + 25 * Math.Cos(h)) < 0;
+                handWheel = fenceNear ? 25 : Math.Clamp(Math.Atan(0.44 * m.Wheelbase / Math.Max(1, v)) / D, 0, 30) * Math.Cos(2 * Math.PI * t / 5);
             }
             if (job != Job.Lines && !engaged && t > handUntil && reverseUntil < t)
             {
@@ -384,7 +394,8 @@ public partial class RoughFieldWorkTests
 
             if (sameDay) rnd = Season.Of(seed, 3 * step + 1);
             // ---- the ground and the engine ----
-            speedDrift += -speedDrift * Dt / 6 + G() * 0.035;
+            // (0.035 is five times a real tractor's: over 2.5 s the way differs by 42 cm, on recordings of one at work by 8)
+            speedDrift += -speedDrift * Dt / 6 + G() * (season is { SwingS: > 0 } or { RealField: true } ? 0.007 : 0.035);
             double wantV = m.Kmh / 3.6 * Math.Clamp(1 + speedDrift, 0.6, 1.25);
             wantV = Math.Min(wantV, (season == null ? 14 : 18) / 3.6);   // its owner knows the 15 km/h limit
             if (t < bogUntil) wantV = 0.12;
@@ -409,6 +420,8 @@ public partial class RoughFieldWorkTests
 
             if (season != null) soft *= season.Softness;
 
+            double held = ground?.Turns(Dt, !wasInTurn && turnHand == 0 && !back && (headLine == null || inside > headland - 1)) ?? 1;
+
             // ---- the wheels, 100 a second ----
             double readScale = season?.ReadScale ?? 1, readShift = season?.ReadShift ?? 0, gain = m.Gain * (season?.GainFactor ?? 1) * (worn?.MotorShare ?? 1), power = worn?.MotorShare ?? 1;
             double target = !engaged ? handWheel : faults?.ModuleSilent(t) == true ? reading : sent, seenBy = (faults?.Sensor(t, reading) ?? reading) - reading;
@@ -429,6 +442,7 @@ public partial class RoughFieldWorkTests
                 reading = (real / m.Scale - m.ZeroOff) * readScale + readShift;
                 wheel = Math.Clamp(wheel, real - m.Play / 2, real + m.Play / 2);
                 double share = (wheel < 0 ? m.ShareLeft : m.ShareRight) * (1 - 0.25 * soft * m.Push);
+                share *= held;
                 double turningWas = turning;
                 turning += (wheel * share - turning) * Math.Min(1, 0.01 / (m.TyreM > 0 ? 0.05 + m.TyreM / Math.Max(0.3, Math.Abs(v)) : m.YawLag));
                 double bends = v * Math.Tan(turning * D) / m.Wheelbase;

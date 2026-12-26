@@ -1490,6 +1490,7 @@
   "Public": "பொது",
   "Pure Pursuit default; Stanley more responsive at low speed": "இயல்பு Pure Pursuit; குறைந்த வேகத்தில் Stanley விரைவாக வினைபுரியும்",
   "Pure Pursuit is a good default; Stanley is more responsive at low speeds.": "Pure Pursuit நல்ல இயல்புத் தேர்வு; குறைந்த வேகங்களில் Stanley விரைவாக வினைபுரியும்.",
+  "iLQR holds the line, MPC comes onto it and does the turns": "iLQR கோட்டில் வைக்கும், MPC கோட்டுக்கு வந்து திருப்பும்",
   "Pure Pursuit: shorter in curves, longer when it weaves": "Pure Pursuit: வளைவில் குறைவு, வளைந்தாடினால் அதிகம்",
   "Purple": "ஊதா",
   "Put the curve back as it was": "வளைவை இருந்தபடி திருப்பு",
@@ -2396,5 +2397,11 @@
   "✕ Cancel": "✕ ரத்து",
   "＋ Add": "＋ சேர்",
   "Address": "முகவரி",
-  "Give the address of the CAN adapter first": "முதலில் CAN அடாப்டரின் முகவரியை உள்ளிடவும்"
+  "Give the address of the CAN adapter first": "முதலில் CAN அடாப்டரின் முகவரியை உள்ளிடவும்",
+  "Antenna to the side": "ஆண்டெனாவின் பக்கவாட்டு இடம்",
+  "{off} right of where it is set, give or take {within}": "அமைத்ததை விட {off} வலப்புறம், ±{within}",
+  "{off} left of where it is set, give or take {within}": "அமைத்ததை விட {off} இடப்புறம், ±{within}",
+  "Set the measured antenna offset": "அளந்த ஆண்டெனா விலகலை அமை",
+  "The antenna seems to stand elsewhere than set. Measure it, or set the antenna offset to {offset}": "ஆண்டெனா அமைத்த இடத்தில் இல்லை போலத் தெரிகிறது. அதை அளக்கவும் அல்லது ஆண்டெனா விலகலை {offset} என அமைக்கவும்",
+  "For a quick result drive a steady 5 km/h on level ground and swing left and right for 3 minutes, one swing in 5 seconds": "விரைவான முடிவுக்கு சமதளத்தில் சீரான 5 km/h வேகத்தில் ஓட்டி, 3 நிமிடம் இடவலமாக வளைந்து செல்லவும், ஒரு அசைவு 5 வினாடியில்"
 }
