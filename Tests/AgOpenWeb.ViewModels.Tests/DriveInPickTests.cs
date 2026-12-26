@@ -49,6 +49,42 @@ public class DriveInPickTests
     }
 
     [Test]
+    public void TheFieldWorkedOn_StaysOpen()
+    {
+        var (vm, b) = Build(new NearbyField("North", "/f/North", 0.1, 5));
+        vm.ActiveField = new AgOpenWeb.Models.Field { Name = "North", DirectoryPath = "/f/North" };
+        vm.IsFieldOpen = true;
+        string? failure = null;
+        vm.FailureReported += m => failure = m;
+
+        vm.DriveInCommand!.Execute(null);
+
+        Assert.That(failure, Is.EqualTo("This field is open already"));
+        Assert.That(vm.IsFieldOpen, Is.True);
+        b.FieldService.DidNotReceive().LoadField(Arg.Any<string>());
+    }
+
+    [Test]
+    public void ResumeLastJob_LeavesTheJobWorkedOnOpen()
+    {
+        var (vm, b) = Build();
+        string? failure = null;
+        vm.FailureReported += m => failure = m;
+        b.JobService.ListAllJobs().Returns(new List<AgOpenWeb.Models.Job.JobSummary>());
+        vm.ResumeLastJobCommand!.Execute(null);
+        Assert.That(failure, Is.EqualTo("No job to resume yet"));
+
+        vm.ActiveField = new AgOpenWeb.Models.Field { Name = "North", DirectoryPath = "/f/North" };
+        vm.IsFieldOpen = true;
+        b.JobService.ListAllJobs().Returns(new List<AgOpenWeb.Models.Job.JobSummary> { new(Guid.NewGuid(), "North", "Sowing", "Seeding", "", DateTime.UtcNow, null, DateTime.UtcNow, AgOpenWeb.Models.Job.JobStatus.InProgress) });
+        b.JobService.ActiveJob.Returns(new AgOpenWeb.Models.Job.Job { TaskName = "Sowing" });
+        vm.ResumeLastJobCommand!.Execute(null);
+
+        Assert.That(failure, Is.EqualTo("This job is open already"));
+        b.JobService.DidNotReceive().ResumeJob(Arg.Any<string>(), Arg.Any<string>());
+    }
+
+    [Test]
     public void DriveInOpen_OnlyAcceptsAFieldFromTheList()
     {
         var (vm, _) = Build(new NearbyField("North", "/f/North", 0.1, 5),

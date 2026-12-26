@@ -30,13 +30,13 @@ public partial class MainViewModel
 {
     private void InitializeFieldCommands()
     {
-        // Resume Last Job: one-tap reopen of the most recent job across
-        // all fields. Short-circuits the picker when the operator just
-        // wants to pick up where they left off.
+        // Resume Last Job: the most recent job of all fields, with one tap. The one worked on is left as it is.
         ResumeLastJobCommand = new RelayCommand(() =>
         {
             var mostRecent = _jobService.ListAllJobs().FirstOrDefault();
-            if (mostRecent == null) return;
+            if (mostRecent == null) { ReportFailure("No job to resume yet"); return; }
+            if (IsFieldOpen && _jobService.ActiveJob is { } job && job.TaskName == mostRecent.TaskName && string.Equals(mostRecent.FieldName, CurrentFieldName, StringComparison.OrdinalIgnoreCase))
+            { ReportFailure("This job is open already"); return; }
             var fieldsRoot = _settingsService.Settings.FieldsDirectory;
             var fieldPath = Path.Combine(fieldsRoot, mostRecent.FieldName);
             _ = OpenFieldResumingJobAsync(fieldPath, mostRecent.FieldName, mostRecent.TaskName);
@@ -399,11 +399,7 @@ public partial class MainViewModel
             }
         });
 
-        // "Drive In" — AgOpen-style nearby-field shortcut. Looks for fields
-        // whose origin is within 0.5 km of the operator's current GPS fix
-        // (matches AgOpenGPS FormJob.btnInField_Click). One match opens
-        // directly; multiple matches are offered as a pick list (#109).
-        // Zero matches surface a failure message.
+        // "Drive In": the fields whose origin is within 0.5 km of here (AgOpenGPS FormJob.btnInField_Click). One opens at once.
         DriveInCommand = new RelayCommand(() =>
         {
             if (Latitude == 0 && Longitude == 0)
@@ -423,14 +419,11 @@ public partial class MainViewModel
 
             if (nearby.Count == 1)
             {
-                var only = nearby[0];
-                _ = OpenFieldAsync(only.DirectoryPath, only.Name);
-                IsFieldOperationsPanelVisible = false;
+                OpenNearby(nearby[0]);
                 return;
             }
 
-            // 2+ — let the operator pick one (AgOpenGPS FormDrivePicker). The web shows
-            // the list; DriveInOpen opens the choice the same way as a single match.
+            // 2+: the operator picks one from a list (AgOpenGPS FormDrivePicker), DriveInOpen opens it (#109).
             _driveInCandidates = nearby.ToList();
             DriveInPickRequested?.Invoke(_driveInCandidates);
         });
@@ -511,7 +504,14 @@ public partial class MainViewModel
             return;
         }
         _driveInCandidates = new();
-        _ = OpenFieldAsync(f.DirectoryPath, f.Name);
+        OpenNearby(f);
+    }
+
+    // The field already worked on stays as it is: opened anew, its job would be closed and the steering let go.
+    private void OpenNearby(NearbyField f)
+    {
+        if (IsFieldOpen && string.Equals(f.Name, CurrentFieldName, StringComparison.OrdinalIgnoreCase)) ReportFailure("This field is open already");
+        else _ = OpenFieldAsync(f.DirectoryPath, f.Name);
         IsFieldOperationsPanelVisible = false;
     }
 
