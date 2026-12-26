@@ -142,7 +142,17 @@ public sealed class RecordedRouteGuide : IPathGuide
     {
         into.Clear();
         double left = _current.Ahead(into, lengthM);
-        if (!_onRoute && left > 0) new RecordedPathFollower(_route, _routeStart, approach: false).Ahead(into, left);   // on to the route
+        if (_onRoute || into.Count == 0) return into.Count > 2;
+        // On to the route, from its first point beyond the approach's end. Taken from two points before that, 12 m back where the
+        // route has few points, the path folded back on itself, and the tractor swerved 28 degrees off a straight route.
+        for (int i = _routeStart; i < _route.Count && left > 0; i++)
+        {
+            var last = into[^1];
+            double de = _route[i].Easting - last.Easting, dn = _route[i].Northing - last.Northing;
+            if (de * Math.Sin(last.Heading) + dn * Math.Cos(last.Heading) < 0.1 && i < _routeStart + 5 && Math.Sqrt(de * de + dn * dn) < 5) continue;
+            into.Add(_route[i]);
+            left -= Math.Sqrt(de * de + dn * dn);
+        }
         return into.Count > 2;
     }
 

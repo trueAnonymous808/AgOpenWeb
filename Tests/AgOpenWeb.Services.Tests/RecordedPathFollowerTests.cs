@@ -53,6 +53,28 @@ public class RecordedPathFollowerTests
         Assert.That(f.Follow(e, n, h, wheelbase, 35), Is.Null, "nothing to steer to past the end");
     }
 
+    /// <summary>
+    /// The way onto the route, then the route: from two points before where the way ends (12 m back, the points 6 m apart) the
+    /// path folded back on itself, and a tractor beside no line at all swerved 28 degrees off.
+    /// </summary>
+    [TestCase(6.0, 2, 12.1), TestCase(6.0, 2, 11.9), TestCase(0.5, 24, 12.0), TestCase(6.0, 0, -0.1)]
+    public void The_way_onto_the_route_goes_on_along_it_and_never_back(double apart, int start, double wayEnds)
+    {
+        var route = new List<Vec3>();
+        for (double y = 0; y <= 120; y += apart) route.Add(new Vec3(0, y, 0));
+        var way = new List<Vec3>();
+        for (double y = wayEnds - 10; y <= wayEnds + 0.01; y += 0.1) way.Add(new Vec3(0, y, 0));
+        var guide = new RecordedRouteGuide(way, route, start);
+        var ahead = new List<Vec3>();
+        for (double y = wayEnds - 10; y < wayEnds + 5; y += 0.25)
+        {
+            if (guide.Follow(0, y, 0, 3, 35) is null) break;
+            Assert.That(guide.Ahead(ahead, 40), Is.True);
+            for (int i = 1; i < ahead.Count; i++) Assert.That(ahead[i].Northing, Is.GreaterThan(ahead[i - 1].Northing - 1e-6), $"at {y}, point {i}");
+            Assert.That(ahead[^1].Northing, Is.GreaterThan(y + 35), $"far enough ahead at {y}");
+        }
+    }
+
     [Test]
     public void The_cross_track_error_is_positive_right_of_the_route()
     {
