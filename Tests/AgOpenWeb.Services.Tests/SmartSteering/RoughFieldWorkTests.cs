@@ -425,11 +425,12 @@ public partial class RoughFieldWorkTests
             }
 
             // ---- what is seen of it ----
-            _clock.AdvanceSeconds(Dt);
+            _clock.AdvanceSeconds(season?.ArrivesAfter(Dt) ?? Dt);
             drE += -drE * Dt / 60 + G() * 0.0004; drN += -drN * Dt / 60 + G() * 0.0004;
             imuDrift += G() * 0.002;
             if (t < silentUntil) { quietSince = t; continue; }
             if (faults?.Silent(t) == true) continue;
+            if (season is { FixEvery: > 1 } && (int)Math.Round(t / Dt) % season.FixEvery != 0) continue;
             bool floating = t < floatUntil;
             double roll = lean + rock, side = m.AntennaHeight * Math.Sin(roll * D);
             double errE = G() * m.GpsNoise + drE + (floating ? floatE + G() * 0.03 : 0), errN = G() * m.GpsNoise + drN + (floating ? floatN + G() * 0.03 : 0);
@@ -444,6 +445,7 @@ public partial class RoughFieldWorkTests
                 HasDualHeading = m.Dual, ImuValid = m.Imu, ImuHeading = Deg(hd + m.ImuOffset * (m.Dual ? 0 : 1) + imuDrift + G() * m.ImuNoise),
                 ImuRoll = m.Imu ? roll + m.RollZero + G() * 0.1 : 0,
             };
+            if (season != null) { if (season.ComesIn(data) is not { } came) continue; data = came; }
             gps.UpdateGpsData(faults?.Gps(t, data, hd) ?? data);
             var r = last!;
             rep.Fixes++;
@@ -506,7 +508,7 @@ public partial class RoughFieldWorkTests
                     rep.Held.Add(off);
                     season?.Held(t, off, g.CrossTrackError, sent, h, g.DisplayTrack?.Points, e, n);
                     if (Math.Abs(off) > 0.4) Find(t, "beside the line", $"{off:F2} m (shown {g.CrossTrackError:F2}) {quiet:F0} s after anything happened, {v * 3.6:F1} km/h, pass {g.HowManyPathsAway}");
-                    if (Math.Abs(sent - lastAngle) > 8) Find(t, "the angle jumps", $"{lastAngle:F1} to {sent:F1}");
+                    if (Math.Abs(sent - lastAngle) > 8 * (season?.FixEvery ?? 1)) Find(t, "the angle jumps", $"{lastAngle:F1} to {sent:F1}");
                     if (Math.Sign(sent - lastExtreme) != 0 && Math.Abs(sent - lastExtreme) > 9) { flips = t - extremeT < 6 ? flips + 1 : 0; lastExtreme = sent; extremeT = t; if (flips > 8) { Find(t, "weaves", $"steering swings over 9 degrees, {off:F2} m off, {v * 3.6:F1} km/h"); flips = 0; } }
                 }
                 else { flips = 0; lastExtreme = sent; }

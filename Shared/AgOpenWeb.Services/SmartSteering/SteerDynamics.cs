@@ -26,7 +26,7 @@ namespace AgOpenWeb.Services.SmartSteering
         }
 
         private readonly List<Sample> s = new List<Sample>();   // t, asked, actual
-        private double lastT = -1e9;
+        private double lastT = -1e9, cameT = -1e9, cameDeg;
 
         public const int NewSamples = 50;
         private int fresh;
@@ -90,8 +90,28 @@ namespace AgOpenWeb.Services.SmartSteering
         public void AddSample(double t, double askedDeg, double actualDeg, bool steering)
         {
             if (!steering || double.IsNaN(askedDeg) || double.IsNaN(actualDeg)) return;
+            // A receiver slower than 10 Hz: the samples in between, or nothing here fits together and the steering is never
+            // measured. The asked angle stood since the fix before; the wheels went from one reading to the other.
+            double since = t - cameT, from = cameDeg;
+            cameT = t;
+            cameDeg = actualDeg;
+            if (since > StepS * 1.2 && since < StepS * 3.5)
+            {
+                if (lastT < t - since - StepS) lastT = t - since;
+                while (lastT + StepS <= t + 1e-6)
+                {
+                    lastT += StepS;
+                    Add(lastT, askedDeg, actualDeg + (from - actualDeg) * Math.Min(1, (t - lastT) / since));
+                }
+                return;
+            }
             if (t - lastT < StepS * 0.9) return;
             lastT = t;
+            Add(t, askedDeg, actualDeg);
+        }
+
+        private void Add(double t, double askedDeg, double actualDeg)
+        {
             s.Add(new Sample(t, askedDeg, actualDeg));
             fresh++;
             if (s.Count > Capacity) s.RemoveAt(0);

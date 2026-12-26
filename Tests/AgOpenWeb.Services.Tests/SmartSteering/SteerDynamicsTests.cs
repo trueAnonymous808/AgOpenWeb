@@ -119,6 +119,33 @@ namespace AgOpenWeb.Services.Tests.SmartSteering
             Assert.That(d.MuchPlay || d.SlowAnswer || d.SlowMotor, Is.False);
         }
 
+        // the motor eases onto the angle asked at each fix, after its dead time; measured at the fixes
+        [Test]
+        public void Dynamics_AreMeasuredWithEveryReceiver([Values(50, 100, 125, 200)] int fixMs)
+        {
+            const double dead = 0.3, answer = 3, dt = 0.005;
+            var d = new SteerDynamics();
+            var onWay = new System.Collections.Generic.Queue<double>();
+            for (int i = 0; i < (int)(dead / dt); i++) onWay.Enqueue(0);
+            double wheels = 0, asked = 0;
+            for (int k = 0; k < 170 / dt; k++)
+            {
+                double t = k * dt;
+                if ((int)System.Math.Round(t * 1000) % fixMs == 0)
+                {
+                    if (k > 0) d.AddSample(t, asked, wheels, true);   // (the angle sent a fix ago)
+                    asked = 4 * System.Math.Sin(1.3 * t) + 2 * System.Math.Sin(3.1 * t);
+                }
+                onWay.Enqueue(asked);
+                wheels += (onWay.Dequeue() - wheels) * answer * dt;
+            }
+            d.Analyze();
+            TestContext.Out.WriteLine($"{fixMs} ms: delay {d.DelayS:F2}, motor {d.MotorDeadSteps * SteerDynamics.StepS:F2} s and {d.MotorAnswerPerS:F2} /s");
+            // (the fixes are too far apart at 5 Hz to tell the dead time from the easing: what they come to together counts)
+            Assert.That(d.MotorDeadSteps * SteerDynamics.StepS + 1 / d.MotorAnswerPerS, Is.EqualTo(dead + 1 / answer).Within(0.12));
+            Assert.That(d.MotorAnswerPerS, Is.EqualTo(answer).Within(0.8));
+        }
+
         // big steps, as coming out of a turn: the wheels far behind the angle asked, right and left at their own speed
         private static SteerDynamics Steps(double rightDegS, double leftDegS, double stopDeg = 99, double limitDegS = 1e9)
         {

@@ -17,19 +17,21 @@ namespace AgOpenWeb.Services.Tests.SmartSteering;
 public class HiddenPlayTests
 {
     // a tractor on a line: the reading wanders, the wheels hang behind it by the play, the turning comes a lag later
-    private static HiddenPlay Drive(double play, double lagS, double seconds, int seed = 1, double noiseDeg = 0.05)
+    private static HiddenPlay Drive(double play, double lagS, double seconds, int seed = 1, double noiseDeg = 0.05, int every = 1)
     {
         var rnd = new Random(seed);
         var found = new HiddenPlay();
         double wheels = 0, heading = 40, turning = 0;
         const double v = 2.5, wheelbase = 2.8, dt = 0.1;
         double phase = rnd.NextDouble() * 6;
+        int step = 0;
         for (double t = 0; t < seconds; t += dt)
         {
             double reading = 1.1 * Math.Sin(t / 1.7 + phase) + 0.7 * Math.Sin(t / 0.6) + 0.5 * Math.Sin(t / 5.3);
             wheels = Math.Clamp(wheels, reading - play / 2, reading + play / 2);
             turning += (wheels - turning) * (lagS > 0 ? 1 - Math.Exp(-dt / lagS) : 1);
             heading += v / wheelbase * Math.Tan(turning * 0.75 * Math.PI / 180) * dt * 180 / Math.PI;
+            if (step++ % every != 0) continue;   // a slower receiver
             found.Step(t, reading, heading + (rnd.NextDouble() - 0.5) * 2 * noiseDeg, v, wheelbase, true);
         }
         return found;
@@ -41,6 +43,11 @@ public class HiddenPlayTests
     [TestCase(1.8, 0.2)]
     public void The_play_is_found_within_two_minutes(double play, double lagS) =>
         Assert.That(Drive(play, lagS, 120).PlayDeg, Is.EqualTo(play).Within(0.3));
+
+    [TestCase(0.8, 0.1)]
+    [TestCase(1.2, 0.3)]
+    public void It_is_found_with_a_receiver_at_5_Hz_too(double play, double lagS) =>
+        Assert.That(Drive(play, lagS, 180, every: 2).PlayDeg, Is.EqualTo(play).Within(0.35));
 
     [TestCase(0)]
     [TestCase(0.15)]

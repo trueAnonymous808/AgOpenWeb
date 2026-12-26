@@ -62,6 +62,23 @@ public sealed class HiddenPlay
     /// <summary>One fix: the reading and the IMU's heading (degrees; NaN: none). <paramref name="good"/>: driving forwards on good data.</summary>
     public void Step(double t, double readingDeg, double headingDeg, double speedMs, double wheelbaseM, bool good)
     {
+        // a receiver slower than 10 Hz: the steps in between (the window below is counted in tenths of a second)
+        double since = t - _t, from = _reading, turned = Math.IEEERemainder(headingDeg - _headingBefore, 360);
+        int parts = _standing && since < 0.35 && !double.IsNaN(turned) ? Math.Max(1, (int)Math.Round(since / 0.1)) : 1;
+        for (int i = 1; i < parts; i++)
+        {
+            double left = 1 - (double)i / parts;
+            OneStep(t - since * left, readingDeg + (from - readingDeg) * left, headingDeg - turned * left, speedMs, wheelbaseM, good);
+        }
+        OneStep(t, readingDeg, headingDeg, speedMs, wheelbaseM, good);
+        _reading = readingDeg;
+        _headingBefore = headingDeg;
+    }
+
+    private double _reading, _headingBefore = double.NaN;
+
+    private void OneStep(double t, double readingDeg, double headingDeg, double speedMs, double wheelbaseM, bool good)
+    {
         double dt = t - _t;
         _t = t;
         if (!_standing || dt > 5) { for (int k = 0; k < Many; k++) _wheels[k] = readingDeg; _real = readingDeg; _standing = true; }

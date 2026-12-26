@@ -38,6 +38,29 @@ public partial class RoughFieldWorkTests
         public Ground Ground = Ground.Rough;
         /// <summary>The tuner on, from steering values as somebody might have left them.</summary>
         public bool Tune, WrongStart, Twin, WithImu;
+        /// <summary>The receiver: a message each this many tenths of a second (1: 10 Hz, 2: 5 Hz), and how unevenly they
+        /// come in over the network (ms, one standard deviation; the clock shows it, the place in them does not).</summary>
+        public int FixEvery = 1;
+        /// <summary>How old a message is when it comes in, in messages (the receiver works on it, then sends it).</summary>
+        public int FixesLate;
+        private readonly Queue<GpsData> _sentOff = new();
+        public GpsData? ComesIn(GpsData data)
+        {
+            if (FixesLate == 0) return data;
+            _sentOff.Enqueue(data);
+            return _sentOff.Count > FixesLate ? _sentOff.Dequeue() : null;
+        }
+        public double JitterMs;
+        private double _late;
+        /// <summary>How long after the message before this one comes in, for one sent <paramref name="dt"/> later.</summary>
+        public double ArrivesAfter(double dt)
+        {
+            if (JitterMs <= 0) return dt;
+            double late = Math.Min(0.8 * dt, Math.Abs(Math.Sqrt(-2 * Math.Log(1 - _own.NextDouble())) * Math.Cos(2 * Math.PI * _own.NextDouble())) * JitterMs / 1000);
+            double after = dt + late - _late;
+            _late = late;
+            return after;
+        }
         /// <summary>The boxes failing one after another, in place of the operator's doings.</summary>
         public Faults? Faults;
         /// <summary>How much it turned and steered on the line (deg/s, deg): to compare with recordings.</summary>
@@ -298,7 +321,8 @@ public partial class RoughFieldWorkTests
         Assert.That(r.TurnRms, Is.LessThan(1.0));
     }
 
-    /// <summary>Whole stretches of work, one line for each: SEASON=from-to, SEASON_S=seconds, SEASON_TUNE=1, SEASON_METHOD, SEASON_GROUND.</summary>
+    /// <summary>Whole stretches of work, one line for each: SEASON=from-to, SEASON_S=seconds, SEASON_TUNE=1, SEASON_METHOD, SEASON_GROUND,
+    /// SEASON_FIXEVERY=2 (5 Hz), SEASON_JITTER=ms, SEASON_LATE=messages.</summary>
     [Test, Explicit("measures, run by name")]
     public void MeasureSeason()
     {
@@ -310,7 +334,8 @@ public partial class RoughFieldWorkTests
             foreach (var ground in Env("SEASON_GROUND", "Good,Rough").Split(',').Select(Enum.Parse<Ground>))
             {
                 Clock.Set(_clock = new TestClock());
-                var season = new Season { Ground = ground, Tune = Env("SEASON_TUNE", "0") == "1", WrongStart = Env("SEASON_WRONG", "0") == "1", Twin = Env("SEASON_TWIN", "0") == "1" };
+                var season = new Season { Ground = ground, Tune = Env("SEASON_TUNE", "0") == "1", WrongStart = Env("SEASON_WRONG", "0") == "1", Twin = Env("SEASON_TWIN", "0") == "1",
+                    FixEvery = int.Parse(Env("SEASON_FIXEVERY", "1")), JitterMs = double.Parse(Env("SEASON_JITTER", "0")), FixesLate = int.Parse(Env("SEASON_LATE", "0")) };
                 try
                 {
                     var trace = Env("SEASON_TRACE", "0") == "1" ? new StringBuilder() : null;
