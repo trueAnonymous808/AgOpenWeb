@@ -12,7 +12,7 @@
 #networkio .nio-ip { text-align: left; font-size: 14px; }
 #networkio .nio-chk { width: 24px; height: 24px; }
 #networkio .nio-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 0 12px; }
-#networkio .nio-tiles .fo-btn { min-height: 88px; font-size: 13px; overflow-wrap: anywhere; }
+#networkio .nio-tiles .fo-btn { min-height: 88px; height: auto; font-size: 13px; overflow-wrap: anywhere; hyphens: auto; }
 #networkio .nio-tiles .fo-ic { width: 42px; height: 42px; }
 #networkio .nio-ntriprow { min-height: 44px; }
 #networkio .nio-ntstatus { flex: 1; min-width: 0; font-size: 14px; }

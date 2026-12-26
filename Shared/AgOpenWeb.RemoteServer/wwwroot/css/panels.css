@@ -588,7 +588,7 @@ input.as-valbox { width: 80px; box-sizing: content-box; }
 .vc-diagrow { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; }
 .vc-diag { width: 150px; height: 96px; object-fit: contain; background: #fff; border-radius: 6px; flex: none; }
 .vc-fieldcol { flex: 1; min-width: 0; display: grid; grid-template-columns: auto max-content; gap: 6px 10px; align-items: center; }
-.vc-fieldcol label { color: var(--text-2); font: 500 13px system-ui, sans-serif; }
+.vc-fieldcol label { min-width: 0; overflow-wrap: anywhere; hyphens: auto; color: var(--text-2); font: 500 13px system-ui, sans-serif; }
 /* Segmented controls (3 buttons) don't fit the 110px value column — let them
    span the full field width on their own row instead of overflowing the dialog. */
 .vc-fieldcol .ln-seg { grid-column: 1 / -1; width: 100%; }

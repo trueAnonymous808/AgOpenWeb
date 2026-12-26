@@ -2420,5 +2420,7 @@
   "Work switch on": "Munkakapcsoló használata",
   "Work switch: manual sections": "Munkakapcsoló: kézi szakaszok",
   "Working point from the hitch": "Munkapont a függesztéstől",
-  "Zone ranges": "Zónák határai"
+  "Zone ranges": "Zónák határai",
+  "Address": "Cím",
+  "Give the address of the CAN adapter first": "Előbb add meg a CAN-átalakító címét"
 }
