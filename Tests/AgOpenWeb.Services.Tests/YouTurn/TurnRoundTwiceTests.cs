@@ -92,4 +92,44 @@ public class TurnRoundTwiceTests
         }
         finally { Clock.Reset(); }
     }
+
+    /// <summary>Driven to its end, back to the pass by hand, and the same turn once more: from its beginning, not from where the last one ended.</summary>
+    [Test]
+    public void The_model_drives_the_same_turn_a_second_time_from_its_beginning()
+    {
+        var clock = new TestClock();
+        Clock.Set(clock);
+        try
+        {
+            double wheels = 5;
+            var steer = Substitute.For<IAutoSteerService>();
+            steer.LastSteerDataUtc.Returns(_ => DateTime.UtcNow);
+            steer.LastSteerData.Returns(_ => new SteerModuleData(wheels, 0, 0, false, false, false, false, 0));
+            var step = new SmartSteeringStep(new ConfigurationStore(), steer, NullLogger.Instance);
+            // up, half round to the right on 10 m, and 40 m back down
+            var path = new List<Vec3>();
+            for (double d = 0; d < 5; d += 0.5) path.Add(new Vec3(0, d, 0));
+            for (double a = 0; a < Math.PI; a += 0.05) path.Add(new Vec3(10 - 10 * Math.Cos(a), 5 + 10 * Math.Sin(a), a));
+            for (double d = 0; d < 40; d += 0.5) path.Add(new Vec3(20, 5 - d, Math.PI));
+            double Drive()
+            {
+                double deg = double.NaN;
+                for (int i = 0; i < path.Count - 6; i++)
+                {
+                    clock.AdvanceSeconds(0.25);
+                    step.Begin(simulator: false, goodData: true);
+                    deg = step.Turn(path, path[i], 7, false, 35);
+                    step.Finish(0, 7, false, 0);
+                    step.End();
+                    wheels = i % 2;
+                    if (i > 3) Assert.That(step.TurnPoint, Is.EqualTo(i).Within(3), $"point {i}");
+                }
+                return deg;
+            }
+            Drive();
+            Assert.That(step.TurnPoint, Is.GreaterThan(path.Count - 12));
+            Drive();
+        }
+        finally { Clock.Reset(); }
+    }
 }

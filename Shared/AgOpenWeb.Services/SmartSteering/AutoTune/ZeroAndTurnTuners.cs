@@ -21,11 +21,11 @@ namespace AgOpenWeb.Services.SmartSteering.AutoTune
     {
         public const double CellM = 10, SampleEveryM = 1;
         public const int MinPerSide = 3, MaxCells = 20000;
-        public const int Block = 20, MinBlocks = 6, MinPairs = Block * MinBlocks;   // the normal judgement ...
+        public const int Block = 20, MinBlocks = 4, MinPairs = Block * MinBlocks;   // the normal judgement ...
         public const double SureSe = 4, MinStepDeg = 0.2;
         public const int BigBlock = 10, MinBigBlocks = 4;                           // ... and the quick one, of a big error
         public const double BigSureSe = 5, BigStepDeg = 0.8;
-        private const int KeepPairs = 800;                                          // the last ones judged by
+        private const int KeepPairs = 240;                                          // the last ones judged by: a box that was pushed over must not be outvoted by the hours before
 
         private class Cell
         {

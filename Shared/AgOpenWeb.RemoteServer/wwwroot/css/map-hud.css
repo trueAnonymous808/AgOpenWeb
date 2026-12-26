@@ -166,8 +166,10 @@ body:has(.ln-panel.open) :is(#sb-gpscard, #sb-fieldcard) { display: none !import
   position: fixed; top: calc(var(--bar-bottom) + 14px); left: calc(50% + var(--map-dx)); transform: translateX(-50%); display: none;
   padding: 7px 20px; border-radius: 999px; border: 1px solid rgba(120,200,255,0.6);
   background: rgba(18,40,64,0.92); color: #d6ecff; font: 600 15px system-ui, sans-serif;
-  pointer-events: none; z-index: 40; box-shadow: 0 2px 10px rgba(0,0,0,0.4);
+  pointer-events: none; z-index: 29; box-shadow: 0 2px 10px rgba(0,0,0,0.4);
 }
+/* The question belongs to the map: a window opened meanwhile lies over it (it covered the window's title), and it is there again after. */
+body:has(#draw-toolbar.show) #maptap-hint { z-index: 40; }
 #maptap-hint.show { display: block; }
 /* AutoSteer engaged but the module isn't steering (#126): red, like AgOpenGPS. */
 #rn-steer.not-steering { background: rgba(220,30,30,0.85); box-shadow: 0 0 0 3px #ff4040; animation: rn-ns 1s ease-in-out infinite alternate; }
@@ -212,7 +214,7 @@ body:has(.ln-panel.open) :is(#sb-gpscard, #sb-fieldcard) { display: none !import
 .rf-panel .rf-step input { width: 58px; font-size: 18px; }
 .rf-panel .rf-glyph { font: 700 44px system-ui, sans-serif; color: var(--text); }
 #maptap-cancel { position: fixed; top: calc(var(--bar-bottom) + 56px); left: calc(50% + var(--map-dx)); transform: translateX(-50%);
-  display: none; z-index: 41; padding: 8px 22px; border-radius: 999px; cursor: pointer;
+  display: none; z-index: 29; padding: 8px 22px; border-radius: 999px; cursor: pointer;
   border: 1px solid rgba(230,120,110,0.7); background: rgba(52,22,20,0.94); color: #f3c4bd;
   font: 700 14px system-ui, sans-serif; box-shadow: 0 2px 10px rgba(0,0,0,0.4); }
 #maptap-cancel.show { display: block; }

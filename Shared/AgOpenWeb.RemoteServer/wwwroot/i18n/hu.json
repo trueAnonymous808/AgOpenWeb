@@ -926,7 +926,6 @@
   "Undone, it steered worse:": "Visszavonva, rosszabbul kormányzott:",
   "Undone, the driver took over more often:": "Visszavonva, a vezető többször vette át:",
   "Waiting or at the limit": "Vár vagy a határon van",
-  "Waits until AutoSteer is off": "Megvárja, amíg kikapcsolod az automata kormányzást",
   "Weaves across the line: longer look-ahead": "Kígyózik a vonalon: hosszabb előretekintés",
   "Weaves only when fast: bigger speed factor": "Csak gyorsan kígyózik: nagyobb sebességszorzó",
   "Worse in the simulation ({old} → {new} cm)": "A szimulációban rosszabb ({old} → {new} cm)",

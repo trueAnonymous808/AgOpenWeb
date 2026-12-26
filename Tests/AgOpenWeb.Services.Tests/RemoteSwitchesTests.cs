@@ -294,10 +294,12 @@ public class RemoteSwitchLoopbackPortTests
         {
             using var probe = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
             probe.Bind(new IPEndPoint(IPAddress.Any, UdpCommunicationService.ModulePort));
+            using var switchProbe = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+            switchProbe.Bind(new IPEndPoint(IPAddress.Loopback, UdpCommunicationService.AgOpenGpsLoopbackPort));
         }
         catch (SocketException)
         {
-            Assert.Ignore("port 9999 is held by another process on this machine");
+            Assert.Ignore("port 9999 or 15555 is held by another process on this machine");
         }
 
         var udp = new UdpCommunicationService(new Loopback());

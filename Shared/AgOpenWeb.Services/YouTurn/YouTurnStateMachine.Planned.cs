@@ -549,7 +549,12 @@ public sealed partial class YouTurnStateMachine
     internal YouTurnEffects TriggerManualPlanned(bool turnLeft, bool isAutoSteerEngaged, in TickContext ctx,
         GuidanceWorkingState guidance, YouTurnWorkingState turn, IPlannerView view)
     {
-        if (!view.HasInputs) return TriggerManual(turnLeft, isAutoSteerEngaged, in ctx, guidance, turn);
+        if (!view.HasInputs)
+        {
+            // (a planner turn given up half way: the place on its path is not one on this path)
+            if (!turn.IsExecuting) (_plannerTurn, _pathProgress) = (false, 0);
+            return TriggerManual(turnLeft, isAutoSteerEngaged, in ctx, guidance, turn);
+        }
 
         var effects = new YouTurnEffects { TellOperator = true };
         if (!isAutoSteerEngaged || ctx.SelectedTrack == null)

@@ -140,6 +140,51 @@ namespace AgOpenWeb.Services.SmartSteering
             return smooth;
         }
 
+        /// <summary>
+        /// The same path with points no farther apart than stepM, on the bend through the points instead of the chords between
+        /// them. A route has a point every two metres: in an 8 m corner the heading jumped by 14 degrees at each, the wheels were
+        /// sent to and fro between 0 and 25 degrees, and the tractor ran 1.3 m wide with half its steering unused.
+        /// </summary>
+        public static void Densify(List<Vec3> path, double stepM = 0.5)
+        {
+            int n = path.Count;
+            if (n < 3) return;
+            var points = path.ToArray();
+            path.Clear();
+            (double E, double N) Tangent(int i)
+            {
+                // over the two stretches beside it, the nearer point counting more (uneven points); at an end its own stretch
+                if (i == 0 || i == n - 1)
+                {
+                    var (p, q) = i == 0 ? (points[0], points[1]) : (points[n - 2], points[n - 1]);
+                    double l = Math.Max(1e-6, Length(p, q));
+                    return ((q.Easting - p.Easting) / l, (q.Northing - p.Northing) / l);
+                }
+                double a = Math.Max(1e-6, Length(points[i - 1], points[i])), b = Math.Max(1e-6, Length(points[i], points[i + 1]));
+                return ((b * (points[i].Easting - points[i - 1].Easting) / a + a * (points[i + 1].Easting - points[i].Easting) / b) / (a + b),
+                    (b * (points[i].Northing - points[i - 1].Northing) / a + a * (points[i + 1].Northing - points[i].Northing) / b) / (a + b));
+            }
+            for (int i = 0; i + 1 < n; i++)
+            {
+                path.Add(points[i]);
+                double len = Length(points[i], points[i + 1]);
+                int parts = (int)Math.Ceiling(len / stepM);
+                if (parts < 2 || len > 10) continue;
+                var (t0, t1) = (Tangent(i), Tangent(i + 1));
+                if (t0.E * t1.E + t0.N * t1.N < 0.5) continue;   // a corner, no bend
+                for (int k = 1; k < parts; k++)
+                {
+                    double f = (double)k / parts, f2 = f * f, f3 = f2 * f;
+                    double h0 = 2 * f3 - 3 * f2 + 1, h1 = 1 - h0, g0 = (f3 - 2 * f2 + f) * len, g1 = (f3 - f2) * len;
+                    path.Add(new Vec3(h0 * points[i].Easting + h1 * points[i + 1].Easting + g0 * t0.E + g1 * t1.E,
+                        h0 * points[i].Northing + h1 * points[i + 1].Northing + g0 * t0.N + g1 * t1.N, points[i].Heading));
+                }
+            }
+            path.Add(points[n - 1]);
+        }
+
+        private static double Length(Vec3 a, Vec3 b) => Math.Sqrt((b.Easting - a.Easting) * (b.Easting - a.Easting) + (b.Northing - a.Northing) * (b.Northing - a.Northing));
+
         private const double SmoothM = 1.5;
 
         // a bell over the distance along the path, narrower towards the ends

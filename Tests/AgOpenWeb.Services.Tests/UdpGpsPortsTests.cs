@@ -91,9 +91,15 @@ public class UdpGpsPortsTests
             var pgn = PgnBuilder.BuildCorrectedPositionPgn(43.7128, -74.006, 90);
             udp.SendToLoopback(pgn);
 
+            // another AgOpenWeb running on this computer sends its own messages to the same port: past those, to ours
             var buffer = new byte[64];
-            int n = listener.Receive(buffer);
-            Assert.That(buffer[..n], Is.EqualTo(pgn));
+            byte[] got = [];
+            for (long until = Environment.TickCount64 + 2000; Environment.TickCount64 < until && !got.AsSpan().SequenceEqual(pgn);)
+            {
+                int n = listener.Receive(buffer);
+                got = buffer[..n];
+            }
+            Assert.That(got, Is.EqualTo(pgn));
         }
         finally
         {

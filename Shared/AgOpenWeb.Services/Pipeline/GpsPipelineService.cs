@@ -898,6 +898,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
             Engaged = autoSteerEngaged,
             OnTrack = autoSteerEngaged && hasTrack && hasGuidance && !contourOn && recordedPath == null && !isInYouTurn,
             InUTurn = isInYouTurn,
+            TurnByModel = smart.TurnsByModel,
             Contour = contourOn,
             Reverse = _poseStep.IsReverse,
             FreeDrive = _autoSteerService.IsInFreeDriveMode,

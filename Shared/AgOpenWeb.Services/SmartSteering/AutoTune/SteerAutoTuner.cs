@@ -128,6 +128,7 @@ public sealed class SteerAutoTuner
         if (Baseline is not { } b) return false;
         EndTurns(true);
         _heldUndo.Drop();
+        _rollZeroGoal = double.NaN;
         Write(b);
         ResetAll();
         ForgetMotorLimits();
@@ -178,10 +179,12 @@ public sealed class SteerAutoTuner
         NoteProfile();
         if (!Smart.AutoTune)
         {
+            _rollZeroGoal = double.NaN;
             SettleHeldUndo(false);
             return;
         }
         if (!s.Simulator) Learn(s);   // the simulator teaches nothing: its tractor is not the real one
+        StepRollZero();
         Tick(s);
         Report();
     }
@@ -248,13 +251,14 @@ public sealed class SteerAutoTuner
         _lookAheadSpeed.AddSample(s.Easting, s.Northing, s.OffLineM, held && pp, s.SpeedKmh);
         _acquire.AddSample(s.Easting, s.Northing, s.OffLineM, onLine && pp);
         _integral.AddSample(s.Easting, s.Northing, s.OffLineM, straight && held && pp);
-        _uTurn.AddSample(s.Easting, s.Northing, s.OffLineM, s.InUTurn, onLine, s.GoodData);
+        _uTurn.AddSample(s.Easting, s.Northing, s.OffLineM, s.InUTurn && !s.TurnByModel, onLine, s.GoodData);   // (the compensation is Pure Pursuit's and Stanley's)
         _sideHill.AddSample(s.Easting, s.Northing, s.RollDeg, s.WheelsDeg, s.OffLineM, onLine);
         if (s.Plane != _plane)
         {
             // another field: its own ground, and its own metres
             _plane = s.Plane;
             _roll.Reset();
+            _rollZeroGoal = double.NaN;
         }
         _roll.ZeroIs(_store.Ahrs.RollZero);
         _roll.AddSample(s.Easting, s.Northing, s.HeadingRad, s.RollDeg, straight && Math.Abs(s.OffLineM) < 0.1);
@@ -295,6 +299,7 @@ public sealed class SteerAutoTuner
         _profile = profile;
         if (first) return;
         _heldUndo.Drop();   // judged on the other vehicle
+        _rollZeroGoal = double.NaN;
         DropTurns();      // the profile brought its own value
         ResetAll();
         _roll.Reset();
@@ -320,6 +325,25 @@ public sealed class SteerAutoTuner
         _seen = null;
         _lastApplyT = _t;
         Note(OperatorText.Say("Implement: {name}, with its own steering values", Words("name", tool)));
+    }
+
+    // The roll zero on its way to where it was found to be. A jump would push the line aside under a steering tractor; a hundredth
+    // of a degree a second is half a millimetre on a 3 m high antenna, which nobody feels and the steering follows.
+    private const double RollZeroStepDeg = 0.01, RollZeroStepS = 1;
+    private double _rollZeroGoal = double.NaN, _rollZeroSteppedT = -1e9;
+
+    private void StepRollZero()
+    {
+        if (double.IsNaN(_rollZeroGoal) || (_engaged && _t - _rollZeroSteppedT < RollZeroStepS)) return;
+        _rollZeroSteppedT = _t;
+        if (_seen != null && _seen != SeenNow()) { _rollZeroGoal = double.NaN; return; }   // somebody else set something: Tick deals with it
+        double left = _rollZeroGoal - _store.Ahrs.RollZero;
+        bool there = !_engaged || Math.Abs(left) <= RollZeroStepDeg;
+        _store.Ahrs.RollZero = there ? _rollZeroGoal : Math.Round(_store.Ahrs.RollZero + Math.Sign(left) * RollZeroStepDeg, 3);
+        _seen = SeenNow();
+        if (!there) return;
+        _rollZeroGoal = double.NaN;
+        _save();
     }
 
     // ---- deciding ----
@@ -438,20 +462,16 @@ public sealed class SteerAutoTuner
             return text;
         }
 
-        // (a roll zero that moves while AutoSteer is on moves the line under the tractor, and AutoSteer goes off: only while it is off)
+        // (a roll zero that jumps while AutoSteer is on moves the line under the tractor: then it goes over bit by bit, StepRollZero)
         var rollV = _roll.Recommend(now.RollZero, out double rollZero);
         if (Allowed(Tuned.RollZero, rollV == TuneVerdict.RollZeroOff, SteerAutoGuard.RollZeroOk(b, rollZero), F(b.RollZero, 2) + "°", F(rollZero, 2) + "°"))
         {
-            if (_engaged) _held[Tuned.RollZero] = TuneTexts.Change(Tuned.RollZero, F(now.RollZero, 2) + "°", F(rollZero, 2) + "°").ThenSay("Waits until AutoSteer is off").Wire;
-            else
-            {
-                var text = TuneTexts.Change(Tuned.RollZero, F(now.RollZero, 2) + "°", F(rollZero, 2) + "°").Then(TuneTexts.Why(rollV));
-                now.RollZero = rollZero;
-                Write(now);
-                _judgedByItsTuner = true;
-                ResetLineTuners();
-                return text;
-            }
+            var text = TuneTexts.Change(Tuned.RollZero, F(now.RollZero, 2) + "°", F(rollZero, 2) + "°").Then(TuneTexts.Why(rollV));
+            _rollZeroGoal = rollZero;
+            StepRollZero();
+            _judgedByItsTuner = true;
+            ResetLineTuners();
+            return text;
         }
 
         // the roll compensation's timing and height, right after its zero: every position on rough ground rests on them
@@ -766,6 +786,7 @@ public sealed class SteerAutoTuner
         OperatorText said;
         if (v == ChangeVerdict.Worse && _trialBefore != null)
         {
+            _trialBefore.RollZero = _store.Ahrs.RollZero;   // on its own way (StepRollZero), and no part of what was tried
             Write(_trialBefore);
             bool lookAhead = what == Tuned.LookAhead;
             ResetAll(keepLostLine: !lookAhead, keepLearnGate: true);
@@ -916,6 +937,7 @@ public sealed class SteerAutoTuner
         int? was = _lastZero;
         _lastZero = _store.AutoSteer.WasOffset;
         if (!changed) return false;
+        _rollZeroGoal = double.NaN;
         EndTurns(true);
         // the sensor turned or fitted anew: the starting values must not bring its old place's zero back, nor limit the new one
         if (Baseline is { } start && was is { } old && Math.Abs(_store.AutoSteer.WasOffset - old) > SteerOffset.SensorMovedDeg * Math.Max(1, _store.AutoSteer.CountsPerDegree * _wasScale))

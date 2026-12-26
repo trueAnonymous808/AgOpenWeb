@@ -49,6 +49,29 @@ public class ManualTurnTargetTests
             $"the path ends at x = {end.Easting:F1}, guidance went to pass {g.HowManyPathsAway}");
     }
 
+    /// <summary>No field and no track to plan in: no to everything.</summary>
+    public class NoPlanning : System.Reflection.DispatchProxy
+    {
+        protected override object? Invoke(System.Reflection.MethodInfo? method, object?[]? args) => method?.ReturnType == typeof(bool) ? false : null;
+    }
+
+    /// <summary>A planner turn given up half way, the field's planning gone, and the button: this turn is followed from its beginning.</summary>
+    [Test]
+    public void ManualTurn_WithoutPlanning_IsNotTakenUpWhereThePlannersTurnWasLeft()
+    {
+        var b = new Bench();
+        var (g, t) = b.OnPass(-3);
+        const System.Reflection.BindingFlags Own = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        typeof(YouTurnStateMachine).GetField("_plannerTurn", Own)!.SetValue(b.Sm, true);
+        typeof(YouTurnStateMachine).GetField("_pathProgress", Own)!.SetValue(b.Sm, 60);
+        var view = System.Reflection.DispatchProxy.Create<IPlannerView, NoPlanning>();
+
+        var e = b.Sm.TriggerManualPlanned(turnLeft: false, isAutoSteerEngaged: true, b.Ctx(), g, t, view);
+
+        Assert.That(t.IsExecuting, Is.True, e.StatusMessage);
+        Assert.That(b.Sm.PathWindow, Is.EqualTo((0, int.MaxValue)));
+    }
+
     /// <summary>
     /// Past the arc start, 2 m beside the pass: the planned turn can't be joined, and a turn from
     /// here (about 24 m from the tractor at radius 8) would run 6 m past the fence of this 16 m

@@ -51,6 +51,23 @@ public class SmoothedPathTests
         Assert.That(after, Is.LessThan(before / 2), $"{before:F4} before");
     }
 
+    [TestCase(8), TestCase(30)]
+    public void The_points_put_between_those_of_a_route_lie_on_its_bend(double radius)
+    {
+        var real = Path(radius, 0);
+        var points = real.Where((_, i) => i % 2 == 0).ToList();   // a route is recorded with a point every two metres
+        var dense = new List<Vec3>(points);
+
+        PathAhead.Densify(dense);
+
+        double Turn(List<Vec3> p) => Enumerable.Range(1, p.Count - 2).Max(i => Math.Abs(PathAhead.Wrap(
+            Math.Atan2(p[i + 1].Easting - p[i].Easting, p[i + 1].Northing - p[i].Northing) - Math.Atan2(p[i].Easting - p[i - 1].Easting, p[i].Northing - p[i - 1].Northing))));
+        Assert.That(Turn(dense), Is.LessThan(Turn(points) / 2), "the heading's step from point to point");
+        foreach (var p in points) Assert.That(dense.Any(d => d.Easting == p.Easting && d.Northing == p.Northing), "the route's own points stay");
+        foreach (var p in real.Take(real.Count - 1)) Assert.That(dense.Min(d => Math.Sqrt((d.Easting - p.Easting) * (d.Easting - p.Easting) + (d.Northing - p.Northing) * (d.Northing - p.Northing))), Is.LessThan(0.26));
+        for (int i = 1; i < dense.Count; i++) Assert.That(Math.Sqrt(Math.Pow(dense[i].Easting - dense[i - 1].Easting, 2) + Math.Pow(dense[i].Northing - dense[i - 1].Northing, 2)), Is.InRange(0.1, 0.6));
+    }
+
     [TestCase(8), TestCase(12), TestCase(30)]
     public void A_bend_is_not_cut(double radius)
     {

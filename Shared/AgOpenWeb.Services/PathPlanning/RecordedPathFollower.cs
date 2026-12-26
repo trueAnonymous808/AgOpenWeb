@@ -140,6 +140,13 @@ public sealed class RecordedRouteGuide : IPathGuide
 
     public bool Ahead(List<Vec3> into, double lengthM)
     {
+        bool some = PointsAhead(into, lengthM);
+        if (some) SmartSteering.PathAhead.Densify(into);
+        return some;
+    }
+
+    private bool PointsAhead(List<Vec3> into, double lengthM)
+    {
         into.Clear();
         double left = _current.Ahead(into, lengthM);
         if (_onRoute || into.Count == 0) return into.Count > 2;

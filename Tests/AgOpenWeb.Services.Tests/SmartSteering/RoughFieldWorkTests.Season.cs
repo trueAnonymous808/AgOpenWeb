@@ -78,6 +78,100 @@ public partial class RoughFieldWorkTests
         // ---- what the implement left on the ground (%, of what it went over inside; m2) ----
         public double MissedPct, TwicePct, OutsideM2, MapWrongPct, WorkedHa;
 
+        /// <summary>The sprung cab with the antenna on its roof, and the box in it that is not quite fixed (null: stiff and fixed).</summary>
+        public CabAndBox? Cab;
+
+        /// <summary>
+        /// A cab on springs leans out of a bend and down a slope further than the tractor under it, and swings on after a bump; the
+        /// antenna on its roof goes with it. The box with the IMU gives way when somebody leans on it or presses its button, and does
+        /// not come back quite to where it was: from then on it tells another lean, and another heading.
+        /// </summary>
+        public sealed class CabAndBox
+        {
+            private readonly Random _r;
+            private readonly double _softDegPerG, _rad, _damp, _bump, _loose, _rattle;
+            private readonly bool _onTheFrame;   // the box under the cab: it does not see the cab swing
+            private readonly double _pullShare, _pullLag;   // how much of the pull in a bend the IMU takes for a lean
+            private double _pull;
+            private double _speed, _lastH = double.NaN, _touchT, _touchEnd = -1, _pushRoll, _pushTurn;
+            /// <summary>The cab against the tractor (deg, + : the right side lower), and where the box stands now.</summary>
+            public double CabDeg, BoxRoll, BoxTurn;
+            public double MostCab, MostBox;
+
+            public CabAndBox(int seed)
+            {
+                _r = Of(seed, 77);
+                double U(double a, double b) => a + _r.NextDouble() * (b - a);
+                _softDegPerG = U(2, 25); _rad = 2 * Math.PI * U(1, 1.8); _damp = U(0.15, 0.4); _bump = U(1, 5);
+                _loose = U(0, 0.5); _rattle = 0.4 * _loose; _onTheFrame = _r.Next(4) == 0;
+                _touchT = U(40, 300); _pullShare = U(0, 0.6); _pullLag = U(0.2, 1);
+            }
+
+            public void Step(double t, double dt, double leanDeg, double h, double v, double bumpDeg)
+            {
+                double yaw = double.IsNaN(_lastH) ? 0 : (h - _lastH) / dt;
+                _lastH = h;
+                _pull += (v * yaw / 9.81 - _pull) * dt / (_pullLag + dt);
+                double wants = _softDegPerG * (Math.Sin(leanDeg * D) - v * yaw / 9.81) + _bump * bumpDeg;
+                for (int i = 0; i < 10; i++)
+                {
+                    _speed += (_rad * _rad * (wants - CabDeg) - 2 * _damp * _rad * _speed) * dt / 10;
+                    CabDeg += _speed * dt / 10;
+                }
+                double a = _r.NextDouble(), b = _r.NextDouble(), c = _r.NextDouble(), d = _r.NextDouble();
+                if (t > _touchT)
+                {
+                    _touchT = t + 60 + 340 * a; _touchEnd = t + 0.3 + 1.2 * b;
+                    _pushRoll = (c - 0.5) * 6 * _loose; _pushTurn = (d - 0.5) * 6 * _loose;
+                    BoxRoll = Math.Clamp(BoxRoll + (a - 0.5) * 1.6 * _loose, -1, 1); BoxTurn = Math.Clamp(BoxTurn + (b - 0.5) * 2 * _loose, -2, 2);
+                }
+                MostCab = Math.Max(MostCab, Math.Abs(CabDeg)); MostBox = Math.Max(MostBox, Math.Abs(BoxRoll));
+                _shake = (a + b + c + d - 2) * _rattle;
+                _pressed = t < _touchEnd;
+            }
+            private double _shake; private bool _pressed;
+
+            public double SeenRoll => (_onTheFrame ? 0 : CabDeg) + BoxRoll + _shake + (_pressed ? _pushRoll : 0) - _pullShare * Math.Atan(_pull) / D;
+            public double SeenTurn => BoxTurn + (_pressed ? _pushTurn : 0);
+        }
+
+        /// <summary>What years of work and a hurried morning leave on a tractor (null: nothing).</summary>
+        public Worn? Wear;
+
+        /// <summary>
+        /// A battery and cables that sag when the lights, the fan or the hydraulics take their share: the steering motor turns slower
+        /// for a while. Two tyres that do not hold the same air: the tractor leans, and pulls to one side, more so on soft ground.
+        /// And a hitch with play: the implement wanders between its stops, down the slope and with the draft.
+        /// </summary>
+        public sealed class Worn
+        {
+            private readonly Random _r;
+            private readonly double _volts, _sag, _air, _play;
+            private double _nextSag, _sagEnd = -1, _low, _wander;
+            /// <summary>The share of its speed the motor has now; how far the implement hangs to the right (m).</summary>
+            public double MotorShare = 1, HitchM;
+            public double LeanDeg => _air * 0.5;
+
+            public Worn(int seed)
+            {
+                _r = Of(seed, 78);
+                double U(double a, double b) => a + _r.NextDouble() * (b - a);
+                _volts = U(0.8, 1); _sag = U(0, 0.45); _air = U(-1, 1); _play = U(0, 0.05); _nextSag = U(30, 120);
+            }
+
+            /// <summary>What the tyres turn the tractor by (rad/m): up to a third of a degree of wheel, twice that on soft ground.</summary>
+            public double PullPerM(double soft) => _air * 0.002 * (1 + soft);
+
+            public void Step(double t, double dt, double leanDeg, double v)
+            {
+                double a = _r.NextDouble(), b = _r.NextDouble(), c = _r.NextDouble();
+                if (t > _nextSag) { _sagEnd = t + 1 + 7 * a; _nextSag = t + 20 + 200 * b; _low = _sag * (0.4 + 0.6 * c); }
+                MotorShare += (_volts * (t < _sagEnd ? 1 - _low : 1) - MotorShare) * dt / (0.3 + dt);
+                _wander += -_wander * dt / 4 + (a - 0.5) * 0.35 * Math.Sqrt(dt) * Math.Min(1, Math.Abs(v));
+                HitchM = _play * Math.Clamp(_wander * 2 + leanDeg / 4, -1, 1);
+            }
+        }
+
         private Random _own = new(0);
         private ConfigurationStore _cfg = null!;
         private CoverageMapService _coverage = null!;
@@ -95,6 +189,8 @@ public partial class RoughFieldWorkTests
         {
             var m = (Machine)machine;
             _own = new Random(seed * 7919 + 13);
+            if (Environment.GetEnvironmentVariable("SEASON_CAB") == "1") Cab = new CabAndBox(seed);
+            if (Environment.GetEnvironmentVariable("SEASON_WORN") == "1") Wear = new Worn(seed);
             m.Kmh = Kmh = 3 + 15 * _own.NextDouble();
             if (Ground == Ground.Good) { m.Push *= 0.25; m.Slope = Math.Min(m.Slope, 2); m.Slide *= 0.3; }
             else m.Push = Math.Max(m.Push, 0.35);
@@ -163,7 +259,8 @@ public partial class RoughFieldWorkTests
         public void Step(double t, double e, double n, double h, double v, GpsCycleResult? seen)
         {
             var c = _cfg.Tool;
-            double hitchE = e - Math.Sin(h), hitchN = n - Math.Cos(h);   // (a metre behind the axle, as it is set)
+            double loose = Wear?.HitchM ?? 0;
+            double hitchE = e - Math.Sin(h) + Math.Cos(h) * loose, hitchN = n - Math.Cos(h) - Math.Sin(h) * loose;   // (a metre behind the axle, as it is set)
             if (c.IsToolTrailing)
             {
                 double l = c.TrailingHitchLength;
@@ -326,6 +423,20 @@ public partial class RoughFieldWorkTests
         Assert.That(r.Turns, Is.GreaterThanOrEqualTo(3));
         Assert.That(r.TurnsLost, Is.Zero);
         Assert.That(r.TurnRms, Is.LessThan(1.0));
+    }
+
+    /// <summary>
+    /// A recorded route round an 8 m corner: weighted as if it were coming onto a line, the tractor ran 1.3 m wide of it with
+    /// half its steering unused.
+    /// </summary>
+    [Test]
+    public void A_tight_corner_of_a_route_is_not_run_wide()
+    {
+        Clock.Set(_clock = new TestClock());
+        var r = Work(31010, 95, null, SteerMethod.Hybrid, Job.Route, new Season { WithImu = true, SameDay = true });
+        foreach (var f in r.Findings) TestContext.Out.WriteLine($"{f.T:F0} s {f.What}: {f.Detail}");
+        Assert.That(r.Held, Has.Count.GreaterThan(100));
+        Assert.That(r.Findings.Select(f => f.What), Has.None.EqualTo("beside the line"));
     }
 
     /// <summary>Whole stretches of work, one line for each: SEASON=from-to, SEASON_S=seconds, SEASON_TUNE=1, SEASON_METHOD, SEASON_GROUND,

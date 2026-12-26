@@ -57,6 +57,8 @@ public sealed record SteerSample
     /// <summary>AutoSteer follows an AB line or a curve (no contour, no recorded path, no U-turn).</summary>
     public bool OnTrack { get; init; }
     public bool InUTurn { get; init; }
+    /// <summary>The model drives the U-turns, not Pure Pursuit or Stanley with its compensation.</summary>
+    public bool TurnByModel { get; init; }
     public bool Contour { get; init; }
     public bool Reverse { get; init; }
     public bool FreeDrive { get; init; }

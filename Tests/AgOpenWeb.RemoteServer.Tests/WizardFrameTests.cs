@@ -2,6 +2,10 @@
 // Copyright (C) 2024-2026 AgOpenWeb Contributors
 // SPDX-License-Identifier: Apache-2.0
 
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
 using NUnit.Framework;
 
 namespace AgOpenWeb.RemoteServer.Tests;
@@ -25,6 +29,33 @@ public class WizardFrameTests
             Assert.That(WireCodec.EncodeWizard(WizardDto.ClosedByHost)[^1], Is.EqualTo(1), "closed");
             Assert.That(WireCodec.EncodeWizard(Live)[^1], Is.EqualTo(0), "a live wizard");
         });
+    }
+
+    /// <summary>The host takes no wizard.open from a screen that only watches: the wizard opened there all black, with nothing in it.</summary>
+    [TestCase(false, "shut,said")]
+    [TestCase(true, "open,sent")]
+    public void The_wizard_opens_only_on_the_screen_in_control(bool control, string expected)
+    {
+        var dir = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "AgOpenWeb.sln"))) dir = dir.Parent;
+        string open = File.ReadLines(Path.Combine(dir!.FullName, "Shared", "AgOpenWeb.RemoteServer", "wwwroot", "js", "wizards.js")).Single(l => l.StartsWith("function openSteerWizard("));
+        string script = $$"""
+            let _wzKey, wizard, opened = 'shut', told = '';
+            const iHoldControl = {{(control ? "true" : "false")}}, tr = s => s, showToast = () => { told = 'said'; }, wzGoneReset = () => {};
+            const transport = { send() { told = 'sent'; } }, wzOverlay = { classList: { add() { opened = 'open'; } } };
+            {{open}}
+            openSteerWizard();
+            process.stdout.write(opened + ',' + told);
+            """;
+        var psi = new ProcessStartInfo("node") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+        psi.ArgumentList.Add("-e");
+        psi.ArgumentList.Add(script);
+        Process p;
+        try { p = Process.Start(psi)!; }
+        catch (System.ComponentModel.Win32Exception) { Assert.Ignore("node is not installed"); throw; }
+        string output = p.StandardOutput.ReadToEnd(), error = p.StandardError.ReadToEnd();
+        p.WaitForExit();
+        Assert.That(output, Is.EqualTo(expected), error);
     }
 
     [Test]

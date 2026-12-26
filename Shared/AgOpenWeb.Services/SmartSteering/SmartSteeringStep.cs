@@ -381,9 +381,9 @@ internal sealed class SmartSteeringStep
         if (!Stanley && !ModelSteers && !isReverse && v * 3.6 > MinSpeedKmh && _t - _headingOffT < 1)
             least = AdaptiveLookAhead.WayBackM(lookAheadM, v, DeadTimeS + WheelLagS, RateToModel(PlanRateDegS(double.NaN), v), WheelbaseM, offLineM, _headingOffDeg);
         // longer at once, back no faster than the look-ahead moves elsewhere
-        double dt = Math.Clamp(_t - _roomT, 0, 0.5);
+        double was = _roomT, dt = Math.Clamp(_t - was, 0, 0.5);
         _roomT = _t;
-        _roomM = Math.Max(least, _roomM - AdaptiveLookAhead.ChangePerS * dt);
+        _roomM = Math.Max(least, _t - was > 2 ? 0 : _roomM - AdaptiveLookAhead.ChangePerS * dt);   // (not from before a pause: another place)
         return Math.Max(lookAheadM, _roomM);
     }
 
@@ -569,15 +569,15 @@ internal sealed class SmartSteeringStep
             double shift = AsideM = CentreShift(false, kmh);
             pivot = new Vec3(pivot.Easting + shift * pn, pivot.Northing - shift * pe, pivot.Heading);
         }
-        _inTurn = !held;
+        (_inTurn, _onWay) = (!held, held);
         double deg = ModelDeg(pivot, v, sideHill, held ? rollDeg : double.NaN, maxDeg) + sideHill;
-        _inTurn = false;
+        _inTurn = _onWay = false;
         if (!double.IsFinite(deg)) return double.NaN;
         _byModel = true;
         return Math.Clamp(deg, -maxDeg, maxDeg);
     }
 
-    private bool _inTurn, _calmed;
+    private bool _inTurn, _calmed, _onWay;   // _onWay: along a contour or a route, held as a line is
     // Neither an IMU nor two antennas: the heading comes from the fixes and jumps by a degree, and the wheels went after it, 9
     // degrees from side to side. Calmer by this much they stand still, as close to the line; not in a bend, which it would cut.
     private double _gpsCalm;   // 1 on a straight, 0 in a bend of 100 m and tighter, or with an IMU
@@ -598,12 +598,36 @@ internal sealed class SmartSteeringStep
     // looked for only a little way on from the last one, and never where the path runs the other way.
     private bool FillTurnPath(IReadOnlyList<Vec3> turn, Vec3 pivot, bool fromStart)
     {
-        _path.Clear();
         bool same = turn.Count == _turnCount && turn[0].Easting == _turnFirst.Easting && turn[0].Northing == _turnFirst.Northing;
+        double from = FindOnTurn(turn, pivot, fromStart, same, out int found, out Vec2 at);
+        // The same turn driven a second time (the operator went back to the pass, and the same one was planned again): the last
+        // place is still at its end, 28 m from here, and the wheels were turned to the stop for it. Looked for afresh.
+        if (same && from > LostOnTurnM && FindOnTurn(turn, pivot, fromStart, false, out int anew, out Vec2 there) < from / 2) (found, at) = (anew, there);
+        _path.Clear();
+        if (found < 0) return false;
+        _turnFirst = turn[0];
+        _turnCount = turn.Count;
+        _turnAt = found;
+        _path.Add(at);
+        for (int i = found + 1; i < turn.Count; i++)
+        {
+            double de = turn[i].Easting - _path[^1].Easting, dn = turn[i].Northing - _path[^1].Northing;
+            if (de * de + dn * dn > 0.05 * 0.05) _path.Add(new Vec2(turn[i].Easting, turn[i].Northing));
+        }
+        PathAhead.DropPointAtStart(_path);
+        return _path.Count > 1;
+    }
+
+    private const double LostOnTurnM = 2.5;
+
+    // Where on the turn the tractor is, and how far from it (m, and a metre for each radian askew); same: only a little way on
+    // from the last place.
+    private double FindOnTurn(IReadOnlyList<Vec3> turn, Vec3 pivot, bool fromStart, bool same, out int found, out Vec2 at)
+    {
         int from = same ? Math.Max(0, _turnAt - 2) : 0;
         double window = same ? 6 : double.MaxValue, gone = 0, bestGone = 0, best = double.MaxValue;
-        Vec2 at = default;
-        int found = -1;
+        at = default;
+        found = -1;
         for (int i = from; i + 1 < turn.Count && gone < window; i++)
         {
             double de = turn[i + 1].Easting - turn[i].Easting, dn = turn[i + 1].Northing - turn[i].Northing;
@@ -619,18 +643,7 @@ internal sealed class SmartSteeringStep
             // a turn just begun: on its first part, not where it comes by here again (a route may be taken up anywhere)
             else if (!same && fromStart && best < 2.5 && gone - bestGone > 6) break;
         }
-        if (found < 0) return false;
-        _turnFirst = turn[0];
-        _turnCount = turn.Count;
-        _turnAt = found;
-        _path.Add(at);
-        for (int i = found + 1; i < turn.Count; i++)
-        {
-            double de = turn[i].Easting - _path[^1].Easting, dn = turn[i].Northing - _path[^1].Northing;
-            if (de * de + dn * dn > 0.05 * 0.05) _path.Add(new Vec2(turn[i].Easting, turn[i].Northing));
-        }
-        PathAhead.DropPointAtStart(_path);
-        return _path.Count > 1;
+        return best;
     }
 
     private void NotNow()
@@ -713,6 +726,8 @@ internal sealed class SmartSteeringStep
         }
     }
 
+    private const double TightBend = 1 / 20.0;   // 1/m
+
     private double MpcDeg(Vec3 pivot, double v, double wheelbase, double wheels, double sideHill, double maxDeg, double off, double headingOff, bool fresh)
     {
         // the angles sent in the last dead time reach the wheels before anything asked now
@@ -735,6 +750,14 @@ internal sealed class SmartSteeringStep
             _mpc.WeightHeading = TurnWeightHeading;
         }
         _mpc.KeepWayBack = _inTurn ? 0 : MpcSteering.EntryShare(off, headingOff);
+        // In a tight bend being off the path is no coming onto a line: weighted as that, the wheels were to be brought back and the
+        // heading kept to the path's, and a tractor on the outside of an 8 m corner ran 1.3 m wide with half its steering unused.
+        // (Along a contour or a route only: the U-turn has its own weights, and the pass goes over into it.)
+        if (_onWay && Math.Abs(AdaptiveLookAhead.TightestCurvature(_path, v * 3 + 5)) > TightBend)
+        {
+            _mpc.WeightHeading = Math.Min(_mpc.WeightHeading, MpcSteering.PlainWeightHeading);
+            _mpc.KeepWayBack = 0;
+        }
         if (fresh || _t - _lastMpcT > 1) _mpc.ForgetWarmStart();
         long began = Stopwatch.GetTimestamp();
         double deg = _mpc.Solve(new MpcSteering.State

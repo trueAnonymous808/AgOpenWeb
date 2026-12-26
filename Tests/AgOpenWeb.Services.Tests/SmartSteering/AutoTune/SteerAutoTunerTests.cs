@@ -33,8 +33,11 @@ public class SteerAutoTunerTests
         public readonly List<string> Untimely = new();
         public readonly List<double> PassRmsCm = new();
         public double SensorErrorDeg, SpeedKmh = 9, NoiseM = 0.004, DeadS = 0.2, SwingsAboveFastGain = double.PositiveInfinity;
+        public double RollErrorDeg, MostRollZeroStep;
         public bool Simulator;
         public double T;
+        /// <summary>After each fix: whether the tractor is in a turn.</summary>
+        public Action<bool>? After;
         private double _wheels, _sent, _e, _n, _h, _push;
         private readonly Queue<double> _pipe = new();
         private readonly Random _random = new(7);
@@ -96,9 +99,17 @@ public class SteerAutoTunerTests
 
         private void Sample(int pass, double off, bool engaged, bool turning)
         {
+            double zeroBefore = Store.Ahrs.RollZero;
+            Fed(pass, off, engaged, turning);
+            MostRollZeroStep = Math.Max(MostRollZeroStep, Math.Abs(Store.Ahrs.RollZero - zeroBefore));
+            After?.Invoke(turning);
+        }
+
+        private void Fed(int pass, double off, bool engaged, bool turning)
+        {
             Tuner.Feed(new SteerSample
             {
-                T = T, Easting = _e, Northing = _n, HeadingRad = _h, OffLineM = off + (_random.NextDouble() - 0.5) * 2 * NoiseM, SentDeg = _sent,
+                T = T, RollDeg = 2 * Math.Cos(_h) + RollErrorDeg - Store.Ahrs.RollZero, Easting = _e, Northing = _n, HeadingRad = _h, OffLineM = off + (_random.NextDouble() - 0.5) * 2 * NoiseM, SentDeg = _sent,
                 WheelsDeg = Reading + (Store.AutoSteer.ProportionalGainFast > SwingsAboveFastGain ? 0.8 * Math.Sin(2 * Math.PI * 1.5 * T) : 0), SpeedKmh = SpeedKmh, Engaged = engaged, OnTrack = engaged && !turning, InUTurn = turning, ModuleSteers = true,
                 ModuleHere = true, GoodData = true, RtkFixed = true, Pass = pass, SameWay = pass % 2 == 0, Simulator = Simulator,
             });
@@ -125,6 +136,70 @@ public class SteerAutoTunerTests
             _n += v * Math.Cos(_h) * Dt;
             T += Dt;
         }
+    }
+
+    // the box that is not level, on a tractor that turns by itself at the headland and never lets AutoSteer go
+    [TestCase(0.4)]
+    [TestCase(-0.7)]
+    public void The_roll_zero_goes_over_bit_by_bit_while_AutoSteer_stays_on(double error)
+    {
+        var f = new Field { RollErrorDeg = error };
+        f.Store.SmartSteering.AutoTune = true;
+        f.Work(24);
+        Assert.Multiple(() =>
+        {
+            Assert.That(f.Store.Ahrs.RollZero, Is.EqualTo(error).Within(0.05), string.Join("\n", f.Said));
+            Assert.That(f.MostRollZeroStep, Is.LessThanOrEqualTo(0.0101), "the line must not jump under the tractor");
+        });
+    }
+
+    // half way over, the operator puts the starting values back, or sets the zero himself in the turn: his stays
+    [TestCase(false)]
+    [TestCase(true)]
+    public void The_operators_roll_zero_ends_the_tuners_way(bool byHand)
+    {
+        var f = new Field { RollErrorDeg = byHand ? -2.5 : -1.5 };
+        f.Store.SmartSteering.AutoTune = true;
+        double at = double.NaN, later = double.NaN;
+        f.After = turning =>
+        {
+            double zero = f.Store.Ahrs.RollZero;
+            if (double.IsNaN(at) && zero < -0.1 && zero > -2.3 && (turning || !byHand))
+            {
+                at = f.T;
+                if (byHand) f.Store.Ahrs.RollZero = 0.5;
+                else Assert.That(f.Tuner.Restore(), Is.True);
+            }
+            if (double.IsNaN(later) && f.T > at + 30) later = zero;
+        };
+        f.Work(24);
+        Assert.That(at, Is.GreaterThan(0), "it was on its way");
+        Assert.That(later, Is.EqualTo(byHand ? 0.5 : 0).Within(1e-9));
+    }
+
+    // Pure Pursuit's compensation, judged by turns the model drove: 0.9 after four of them, and Pure Pursuit drove the next
+    [TestCase(true, 1.0)]
+    [TestCase(false, 0.9)]
+    public void The_U_turn_compensation_is_judged_by_the_turns_it_steered(bool byModel, double comp)
+    {
+        var store = new ConfigurationStore { ActiveVehicleProfileName = "Test" };
+        store.SmartSteering.AutoTune = true;
+        store.SmartSteering.Method = SteerMethod.PurePursuit;
+        var tuner = new SteerAutoTuner(store, () => { });
+        double t = 0, n = 0;
+        for (int pass = 0; pass < 8; pass++)
+            for (int i = 0; i < 800; i++, t += 0.1, n += 0.25)
+            {
+                bool turning = i < 100;
+                // over the line by 15 cm after every turn, then on it
+                double off = i < 110 ? 0.3 : i < 160 ? -0.15 : 0;
+                tuner.Feed(new SteerSample
+                {
+                    T = t, Easting = 0, Northing = n, OffLineM = off, SpeedKmh = 9, Engaged = true, OnTrack = !turning, InUTurn = turning, TurnByModel = byModel,
+                    ModuleSteers = true, ModuleHere = true, GoodData = true, RtkFixed = true, Pass = pass, SameWay = true, SentDeg = 0, WheelsDeg = 0,
+                });
+            }
+        Assert.That(store.Guidance.UTurnCompensation, byModel ? Is.EqualTo(comp) : Is.LessThanOrEqualTo(comp));
     }
 
     [Test]
