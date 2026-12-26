@@ -204,6 +204,10 @@ NOTICE_FILES = {
     "AgOpenWeb.Services/Gps/GpsSentenceMonitor.cs": r"^GPS (?:position|sentences)",   # the sensors' names
     "AgOpenWeb.Services/UdpCommunicationService.cs": r" data \(PGN",
     "AgOpenWeb.Services/Ntrip/NtripFailover.cs": r"service|RTK",
+    "AgOpenWeb.Services/Ntrip/ConnectionErrors.cs": r" ",   # the Test button's answer, and the mount point list's
+    "AgOpenWeb.Services/Ntrip/NtripConnection.cs": r"closed the|^The caster|^Mount point|^Capital",
+    "AgOpenWeb.Services/NtripResponse.cs": r"^(?:Mount point|Caster|The caster|This |Check the|Authentication|Access|Unexpected)",
+    "AgOpenWeb.Services/NtripConnectionTester.cs": r"^(?:Error|Success)",
     "AgOpenWeb.Services/Pipeline/Cycle/AutoSteerRules.cs": r"^AutoSteer",
     "AgOpenWeb.Services/Pipeline/GpsPipelineService.cs": r"^AutoSteer disengaged|^the dual antenna",
     "AgOpenWeb.Services/Profile/ProfilePicker.cs": r"^(?:There is|The |Implement set)",

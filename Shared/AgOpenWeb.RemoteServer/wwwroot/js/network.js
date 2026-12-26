@@ -604,7 +604,7 @@ function renderNtripMounts() {
     : tr('{n} mount points', { n: items.length });
   document.getElementById('ntm-status').textContent = loading ? tr('Loading...')
     : partial ? count + ' ' + tr('Only part of the list arrived.')
-    : ntripMounts.status.startsWith('error:') ? ntripMounts.status.slice(6)   // the caster's own reason, as the host worded it
+    : ntripMounts.status.startsWith('error:') ? hostText(ntripMounts.status.slice(6))   // the caster's own reason
     : count;
   const list = document.getElementById('ntm-list');
   list.innerHTML = '';

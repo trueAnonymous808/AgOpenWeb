@@ -65,6 +65,15 @@ public class WizardTextPageTests
     [TestCase("AutoSteer, the sections and the steer wizard turned off at 10:11:12: the screen in control lost its connection",
         "10:11:12-kor kikapcsolt: Automata kormányzás, a szakaszok és a kormányzás varázsló. A vezérlő képernyő elvesztette a kapcsolatot")]
     [TestCase("Something new: x", "Something new: x")]
+    // The answers of the NTRIP Test button.
+    [TestCase("Error: Cannot reach caster.example:2101. Is the base station or caster switched on?",
+        "Hiba: Nem érhető el: caster.example:2101. Be van kapcsolva a bázisállomás vagy a szolgáltatás?")]
+    [TestCase("Error: Cannot find caster.example: check the address and your internet connection.",
+        "Hiba: Nem található: caster.example, ellenőrizd a címet és az internetkapcsolatot.")]
+    [TestCase("Error: Mount point not found: the caster has VRS3. Capital and small letters matter.",
+        "Hiba: A csatolási pont nem található: a szolgáltatásnál VRS3 van. A kis- és nagybetű számít.")]
+    [TestCase("Error: Authentication failed (check username and password)", "Hiba: Sikertelen bejelentkezés (ellenőrizd a felhasználónevet és a jelszót)")]
+    [TestCase("Error: No answer from 10.0.0.5:2101.", "Hiba: Nem válaszol: 10.0.0.5:2101.")]
     public void The_hosts_notices_are_translated(string english, string expected) =>
         Assert.That(Page("hostText", english), Is.EqualTo(expected));
 
