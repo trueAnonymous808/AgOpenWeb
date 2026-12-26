@@ -421,6 +421,7 @@ public partial class RoughFieldWorkTests
             var g = r.Guidance;
             bool inTurn = r.YouTurn?.IsExecuting == true;
             if (!string.IsNullOrEmpty(r.YouTurnNotice)) noticeT = t;
+            if (!string.IsNullOrEmpty(r.YouTurnNotice)) trace?.AppendLine(FormattableString.Invariant($"# {t:F1} told: {r.YouTurnNotice}"));
             if (r.YouTurnNotice is { } said && said.Contains("Too fast") && int.TryParse(said[(said.LastIndexOf('=') + 1)..], out int below)) turnKmh = below;
             if (!string.IsNullOrEmpty(r.YouTurnNotice)) notice = $"'{r.YouTurnNotice}' at {t:F0}";
             turnState = inTurn ? "driven" : r.YouTurn?.TurnPath is { Count: > 0 } tp ? $"planned ({tp[0].Easting:F0},{tp[0].Northing:F0})-({tp[^1].Easting:F0},{tp[^1].Northing:F0})" : "none";

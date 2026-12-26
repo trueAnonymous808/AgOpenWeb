@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using AgOpenWeb.Models;
 using AgOpenWeb.Models.Base;
 using AgOpenWeb.Models.Configuration;
+using AgOpenWeb.Models.State;
 using AgOpenWeb.Services.Geometry;
 using AgOpenWeb.Services.Interfaces;
 
@@ -77,6 +78,58 @@ internal sealed class AutoSteerRules
             if (turnUnderWay) return _isOutOfBounds;
         }
         return !boundary.OuterBoundary.IsPointInside(easting, northing);
+    }
+
+    // ── Leaving the field while coming onto a line ──────────────────────
+    private const double LeavingS = 4, LeavingLeastM = 6, OffLineM = 1, LeavingClearS = 3;
+    private bool _leavingTold;
+    private double _leavingClearT;
+
+    /// <summary>
+    /// AutoSteer is swinging the tractor onto a line that is more than a metre away and there is no room for it: with the
+    /// wheels as they stand and as they are asked, the tractor crosses the boundary or drives into an obstacle in 4 s. Said once,
+    /// with the alarm; again after 3 s without the danger. AutoSteer stays on, as in AgOpenGPS (switching it off would let the
+    /// tractor drive straight out). Close to the line the end of the pass is the U-turn's to tell, and one being driven checks itself.
+    /// </summary>
+    public string? LeavingField(Boundary? boundary, SteerSample s, double wheelbaseM)
+    {
+        bool leaving = s.Engaged && !s.InUTurn && !s.Reverse && !s.FreeDrive && s.SpeedKmh > 1 && Math.Abs(s.OffLineM) > OffLineM
+            && boundary?.OuterBoundary is { IsValid: true }
+            && !Outside(boundary, s.Easting, s.Northing)
+            && RunsOut(boundary, s, s.WheelsDeg, wheelbaseM) && RunsOut(boundary, s, s.SentDeg, wheelbaseM);
+        if (!leaving)
+        {
+            if (_leavingTold && s.T - _leavingClearT > LeavingClearS) _leavingTold = false;
+            return null;
+        }
+        _leavingClearT = s.T;
+        if (_leavingTold) return null;
+        _leavingTold = true;
+        _audioService.Play(SoundEffect.BoundaryAlarm);
+        return OperatorText.Say("No room to come onto the line here: the tractor is about to leave the field. Take over.").Wire;
+    }
+
+    private static bool Outside(Boundary boundary, double easting, double northing)
+    {
+        if (!boundary.OuterBoundary!.IsPointInside(easting, northing)) return true;
+        foreach (var inner in boundary.InnerBoundaries)
+            if (!inner.IsDriveThrough && inner.IsPointInside(easting, northing)) return true;
+        return false;
+    }
+
+    // Driven on with the wheels held at this angle.
+    private static bool RunsOut(Boundary boundary, SteerSample s, double wheelsDeg, double wheelbaseM)
+    {
+        double perM = double.IsNaN(wheelsDeg) ? 0 : Math.Tan(wheelsDeg * Math.PI / 180) / Math.Max(1, wheelbaseM);
+        double way = Math.Max(LeavingLeastM, LeavingS * s.SpeedKmh / 3.6), e = s.Easting, n = s.Northing, h = s.HeadingRad;
+        for (double d = 1; d <= way; d++)
+        {
+            h += perM;
+            e += Math.Sin(h);
+            n += Math.Cos(h);
+            if (Outside(boundary, e, n)) return true;
+        }
+        return false;
     }
 
     // Monotonic ms clock; tests substitute it to step past the below-min-speed grace period.

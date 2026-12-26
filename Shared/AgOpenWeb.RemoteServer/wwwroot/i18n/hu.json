@@ -1189,6 +1189,7 @@
   "No turn.": "Nincs forduló.",
   "No U-turn:": "Nincs forduló:",
   "No U-turn: the field or track changed while the turn was searched - press again.": "Nincs forduló: a tábla vagy a vonal megváltozott keresés közben – nyomd meg újra.",
+  "No room to come onto the line here: the tractor is about to leave the field. Take over.": "Itt nincs hely ráállni a vonalra: a traktor mindjárt kimegy a tábláról. Vedd át a kormányt.",
   "No U-turn: the next pass in this mode is not in the field - take over manually at the end of this pass.": "Nincs forduló: ebben a módban a következő menet nincs a táblában – a menet végén vedd át kézzel.",
   "No U-turn: the tractor is past the end of this pass, at an obstacle - take over manually.": "Nincs forduló: a traktor túl van a menet végén, akadálynál – vedd át kézzel.",
   "No U-turn: the tractor is past the end of this pass, at the boundary - take over manually.": "Nincs forduló: a traktor túl van a menet végén, a határnál – vedd át kézzel.",
