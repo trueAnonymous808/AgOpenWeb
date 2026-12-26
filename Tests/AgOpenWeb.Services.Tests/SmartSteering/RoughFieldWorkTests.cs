@@ -182,13 +182,17 @@ public partial class RoughFieldWorkTests
         else track = TrackModel.FromCurve("Curve", CurveProcessing.ExtendCurveEnds(CurveProcessing.CalculateHeadings(pts.ToList()), 300));
         pipeline.SetActiveTrack(track, 0, 0);
         pipeline.SetYouTurnEnabled(!byHand);
+        var noise = new Random(seed * 7 + 1);   // a route is recorded by driving it, each point a centimetre off
+        var recorded = Enumerable.Range(0, 1000).Select(_ => Math.Sqrt(-2 * Math.Log(1 - noise.NextDouble())) * Math.Cos(2 * Math.PI * noise.NextDouble())).ToArray();
         var lane = new List<Vec3>();   // laps along the fence, as a driver would take them: corners he can turn
         if (job != Job.Lines)
         {
             byHand = false;
             pipeline.SetYouTurnEnabled(false); pipeline.SetHeadlandOn(false); pipeline.SetHeadlandLine(null);
             sections.SetFieldContext(new SectionFieldContext(boundary, null, true, false));
-            List<Vec3> Lap(double inside)
+            // as fast as this machine's wheels come round at the speed the corner is taken at
+            double swing = Math.Min(0.03, 0.4 * Math.Min(m.RateLeft, m.Rate) * D / m.Wheelbase / Math.Sqrt(radius));
+            List<Vec3> Lap(double inside, int laps = 1)
             {
                 var ring = offset.CreateInwardOffset(fence, inside)!;
                 var line = new List<Vec2>();
@@ -202,7 +206,7 @@ public partial class RoughFieldWorkTests
                 double x = line[0].Easting, y = line[0].Northing, hd = Math.Atan2(line[1].Easting - x, line[1].Northing - y), bend = 0, a1 = U(0, 0.1), a2 = U(0, 6), gone = 0;
                 int near = 0;
                 var lap = new List<Vec3>();
-                while (near < line.Count + 40 && gone < line.Count * 3)
+                while (near < line.Count * laps + 40 && gone < line.Count * (laps + 2))
                 {
                     for (int k = 0; k < 30; k++)
                     {
@@ -212,7 +216,7 @@ public partial class RoughFieldWorkTests
                     }
                     var to = line[(near + 7) % line.Count];
                     double ang = Math.IEEERemainder(Math.Atan2(to.Easting - x, to.Northing - y) - hd, 2 * Math.PI);
-                    bend += Math.Clamp(Math.Clamp(2 * Math.Sin(ang) / 7, -1 / radius, 1 / radius) - bend, -0.03, 0.03);
+                    bend += Math.Clamp(Math.Clamp(2 * Math.Sin(ang) / 7, -1 / radius, 1 / radius) - bend, -swing, swing);
                     hd += bend * 0.5; x += 0.5 * Math.Sin(hd); y += 0.5 * Math.Cos(hd); gone += 0.5;
                     if (near >= 40 && lap.Count * 1.0 <= gone - 20) { double w = a1 * Math.Sin(gone / 9 + a2); lap.Add(new Vec3(x + w * Math.Cos(hd), y - w * Math.Sin(hd), (hd % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI))); }
                 }
@@ -225,9 +229,25 @@ public partial class RoughFieldWorkTests
                 lane = Lap(width * 1.5 + 0.3);
                 pipeline.SetContourMode(true);
             }
-            else lane = Lap(Math.Max(width, 6) + 2);
+            else lane = Lap(Math.Max(width, 6) + 2, 3);
         }
         int LaneAt(double e, double n) => Enumerable.Range(0, lane.Count).MinBy(i => (lane[i].Easting - e) * (lane[i].Easting - e) + (lane[i].Northing - n) * (lane[i].Northing - n));
+
+        // as fast as the corner of the lap ahead lets it: 1 m/s2 sideways, from as far off as braking takes
+        double CornerV(double e, double n, double h, double v)
+        {
+            int at = LaneAt(e, n), ahead = (int)Math.Max(8, v * v / 1.6 + v * 1.5);
+            double way = Math.Cos(h - lane[at].Heading) < 0 ? -1 : 1, slowest = 99;
+            for (int i = -4; i <= ahead; i++)
+            {
+                var a = lane[((at + (int)(way * i) - 2) % lane.Count + lane.Count) % lane.Count];
+                var b = lane[((at + (int)(way * i) + 2) % lane.Count + lane.Count) % lane.Count];
+                double bend = Math.Abs(Math.IEEERemainder(b.Heading - a.Heading, 2 * Math.PI));
+                double l = Math.Sqrt((b.Easting - a.Easting) * (b.Easting - a.Easting) + (b.Northing - a.Northing) * (b.Northing - a.Northing));
+                if (l > 0.5 && l < 6 && bend > 0.02) slowest = Math.Min(slowest, Math.Max(0.9, Math.Sqrt(l / bend)));
+            }
+            return slowest;
+        }
 
         // from anywhere in the field, looking anywhere
         double e, n, h = U(0, 2 * Math.PI);
@@ -248,7 +268,7 @@ public partial class RoughFieldWorkTests
         bool engaged = false, home = false, wasInTurn = false, turnBack = false;
         double turnHand = 0, turnGone = 0, turnWant = 180, stopUntil = -1;
         double turnedSinceQuiet = 0, lastHeading = h;
-        string notice = "", turnState = "", lastEvent = ""; double turnKmh = 99, turnOff = 0, manualTurnT = -99, lastOff = 0, noticeT = -99;
+        string notice = "", turnState = "", lastEvent = ""; double turnKmh = 99, turnOff = 0, manualTurnT = -99, lastOff = 0, noticeT = -99, leavingT = -99;
         double warnedT = -99, offWas = 0, offT = -99;
         int flips = 0; double lastExtreme = 0, extremeT = 0;
         var asked = new Queue<double>();
@@ -287,6 +307,7 @@ public partial class RoughFieldWorkTests
             {
                 // drives along the lane by hand, and switches on once about on it
                 int near = LaneAt(e, n);
+                if (job == Job.Route) near %= lane.Count / 3;   // three laps on the same ground: from the first
                 var to = lane[(near + 8) % lane.Count];
                 double across = (e - lane[near].Easting) * Math.Cos(lane[near].Heading) - (n - lane[near].Northing) * Math.Sin(lane[near].Heading);
                 double turned = Math.IEEERemainder(lane[near].Heading - h, 2 * Math.PI) / D;
@@ -294,7 +315,7 @@ public partial class RoughFieldWorkTests
                 home = false;
                 if (Math.Abs(across) < 1.2 && Math.Abs(turned) < 25 && warnedT < t - 2)
                 {
-                    if (job == Job.Route) pipeline.SetRecordedPathGuidance(null, Enumerable.Range(0, 3).SelectMany(_ => lane.Where((_, i) => i % 2 == 0)).ToList(), near / 2);
+                    if (job == Job.Route) pipeline.SetRecordedPathGuidance(null, lane.Where((_, i) => i % 2 == 0).Select((q, i) => new Vec3(q.Easting + 0.01 * recorded[i % 997], q.Northing + 0.01 * recorded[i % 991 + 1], q.Heading)).ToList(), near / 2);
                     engaged = true; pipeline.SetAutoSteerEngaged(true); quietSince = t; turnedSinceQuiet = 0;
                 }
             }
@@ -310,6 +331,7 @@ public partial class RoughFieldWorkTests
                 if (inside > 6 && !blocked) { engaged = true; pipeline.SetAutoSteerEngaged(true); quietSince = t; turnedSinceQuiet = 0; }
                 else home = true;
             }
+            if (job != Job.Lines && engaged && leavingT > t - 1) { HandOver(t); handUntil = t; warnedT = t; }   // told that it is about to leave the field
             // told that the lap ahead is too tight to steer: takes that corner by hand
             if (job == Job.Contour && last is { ContourAhead: not 0 } w1 && w1.ContourAheadM < Math.Max(8, v * 4))
             {
@@ -348,6 +370,7 @@ public partial class RoughFieldWorkTests
             wantV = Math.Min(wantV, (season == null ? 14 : 18) / 3.6);   // its owner knows the 15 km/h limit
             if (t < bogUntil) wantV = 0.12;
             if (wasInTurn) wantV = Math.Min(wantV, turnKmh / 3.6);         // as fast as it was told
+            if (job != Job.Lines) wantV = Math.Min(wantV, CornerV(e, n, h, v));   // no driver takes a corner of the lap at 18 km/h
             if (wasInTurn || turnHand != 0) wantV = Math.Min(wantV, 1.9);   // about 7 km/h in a turn
             if (t < stopUntil) wantV = 0;
             bool back = t < reverseUntil;
@@ -421,6 +444,7 @@ public partial class RoughFieldWorkTests
             var g = r.Guidance;
             bool inTurn = r.YouTurn?.IsExecuting == true;
             if (!string.IsNullOrEmpty(r.YouTurnNotice)) noticeT = t;
+            if (r.YouTurnNotice?.Contains("about to leave") == true) leavingT = t;
             if (!string.IsNullOrEmpty(r.YouTurnNotice)) trace?.AppendLine(FormattableString.Invariant($"# {t:F1} told: {r.YouTurnNotice}"));
             if (r.YouTurnNotice is { } said && said.Contains("Too fast") && int.TryParse(said[(said.LastIndexOf('=') + 1)..], out int below)) turnKmh = below;
             if (!string.IsNullOrEmpty(r.YouTurnNotice)) notice = $"'{r.YouTurnNotice}' at {t:F0}";
@@ -440,7 +464,8 @@ public partial class RoughFieldWorkTests
             {
                 engaged = false;
                 trace?.AppendLine($"# {t:F1} AutoSteer off by itself: {r.DisengageReason}");
-                if (!floating && !((r.DisengageReason ?? "").Contains("end of curve") && inside < 12) && !(r.DisengageReason ?? "").Contains("boundar", StringComparison.OrdinalIgnoreCase))
+                bool atEnd = job == Job.Route && Math.Abs(lane[^1].Easting - e) + Math.Abs(lane[^1].Northing - n) < 12;   // the route driven to its end
+                if (!atEnd && !floating && !((r.DisengageReason ?? "").Contains("end of curve") && inside < 12) && !(r.DisengageReason ?? "").Contains("boundar", StringComparison.OrdinalIgnoreCase))
                     Find(t, "AutoSteer off by itself", r.DisengageReason ?? "no reason given");
                 handWheel = 0; handUntil = t + U(1, 4); quietSince = t; home = inside < 8;
             }
@@ -459,7 +484,7 @@ public partial class RoughFieldWorkTests
                 double err = (r.Easting - e) * Math.Cos(h) - (r.Northing - n) * Math.Sin(h);
                 double off = g.CrossTrackError - err;
                 // a corner of the lap tighter than the tractor turns: nobody drives that one, and it takes a while to be back
-                if (job == Job.Contour && g.DisplayTrack is { Points.Count: > 4 } lap && TighterThan(radius * 1.1, lap.Points, e, n)) quietSince = Math.Max(quietSince, t - 18);
+                if (job == Job.Contour && g.DisplayTrack is { Points.Count: > 4 } lap && TighterThan(radius * 1.1, lap.Points, e, n)) { quietSince = Math.Max(quietSince, t - 18); offT = -99; }   // (cutting it, the nearest side of it changes)
                 double quiet = t - quietSince;
                 if (job != Job.Lines && offT > t - 0.15 && Math.Abs(off - offWas) > 1) Find(t, "the line jumps", $"{offWas:F1} m off, then {off:F1} m, {inside:F0} m from the fence");
                 offWas = off; offT = t;

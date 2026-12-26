@@ -117,6 +117,53 @@ namespace AgOpenWeb.Services.SmartSteering
             }
         }
 
+        /// <summary>
+        /// A path that was driven, without the centimetres every fix is off: its bends measured over a few metres jumped by
+        /// 5 to 10 degrees of the wheels. Only noise goes: what the smoothing took off a bend is put back (smoothed twice),
+        /// so it is not cut. The two ends stay.
+        /// </summary>
+        public static List<Vec3> Smoothed(IReadOnlyList<Vec3> path)
+        {
+            int n = path.Count;
+            var smooth = new List<Vec3>(path);
+            if (n < 5) return smooth;
+            var along = new double[n];
+            for (int i = 1; i < n; i++)
+                along[i] = along[i - 1] + Math.Sqrt((path[i].Easting - path[i - 1].Easting) * (path[i].Easting - path[i - 1].Easting)
+                    + (path[i].Northing - path[i - 1].Northing) * (path[i].Northing - path[i - 1].Northing));
+            double[] e = new double[n], north = new double[n];
+            for (int i = 0; i < n; i++) (e[i], north[i]) = (path[i].Easting, path[i].Northing);
+            double[] e1 = Smooth(e, along), n1 = Smooth(north, along);
+            for (int i = 0; i < n; i++) (e[i], north[i]) = (e[i] - e1[i], north[i] - n1[i]);
+            double[] e2 = Smooth(e, along), n2 = Smooth(north, along);
+            for (int i = 1; i < n - 1; i++) smooth[i] = new Vec3(e1[i] + e2[i], n1[i] + n2[i], path[i].Heading);
+            return smooth;
+        }
+
+        private const double SmoothM = 1.5;
+
+        // a bell over the distance along the path, narrower towards the ends
+        private static double[] Smooth(double[] of, double[] along)
+        {
+            int n = of.Length;
+            var result = new double[n];
+            for (int i = 0; i < n; i++)
+            {
+                double wide = Math.Min(SmoothM, Math.Min(along[i] - along[0], along[n - 1] - along[i]) / 2.5);
+                double sum = 0, weights = 0;
+                for (int way = -1; way <= 1; way += 2)
+                    for (int j = way < 0 ? i : i + 1; j >= 0 && j < n && wide > 0.05 && Math.Abs(along[j] - along[i]) <= 2.5 * wide; j += way)
+                    {
+                        double x = (along[j] - along[i]) / wide;
+                        double w = Math.Exp(-x * x / 2) * (along[Math.Min(j + 1, n - 1)] - along[Math.Max(j - 1, 0)]);
+                        sum += w * of[j];
+                        weights += w;
+                    }
+                result[i] = weights > 0 ? sum / weights : of[i];
+            }
+            return result;
+        }
+
         public static double Wrap(double a)
         {
             while (a > Math.PI) a -= 2 * Math.PI;

@@ -62,6 +62,31 @@ public class RecordedPathFollowerTests
         Assert.That(f.Follow(-0.5, 5, 0, 3, 35)!.Value.CrossTrackError, Is.EqualTo(-0.5).Within(1e-9));
     }
 
+    /// <summary>A route driven round three times: the tractor is as near to the other laps, and must not skip to them.</summary>
+    [Test]
+    public void Every_lap_of_a_route_that_goes_round_again_is_driven()
+    {
+        var route = new List<Vec3>();
+        for (double a = 0; a < 6 * Math.PI; a += 0.5 / 30) route.Add(new Vec3((30 + 0.2 * Math.Sin(a / 3)) * Math.Cos(a), -(30 + 0.2 * Math.Sin(a / 3)) * Math.Sin(a), 0));
+        var f = new RecordedPathFollower(route, 0, approach: false);
+        double e = 30, n = 0, h = Math.PI, step = 8 / 3.6 * 0.1, driven = 0;
+        while (f.Follow(e, n, h, 3, 35) is { } s && driven < 1000)
+        {
+            h += step * Math.Tan(s.SteerAngleDegrees * Math.PI / 180) / 3;
+            e += step * Math.Sin(h); n += step * Math.Cos(h); driven += step;
+        }
+        Assert.That(driven, Is.EqualTo(3 * 2 * Math.PI * 30).Within(12));
+    }
+
+    [Test]
+    public void Driven_by_hand_to_a_later_stretch_it_is_followed_from_there()
+    {
+        var f = new RecordedPathFollower(Route(), 0, approach: false);
+        f.Follow(0, 2, 0, 3, 35);
+        Assert.That(f.Follow(0.3, 50, 0, 3, 35)!.Value.CrossTrackError, Is.EqualTo(0.3).Within(1e-9));
+        Assert.That(f.Follow(0.3, 50.2, 0, 3, 35)!.Value.GoalN, Is.GreaterThan(50.5));
+    }
+
     [Test]
     public void The_approach_hands_over_to_the_route_without_a_cycle_with_no_line()
     {

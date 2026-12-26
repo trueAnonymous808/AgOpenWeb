@@ -19,6 +19,7 @@ public sealed class RecordedPathFollower
     private readonly IReadOnlyList<Vec3> _path;
     private readonly bool _approach;
     private int _closest;
+    private const double SearchAheadM = 15, FarOffM = 5;
 
     /// <param name="path">The points to follow, in order.</param>
     /// <param name="startIndex">Where the search for the nearest point starts.</param>
@@ -53,11 +54,18 @@ public sealed class RecordedPathFollower
         int count = _path.Count;
         if (count < 2) return null;
 
-        // The nearest point, searched forward from the last one (a little back, for tight curves).
+        // The nearest point, searched forward from the last one (a little back, for tight curves). Only the stretch the tractor
+        // can have come on by: a route that crosses itself or goes round twice has a later lap as near, and the end of the route
+        // came laps early. Farther on only where that stretch is far away: driven by hand to another place.
         int from = Math.Max(0, _closest - (_approach ? 3 : 5));
-        double best = double.MaxValue;
-        for (int i = from; i < count; i++)
+        double best = double.MaxValue, along = 0;
+        for (int i = from, last = _closest; i < count; i++)
         {
+            if (i > last)
+            {
+                along += Math.Sqrt((_path[i].Easting - _path[i - 1].Easting) * (_path[i].Easting - _path[i - 1].Easting) + (_path[i].Northing - _path[i - 1].Northing) * (_path[i].Northing - _path[i - 1].Northing));
+                if (along > SearchAheadM && best < FarOffM * FarOffM) break;
+            }
             double dx = _path[i].Easting - e, dy = _path[i].Northing - n;
             double d = dx * dx + dy * dy;
             if (d < best) { best = d; _closest = i; }
@@ -124,7 +132,7 @@ public sealed class RecordedRouteGuide : IPathGuide
 
     public RecordedRouteGuide(IReadOnlyList<Vec3>? approach, IReadOnlyList<Vec3> route, int routeStartIndex)
     {
-        _route = route;
+        route = _route = SmartSteering.PathAhead.Smoothed(route);
         _routeStart = routeStartIndex;
         _onRoute = approach is not { Count: >= 2 };
         _current = _onRoute ? new RecordedPathFollower(route, routeStartIndex, approach: false) : new RecordedPathFollower(approach!, 0, approach: true);

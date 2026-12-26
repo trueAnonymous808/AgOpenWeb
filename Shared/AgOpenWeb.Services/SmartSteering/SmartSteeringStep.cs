@@ -543,15 +543,28 @@ internal sealed class SmartSteeringStep
     /// The same along any path of points, in the way it is driven: the contour's line, a recorded route. Their own Pure Pursuit
     /// looks a few metres ahead whatever the wheels need: 24 cm beside a route, where a line is held within 5. NaN: theirs stays.
     /// </summary>
-    public double Along(IReadOnlyList<Vec3> turnPath, Vec3 pivot, double speedKmh, bool isReverse, double maxDeg, bool calmed = true)
+    public double Along(IReadOnlyList<Vec3> turnPath, Vec3 pivot, double speedKmh, bool isReverse, double maxDeg, bool calmed = true, double rollDeg = double.NaN)
     {
         double kmh = Math.Abs(speedKmh);
         if (!(_simulator || _moduleHere) || isReverse || kmh < MinSpeedKmh || turnPath.Count < 3) return double.NaN;
         if (!FillTurnPath(turnPath, pivot, !calmed)) { NotNow(); return double.NaN; }
         AsideM = FieldShiftM = 0;
-        _inTurn = true;
         _calmed = calmed;
-        double deg = ModelDeg(pivot, kmh / 3.6, 0, double.NaN, maxDeg);
+        // held as a line is, by the chosen method, with the learnt centre and the slope: driven as a turn, the tractor
+        // stayed 30 cm beside a contour on a slope for as long as it lasted
+        bool held = calmed && ModelSteers;
+        double v = kmh / 3.6, sideHill = held && !double.IsNaN(rollDeg) ? rollDeg * -_store.AutoSteer.SideHillCompensation : 0;
+        if (held)
+        {
+            double pe = _path[1].Easting - _path[0].Easting, pn = _path[1].Northing - _path[0].Northing, len = Math.Sqrt(pe * pe + pn * pn);
+            pe /= len;
+            pn /= len;
+            LearnCentre((pivot.Easting - _path[0].Easting) * pn - (pivot.Northing - _path[0].Northing) * pe, v, false, false);
+            double shift = AsideM = CentreShift(false, kmh);
+            pivot = new Vec3(pivot.Easting + shift * pn, pivot.Northing - shift * pe, pivot.Heading);
+        }
+        _inTurn = !held;
+        double deg = ModelDeg(pivot, v, sideHill, held ? rollDeg : double.NaN, maxDeg) + sideHill;
         _inTurn = false;
         if (!double.IsFinite(deg)) return double.NaN;
         _byModel = true;
