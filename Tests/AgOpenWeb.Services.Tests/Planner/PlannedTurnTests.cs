@@ -136,6 +136,20 @@ public class PlannedTurnTests
         Assert.That(toldAt, Is.InRange(10, 45), "in time to take the wheel");
     }
 
+    /// <summary>The way round a wide obstacle takes more search than a turn at the field's edge. It was given up, and the
+    /// tractor turned back to the start of another pass with the rest of this one left.</summary>
+    [Test]
+    public void The_rest_of_a_pass_behind_a_wide_obstacle_is_gone_on_with()
+    {
+        var field = PlannerCorpus.Field("I01 blob");
+        using var rig = new PlannedTurnRig(PlannerCorpus.Cases().Last(c => c.Field == field && c.Rig.Name == "6m-r6" && !c.Hard && c.ModeName == "normal"));
+        var all = rig.Planner!.Stretches(13);
+        Assert.That(all[0].High.Cause, Is.EqualTo(EndCause.Obstacle));
+        rig.PutOn(13, all[0].To - 100, Along.WithTrack);
+        Assert.That(rig.DriveUntil(r => r.YouTurn?.TurnPath is { Count: > 2 } || r.YouTurnNotice != null, 1000), Is.True);
+        Assert.That(Landing(rig), Is.EqualTo(13), "round the obstacle, onto the rest of the same pass");
+    }
+
     /// <summary>2.5: Max Turn Length is the operator's setting. A turn longer than it is not made, and the operator is
     /// told the length the turn needs and the setting, so the setting is raised or the end driven by hand.</summary>
     [Test]

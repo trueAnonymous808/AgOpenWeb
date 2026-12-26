@@ -434,7 +434,11 @@ public sealed class TurnSearch
             }
             if (bestCurve == null && poses == AskArrivalAt && !ArrivalPossible()) { stop = SearchStop.NothingArrives; break; }
 
-            double leave = nd.OnPass ? (end1 - nd.S) * dir : 0;   // pass left unworked when the turn begins here
+            // Pass left unworked when the turn begins here. Beyond what a turn needs of it, it is dearer than driving back
+            // over it, anywhere in the field, so a pass is worked to its end: a pass ending at an obstacle was left at
+            // once, 60 m before it, where the turn led back to the start of another.
+            double leave = nd.OnPass ? (end1 - nd.S) * dir : 0;
+            leave += Math.Max(0, leave - 3 * r) * (bodyCost - 0.5);
             double lenSoFar = nd.OnPass ? 0 : nd.Len;
             // A turn leaves the pass only from where the rig fits as a turn needs it (a stretch is driven through
             // between the turn line and the fence, and no turn begins there).

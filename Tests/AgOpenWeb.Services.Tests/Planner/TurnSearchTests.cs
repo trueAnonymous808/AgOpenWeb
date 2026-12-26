@@ -207,6 +207,19 @@ public class TurnSearchTests
         Assert.That(asked.Answer.LeavesAt - asked.Table.Stretches(3)[0].From, Is.GreaterThan(10));
     }
 
+    [Test]
+    public void A_pass_ending_at_an_obstacle_is_worked_to_it_however_far_back_the_turn_lands()
+    {
+        // The turn leads back to the start of another pass, 140 m behind: begun at once it is shorter by all the
+        // pass left unworked.
+        var inputs = Box(Rear6, 6, 2, obstacles: new[] { (IReadOnlyList<Vec2>)Ring((10, 150), (60, 150), (60, 160), (10, 160)) });
+        var table = PassTable.Build(inputs, AllowedArea.Build(inputs.Field));
+        double end = table.Stretches(3)[0].To;
+        var asked = Ask(inputs, new StretchId(3, 0), Along.WithTrack, new StretchId(12, 0), Along.WithTrack, maxPoses: 60000, tractorAt: end - 100);
+        Assert.That(asked.Answer.Path, Is.Not.Null, asked.Answer.Refusal?.Sentence());
+        Assert.That(end - asked.Answer.LeavesAt, Is.LessThan(25), "only what the turn itself needs");
+    }
+
     private static readonly ToolGeometry Rear6 = new(ToolMount.RearFixed, 6, 0, -1, 0, 0, 0);
 
     /// <summary>Two squares joined by a neck, and pass 1 cut by the fence between them.</summary>

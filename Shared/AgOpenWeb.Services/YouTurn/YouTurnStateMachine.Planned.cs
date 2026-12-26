@@ -58,6 +58,8 @@ public sealed partial class YouTurnStateMachine
         public int Index;
         public PlannerQuestion? Question;
         public PlannerQuestion<FirstSide>? Side;
+        /// <summary>Asked about this candidate again with <see cref="FurtherPoses"/>.</summary>
+        public bool Further;
         public TurnRefusal? FirstRefusal;
         /// <summary>The shortest of the turns refused only for Max Turn Length, if any was.</summary>
         public TurnRefusal? TooLong;
@@ -73,6 +75,12 @@ public sealed partial class YouTurnStateMachine
         public double LeavesAt;
         public NextStretch Onto;
     }
+
+    // A search out of its budget with no turn found goes on with this many poses: round a wide obstacle there was a way
+    // onto the rest of the pass, and the tractor was sent back to the start of another. It takes a second or two on the
+    // planner's worker, on a slow tablet several: only with the end of the pass at least so far off.
+    private const int FurtherPoses = 60000;
+    private const double FurtherWithinS = 15;
 
     private PlannedEnd? _plannedEnd;
     // The stretch end the tractor was last found past (in a gap, or past the pass's last stretch), and the way: looked at once.
@@ -288,7 +296,7 @@ public sealed partial class YouTurnStateMachine
             }
             var asked = end.Candidates[end.Index];
             var pose = new Vec3(ctx.CurrentPosition.Easting, ctx.CurrentPosition.Northing, headingRadians);
-            end.Question = view.Ask(new TurnRequest(pose, on, way, asked.Stretch, asked.Way));
+            end.Question = view.Ask(new TurnRequest(pose, on, way, asked.Stretch, asked.Way, end.Further ? FurtherPoses : null));
         }
 
         var question = end.Question;
@@ -301,6 +309,13 @@ public sealed partial class YouTurnStateMachine
             return;
         }
         if (question.IsDropped) return; // asked again next fix, of the planner there is then
+        if (question.Answer?.Refusal is { Reason: RefusalReason.BudgetSpent } && !end.Further
+            && turn.DistanceToHeadland > FurtherWithinS * Math.Max(1, ctx.CurrentPosition.Speed))
+        {
+            end.Further = true;
+            return;
+        }
+        end.Further = false;
         end.FirstRefusal ??= question.Answer?.Refusal;
         if (question.Answer?.Refusal is { Reason: RefusalReason.LongerThanMaxTurnLength } tooLong
             && (end.TooLong == null || tooLong.Needed < end.TooLong.Needed))

@@ -223,8 +223,8 @@ What changed from the spike, each for a reason:
   takes the long one is its cost**: a metre of pass left unworked costs the same as a metre
   driven along the edge of the field, and half a circle is shorter than the loop onto the pass
   next door, so at the edge it always works the pass to its end and comes back, however far
-  (within Max Turn Length; in the body of the field, at three times, it turns early once the way
-  back is over some 20 m). With Max Turn Length at 100 m the same question gives a 99 m turn
+  (within Max Turn Length; in the body of the field it did turn early once the way back was over
+  some 20 m, until 2026-12-26: pass beyond three turn radii is now dearer than driving back, there too). With Max Turn Length at 100 m the same question gives a 99 m turn
   begun 19 m early. **Settled (the maintainer, 2026-12-05): the pass is worked to its end**, as
   the search does; the early turn of AgOpenGPS and the present method is not taken (the field
   gets worked), and the operator who wants shorter turns lowers Max Turn Length.
@@ -655,7 +655,9 @@ again as the planner's rules.
   pass, reached by a turn round the obstacle, in every mode; the next pass only when no such turn
   is found, and then with its reason. It is what a driver does at a pole, and it asks nothing new
   of the search: a landing on the same pass, the same way. (The round's largest loss, J2: the
-  spike turned onto the next pass and left what lay beyond, half the field.) The job harness's
+  spike turned onto the next pass and left what lay beyond, half the field.)
+  A wide obstacle needs more poses than a turn at the edge: a search out of its budget is asked
+  once more with 60,000, while the end of the pass is still more than 15 s away. The job harness's
   obstacle fields expect the present method (through the obstacle, sections closed); their
   expectation is written again on purpose, with Phase 2.
 - **The field gets worked, one way or another** (the maintainer, 2026-12-04: nobody leaves ground
