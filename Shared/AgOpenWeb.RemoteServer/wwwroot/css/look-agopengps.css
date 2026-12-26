@@ -229,7 +229,7 @@ body.look-aog :where(.dlg-btn, .fj-primary, .fj-danger, .hub-danger, .nio-tbtn, 
 .look-aog #osk button:active { background: rgb(192,192,255); }
 .look-aog #osk button.on { background: var(--chosen); }
 .look-aog #osk button[data-k="CLR"] { background: var(--danger); }
-.look-aog #osk button:is(.ok, .esc, .caps) { font-size: 15px; padding: 0 2px; }
+.look-aog #osk button:is(.ok, .esc) { font-size: 15px; padding: 0 2px; }
 .look-aog #osk button:is(.ok, .esc)::after { content: ""; display: inline-block; vertical-align: middle; width: 24px; height: 24px; margin-left: 4px; background: url(/icons/OK64.png) center / contain no-repeat; }
 .look-aog #osk button.esc::after { background-image: url(/icons/Cancel64.png); }
 .look-aog #osk .osk-pv { background: var(--bg-input); color: var(--text); border: 1px solid var(--btn-line); border-radius: 3px; }
