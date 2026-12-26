@@ -169,6 +169,27 @@ public class SteerSpeedLimitTests
         Assert.That(Last.DisengageReason, Is.EqualTo(GpsPipelineService.NoContourReason));
     }
 
+    /// <summary>
+    /// The contour button, then AutoSteer right after it: the line beside the tractor was looked for only a metre on, and
+    /// AutoSteer had gone off before that, "no contour strip to follow", next to the strip.
+    /// </summary>
+    [Test]
+    public void ContourSwitchedOnBesideAStrip_AutoSteerStaysOn()
+    {
+        _pipeline.SetHasActiveField(true);
+        var strip = new List<Vec3>();
+        for (double n = -60; n <= 100; n += 1) strip.Add(new Vec3(6, n, 0));
+        _pipeline.LoadContours(new[] { strip });
+        Drive(8);   // the last metre begins here, the contour still off
+        _pipeline.SetContourMode(true);
+        Engage(min: 0, max: 0);
+        for (int i = 0; i < 6; i++)
+        {
+            Drive(8);
+            Assert.That(Last.AutoSteerDisengagedThisCycle, Is.False, $"fix {i}: {Last.DisengageReason}");
+        }
+    }
+
     [Test]
     public void WhereThereIsNoPass_AutoSteerGoesOff_AfterASecond()
     {

@@ -50,6 +50,9 @@ internal sealed class ContourStep
     private readonly ContourGuidance _contour = new();
     private readonly object _contourLock = new();
     private bool _contourOn;
+    // Just switched on: the line is looked for on the next fix, not a metre on. AutoSteer pressed right after the button found
+    // no line for three fixes and went off again.
+    private bool _lookNow;
     private Vec2? _lastContourPos; // AgOpenGPS prevContourPos
     private int _contourLineVersion = -1;           // display track cache
     private Models.Track.Track? _contourDisplayTrack;
@@ -62,6 +65,7 @@ internal sealed class ContourStep
         lock (_contourLock)
         {
             _contourOn = on;
+            _lookNow = on;
             _contour.ClearReference(); // also unlocks
         }
     }
@@ -125,18 +129,20 @@ internal sealed class ContourStep
                 double moved = _lastContourPos is { } lp
                     ? Math.Sqrt((pivotE - lp.Easting) * (pivotE - lp.Easting) + (pivotN - lp.Northing) * (pivotN - lp.Northing))
                     : double.MaxValue;
-                if (moved > Math.Min(contourWidth, 1.0))
+                bool onward = moved > Math.Min(contourWidth, 1.0);
+                if (onward)
                 {
                     bool painting = false;
                     var states = _sectionControlService.SectionStates;
                     for (int i = 0; i < states.Count && !painting; i++) painting = states[i].IsMappingOn;
                     _contour.Record(painting, pivot, config.Tool.Offset);
-
-                    var p = ContourParamsFor(speedKmh);
-                    if (contourOn)
-                        _contour.BuildContourGuidanceLine(pivot, headingRad, p,
-                            Clock.Current.GetTimestamp() / (double)Clock.Current.Frequency, autoSteerEngaged);
                     _lastContourPos = new Vec2(pivotE, pivotN);
+                }
+                if (contourOn && (onward || _lookNow))
+                {
+                    _lookNow = false;
+                    _contour.BuildContourGuidanceLine(pivot, headingRad, ContourParamsFor(speedKmh),
+                        Clock.Current.GetTimestamp() / (double)Clock.Current.Frequency, autoSteerEngaged);
                 }
             }
 

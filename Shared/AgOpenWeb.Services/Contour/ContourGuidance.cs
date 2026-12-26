@@ -90,6 +90,7 @@ public sealed class ContourGuidance
         StripNum = -1;
         _lastLockPt = int.MaxValue;
         _hasHeld = false;
+        _lastSecond = double.NegativeInfinity;   // look for a strip at once, not 0.3 s after the last look
     }
 
     // ── Recording ────────────────────────────────────────────────────────
