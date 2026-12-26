@@ -4,6 +4,7 @@
 
 using AgOpenWeb.Services;
 using AgOpenWeb.Services.Interfaces;
+using AgOpenWeb.Services.Isobus;
 using Microsoft.Extensions.Logging;
 
 namespace AgOpenWeb.ViewModels;
@@ -21,10 +22,8 @@ namespace AgOpenWeb.ViewModels;
 /// has 20 sections and the one implement on the task controller 12; the map painted sections
 /// 13-20, which no implement has. With section control on and one implement, a count that
 /// differs from the tool's for <see cref="SectionCountMismatchTicks"/> is told once per pair of
-/// counts. With two implements the heartbeat carries one of them, so nothing is said.</item>
-/// </list>
-/// Both run on the 100 ms module-status loop.
-/// </summary>
+/// counts. With two implements the heartbeat carries one of them, so nothing is said; 0: not reported.</item></list>
+/// Both run on the 100 ms module-status loop.</summary>
 public partial class MainViewModel
 {
     /// <summary>30 s: a receiver fed corrections reports DGPS or float within seconds.</summary>
@@ -70,8 +69,9 @@ public partial class MainViewModel
     /// <summary>Called from the 100 ms module-status loop with the task controller's state.</summary>
     internal void UpdateIsobusSectionCount(IsobusStatus status)
     {
+        if (_isobus?.TakeRefusal() is { } asked) ReportFailure(IsobusTaskControllerService.NotTaken(asked));
         int tool = ConfigStore.NumSections;
-        bool mismatch = status.IsAlive && status.SectionControlEnabled && status.ClientCount == 1
+        bool mismatch = status.IsAlive && status.SectionControlEnabled && status.ClientCount <= 1
             && status.SectionCount > 0 && status.SectionCount != tool;
         if (!mismatch)
         {

@@ -147,7 +147,7 @@ internal sealed class NtripConnection : IDisposable
             int n = await Reader.ReadAsync(icyOnly && t.IcyGrace < remaining ? t.IcyGrace : remaining, ct).ConfigureAwait(false);
             if (n < 0)
             {
-                if (icyOnly) { Complete(header.ToArray(), header.Count, header.Count); return; }
+                if (icyOnly) { Complete(header.ToArray(), header.Count, header.Count, c.MountPoint); return; }
                 continue;
             }
             if (n == 0)
@@ -156,13 +156,13 @@ internal sealed class NtripConnection : IDisposable
                 if (header.Count == 0)
                     Fail(new NtripOutcome(NtripCategory.CasterUnreachable, c.CasterAddress + ":" + c.CasterPort + " closed the connection without answering."));
                 else
-                    Complete(header.ToArray(), header.Count, header.Count);
+                    Complete(header.ToArray(), header.Count, header.Count, c.MountPoint);
                 return;
             }
             header.AddRange(Reader.Buffer.AsSpan(0, n));
             if (NtripHeaderScanner.TryFindEnd(CollectionsMarshal.AsSpan(header), out int headerLength, out int bodyOffset))
             {
-                Complete(header.ToArray(), headerLength, bodyOffset);
+                Complete(header.ToArray(), headerLength, bodyOffset, c.MountPoint);
                 return;
             }
             // The cap is for a header that does not end. A read that holds a whole header and a large body
@@ -185,7 +185,7 @@ internal sealed class NtripConnection : IDisposable
             ?? throw new SocketException((int)SocketError.HostNotFound);
     }
 
-    private void Complete(byte[] all, int headerLength, int bodyOffset)
+    private void Complete(byte[] all, int headerLength, int bodyOffset, string mountPoint)
     {
         byte[] body = all[bodyOffset..];
         string header = Encoding.ASCII.GetString(all, 0, headerLength);
@@ -193,6 +193,8 @@ internal sealed class NtripConnection : IDisposable
         // Asked for the list of mount points, the list is the answer; elsewhere it means the mount point does not exist.
         if (_wantsSourcetable && NtripResponse.IsSourcetable(header, body))
             Outcome = new NtripOutcome(NtripCategory.Accepted, "", Outcome.FirstLine, Outcome.Chunked);
+        else if (Outcome.Category == NtripCategory.UnknownMountpoint && NtripResponse.SameButForCase(body, mountPoint) is { } meant)
+            Outcome = Outcome with { Message = $"Mount point not found: the caster has {meant}. Capital and small letters matter." };
         if (Outcome.IsAccepted) InitialBody = body;
         else Close();
     }

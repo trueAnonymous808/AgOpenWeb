@@ -1715,6 +1715,8 @@
   "The following were damaged on disk and have been restored from their last good backup": "Ezek megsérültek a lemezen, és az utolsó jó biztonsági mentésből lettek helyreállítva",
   "The following were damaged on disk and no backup was available, so factory defaults were loaded": "Ezek megsérültek a lemezen, és nem volt biztonsági mentés, ezért a gyári értékek lettek betöltve",
   "The implement must stay wider than the overlap: lower the overlap first": "A munkagép legyen szélesebb az átfedésnél: előbb csökkentsd az átfedést",
+  "The ISOBUS implement did not switch to automatic sections. Check on its own terminal that it allows section control.": "Az ISOBUS munkagép nem váltott automata szakaszokra. Nézd meg a saját kijelzőjén, hogy engedi-e a szakaszvezérlést.",
+  "The ISOBUS implement did not switch to manual sections. Switch it on its own terminal.": "Az ISOBUS munkagép nem váltott kézi szakaszokra. Állítsd át a saját kijelzőjén.",
   "The ISOBUS implement has {0} sections and the tool here {1}: its sections {2}-{3} are never switched.": "Az ISOBUS munkagépnek {0} szakasza van, az itt beállítottnak {1}: a(z) {2}–{3}. szakaszát semmi sem kapcsolja.",
   "The ISOBUS implement has {0} sections and the tool here {1}: sections {2}-{3} are painted on the map, but no implement has them.": "Az ISOBUS munkagépnek {0} szakasza van, az itt beállítottnak {1}: a(z) {2}–{3}. szakasz a térképen fest, de a munkagépen nincs meg.",
   "The main service failed, so the fallback service is in use.": "A fő szolgáltatás kiesett, ezért a tartalék van használatban.",

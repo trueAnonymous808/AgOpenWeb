@@ -180,6 +180,22 @@ public class IsobusTaskControllerServiceTests
     }
 
     [Test]
+    public void Request_NotTaken_IsToldOnce_AndATakenOneIsNot()
+    {
+        Heartbeats(0.5, enabled: false);
+        _service.RequestSectionControl(true);
+        Heartbeats(2, enabled: false);
+        Assert.That(_service.TakeRefusal(), Is.Null, "still asking");
+        Heartbeats(2, enabled: false);
+        Assert.That(_service.TakeRefusal(), Is.True);
+        Assert.That(_service.TakeRefusal(), Is.Null, "once");
+
+        _service.RequestSectionControl(true);
+        Heartbeats(5, enabled: true);
+        Assert.That(_service.TakeRefusal(), Is.Null);
+    }
+
+    [Test]
     public void RestartedTaskController_GetsTheLastRequestAgain()
     {
         Heartbeats(1, enabled: true);

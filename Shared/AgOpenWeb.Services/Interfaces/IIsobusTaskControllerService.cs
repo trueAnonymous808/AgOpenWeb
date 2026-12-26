@@ -40,4 +40,7 @@ public interface IIsobusTaskControllerService
     /// <summary>Request the opposite of what the task controller reports. Ignored while no
     /// task controller is heard.</summary>
     void ToggleSectionControl();
+
+    /// <summary>What was asked for and not taken (true: automatic, false: manual), once for each request; null: nothing.</summary>
+    bool? TakeRefusal() => null;
 }

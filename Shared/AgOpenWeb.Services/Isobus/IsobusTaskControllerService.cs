@@ -52,6 +52,22 @@ public sealed class IsobusTaskControllerService : IIsobusTaskControllerService
     private bool? _wanted;             // the operator's last request; null = none yet
     private DateTime? _pendingUntil;   // a request is waiting for the heartbeat to show it
     private DateTime _lastSend;
+    private bool? _refused;            // a request given up, not told yet
+
+    /// <summary>What to say then: the button stayed on manual, as if it had not been tapped.</summary>
+    public static string NotTaken(bool asked) => asked
+        ? OperatorText.Say("The ISOBUS implement did not switch to automatic sections. Check on its own terminal that it allows section control.").Wire
+        : OperatorText.Say("The ISOBUS implement did not switch to manual sections. Switch it on its own terminal.").Wire;
+
+    public bool? TakeRefusal()
+    {
+        lock (_lock)
+        {
+            bool? refused = _refused;
+            _refused = null;
+            return refused;
+        }
+    }
 
     public IsobusTaskControllerService(IUdpCommunicationService udp)
     {
@@ -78,6 +94,7 @@ public sealed class IsobusTaskControllerService : IIsobusTaskControllerService
         {
             DateTime now = Clock.Current.Now;
             _wanted = enabled;
+            _refused = null;
             _pendingUntil = now + RequestTimeout;
             Send(enabled, now);
         }
@@ -134,6 +151,7 @@ public sealed class IsobusTaskControllerService : IIsobusTaskControllerService
                 if (now >= until)
                 {
                     // It isn't taking the request. Show what it reports and stop asking.
+                    _refused = wanted;
                     _wanted = enabled;
                     _pendingUntil = null;
                 }

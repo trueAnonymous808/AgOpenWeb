@@ -1876,6 +1876,8 @@
   "The implement's screens were refused.": "The implement's screens were refused.",
   "The IMU drifts off the GPS heading: faster fusion": "The IMU drifts off the GPS heading: faster fusion",
   "The IMU has gone silent: the heading comes from the GPS alone now. Check the IMU and its cable.": "The IMU has gone silent: the heading comes from the GPS alone now. Check the IMU and its cable.",
+  "The ISOBUS implement did not switch to automatic sections. Check on its own terminal that it allows section control.": "The ISOBUS implement did not switch to automatic sections. Check on its own terminal that it allows section control.",
+  "The ISOBUS implement did not switch to manual sections. Switch it on its own terminal.": "The ISOBUS implement did not switch to manual sections. Switch it on its own terminal.",
   "The ISOBUS implement has {0} sections and the tool here {1}: its sections {2}-{3} are never switched.": "The ISOBUS implement has {0} sections and the tool here {1}: its sections {2}-{3} are never switched.",
   "The ISOBUS implement has {0} sections and the tool here {1}: sections {2}-{3} are painted on the map, but no implement has them.": "The ISOBUS implement has {0} sections and the tool here {1}: sections {2}-{3} are painted on the map, but no implement has them.",
   "The main service answers again.": "The main service answers again.",

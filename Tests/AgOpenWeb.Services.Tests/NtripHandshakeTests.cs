@@ -27,6 +27,12 @@ public class NtripHandshakeTests
 {
     // ── Reply classification ─────────────────────────────────────────────
 
+    [TestCase("vrs3", "VRS3")]
+    [TestCase("VRS3", null)]
+    [TestCase("VRS4", null)]
+    public void A_mount_point_typed_in_other_letters_is_named(string typed, string? meant) =>
+        Assert.That(NtripResponse.SameButForCase("STR;BASE1;Town;RTCM 3.2\r\nSTR;VRS3;Net;RTCM 3.2\r\nENDSOURCETABLE"u8, typed), Is.EqualTo(meant));
+
     [TestCase("ICY 200 OK", NtripReply.Accepted)]
     [TestCase("HTTP/1.1 200 OK\r\nContent-Type: gnss/data", NtripReply.Accepted)]
     [TestCase("HTTP/1.0 200 OK", NtripReply.Accepted)]

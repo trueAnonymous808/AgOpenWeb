@@ -89,6 +89,18 @@ public static class NtripResponse
         || HeaderValue(header ?? "", "Content-Type").Contains("sourcetable", StringComparison.OrdinalIgnoreCase)
         || LooksLikeSourcetable(firstBody);
 
+    /// <summary>The mount point in the first part of a source table that differs only in capital and small letters; null: none.</summary>
+    public static string? SameButForCase(ReadOnlySpan<byte> body, string mountPoint)
+    {
+        foreach (string line in System.Text.Encoding.ASCII.GetString(body).Split('\n'))
+        {
+            string[] parts = line.Split(';', 3);
+            if (parts.Length > 2 && parts[0].Trim() == "STR" && parts[1] != mountPoint && parts[1].Equals(mountPoint, StringComparison.OrdinalIgnoreCase))
+                return parts[1];
+        }
+        return null;
+    }
+
     private static NtripOutcome MountNotFound(string message, string first, bool chunked) =>
         new(NtripCategory.UnknownMountpoint, message, first, chunked);
 

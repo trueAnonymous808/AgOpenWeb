@@ -154,6 +154,16 @@ public class SilentFaultsTests
     }
 
     [Test]
+    public void ATaskControllerThatDoesNotCountItsImplements_IsToldToo()
+    {
+        ConfigurationStore.Instance.NumSections = 20;
+
+        Isobus(Tc(12, clients: 0), MainViewModel.SectionCountMismatchTicks);
+
+        Assert.That(_told, Has.Count.EqualTo(1));
+    }
+
+    [Test]
     public void ImplementHasMore_TheOperatorIsTold()
     {
         ConfigurationStore.Instance.NumSections = 8;
