@@ -245,21 +245,23 @@ public partial class RoughFieldWorkTests
 
     /// <summary>
     /// The motor set to a third of what it needs: the tractor weaves half a metre wide and no angle is ever held, which the motor's
-    /// tuner waited for. It is made strong enough within minutes, and the line is held. (35-56 cm in the last third before.)
+    /// tuner waited for. It is made strong enough within minutes, and the line is held.
+    /// (With LQR alone: hybrid steering holds the line within 17 cm even with such a motor, since MPC plans with how it answers.)
     /// </summary>
-    [TestCase(749)]
-    [TestCase(753)]
-    public void The_tuner_makes_a_weak_motor_strong_enough_while_the_tractor_weaves(int seed)
+    [TestCase(753, SteerMethod.Lqr, true)]
+    [TestCase(749, SteerMethod.Hybrid, false)]
+    [TestCase(753, SteerMethod.Hybrid, false)]
+    public void The_tuner_makes_a_weak_motor_strong_enough_while_the_tractor_weaves(int seed, SteerMethod method, bool weaves)
     {
         double Last(bool tune)
         {
             Clock.Set(_clock = new TestClock());
             var season = new Season { WithImu = true, WrongStart = true, Tune = tune };
-            Work(seed, 1200, null, SteerMethod.Hybrid, Job.Lines, season);
+            Work(seed, 1200, null, method, Job.Lines, season);
             TestContext.Out.WriteLine($"{seed} tuner {tune}: {100 * Season.P95(season.Off.Where(o => !o.Bend && o.T > 600).Select(o => o.Off)):F1} cm; {string.Join(" / ", season.Said)}");
             return Season.P95(season.Off.Where(o => !o.Bend && o.T > 600).Select(o => o.Off));
         }
-        Assert.That(Last(false), Is.GreaterThan(0.2), "the case is worth testing only when it weaves");
+        if (weaves) Assert.That(Last(false), Is.GreaterThan(0.2), "the case is worth testing only when it weaves");
         Assert.That(Last(true), Is.LessThan(0.1));
     }
 

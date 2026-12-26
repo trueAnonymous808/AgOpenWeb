@@ -60,6 +60,7 @@ internal sealed class SmartSteeringStep
     // the motor's own dead time and how firmly it goes for the angle; until measured, as the field recordings of Dec 2026 show it
     private const double UsualMotorDelayS = 0.2, UsualMotorAnswerPerS = 2.3;
     private double _motorDelayS = UsualMotorDelayS, _motorAnswerPerS = UsualMotorAnswerPerS;
+    private const double NearLineM = 0.8, NearLineRad = 0.17;
     private const double SoftMotorPerS = 4;      // a firmer one is there before it matters
     private bool _motorKnown;
     private readonly SteerDynamics _gear = new();
@@ -689,7 +690,9 @@ internal sealed class SmartSteeringStep
         // the angles sent in the last dead time reach the wheels before anything asked now
         // Once the motor is known: its own dead time and how it eases onto the angle, as LQR has them. With the one longer dead
         // time and full speed after it, MPC swung a softly answering motor 14 to 26 cm to either side at 15 km/h.
-        bool motor = _motorKnown && _motorAnswerPerS < SoftMotorPerS && !_simulator && _moduleHere && !_inTurn;
+        // From farther off the plan looks ahead by the longer dead time: shorter, a slow steering turned in too steeply and ran metres over.
+        bool motor = _motorKnown && _motorAnswerPerS < SoftMotorPerS && !_simulator && _moduleHere && !_inTurn
+            && Math.Abs(off) < NearLineM && Math.Abs(headingOff) < NearLineRad;
         double dead = motor ? _motorDelayS + _mpc.StepS : DeadTimeS;
         int steps = (int)Math.Round(dead / _mpc.StepS);
         if (_pending.Length != steps) _pending = new double[steps];
