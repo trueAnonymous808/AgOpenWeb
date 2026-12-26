@@ -142,13 +142,14 @@ public partial class RoughFieldWorkTests
         var steer = Substitute.For<IAutoSteerService>();
         steer.LastSteerDataUtc.Returns(_ => faults?.ModuleSilent(seenAt) == true ? DateTime.UtcNow.AddSeconds(-10) : DateTime.UtcNow);
         steer.LastSteerData.Returns(_ => new SteerModuleData(faults?.Sensor(seenAt, reading) ?? reading, 0, 0, false, false, false, false, 0));
+        var audio = Substitute.For<IAudioService>();
         var intents = new PipelineIntents();
         var offset = new PolygonOffsetService();
         using var planner = new TurnPlannerService(NullLogger<TurnPlannerService>.Instance, inline: true);
         var pipeline = new GpsPipelineService(gps, tool, new TrackGuidanceService(), sections, coverage, steer, new YouTurnGuidanceService(),
             new YouTurnStateMachine(new YouTurnCreationService(NullLogger<YouTurnCreationService>.Instance, offset, cfg),
                 new YouTurnPathingService(NullLogger<YouTurnPathingService>.Instance, cfg), NullLogger<YouTurnStateMachine>.Instance, cfg),
-            Substitute.For<IAudioService>(), intents, new GpsHeadingFusionService(cfg), NullLogger<GpsPipelineService>.Instance, cfg, new PositionEstimator(),
+            audio, intents, new GpsHeadingFusionService(cfg), NullLogger<GpsPipelineService>.Instance, cfg, new PositionEstimator(),
             rnd.Next(2) >= 0 ? planner : null);
         pipeline.SetLocalPlane(plane);
         pipeline.SynchronousMode = true;
@@ -281,8 +282,18 @@ public partial class RoughFieldWorkTests
         void HandOver(double t) { engaged = false; pipeline.SetAutoSteerEngaged(false); quietSince = t; }
 
         void turnedNow(double deg) => turnGone += deg;
+        double memoryT = 0;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
         for (double t = 0; t < seconds; t += Dt)
         {
+            if (t >= memoryT)
+            {
+                // a whole day's work must not fill the memory (the stand-ins keep every call made to them)
+                memoryT += 1800;
+                steer.ClearReceivedCalls(); audio.ClearReceivedCalls();
+                if (seconds > 3600) TestContext.Progress.WriteLine(FormattableString.Invariant($"seed {seed} {t / 3600:F1} h heap {GC.GetTotalMemory(true) / 1048576.0:F1} MB, a second of work in {clock.Elapsed.TotalMilliseconds / 1800:F2} ms"));
+                clock.Restart();
+            }
             // ---- the operator ----
             double inside = Inside(fence, e, n);
             if (engaged && inside < -4 && (job == Job.Lines || Math.Abs(lastOff) > 2)) { Find(t, "drove out of the field", $"{-inside:F1} m out, heading {h / D % 360:F0}, {t - quietSince:F0} s after anything, last event {lastEvent}, off {lastOff:F1}, turn {turnState}, notice {notice}"); HandOver(t); home = true; }
