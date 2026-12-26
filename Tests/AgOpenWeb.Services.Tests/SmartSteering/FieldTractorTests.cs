@@ -94,6 +94,7 @@ namespace AgOpenWeb.Services.Tests.SmartSteering
                     mpc.WeightMove = 3e-5 * Math.Pow(2, (c.Calm - 5) * 0.6);
                     mpc.HorizonS = c.LongEntry ? MpcSteering.EntryHorizonS(c.Horizon, dead, p.Rate * Answer, shifted, head) : c.Horizon;
                     mpc.WeightHeading = !double.IsNaN(c.HeadingWeight) ? c.HeadingWeight : c.LongEntry ? MpcSteering.EntryWeightHeading(shifted, head) : MpcSteering.PlainWeightHeading;
+                    mpc.KeepWayBack = c.LongEntry ? MpcSteering.EntryShare(shifted, head) : 0;
                     var path = new List<Vec2> { new Vec2(0, y), new Vec2(0, y + 200) };
                     double um = Wheels(mpc.Solve(new MpcSteering.State
                     {
@@ -231,6 +232,22 @@ namespace AgOpenWeb.Services.Tests.SmartSteering
                 Assert.That(w, Is.InRange(last, last + 0.2), "at " + off);
                 last = w;
             }
+        }
+
+        /// <summary>
+        /// The next pass chosen from this one, a pass width away: it drove at the line square on, saw too late that the wheels
+        /// have to come over first, and ran 40 to 150 cm over.
+        /// </summary>
+        [TestCase(3), TestCase(5), TestCase(8)]
+        public void FromAPassWidthAway_ItComesOnWithoutRunningOver(double kmh)
+        {
+            foreach (Plant p in Plants.Append(new Plant { Name = "slow and soft", Gain = 3, Rate = 9, Dead = 0.35, Share = 0.7, Play = 1 }))
+                foreach (double off in new[] { 6.0, -12 })
+                {
+                    double seconds = 30 + Math.Abs(off) * 6 / Math.Max(1, kmh / 3);
+                    var runs = Enumerable.Range(1, 3).AsParallel().Select(q => Drive(p, new Set(), new Start { Off = off, Kmh = kmh }, seconds, q)).ToList();
+                    Assert.That(runs.Max(q => q.OverCm), Is.LessThan(25), p.Name + " from " + off + " m");
+                }
         }
 
         [Test, Explicit("compares, run by name")]

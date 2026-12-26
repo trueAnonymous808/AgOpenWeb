@@ -216,7 +216,7 @@ namespace AgOpenWeb.Services.SmartSteering
         private const double WayBackTimes = 1.6;   // the wheels' way back from full lock, and room to straighten up after it
 
         // how much it is coming onto the line rather than holding it (0: on the line, 1: a metre off, or 12 degrees turned away)
-        private static double EntryShare(double offLineM, double headingOffRad)
+        public static double EntryShare(double offLineM, double headingOffRad)
         {
             double share = Math.Max((Math.Abs(offLineM) - 0.3) / 0.7, (Math.Abs(headingOffRad) * 180 / Math.PI - 4) / 8);
             return Math.Max(0, Math.Min(1, share));
@@ -250,6 +250,25 @@ namespace AgOpenWeb.Services.SmartSteering
         {
             double plan = PlanAnswer(measuredPerS), share = EntryShare(offLineM, headingOffRad);
             return share < 0.01 ? 0 : plan / share;
+        }
+
+        /// <summary>
+        /// Coming onto the line, never steeper towards it than the tractor can be turned back from beside it: how much that
+        /// counts (0: not at all, holding the line or in a U-turn, whose path leads there itself; 1: fully). The two angles planned with cannot show the whole way back, and from a pass width
+        /// away it drove at the line square on and up to 1.5 m over it, most of all slowly and with slow wheels.
+        /// </summary>
+        public double KeepWayBack;
+        private const double WayBackWeight = 100, WayBackRoom = 1.35, WayBackCheckS = 0.5;   // cost per m² too little room; the room it needs times this; when it is looked at
+
+        // How much room beside the line (m) the way back needs: the wheels over to the other side, then the arc. psi: turned
+        // towards the line (rad, > 0); wheelDeg: the wheels now, + the way back; maxDeg, rateDegS: what they can do that way.
+        private static double WayBackRoomM(double psi, double wheelDeg, double maxDeg, double rateDegS, double speedMs, double wheelbaseM)
+        {
+            maxDeg = Math.Max(3, maxDeg);
+            double overS = Math.Max(0, maxDeg - wheelDeg) / rateDegS, radius = wheelbaseM / Math.Tan(maxDeg * Math.PI / 180);
+            // still turned towards the line, the wheels turn it on until they are straight
+            if (wheelDeg < 0) psi = Math.Min(Math.PI / 2, psi + speedMs / wheelbaseM * wheelDeg * wheelDeg / 2 / rateDegS * Math.PI / 180);
+            return WayBackRoom * (radius * (1 - Math.Cos(psi)) + speedMs * Math.Sin(psi) * overS / 2);
         }
 
         /// <summary>A coarser search (about a third of the work), for a slow computer.</summary>
@@ -387,6 +406,9 @@ namespace AgOpenWeb.Services.SmartSteering
             double dt = StepS;
             int steps = (int)Math.Round(HorizonS / dt);
             int pending = st.Pending?.Length ?? 0;
+            int lookBackAt = KeepWayBack > 0 ? pending + (int)Math.Round(WayBackCheckS / dt) : -1;
+            double maxRight = Math.Max(5, st.MaxRightDeg > 0 ? st.MaxRightDeg : st.MaxDeg);
+            double maxLeft = Math.Max(5, st.MaxLeftDeg > 0 ? st.MaxLeftDeg : st.MaxDeg);
             double x = st.East, y = st.North, h = st.HeadingRad, d = st.WheelDeg;
             double v = st.SpeedMs, rate = Math.Max(1, st.RateDegS) * dt;
             double rateRight = st.RateRightDegS > 0 ? Math.Max(1, st.RateRightDegS) * dt : rate;
@@ -423,6 +445,14 @@ namespace AgOpenWeb.Services.SmartSteering
                 double side = ((x - segE[seg]) * segDn[seg] - (y - segN[seg]) * segDe[seg]) / segLen[seg];
                 double psi = PathAhead.Wrap(h - segHead[seg]);
                 cost += (side * side + WeightHeading * psi * psi) * dt;
+                if (k == lookBackAt && side * psi < 0)
+                {
+                    double room = side > 0
+                        ? WayBackRoomM(Math.Abs(psi), d + st.BiasDeg, maxRight + st.BiasDeg, rateRight / dt, v, st.WheelbaseM)
+                        : WayBackRoomM(Math.Abs(psi), -d - st.BiasDeg, maxLeft - st.BiasDeg, rateLeft / dt, v, st.WheelbaseM);
+                    double missing = room - Math.Abs(side);
+                    if (missing > 0) cost += KeepWayBack * WayBackWeight * missing * missing;
+                }
                 if (cost > stopAbove) return cost;
             }
             return cost;

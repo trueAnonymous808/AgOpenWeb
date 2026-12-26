@@ -734,6 +734,7 @@ internal sealed class SmartSteeringStep
             _mpc.HorizonS = dead + (_calmed ? TurnHorizonS : Math.Max(TurnHorizonS, LockToLockDeg / PlanRateDegS(double.NaN)));   // (a route is no turn)
             _mpc.WeightHeading = TurnWeightHeading;
         }
+        _mpc.KeepWayBack = _inTurn ? 0 : MpcSteering.EntryShare(off, headingOff);
         if (fresh || _t - _lastMpcT > 1) _mpc.ForgetWarmStart();
         long began = Stopwatch.GetTimestamp();
         double deg = _mpc.Solve(new MpcSteering.State
