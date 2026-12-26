@@ -91,6 +91,8 @@ body.fs-on #sb-role { margin-left: 75px; }
 #sb-fieldcard { display: none; position: absolute; top: calc(100% + 8px); left: 0; min-width: 230px;
   background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;
   box-shadow: 0 6px 20px rgba(0,0,0,0.5); z-index: 10; font-weight: 500; }
+/* Out of the way of an opened window. */
+body:has(.ln-panel.open) :is(#sb-gpscard, #sb-fieldcard) { display: none !important; }
 #sb-fieldcard .gc-ll { color: #3498DB; font-size: 13px; font-weight: 700; white-space: nowrap;
   overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
 #sb-fieldcard .gc-rule { height: 1px; background: var(--border); margin: 5px 0; }

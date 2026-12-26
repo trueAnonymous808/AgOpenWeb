@@ -114,3 +114,11 @@
   #maptap-hint { width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 7px 14px; font-size: 14px; text-align: center; }
   #maptap-hint::after { content: none !important; }
 }
+/* The GPS and field data cards whole, at the screen's left edge.
+   The tools of the lines' window in two rows. */
+@media (max-width: 560px), (max-height: 480px) {
+  body:is(.look-aog, *) #statusbar > .sb-left { position: static; }
+  body:is(.look-aog, *) :is(#sb-gpscard, #sb-fieldcard) { left: 4px; top: calc(100% + 4px); box-sizing: border-box;
+    max-width: calc(100 * var(--vw) - var(--rb) - 8px); max-height: calc(100 * var(--vh) - var(--bar-bottom) - 8px); overflow-y: auto; }
+}
+@media (max-width: 560px) { #dlg-tracks .trk-toolbar { flex-wrap: wrap; } }
