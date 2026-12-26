@@ -32,7 +32,7 @@
 
   <PropertyGroup>
     <IncludeSourceRevisionInInformationalVersion>true</IncludeSourceRevisionInInformationalVersion>
-    <Version>26.12.25.3</Version>
+    <Version>26.12.26.1</Version>
   </PropertyGroup>
 
   <ItemGroup>
