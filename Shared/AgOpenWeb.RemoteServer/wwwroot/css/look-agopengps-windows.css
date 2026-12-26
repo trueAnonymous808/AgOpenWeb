@@ -307,7 +307,7 @@ body.look-aog .aog-pic { display: flex; flex-direction: column; align-items: cen
 .look-aog #dlg-tracks > :is(.dlg-title, .dlg-buttons) { grid-column: 1 / -1; }
 .look-aog #dlg-tracks .trk-toolbar { grid-row: 2 / span 2; flex-direction: column; margin: 0; padding: 4px; }
 .look-aog #dlg-tracks .trk-sep { display: none; }
-.look-aog #dlg-tracks .trk-tool { width: 66px; height: min(54px, calc(8 * var(--vh))); background: transparent; border: 0; }
+.look-aog #dlg-tracks .trk-tool { width: 66px; height: clamp(38px, calc((100 * var(--vh) - 290px) / 8), 54px); background: transparent; border: 0; }
 .look-aog #dlg-tracks .trk-tool img { width: 44px; height: 44px; }
 .look-aog #dlg-tracks #trk-new img { content: url(/icons/AddNew.png); }
 .look-aog #dlg-tracks :is(.trk-head, .trk-list) { grid-column: 2; }
