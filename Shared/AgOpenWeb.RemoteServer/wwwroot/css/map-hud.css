@@ -188,7 +188,7 @@ body.fs-on #sb-role { margin-left: 75px; }
 @keyframes tram-flash { 0% { background: rgb(252,252,0); } 50% { background: #000; } }
 /* "Esc to cancel" only on pointer devices with a keyboard; touch cancels via the red
    Cancel button in the draw toolbar (no Esc key on a tablet). */
-@media (pointer: fine) { #maptap-hint::after { content: '  ·  Esc to cancel'; opacity: 0.6; font-weight: 400; } }
+@media (pointer: fine) { #maptap-hint::after { content: '  ·  Esc: ✕'; opacity: 0.6; font-weight: 400; } }
 /* Touch cancel for bare map-tap flows (flag placement) that have no draw toolbar. Shown
    by startMapTap only when the toolbar isn't up, so it never doubles the toolbar Cancel. */
 /* Ref Nudge panel (#489) and Smooth Curve panel (#929): beside the right nav, under the status bar. */

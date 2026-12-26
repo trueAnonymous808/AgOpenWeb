@@ -96,3 +96,21 @@
   .wz-row { flex-wrap: wrap; }
   .wz-seg { flex-wrap: wrap; }
 }
+/* The steering window, Full: its two halves one under the other. The wizard's title, state line and buttons wrap. */
+@media (max-width: 560px) {
+  body:is(.look-aog, *) #autosteercfg.expanded { width: calc(100 * var(--vw) - var(--win-sal) - var(--win-sar) - 8px) !important; }
+  body:not(.look-aog) #autosteercfg .as-body { flex-direction: column; }
+  body:not(.look-aog) #autosteercfg :is(.as-left, .as-right) { width: 100%; min-width: 0; flex: none; border-left: 0; }
+  #autosteercfg .as-statusbar { gap: 4px 12px; flex-wrap: wrap; }
+  #autosteercfg .as-tabrow .cfg-tab { flex: 1 1 0; min-width: 0; }
+  .wz-title { display: block; }
+  .wz-step { position: static; display: block; margin-top: 2px; }
+  .wz-statusbar { flex-wrap: wrap; gap: 2px 14px; }
+  .wz-footer { padding: 8px 10px; gap: 6px; }
+  .wz-footer .wz-btn { padding: 8px 12px; flex: 0 1 auto; min-width: 0; }
+  .ln-panel#logviewer .log-filts > button { flex: 1 1 30%; min-width: max-content; }
+  .vc-diagrow, .vc-diagrow .ln-seg { flex-wrap: wrap; }
+  .vc-diagrow .vc-fieldcol { flex: 1 1 200px; min-width: 0; }
+  #maptap-hint { width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 7px 14px; font-size: 14px; text-align: center; }
+  #maptap-hint::after { content: none !important; }
+}

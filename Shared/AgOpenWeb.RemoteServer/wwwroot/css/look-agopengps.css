@@ -65,7 +65,7 @@ body.look-aog { --bar-w: 72px;
 .look-aog #hud-top { left: calc(var(--map-l) + var(--bar-w)); right: calc(var(--map-r) + var(--bar-w)); }
 /* On the map, whose ground is grey by day too: light letters with a dark edge. */
 .look-aog #lb, .look-aog #clock { color: #fff; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
-:root[data-theme="day"] .look-aog #sb-roletext { filter: brightness(0.5); }
+:root[data-theme="day"] #sb-roletext { filter: brightness(0.5); }
 
 /* ---- Menus and windows: AgOpenGPS's grey windows (Gainsboro) with pale blue buttons (AliceBlue),
    what is chosen in green (MediumAquamarine), a title bar and pictures on the buttons. ---- */
@@ -121,9 +121,12 @@ body.look-aog :where(.fo-btn, .cfg-act:not(.fj-danger, .fj-primary), .sa-tgl, .s
 .look-aog .ln-savebtn { height: 48px; font-size: 16px; }
 .look-aog .ln-savebtn:not(.as-actsec)::after { content: ""; display: inline-block; vertical-align: middle; width: 30px; height: 30px; margin-left: 12px;
   background: url(/icons/OK64.png) center / contain no-repeat; }
-:root[data-theme="day"] .look-aog :is(.as-modetitle, .as-card .as-cardtitle, .vs-group, .as-lblrow .lblfast) { color: #0b6b34; }
-:root[data-theme="day"] .look-aog :is(.as-tmtitle, .cfg-note, .as-note) { color: #8a4b00; }
-:root[data-theme="day"] .look-aog .as-confirm { color: #7a1010; }
+/* By day, in both looks: the bright green, yellow and red of the night cannot be read on a pale window. */
+:root[data-theme="day"] :is(.as-modetitle, .as-card .as-cardtitle, .vs-group, .as-lblrow .lblfast, .as-tunerow.st1, .ac-fw.ours b, .ac-ours) { color: #0b6b34; }
+:root[data-theme="day"] :is(.as-tmtitle, .cfg-note, .as-note, .as-tunerow.st2) { color: #8a4b00; }
+:root[data-theme="day"] :is(.as-lblrow .lblslow, .as-tunerow.st3, .as-stat.err b, .ac-fw b, .ac-orig) { color: #a32a1c; }
+:root[data-theme="day"] .as-confirm { color: #7a1010; }
+:root[data-theme="day"] .as-statusbar { background: rgba(0,0,0,0.05); }
 :root[data-theme="day"] .look-aog .as-statusbar { background: var(--frame); }
 
 /* The configuration windows (FormConfig): css/look-agopengps-windows.css. */

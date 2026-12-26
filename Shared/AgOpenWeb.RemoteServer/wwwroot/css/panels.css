@@ -105,12 +105,12 @@
 .cfg-num:focus { outline: none; border-color: #4A90D9; }
 .cfg-sel, .cfg-isel { height: 34px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg-input);
   color: var(--text); font: 600 12px system-ui, sans-serif; padding: 0 6px; box-sizing: border-box; }
-.cfg-tgl { height: 34px; border-radius: 6px; border: 1px solid var(--border); background: rgba(var(--ov),0.06);
+.cfg-tgl { min-width: 52px; height: 34px; border-radius: 6px; border: 1px solid var(--border); background: rgba(var(--ov),0.06);
   color: var(--text-muted); cursor: pointer; font: 700 12px system-ui, sans-serif; }
 .cfg-tgl.active { background: #1f8f3f; border-color: #39FF6A; color: #fff; }
 .cfg-act { padding: 8px 10px; border: 0; border-radius: 6px; background: rgba(var(--ov),0.10);
   color: var(--text); cursor: pointer; font: 600 12px system-ui, sans-serif; flex: 1; }
-.cfg-act:hover { background: rgba(var(--ov),0.18); }
+.cfg-act:not(.fj-primary, .fj-danger):hover { background: rgba(var(--ov),0.18); } /* (stays on after a tap: white letters on grey) */
 .cfg-act:disabled { opacity: 0.4; cursor: default; pointer-events: none; }
 .ln-seg .cfg-act.active, .ln-seg .cfg-act.active:hover { background: #1f6fb2; color: #fff; }
 .cfg-actwide { width: 100%; flex: none; }
@@ -222,6 +222,7 @@ input.as-valbox { width: 80px; box-sizing: content-box; }
 .as-stat { color: var(--text-dim); font: 600 12px system-ui, sans-serif; }
 .as-stat b { color: var(--text); font: 700 16px ui-monospace, monospace; margin-left: 5px; }
 .as-stat.err b { color: #ff5b5b; }
+.as-togcard .cfg-tgl { min-width: 60px; min-height: 40px; }
 .as-toggle { margin-left: auto; background: #2f6fb0; border: 0; border-radius: 6px; color: #fff;
   font: 700 13px system-ui, sans-serif; padding: 7px 12px; cursor: pointer; }
 .as-confirm { display: flex; align-items: center; gap: 10px; margin: 0 16px 12px; padding: 10px;
@@ -384,6 +385,7 @@ input.as-valbox { width: 80px; box-sizing: content-box; }
 .wk-del { flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 8px; background: transparent; cursor: pointer; }
 .wk-del img { width: 26px; height: 26px; vertical-align: middle; pointer-events: none; }
 #fj-newjob { margin-top: 10px; }
+#fj-startjob { position: sticky; bottom: 0; z-index: 2; } /* in reach on a low screen too */
 .fj-cols { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; }
 .fj-col { min-width: 0; }
 .fj-creation { min-width: 150px; }
@@ -621,7 +623,7 @@ input.as-valbox { width: 80px; box-sizing: content-box; }
 #tc-sectionwidths, #tc-zoneends, #tc-sectioncolors { grid-template-columns: repeat(8, minmax(0, 58px)); justify-content: start; }
 #tc-sectionwidths input, #tc-zoneends input { width: 52px; }
 .cfg-color { width: 60px; height: 32px; border: 1px solid var(--border); border-radius: 5px; background: var(--bg-input); padding: 1px; }
-.tc-pingrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.tc-pingrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
 .tc-pingrid .tc-cell { display: flex; flex-direction: column; gap: 2px; }
 .tc-pingrid .tc-cell span { color: var(--text-muted); font: 500 11px system-ui, sans-serif; }
 .tc-pingrid select { height: 30px; border-radius: 5px; border: 1px solid var(--border); background: var(--bg-input);

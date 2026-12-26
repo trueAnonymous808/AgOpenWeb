@@ -16,7 +16,12 @@
   <Target Name="SetGitHash" BeforeTargets="InitializeSourceControlInformation;CoreCompile">
     <Exec Command="git describe --always --dirty" ConsoleToMsBuild="true" StandardOutputImportance="low" IgnoreExitCode="true">
       <Output TaskParameter="ConsoleOutput" PropertyName="SourceRevisionId" />
+      <Output TaskParameter="ExitCode" PropertyName="GitExitCode" />
     </Exec>
+    <!-- Built from a folder without git: no hash, rather than git's error message as one -->
+    <PropertyGroup Condition="'$(GitExitCode)' != '0'">
+      <SourceRevisionId></SourceRevisionId>
+    </PropertyGroup>
     <!-- Write hash to a temp file so MSBuild detects changes and doesn't skip CoreCompile -->
     <WriteLinesToFile File="$(IntermediateOutputPath)git-hash.txt" Lines="$(SourceRevisionId)" Overwrite="true" WriteOnlyWhenDifferent="true" />
     <ItemGroup>

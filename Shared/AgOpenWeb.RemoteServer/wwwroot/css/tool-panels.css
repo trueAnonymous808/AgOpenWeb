@@ -8,7 +8,8 @@
 #trackgap .ln-seg .cfg-act { flex: 1; min-height: 44px; }
 @media (max-height: 560px) { #tg-pic { max-height: 100px; } }
 #tg-live, #tg-preview { min-height: 22px; margin-top: 8px; font-weight: 600; color: #d9822b; font-variant-numeric: tabular-nums; }
-#tg-live.good { color: #2ea043; }
+:root[data-theme="day"] :is(#tg-live, #tg-preview) { color: #8a4b00; }
+#tg-live.good, :root[data-theme="day"] #tg-live.good { color: #2ea043; }
 #tg-preview { color: var(--text); }
 .tg-foot { display: flex; gap: 8px; margin-top: 12px; }
 .tg-foot .cfg-act { flex: 1; min-height: 48px; }

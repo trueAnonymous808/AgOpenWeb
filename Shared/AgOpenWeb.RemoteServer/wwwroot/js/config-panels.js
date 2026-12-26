@@ -193,9 +193,9 @@ function renderSetupStatus() {
   if (!sim && checks.length) {
     const worst = checks.reduce((x, y) => +y[0] > +x[0] ? y : x);
     add(+worst[0] >= LOOK ? +worst[0] : checks.some(c => c[0] === '0') ? LEARN : OK, tr('Tractor check'),
-      +worst[0] >= LOOK ? operatorText(worst[1]) + ': ' + operatorText(worst[2]) : T(checks.some(c => c[0] === '0') ? tr('learning') : tr('ready')));
+      +worst[0] >= LOOK ? T(operatorText(worst[1])) + ': ' + T(operatorText(worst[2])) : T(checks.some(c => c[0] === '0') ? tr('learning') : tr('ready')));
   }
-  add(a.autoTune ? OK : LOOK, tr('Automatic tuning'), a.autoTune ? (a.tuneStatus ? operatorText(a.tuneStatus) : T(tr('On'))) : T(tr('Off')));
+  add(a.autoTune ? OK : LOOK, tr('Automatic tuning'), a.autoTune ? (a.tuneStatus ? T(operatorText(a.tuneStatus)) : T(tr('On'))) : T(tr('Off')));
   asFillLines('as-setup', T(tr('Setup status')) + ': ' + T(tr('{n} of {m} ready', { n: rows.filter(r => r[0] === OK).length, m: rows.length })),
     rows.map(([state, name, detail]) => [SETUP_MARK[state] + ' ' + name + ': ' + detail, 'st' + state]));
 }
@@ -207,12 +207,12 @@ function renderSmartReports(a) {
   asFillLines('as-tune-held', tr('Waiting or at the limit'), split(a.tuneHeld).map(t => [operatorText(t)]));
   asFillLines('as-tune-log', tr('Changes'), split(a.tuneLog).map(l => {
     const tab = l.indexOf('\t');
-    return [l.slice(0, tab) + '  ' + operatorText(l.slice(tab + 1))];
+    return [l.slice(0, tab) + '  ' + I18n.text(operatorText(l.slice(tab + 1)))];
   }));
   asFillLines('as-checks', tr('Tractor check'), split(a.tractorChecks).map(l => {
     const [state, name, detail, advice] = l.split('\t');
-    const mark = SETUP_MARK[+state] || '';
-    return [mark + ' ' + operatorText(name) + ': ' + operatorText(detail) + (advice ? '. ' + operatorText(advice) : ''), 'st' + state];
+    const mark = SETUP_MARK[+state] || '', T = I18n.text;
+    return [mark + ' ' + T(operatorText(name)) + ': ' + T(operatorText(detail)) + (advice ? '. ' + T(operatorText(advice)) : ''), 'st' + state];
   }));
 }
 

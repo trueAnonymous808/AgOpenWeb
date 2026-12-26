@@ -107,7 +107,7 @@ const AgIo = (() => {
         row.onclick = () => { cfg.chosen = String(f.id); for (const x of box.children) x.classList.toggle('chosen', x === row); };
         return row;
       }));
-      if (!list.length) box.append(Object.assign(document.createElement('div'), { className: 'sa-hint', textContent: tr('No list yet: press "Download / update list". It needs the internet once; the files stay on this device.') }));
+      if (!list.length) box.append(Object.assign(document.createElement('div'), { className: 'sa-hint', textContent: T(tr('No list yet: press "Download / update list". It needs the internet once; the files stay on this device.')) }));
     },
   };
   for (const [id, what, arg] of [['ac-refresh', 'refresh'], ['ac-net', 'net', () => cfg.chosen], ['ac-usbgo', 'usb', () => cfg.chosen + '|' + $('ac-com').value],
