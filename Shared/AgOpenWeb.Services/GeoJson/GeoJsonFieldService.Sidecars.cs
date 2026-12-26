@@ -10,6 +10,7 @@ using System.Text.Json;
 using AgOpenWeb.Models.Base;
 using AgOpenWeb.Models.GeoJson;
 using AgOpenWeb.Models.Track;
+using AgOpenWeb.Services.Storage;
 
 namespace AgOpenWeb.Services.GeoJson;
 
@@ -125,13 +126,36 @@ public partial class GeoJsonFieldService
         return (fs.Length - n + close, tail[i] == (byte)'[');
     }
 
+    /// <summary>
+    /// The strips before the damage of a contour file (it is added to in place, so a power cut can cut its end off), written
+    /// back as a whole file: a file left damaged would take no more strips either.
+    /// </summary>
+    private static GeoJsonFeatureCollection SavedContours(string path)
+    {
+        string text = File.ReadAllText(path);
+        var saved = new GeoJsonFeatureCollection();
+        // A strip has three closing brackets, so the last whole one is found within a few of them.
+        for (int at = text.LastIndexOf('}'), tries = 0; at > 0 && tries < 12; at = text.LastIndexOf('}', at - 1), tries++)
+        {
+            try
+            {
+                if (JsonSerializer.Deserialize<GeoJsonFeatureCollection>(string.Concat(text.AsSpan(0, at + 1), "]}"), SerializerOptions) is not { } whole) continue;
+                saved = whole;
+                break;
+            }
+            catch (JsonException) { }
+        }
+        DamagedFiles.SetAside(path);
+        Write(path, saved);
+        return saved;
+    }
+
     public static void DeleteContours(string fieldDirectory)
     {
         lock (FileLock)
         {
             var path = Path.Combine(fieldDirectory, ContoursFileName);
-            if (File.Exists(path))
-                File.Delete(path);
+            AtomicJsonFile.Delete(path);
         }
     }
 
@@ -249,7 +273,7 @@ public partial class GeoJsonFieldService
             }
             if (fc.Features.Count == 0)
             {
-                if (File.Exists(path)) File.Delete(path);
+                AtomicJsonFile.Delete(path);
             }
             else
                 Write(path, fc);

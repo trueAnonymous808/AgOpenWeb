@@ -9,6 +9,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using AgOpenWeb.Models;
 using AgOpenWeb.Models.Job;
 
 namespace AgOpenWeb.Services.Fields;
@@ -92,7 +93,7 @@ public static class JobJsonService
 
         var dto = JobDto.FromJob(job);
         var json = JsonSerializer.Serialize(dto, SerializerOptions);
-        AtomicFile.WriteText(path, json);
+        AtomicJsonFile.WriteAtomic(path, json);     // (the one before stays as .bak: Load)
     }
 
     /// <summary>
@@ -122,18 +123,52 @@ public static class JobJsonService
 
     /// <summary>
     /// Load a single job by task name. Returns null if the directory or
-    /// <c>job.json</c> is missing.
+    /// <c>job.json</c> is missing. A damaged one is replaced by its copy; without one, a job that
+    /// has worked area is written anew from its folder: what was worked is worth more than the notes.
     /// </summary>
     public static Job? Load(string fieldDirectory, string taskName)
     {
         var path = JobFilePath(fieldDirectory, taskName);
         if (!File.Exists(path)) return null;
 
-        var json = File.ReadAllText(path);
-        var dto = JsonSerializer.Deserialize<JobDto>(json, SerializerOptions)
-                  ?? throw new InvalidDataException($"job.json at {path} deserialized to null");
-
+        JobDto dto;
+        try { dto = Parse(path); }
+        catch (Exception ex) when (ex is JsonException or InvalidDataException)
+        {
+            lock (RepairLock)
+            {
+                if (!IsWhole(path))     // (another thread may have been here first)
+                {
+                    if (DamagedFiles.Restore(path, IsWhole))
+                        DamagedFiles.Tell(OperatorText.Say("The file of the job {job} was damaged: its copy from before the last change is in use.", OperatorText.Words("job", taskName)));
+                    else if (Directory.Exists(Path.Combine(JobDirectory(fieldDirectory, taskName), "coverage")))
+                    {
+                        DamagedFiles.SetAside(path);
+                        var made = Directory.GetCreationTime(JobDirectory(fieldDirectory, taskName));
+                        AtomicFile.WriteText(path, JsonSerializer.Serialize(JobDto.FromJob(new Job
+                        {
+                            FieldName = ResolveFieldName(fieldDirectory), TaskName = taskName, StartedAt = made, LastOpenedAt = made, Status = JobStatus.InProgress,
+                        }), SerializerOptions));
+                        DamagedFiles.Tell(OperatorText.Say("The file of the job {job} was damaged: its worked area is kept, its notes and kind of work are gone.", OperatorText.Words("job", taskName)));
+                    }
+                    else throw;
+                }
+                dto = Parse(path);
+            }
+        }
         return dto.ToJob(fieldName: ResolveFieldName(fieldDirectory), taskName: taskName);
+    }
+
+    private static readonly object RepairLock = new();
+
+    private static JobDto Parse(string path) =>
+        JsonSerializer.Deserialize<JobDto>(File.ReadAllText(path), SerializerOptions)
+            ?? throw new InvalidDataException($"job.json at {path} deserialized to null");
+
+    private static bool IsWhole(string path)
+    {
+        try { return Parse(path).TaskName is { Length: > 0 }; }
+        catch (Exception ex) when (ex is JsonException or InvalidDataException or IOException or UnauthorizedAccessException) { return false; }
     }
 
     /// <summary>

@@ -333,20 +333,20 @@ public class ConfigurationService(
         {
             // Delete v2 vehicle JSON
             var jsonPath = Path.Combine(ProfilesDirectory, $"{name}.json");
-            if (File.Exists(jsonPath)) { File.Delete(jsonPath); deleted = true; }
+            if (File.Exists(jsonPath)) { AtomicJsonFile.Delete(jsonPath); deleted = true; }
 
             // Delete v2 tool JSON (paired by name; rare to delete vehicle and
             // not its same-name tool — the picker dialog manages independent
             // delete for mismatched names).
             var toolPath = Path.Combine(ToolsDirectory, $"{name}.json");
-            if (File.Exists(toolPath)) { File.Delete(toolPath); deleted = true; }
+            if (File.Exists(toolPath)) { AtomicJsonFile.Delete(toolPath); deleted = true; }
 
             // Legacy AOG XML (vehicle side only) and AutoSteer sidecar.
             var xmlPath = Path.Combine(ProfilesDirectory, $"{name}.XML");
             if (File.Exists(xmlPath)) { File.Delete(xmlPath); deleted = true; }
 
             var autoSteerPath = Path.Combine(ProfilesDirectory, $"{name}.AutoSteer.json");
-            if (File.Exists(autoSteerPath)) File.Delete(autoSteerPath);
+            AtomicJsonFile.Delete(autoSteerPath);
         }
         catch
         {
@@ -703,7 +703,7 @@ public class ConfigurationService(
             var path = GetAutoSteerConfigPath(profileName);
             var dto = config.ToDto();
             var json = JsonSerializer.Serialize(dto, JsonOptions);
-            AtomicFile.WriteText(path, json);
+            AtomicJsonFile.WriteAtomic(path, json);     // (the one before stays as .bak: LoadAutoSteerConfig)
         }
         catch (Exception ex)
         {
@@ -733,7 +733,7 @@ public class ConfigurationService(
                 SteerBarEnabled = a.SteerBarEnabled,
                 GuidanceBarOn = a.GuidanceBarOn,
             };
-            AtomicFile.WriteText(path, JsonSerializer.Serialize(dto, JsonOptions));
+            AtomicJsonFile.WriteAtomic(path, JsonSerializer.Serialize(dto, JsonOptions));
         }
         catch (Exception ex)
         {
@@ -765,6 +765,13 @@ public class ConfigurationService(
         }
     }
 
+    /// <summary>The AutoSteer settings in a file; null when it is damaged.</summary>
+    private static AutoSteerConfigDto? ReadAutoSteer(string path)
+    {
+        try { return JsonSerializer.Deserialize<AutoSteerConfigDto>(File.ReadAllText(path)); }
+        catch (JsonException) { return null; }
+    }
+
     /// <summary>
     /// Load AutoSteerConfig from JSON file. If not found, keeps defaults.
     /// </summary>
@@ -783,12 +790,22 @@ public class ConfigurationService(
                 return;
             }
 
-            var json = File.ReadAllText(path);
-            var dto = JsonSerializer.Deserialize<AutoSteerConfigDto>(json);
-            if (dto != null)
+            if (ReadAutoSteer(path) is not { } dto)
             {
-                Store.AutoSteer.ApplyFromDto(dto);
+                // Damaged. Going on with what is loaded would steer with another vehicle's sensor zero and gains.
+                var name = OperatorText.Words("vehicle", profileName);
+                if (DamagedFiles.Restore(path, copy => ReadAutoSteer(copy) != null) && (dto = ReadAutoSteer(path)) != null)
+                    DamagedFiles.Tell(OperatorText.Say("The steering settings of {vehicle} were damaged: their copy from before the last change is in use.", name));
+                else
+                {
+                    DamagedFiles.SetAside(path);
+                    Store.AutoSteer.ResetToDefaults();
+                    AtomicFile.WriteText(path, JsonSerializer.Serialize(Store.AutoSteer.ToDto(), JsonOptions));
+                    DamagedFiles.Tell(OperatorText.Say("The steering settings of {vehicle} were damaged and there is no copy of them: they are back at the defaults. Set the steering sensor's zero again before you steer.", name));
+                    return;
+                }
             }
+            Store.AutoSteer.ApplyFromDto(dto);
         }
         catch (Exception ex)
         {

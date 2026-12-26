@@ -180,8 +180,8 @@ public sealed class StickTransfer
         foreach (var suffix in Suffixes(item.Kind).Reverse())
         {
             string file = Path.Combine(part, item.Name + suffix), to = Path.Combine(target, name + suffix);
-            if (File.Exists(file)) File.Copy(file, to, overwrite: suffix != ".json");
-            else File.Delete(to);       // left by a deleted profile of this name
+            AtomicJsonFile.Delete(to);       // left by a deleted profile of this name
+            if (File.Exists(file)) File.Copy(file, to);
         }
         return name;
     }

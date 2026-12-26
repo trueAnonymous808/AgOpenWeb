@@ -270,7 +270,7 @@ public class NtripProfileService : INtripProfileService
         // Delete file
         if (!string.IsNullOrEmpty(profile.FilePath) && File.Exists(profile.FilePath))
         {
-            await Task.Run(() => File.Delete(profile.FilePath));
+            await Task.Run(() => Storage.AtomicJsonFile.Delete(profile.FilePath));
         }
 
         // Remove from in-memory list

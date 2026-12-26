@@ -87,7 +87,7 @@ public class ToolProfileService : IToolProfileService
             !string.Equals(oldPath, newPath, StringComparison.OrdinalIgnoreCase))
             return false;
 
-        File.Move(oldPath, newPath, overwrite: caseOnly);
+        Storage.AtomicJsonFile.Move(oldPath, newPath, overwrite: caseOnly);
         return true;
     }
 
@@ -98,7 +98,7 @@ public class ToolProfileService : IToolProfileService
         var path = Path.Combine(ToolsDirectory, $"{profileName}.json");
         if (!File.Exists(path))
             return false;
-        File.Delete(path);
+        Storage.AtomicJsonFile.Delete(path);
         return true;
     }
 

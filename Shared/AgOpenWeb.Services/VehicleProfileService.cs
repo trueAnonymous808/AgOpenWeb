@@ -180,13 +180,13 @@ public class VehicleProfileService : IVehicleProfileService
             !string.Equals(oldPath, newPath, StringComparison.OrdinalIgnoreCase))
             return false;
 
-        File.Move(oldPath, newPath, overwrite: caseOnly);
+        Storage.AtomicJsonFile.Move(oldPath, newPath, overwrite: caseOnly);
         // Its AutoSteer settings and what the steering learnt go with it: under the old name they would be lost.
         foreach (var suffix in CompanionSuffixes)
         {
             string from = Path.Combine(VehiclesDirectory, oldName + suffix), to = Path.Combine(VehiclesDirectory, newName + suffix);
-            if (File.Exists(from)) File.Move(from, to, overwrite: true);
-            else File.Delete(to); // left by a deleted profile of this name
+            if (File.Exists(from)) Storage.AtomicJsonFile.Move(from, to, overwrite: true);
+            else Storage.AtomicJsonFile.Delete(to); // left by a deleted profile of this name
         }
         return true;
     }
@@ -198,8 +198,8 @@ public class VehicleProfileService : IVehicleProfileService
         var path = Path.Combine(VehiclesDirectory, $"{profileName}.json");
         if (!File.Exists(path))
             return false;
-        File.Delete(path);
-        foreach (var suffix in CompanionSuffixes) File.Delete(Path.Combine(VehiclesDirectory, profileName + suffix)); // not for a later vehicle of this name
+        Storage.AtomicJsonFile.Delete(path);
+        foreach (var suffix in CompanionSuffixes) Storage.AtomicJsonFile.Delete(Path.Combine(VehiclesDirectory, profileName + suffix)); // not for a later vehicle of this name
         return true;
     }
 

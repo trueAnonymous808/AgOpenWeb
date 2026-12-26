@@ -113,27 +113,10 @@ public partial class MainViewModel
             if (fieldInfo.Origin == null
                 || (fieldInfo.Origin.Latitude == 0 && fieldInfo.Origin.Longitude == 0))
             {
-                var originBackupPath = Path.Combine(fieldPath, "field.origin");
-                if (File.Exists(originBackupPath))
+                if (Services.FieldService.OriginBeside(fieldPath) is { } origin)
                 {
-                    var originLine = File.ReadAllText(originBackupPath).Trim();
-                    var parts = originLine.Split(',');
-                    if (parts.Length == 2
-                        && double.TryParse(parts[0], System.Globalization.NumberStyles.Float,
-                            System.Globalization.CultureInfo.InvariantCulture, out var backupLat)
-                        && double.TryParse(parts[1], System.Globalization.NumberStyles.Float,
-                            System.Globalization.CultureInfo.InvariantCulture, out var backupLon)
-                        && (backupLat != 0 || backupLon != 0)
-                        && backupLat >= -90 && backupLat <= 90
-                        && backupLon >= -180 && backupLon <= 180)
-                    {
-                        fieldInfo.Origin = new Position
-                        {
-                            Latitude = backupLat,
-                            Longitude = backupLon,
-                        };
-                        _logger.LogDebug($"[Field] Recovered origin from field.origin backup: {backupLat}, {backupLon}");
-                    }
+                    fieldInfo.Origin = origin;
+                    _logger.LogDebug("[Field] Recovered origin from field.origin");
                 }
             }
 

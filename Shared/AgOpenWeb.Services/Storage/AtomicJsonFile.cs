@@ -110,12 +110,29 @@ public static class AtomicJsonFile
         DiskFolder.FlushOf(path);
     }
 
+    /// <summary>Deletes a file (when it is there) with its backup, or a later file of the same name could get it.</summary>
+    public static void Delete(string path)
+    {
+        File.Delete(path);
+        File.Delete(path + BackupSuffix);
+    }
+
+    /// <summary>Renames a file with its backup; one left under the new name goes.</summary>
+    public static void Move(string from, string to, bool overwrite)
+    {
+        File.Move(from, to, overwrite);
+        if (File.Exists(from + BackupSuffix)) File.Move(from + BackupSuffix, to + BackupSuffix, overwrite: true);
+        else if (!string.Equals(from, to, StringComparison.OrdinalIgnoreCase)) File.Delete(to + BackupSuffix);
+    }
+
     private static void Promote(string tmp, string path, string bak)
     {
         if (!File.Exists(path))
         {
-            // First-ever write: nothing to back up, just move into place.
+            // First-ever write: nothing to back up, just move into place. A backup that is there all the
+            // same was left by a deleted file of this name: it must never come back as this one's.
             File.Move(tmp, path);
+            if (File.Exists(bak)) CopyBytes(path, bak);
             return;
         }
 

@@ -210,7 +210,7 @@ public class FieldGeoJsonPartsTests
         new FieldService().LoadField(_dir);
 
         Assert.That(GeoJsonFieldService.LoadBackground(_dir), Is.Null);
-        Assert.That(Directory.GetFiles(_dir).Select(Path.GetFileName), Is.EquivalentTo(new[] { "field.geojson" }));
+        Assert.That(Directory.GetFiles(_dir).Select(Path.GetFileName), Is.EquivalentTo(new[] { "field.geojson", "field.geojson.bak" }));
     }
 
     [Test]

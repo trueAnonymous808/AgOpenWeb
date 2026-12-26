@@ -10,6 +10,7 @@ using AgOpenWeb.Models;
 using AgOpenWeb.Models.Base;
 using AgOpenWeb.Models.Guidance;
 using AgOpenWeb.Services.GeoJson;
+using AgOpenWeb.Services.Storage;
 
 namespace AgOpenWeb.Services;
 
@@ -70,6 +71,7 @@ public class FieldService : IFieldService
                 DeleteIfPresent(fieldDirectory, name);
         }
         var field = ReadGeoJsonField(fieldDirectory);
+        GeoJsonFieldService.EnsureCopy(fieldDirectory);
 
         // The field's other AgOpenGPS files, now that field.geojson exists to take them.
         if (File.Exists(Path.Combine(fieldDirectory, TrackFilesService.FileName)))
@@ -240,6 +242,20 @@ public class FieldService : IFieldService
         return field;
     }
 
+    /// <summary>The origin in field.origin, written when the field was made and never since; null without a right one.</summary>
+    public static Position? OriginBeside(string fieldDirectory)
+    {
+        var path = Path.Combine(fieldDirectory, "field.origin");
+        if (!File.Exists(path)) return null;
+        var parts = File.ReadAllText(path).Trim().Split(',');
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        return parts.Length == 2
+            && double.TryParse(parts[0], System.Globalization.NumberStyles.Float, inv, out double lat) && Math.Abs(lat) <= 90
+            && double.TryParse(parts[1], System.Globalization.NumberStyles.Float, inv, out double lon) && Math.Abs(lon) <= 180
+            && (lat != 0 || lon != 0)
+            ? new Position { Latitude = lat, Longitude = lon } : null;
+    }
+
     private Field ReadGeoJsonField(string fieldDirectory)
     {
         if (!GeoJsonFieldService.Exists(fieldDirectory))
@@ -262,6 +278,15 @@ public class FieldService : IFieldService
             catch
             {
                 // Couldn't rename it; still report the failure.
+            }
+            // No whole copy either: the field goes on where it is, without its boundary and lines. At another
+            // origin the worked area of its jobs would lie elsewhere.
+            if (OriginBeside(fieldDirectory) is { } origin && !GeoJsonFieldService.Exists(fieldDirectory))
+            {
+                GeoJsonFieldService.Save(new Field { Name = Path.GetFileName(fieldDirectory), DirectoryPath = fieldDirectory, Origin = origin }, tracks: null);
+                DamagedFiles.Tell(OperatorText.Say("The file of the field {field} was damaged and there is no copy of it: its boundary and guidance lines are gone, the worked area is kept.",
+                    OperatorText.Words("field", Path.GetFileName(fieldDirectory))));
+                return GeoJsonFieldService.Load(fieldDirectory).field;
             }
             throw new InvalidDataException($"field.geojson in '{fieldDirectory}' is unreadable: {ex.Message}", ex);
         }

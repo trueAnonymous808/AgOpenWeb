@@ -149,7 +149,7 @@ public class AgShareDownloadTests
             Assert.That(File.Exists(Path.Combine(dir, "Headland.txt")), Is.False, "the headland lives in field.geojson");
             Assert.That(File.Exists(Path.Combine(dir, "field.geojson")), Is.True);
             Assert.That(Directory.GetFiles(dir).Select(Path.GetFileName),
-                Is.EquivalentTo(new[] { "agshare.txt", "field.geojson" }));
+                Is.EquivalentTo(new[] { "agshare.txt", "field.geojson", "field.geojson.bak" }));
         }
         finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
     }

@@ -223,6 +223,7 @@
   vm.State.UI.BusyMessage = Loading coverage...
   vm.StatusMessage = Opened field: <field>
   vm.StatusStripRotatingLine = Field: <field>
+  files: field.geojson#ba01b69f field.geojson.bak#ba01b69f
 == place a flag
   vm.Flags = count 1 #0111031d
   vm.Flags[0].Easting = 10
@@ -240,7 +241,7 @@
   vm.Flags[0].Wgs84 = AgOpenWeb.Models.Wgs84
   vm.State.Field.Flags = count 1 #8abce7cc
   vm.StatusMessage = Red flag 'Flag 1' at E:10.0 N:10.0
-  files: field.geojson#191f5e10
+  files: field.geojson#191f5e10 field.geojson.bak#ba01b69f
 == place a second
   vm.Flags = count 2 #3c91a029
   vm.Flags[1].Easting = -30
@@ -258,7 +259,7 @@
   vm.Flags[1].Wgs84 = AgOpenWeb.Models.Wgs84
   vm.State.Field.Flags = count 2 #92a08bbf
   vm.StatusMessage = Green flag 'Flag 2' at E:-30.0 N:50.0
-  files: field.geojson#2d7b03c7
+  files: field.geojson#2d7b03c7 field.geojson.bak#191f5e10
 == place a third
   vm.Flags = count 3 #5d24d735
   vm.Flags[2].Easting = 0
@@ -276,15 +277,15 @@
   vm.Flags[2].Wgs84 = AgOpenWeb.Models.Wgs84
   vm.State.Field.Flags = count 3 #24b8fc4a
   vm.StatusMessage = Blue flag 'Flag 3' at E:0.0 N:-40.0
-  files: field.geojson#ba443014
+  files: field.geojson#ba443014 field.geojson.bak#2d7b03c7
 == rename the first
   vm.Flags[0].Name = Stone
   vm.State.Field.Flags = count 3 #2b428686
-  files: field.geojson#e06967fc
+  files: field.geojson#e06967fc field.geojson.bak#ba443014
 == recolour the second
   vm.Flags[1].FlagColor = Red
   vm.State.Field.Flags = count 3 #584056e6
-  files: field.geojson#82c2441d
+  files: field.geojson#82c2441d field.geojson.bak#e06967fc
 == delete the second
   vm.Flags = count 2 #3c91a029
   vm.Flags[1].Easting = 0
@@ -307,7 +308,7 @@
   vm.Flags[2].Wgs84 = (gone)
   vm.State.Field.Flags = count 2 #1be10899
   vm.StatusMessage = Deleted flag 'Flag 2'
-  files: field.geojson#195c3c35
+  files: field.geojson#195c3c35 field.geojson.bak#82c2441d
 == rename one past the end
 == close the field
   vm.ActiveField = null
@@ -549,7 +550,7 @@
   vm.State.Field.Tracks[2].WorkedPaths = (gone)
   vm.State.UI.BusyMessage = Saving field...
   vm.StatusStripRotatingLine = No field
-  files: TramConfig.json#cc8c5326 field.geojson#c9bc8d3d
+  files: TramConfig.json#cc8c5326 field.geojson#c9bc8d3d field.geojson.bak#65a47acc
 == open it again
   vm.ActiveField = same as vm.State.Field.ActiveField
   vm.ActiveFieldName = <field>
@@ -821,7 +822,7 @@
   vm.Flags[1].Wgs84 = (gone)
   vm.State.Field.Flags = count 0 #00000011
   vm.StatusMessage = Deleted 2 flags
-  files: TramConfig.json#cc8c5326 field.geojson#45757dcb
+  files: TramConfig.json#cc8c5326 field.geojson#45757dcb field.geojson.bak#c9bc8d3d
 == close the field
   vm.ActiveField = null
   vm.ActiveFieldName = null
@@ -1034,6 +1035,7 @@
   vm.State.Field.Tracks[2].WorkedPaths = (gone)
   vm.State.UI.BusyMessage = Saving field...
   vm.StatusStripRotatingLine = No field
+  files: TramConfig.json#cc8c5326 field.geojson#45757dcb field.geojson.bak#45757dcb
 == open it again
   vm.ActiveField = same as vm.State.Field.ActiveField
   vm.ActiveFieldName = <field>

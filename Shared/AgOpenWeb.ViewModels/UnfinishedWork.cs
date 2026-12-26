@@ -150,6 +150,7 @@ public sealed class UnfinishedWork : IDisposable
             _toTell = null;
             _vm.ReportFailure(text);
         }
+        else if (Watched() && Services.Storage.DamagedFiles.TakeNotice() is { } damage) _vm.ReportFailure(damage);
         if (_open && _openTicks < Settled && ++_openTicks == Settled && _state.State.OpenTries > 0)
         {
             _state.State.OpenTries = 0;

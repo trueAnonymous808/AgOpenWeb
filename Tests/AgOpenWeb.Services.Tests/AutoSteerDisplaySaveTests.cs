@@ -70,6 +70,27 @@ public class AutoSteerDisplaySaveTests
         Assert.That(saved.ProportionalGain, Is.EqualTo(10));
     }
 
+    [TestCase("{ \"WasOffset\": 1", true, 77)]
+    [TestCase("", true, 77)]
+    [TestCase("{ \"WasOffset\": 1", false, null)]
+    public void DamagedSteeringSettings_AreNeverAnotherVehicles(string damage, bool copy, int? gain)
+    {
+        string path = Path.Combine(_vehiclesDir, "Tractor.AutoSteer.json");
+        _store.AutoSteer.ProportionalGain = 77;
+        _configService.SaveProfiles("Tractor", "Tool");
+        _configService.SaveProfiles("Tractor", "Tool");
+        if (!copy) File.Delete(path + ".bak");
+        File.WriteAllText(path, damage);
+        _store.AutoSteer.ProportionalGain = 11;     // another vehicle's, loaded now
+        while (Services.Storage.DamagedFiles.TakeNotice() != null) { }
+
+        _configService.LoadProfiles("Tractor", "Tool");
+
+        Assert.That(_store.AutoSteer.ProportionalGain, Is.EqualTo(gain ?? new AutoSteerConfig().ProportionalGain));
+        Assert.That(ReadFile().ProportionalGain, Is.EqualTo(_store.AutoSteer.ProportionalGain), "and the file is whole again");
+        Assert.That(Services.Storage.DamagedFiles.TakeNotice(), Does.Contain("Tractor"));
+    }
+
     [Test]
     public void Look_IsKeptAtOnce_AndLeavesUnsavedSettingsAlone()
     {

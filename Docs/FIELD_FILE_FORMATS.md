@@ -33,6 +33,8 @@ A field is a folder named after the field, under the user's Fields folder (defau
 
 A folder may still contain AgOpenGPS files (`Field.txt`, `Boundary.txt`, `TrackLines.txt` and so on) until AgOpenWeb next opens it, at which point they are imported and deleted. AgShare should never write them into an AgOpenWeb field folder.
 
+Beside `field.geojson` and a job's `job.json` there may be a `.bak` (the file as it was before its last change) and `.corrupt.<time>` files. When the file itself cannot be read, the damaged one is kept as `.corrupt.<time>` and the `.bak` takes its place. A reader or a copy of the field can leave both out.
+
 ## 3. field.geojson
 
 `field.geojson` is one GeoJSON `FeatureCollection`. Every feature has a `role` property that says which part of the field it is. Property names are camelCase, and the file is UTF-8, indented JSON.

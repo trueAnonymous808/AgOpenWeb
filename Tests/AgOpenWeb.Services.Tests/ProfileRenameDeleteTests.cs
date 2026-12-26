@@ -125,6 +125,48 @@ public class ProfileRenameDeleteTests
         Assert.That(File.Exists(Path.Combine(_toolsDir, "ToDelete.json")), Is.False);
     }
 
+    private string[] Named(string name) => new[] { _vehiclesDir, _toolsDir }.SelectMany(d => Directory.GetFiles(d, name + "*")).ToArray();
+
+    private void SaveTwice(string name, double wheelbase)
+    {
+        ConfigurationStore.Instance.Vehicle.Wheelbase = wheelbase;
+        _configService.SaveProfiles(name, name);
+        _configService.SaveProfiles(name, name);
+        Assert.That(Named(name).Count(f => f.EndsWith(".bak")), Is.GreaterThanOrEqualTo(3), "vehicle, its AutoSteer and tool each keep one");
+    }
+
+    [Test]
+    public void ADeletedMachinesBackups_GoWithIt()
+    {
+        SaveTwice("Blue", 3.1);
+        Assert.That(_vehicleService.Delete("Blue") && _toolService.Delete("Blue"), Is.True);
+        Assert.That(Named("Blue"), Is.Empty);
+        SaveTwice("Red", 3.2);
+        Assert.That(_configService.DeleteProfile("Red"), Is.True);
+        Assert.That(Named("Red"), Is.Empty);
+    }
+
+    [Test]
+    public void ARenamedMachinesBackups_GoAlong()
+    {
+        SaveTwice("Blue", 3.1);
+        Assert.That(_vehicleService.Rename("Blue", "Green") && _toolService.Rename("Blue", "Green"), Is.True);
+        Assert.That(Named("Blue"), Is.Empty);
+        Assert.That(Named("Green").Count(f => f.EndsWith(".bak")), Is.GreaterThanOrEqualTo(3));
+    }
+
+    [Test]
+    public void ABackupLeftByADeletedMachine_IsNeverTheNewOnes()
+    {
+        SaveTwice("Blue", 3.1);
+        File.Delete(Path.Combine(_vehiclesDir, "Blue.json"));      // as a version before this one deleted it
+        ConfigurationStore.Instance.Vehicle.Wheelbase = 2.2;
+        _configService.SaveProfiles("Blue", "Blue");
+        File.WriteAllText(Path.Combine(_vehiclesDir, "Blue.json"), "{ cut");
+        _configService.LoadProfiles("Blue", "Blue");
+        Assert.That(ConfigurationStore.Instance.Vehicle.Wheelbase, Is.EqualTo(2.2));
+    }
+
     // The AutoSteer settings and what the steering learnt are files beside the vehicle's: they were left under the old name.
     [Test]
     public void Vehicle_Rename_TakesItsAutoSteerSettingsAlong_AndDeleteLeavesNothing()

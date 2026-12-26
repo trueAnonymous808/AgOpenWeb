@@ -11,11 +11,14 @@ using AgOpenWeb.Models;
 using AgOpenWeb.Models.Base;
 using AgOpenWeb.Models.Configuration;
 using AgOpenWeb.Services.AgShare;
+using AgOpenWeb.Services.Fields;
+using AgOpenWeb.Services.GeoJson;
 using AgOpenWeb.Services.Interfaces;
 using AgOpenWeb.Services.IsoXml;
 using AgOpenWeb.Services.Kml;
 using AgOpenWeb.Services.PathPlanning;
 using AgOpenWeb.Services.SmartSteering;
+using AgOpenWeb.Services.Storage;
 using NSubstitute;
 
 namespace AgOpenWeb.Services.Tests;
@@ -30,6 +33,99 @@ public class DamagedFieldFilesTests
     [TearDown] public void TearDown() => Directory.Delete(_dir, true);
 
     private const string Line = "0.5\n10,20\n30,40\n0\n2\nTrue\n0\n";
+
+    private static void Damage(string path, string how)
+    {
+        var bytes = File.ReadAllBytes(path);
+        File.WriteAllBytes(path, how switch { "half" => bytes[..(bytes.Length / 2)], "zeros" => new byte[bytes.Length], _ => Array.Empty<byte>() });
+    }
+
+    private static string Told()
+    {
+        string all = "";
+        while (DamagedFiles.TakeNotice() is { } text) all += text + "|";
+        return all;
+    }
+
+    private static Models.Track.Track Ab(string name) =>
+        new() { Name = name, Points = { new Vec3(0, 0, 0), new Vec3(0, 100, 0) } };
+
+    private string FieldWithTwoLines()
+    {
+        string dir = Directory.CreateDirectory(Path.Combine(_dir, "Home")).FullName;
+        File.WriteAllText(Path.Combine(dir, "field.origin"), "47.5,19.25");
+        GeoJsonFieldService.Save(new Field { Name = "Home", DirectoryPath = dir, Origin = new Position { Latitude = 47.5, Longitude = 19.25 } }, new[] { Ab("First") });
+        GeoJsonFieldService.SaveTracks(dir, new[] { Ab("First"), Ab("Second") });
+        Told();
+        return dir;
+    }
+
+    [TestCase("half")] [TestCase("zeros")] [TestCase("empty")]
+    public void ADamagedField_OpensFromItsCopy_AndItIsSaid(string how)
+    {
+        string dir = FieldWithTwoLines(), path = Path.Combine(dir, "field.geojson");
+        Damage(path, how);
+        var field = new FieldService().LoadField(dir);
+        Assert.That(field.Origin.Latitude, Is.EqualTo(47.5).Within(1e-9));
+        Assert.That(GeoJsonFieldService.LoadTracks(dir).Select(t => t.Name), Does.Contain("First"));
+        Assert.That(Directory.GetFiles(dir, "field.geojson.corrupt.*"), Has.Length.EqualTo(1));
+        Assert.That(Told(), Does.Contain("was damaged").And.Contain("Home"));
+        new FieldService().LoadField(dir);
+        Assert.That(Told(), Is.Empty, "said once");
+    }
+
+    [Test]
+    public void AFieldFromBeforeTheCopies_HasOneFromItsFirstOpening()
+    {
+        string dir = FieldWithTwoLines(), path = Path.Combine(dir, "field.geojson");
+        File.Delete(path + ".bak");
+        new FieldService().LoadField(dir);
+        Damage(path, "zeros");
+        new FieldService().LoadField(dir);
+        Assert.That(GeoJsonFieldService.LoadTracks(dir), Has.Count.EqualTo(2));
+    }
+
+    [Test]
+    public void ADamagedFieldWithoutACopy_StaysWhereItIs()
+    {
+        string dir = FieldWithTwoLines(), path = Path.Combine(dir, "field.geojson");
+        File.Delete(path + ".bak");
+        Damage(path, "half");
+        var field = new FieldService().LoadField(dir);
+        Assert.That(field.Origin.Longitude, Is.EqualTo(19.25).Within(1e-9), "at another origin its worked area would lie elsewhere");
+        Assert.That(GeoJsonFieldService.LoadTracks(dir), Is.Empty);
+        Assert.That(Told(), Does.Contain("no copy"));
+    }
+
+    [TestCase("half", true)] [TestCase("zeros", true)] [TestCase("half", false)] [TestCase("empty", false)]
+    public void ADamagedJobWithWorkedArea_IsStillInTheList(string how, bool copy)
+    {
+        var job = new Models.Job.Job { FieldName = "Home", TaskName = "Sowing 1", WorkType = "Seeding" };
+        JobJsonService.Save(job, _dir);
+        JobJsonService.Save(job, _dir);
+        string path = JobJsonService.JobFilePath(_dir, "Sowing 1");
+        Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(path)!, "coverage"));
+        if (!copy) File.Delete(path + ".bak");
+        Told();
+        Damage(path, how);
+        var read = JobJsonService.LoadAll(_dir).Single();
+        Assert.That(read.TaskName, Is.EqualTo("Sowing 1"));
+        Assert.That(read.WorkType, Is.EqualTo(copy ? "Seeding" : ""));
+        Assert.That(JobJsonService.LoadAll(_dir).Single().Id, Is.EqualTo(read.Id), "written, not made up at every look");
+        Assert.That(Told(), Does.Contain("Sowing 1"));
+    }
+
+    [TestCase("half", 5)] [TestCase("zeros", 0)] [TestCase("empty", 0)]
+    public void ADamagedContourFile_KeepsTheStripsBeforeTheDamage_AndTakesNewOnes(string how, int left)
+    {
+        string dir = FieldWithTwoLines(), path = Path.Combine(dir, GeoJsonFieldService.ContoursFileName);
+        for (int i = 0; i < 11; i++)
+            GeoJsonFieldService.AppendContours(dir, new[] { new[] { new Vec3(i, 0, 0), new Vec3(i, 50, 0) } });
+        Damage(path, how);
+        Assert.That(GeoJsonFieldService.LoadContours(dir), Has.Count.EqualTo(left));
+        GeoJsonFieldService.AppendContours(dir, new[] { new[] { new Vec3(99, 0, 0), new Vec3(99, 50, 0) } });
+        Assert.That(GeoJsonFieldService.LoadContours(dir), Has.Count.EqualTo(left + 1));
+    }
 
     [Test]
     public void ACutOffTrackFile_KeepsTheTracksBeforeTheCut_AndACopy()

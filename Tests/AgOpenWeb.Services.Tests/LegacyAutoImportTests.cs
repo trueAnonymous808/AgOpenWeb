@@ -170,7 +170,7 @@ public class LegacyAutoImportTests
         _service.LoadField(_fieldDir);
 
         Assert.That(Directory.GetFiles(_fieldDir).Select(Path.GetFileName), Is.EquivalentTo(new[]
-            { "field.geojson", "contours.geojson", "recorded-paths.geojson", "elevation.csv" }),
+            { "field.geojson", "field.geojson.bak", "contours.geojson", "recorded-paths.geojson", "recorded-paths.geojson.bak", "elevation.csv" }),
             "every AgOpenGPS file imported and deleted");
         Assert.That(GeoJsonFieldService.LoadContours(_fieldDir), Has.Count.EqualTo(1));
         Assert.That(GeoJsonFieldService.LoadCurrentRecordedPath(_fieldDir), Has.Count.EqualTo(2));

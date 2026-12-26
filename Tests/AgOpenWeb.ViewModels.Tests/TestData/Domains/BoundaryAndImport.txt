@@ -220,6 +220,7 @@
   vm.State.UI.BusyMessage = Loading coverage...
   vm.StatusMessage = Opened field: <field>
   vm.StatusStripRotatingLine = Field: <field>
+  files: field.geojson#cee167a9 field.geojson.bak#cee167a9
 == list the boundaries
   vm.BoundaryItems = count 3 #749b6dc2
 == select the first island
@@ -284,7 +285,7 @@
   vm.State.Field.ActiveField.Boundary.OuterBoundary.Points[9].Heading = (gone)
   vm.State.Field.ActiveField.Boundary.OuterBoundary.Points[9].Northing = (gone)
   vm.StatusMessage = Inner 1 drive-through: On
-  files: field.geojson#10135630
+  files: field.geojson#10135630 field.geojson.bak#cee167a9
 == select the second island
   vm.SelectedBoundaryIndex = 2
 == delete it
@@ -316,7 +317,7 @@
   vm.State.Field.ActiveField.Boundary.InnerBoundaries[1].UnknownProperties = (gone)
   vm.State.Field.ActiveField.TotalArea = 3.977
   vm.StatusMessage = Boundary deleted
-  files: field.geojson#078c2cd1
+  files: field.geojson#078c2cd1 field.geojson.bak#10135630
 == close the field
   vm.ActiveField = null
   vm.ActiveFieldName = null
@@ -468,7 +469,7 @@
   vm.State.Field.Tracks[2].WorkedPaths = (gone)
   vm.State.UI.BusyMessage = Saving field...
   vm.StatusStripRotatingLine = No field
-  files: TramConfig.json#cc8c5326 field.geojson#0dedc41c
+  files: TramConfig.json#cc8c5326 field.geojson#0dedc41c field.geojson.bak#0dedc41c
 == open it again
   vm.ActiveField = same as vm.State.Field.ActiveField
   vm.ActiveFieldName = <field>
@@ -754,7 +755,7 @@
   vm.State.Field.ActiveField.Boundary.OuterBoundary.Points[9].Northing = (gone)
   vm.State.Field.ActiveField.TotalArea = 4.687
   vm.StatusMessage = KML boundary imported + 1 inner
-  files: TramConfig.json#cc8c5326 field.geojson#285c3e1b
+  files: TramConfig.json#cc8c5326 field.geojson#285c3e1b field.geojson.bak#0dedc41c
 == close the field
   vm.ActiveField = null
   vm.ActiveFieldName = null
@@ -926,6 +927,7 @@
   vm.State.Field.Tracks[2].WorkedPaths = (gone)
   vm.State.UI.BusyMessage = Saving field...
   vm.StatusStripRotatingLine = No field
+  files: TramConfig.json#cc8c5326 field.geojson#285c3e1b field.geojson.bak#285c3e1b
 == open it again
   vm.ActiveField = same as vm.State.Field.ActiveField
   vm.ActiveFieldName = <field>
@@ -1211,6 +1213,6 @@
   vm.State.Field.ActiveField.Boundary.OuterBoundary.Points[9].Northing = (gone)
   vm.State.Field.ActiveField.TotalArea = -0.123
   vm.StatusMessage = KML boundary imported
-  files: TramConfig.json#cc8c5326 field.geojson#0f466df6
+  files: TramConfig.json#cc8c5326 field.geojson#0f466df6 field.geojson.bak#285c3e1b
 == import a KML that is not there
   vm.StatusMessage = KML file not found: missing.kml

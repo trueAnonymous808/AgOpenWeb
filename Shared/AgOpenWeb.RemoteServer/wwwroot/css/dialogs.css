@@ -56,6 +56,7 @@
 #toast.show { display: block; }
 /* (Above the section buttons: they are what turns the sections on again.) */
 #toast.stays { bottom: calc(160px + var(--sab, 0px)); width: max-content; box-sizing: border-box; pointer-events: auto; cursor: pointer; font-size: 17px; border-width: 2px; }
+#toast.stays::first-letter { text-transform: uppercase; }  /* ("the sections turned off at …") */
 #toast.stays::after { content: '✕'; margin-left: 14px; opacity: 0.8; }
 @media (max-width: 600px) { #toast.stays { max-width: 270px; } } /* (beside the right buttons) */
 /* No link to the host: a red panel over the map (the map stays). Below the nav and dialogs, no pointer events. */

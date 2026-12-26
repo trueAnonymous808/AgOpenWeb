@@ -240,8 +240,40 @@ public partial class GeoJsonFieldService
     {
         if (!File.Exists(path))
             throw new FileNotFoundException("field.geojson not found", path);
-        return JsonSerializer.Deserialize<GeoJsonFeatureCollection>(File.ReadAllText(path), SerializerOptions)
+        try { return Parse(path); }
+        catch (Exception ex) when (ex is JsonException or InvalidDataException)
+        {
+            lock (FileLock)
+            {
+                if (IsWhole(path)) return Parse(path);      // (another thread was here first)
+                if (Path.GetFileName(path) == ContoursFileName) return SavedContours(path);
+                if (!DamagedFiles.Restore(path, IsWhole)) throw;
+                DamagedFiles.Tell(OperatorText.Say("A file of the field {field} was damaged: its copy from before the last change is in use. Check the boundary and the guidance lines.",
+                    OperatorText.Words("field", Path.GetFileName(Path.GetDirectoryName(path)) ?? "")));
+                return Parse(path);
+            }
+        }
+    }
+
+    private static GeoJsonFeatureCollection Parse(string path) =>
+        JsonSerializer.Deserialize<GeoJsonFeatureCollection>(File.ReadAllText(path), SerializerOptions)
             ?? throw new InvalidDataException("Failed to deserialize GeoJSON");
+
+    /// <summary>A field from before the copies were kept (or from a stick) has one from when it is first opened, not first changed.</summary>
+    public static void EnsureCopy(string fieldDirectory)
+    {
+        string path = Path.Combine(fieldDirectory, FileName), copy = path + AtomicJsonFile.BackupSuffix;
+        try
+        {
+            if (File.Exists(path) && !File.Exists(copy)) AtomicFile.Write(copy, File.ReadAllBytes(path));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* a full disk or a write-protected stick: the field opens all the same */ }
+    }
+
+    private static bool IsWhole(string path)
+    {
+        try { return Parse(path).Features.Count > 0; }
+        catch (Exception ex) when (ex is JsonException or InvalidDataException or IOException or UnauthorizedAccessException) { return false; }
     }
 
     /// <summary>The format version of the field's file (1 when it has none, or no file).</summary>
@@ -298,7 +330,7 @@ public partial class GeoJsonFieldService
 
     private static void Write(string path, GeoJsonFeatureCollection fc)
     {
-        AtomicFile.WriteText(path, JsonSerializer.Serialize(fc, SerializerOptions));
+        AtomicJsonFile.WriteAtomic(path, JsonSerializer.Serialize(fc, SerializerOptions));     // (the one before stays as .bak: ReadCollection)
     }
 
     /// <summary>
