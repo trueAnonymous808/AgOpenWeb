@@ -117,6 +117,41 @@ public class GpsHeadingFusionServiceTests
         Assert.That(off, Is.LessThan(1.2), "over 3 with the swing in it");
     }
 
+    /// <summary>Without an IMU the heading goes on by the wheels' angle: the receiver's noise and the half metre the course is
+    /// taken over count for less than half, swinging to and fro and standing off by a sensor two degrees out.</summary>
+    [TestCase(0, 0.5)]
+    [TestCase(2, 0.7)]
+    public void WithoutAnImu_TheWheelsAngleCarriesTheHeading(double sensorOffDeg, double share)
+    {
+        double Error(bool byWheels)
+        {
+            var store = new ConfigurationStore();
+            store.Connections.IsDualGps = false;
+            store.Connections.FixToFixDistance = 0.5;
+            store.Vehicle.AntennaPivot = 1;
+            store.Vehicle.Wheelbase = 2.8;
+            var fusion = new GpsHeadingFusionService(store);
+            var random = new Random(5);
+            double Noise() => 0.006 * Math.Sqrt(-2 * Math.Log(1 - random.NextDouble())) * Math.Cos(2 * Math.PI * random.NextDouble());
+            double e = 0, n = 0, h = 0, sum = 0;
+            for (int i = 0; i < 600; i++)
+            {
+                double Turn(double deg) => 0.15 * Math.Tan(deg * Math.PI / 180) / 2.8;
+                double wheels = 6 * Math.Sin(i * 0.1);
+                h += Turn(wheels);
+                e += 0.15 * Math.Sin(h);
+                n += 0.15 * Math.Cos(h);
+                fusion.SetWheelTurn(byWheels ? Turn(wheels + sensorOffDeg) : double.NaN);
+                double seen = fusion.FuseHeading(0, 0, false, 1.5, e + Math.Sin(h) + Noise(), n + Math.Cos(h) + Noise(), false);
+                if (i >= 100) sum += Math.Pow(Math.IEEERemainder(seen - h * 180 / Math.PI, 360), 2) / 500;
+            }
+            return Math.Sqrt(sum);
+        }
+        double without = Error(false), with = Error(true);
+        TestContext.Out.WriteLine($"{without:F2} deg by the course alone, {with:F2} with the wheels");
+        Assert.That(with, Is.LessThan(without * share));
+    }
+
     [Test]
     public void BeforeAFirstHeading_TheSentenceHeadingPassesThrough()
     {

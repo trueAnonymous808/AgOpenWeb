@@ -51,6 +51,10 @@ internal sealed class PoseStep
     /// <summary>The wheels' angle, told at the cycle's start (NaN: no steer module).</summary>
     public void SetWheels(double wheelsDeg) => _wheelsDeg = wheelsDeg;
     private double _wheelsDeg = double.NaN;
+    private double _turnDeg = double.NaN;
+    private long _turnAt;
+    /// <summary>The angle the wheels really turn the tractor by (degrees); NaN: not known.</summary>
+    public void SetTurning(double deg) => _turnDeg = deg;
 
     /// <summary>The roll compensation's timing and height.</summary>
     internal SmartSteering.RoughGround Rough { get; }
@@ -284,6 +288,11 @@ internal sealed class PoseStep
         // Receives real local easting/northing — see TMP-009 in the parking lot.
         _sentenceHeading = pos.Heading;
         Forward.Before(_simulator, data, pos.Speed, posEasting, posNorthing);
+        long at = Models.Timing.Clock.Current.GetTimestamp();
+        double gone = _turnAt == 0 ? 0 : Models.Timing.Clock.Current.ElapsedSeconds(_turnAt, at);
+        _turnAt = at;
+        _headingFusion.SetWheelTurn(gone is > 0 and < 0.6 && !_simulator && _configStore.Vehicle.Wheelbase > 0.5
+            ? signedSpeed * gone * Math.Tan(_turnDeg * Math.PI / 180) / _configStore.Vehicle.Wheelbase : double.NaN);
         double fusedHeading = _headingFusion.FuseHeading(
             pos.Heading, data.ImuHeading, data.ImuValid,
             pos.Speed, posEasting, posNorthing, data.HasDualHeading);

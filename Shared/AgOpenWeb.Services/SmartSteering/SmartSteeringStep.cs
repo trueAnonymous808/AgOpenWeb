@@ -130,6 +130,9 @@ internal sealed class SmartSteeringStep
         return _hidden.Wheels(reading * WasLinearity.Factor(reading, Config.WasLinMiddle, Config.WasLinBig));
     }
 
+    /// <summary>The same as the angle that turns the tractor: with the offset and the share of it that turns.</summary>
+    internal double TurningNow(double speedMs) => WheelsToModel(WheelsNow(), speedMs) + _offsetDeg;
+
     /// <summary>The learnt own offset (degrees), MPC's share in the hybrid and whether the model gave the last angle: for tests.</summary>
     public double OffsetDeg => _offsetDeg;
     public double MpcShare => _blend.MpcShare;

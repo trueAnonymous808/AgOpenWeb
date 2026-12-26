@@ -686,6 +686,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
         _poseStep.SetEngaged(autoSteerEngaged);
         _poseStep.SetStraight(Math.Abs(_autoSteerService.LastSteerData.ActualSteerAngle) < 5);
         _poseStep.SetWheels(_guidance.Smart.WheelsNow());
+        _poseStep.SetTurning(_guidance.Smart.TurningNow(Math.Abs(data.CurrentPosition.Speed)));
         _poseStep.Locate(data, ref pos, committedLocalPlane, hasActiveField, driftE, driftN,
             out LocalPlane? firstFixLocalPlane, out LocalPlane? replacementLocalPlane, out double replacementDistanceKm,
             out FarFromFieldWarning? farFromFieldWarning, out LocalPlane? headingPlane, out string? jumpNotice,

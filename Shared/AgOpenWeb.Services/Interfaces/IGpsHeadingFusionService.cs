@@ -116,6 +116,10 @@ public interface IGpsHeadingFusionService
     bool WasResetByHand { get; }
     /// <summary>The first move just now, by the jolt the IMU felt: 1 forwards, -1 backwards, 0 not known. Before each fix.</summary>
     void SetFirstMove(int move);
+
+    /// <summary>How far the wheels have turned the tractor since the fix before (rad, + right); NaN: not known. Without an IMU the
+    /// heading goes on by it, and the course over the ground only keeps it right.</summary>
+    void SetWheelTurn(double turnedRad);
     /// <summary>The front as it was left, before any move: sets everything the first move would.</summary>
     /// <param name="imuHeadingDeg">The IMU's own heading now; NaN without one.</param>
     void RestoreHeading(double headingDeg, double imuHeadingDeg, double easting, double northing);

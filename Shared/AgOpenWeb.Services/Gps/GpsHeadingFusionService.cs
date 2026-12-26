@@ -286,6 +286,12 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
         }
         _hadImu = imu is not null;
         _imuNowDeg = imu is double now0 ? now0 * 180.0 / Math.PI : double.NaN;
+        if (imu is null && !double.IsNaN(_turnNowRad))
+        {
+            _turnedDeg += _turnNowRad * 180 / Math.PI;
+            _imuNowDeg = _turnedDeg;
+            if (_hasHeading && !IsReverse) _fixHeading = Wrap(_fixHeading + _turnNowRad);
+        }
 
         // A position jump: the receiver changed its solution (another base, a re-fix) and the
         // reported position moved sideways while the tractor drove on. A heading taken across
@@ -360,10 +366,8 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
             }
             // In a turn the antenna, ahead of the rear axle, swings out sideways: that comes off the course, or the IMU's
             // offset is pulled off in every turn and the tractor starts the next line with a wrong heading.
-            // (an articulated tractor's joint swings out as it bends: what goes the way its front half points is the front axle)
             var vehicle = _configStore.Vehicle;
-            double ahead = vehicle.Type == Models.VehicleType.FourWD ? vehicle.AntennaPivot - vehicle.Wheelbase / 2 : vehicle.AntennaPivot;
-            double lead = SmartSteering.HeadingLead.FromImuRad(ahead, _configStore.Vehicle.Wheelbase,
+            double lead = SmartSteering.HeadingLead.FromImuRad(AheadM(vehicle), vehicle.Wheelbase,
                 Math.Sqrt(d2), _steps[stepIdx].ImuDeg, _imuNowDeg, reverse);
             if (!double.IsNaN(lead)) newHeading = Wrap(newHeading - lead);
             _gpsHeading = newHeading;
@@ -394,7 +398,12 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
             {
                 IsReverse = IsChangingDirection = false;
             }
-            _fixHeading = _gpsHeading = newHeading;
+            _gpsHeading = newHeading;
+            var veh = _configStore.Vehicle;
+            double lead = !double.IsNaN(_turnNowRad) && !IsReverse
+                ? SmartSteering.HeadingLead.FromImuRad(AheadM(veh), veh.Wheelbase, Math.Sqrt(d2), _steps[stepIdx].ImuDeg, _imuNowDeg, false) : double.NaN;
+            double miss = double.IsNaN(lead) ? 0 : AngleDelta(_fixHeading, Wrap(newHeading - lead));
+            _fixHeading = double.IsNaN(lead) || Math.Abs(miss) > WheelsWrongRad ? newHeading : Wrap(_fixHeading + miss * CourseShare);
         }
 
         PushStep(easting, northing);
@@ -584,6 +593,18 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
             return Output(ToRad(sentenceHeadingDeg));
         return Output(_fixHeading);
     }
+
+    // Without an IMU: the course over the last half metre is a degree out by the receiver's noise alone, and half that way old.
+    // How far the wheels turn the tractor is known at once; the course only keeps that from running away.
+    // the antenna ahead of what goes the way the heading points: the rear axle; of an articulated tractor, whose joint swings
+    // out as it bends, the front one
+    private static double AheadM(VehicleConfig v) => v.Type == Models.VehicleType.FourWD ? v.AntennaPivot - v.Wheelbase / 2 : v.AntennaPivot;
+
+    private double _turnedDeg, _turnNowRad = double.NaN;
+    private const double CourseShare = 0.3;
+    private const double WheelsWrongRad = 6 * Math.PI / 180;
+    /// <inheritdoc/>
+    public void SetWheelTurn(double turnedRad) => _turnNowRad = turnedRad;
 
     private double Output(double headingRad)
     {
