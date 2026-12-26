@@ -360,7 +360,10 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
             }
             // In a turn the antenna, ahead of the rear axle, swings out sideways: that comes off the course, or the IMU's
             // offset is pulled off in every turn and the tractor starts the next line with a wrong heading.
-            double lead = SmartSteering.HeadingLead.FromImuRad(_configStore.Vehicle.AntennaPivot, _configStore.Vehicle.Wheelbase,
+            // (an articulated tractor's joint swings out as it bends: what goes the way its front half points is the front axle)
+            var vehicle = _configStore.Vehicle;
+            double ahead = vehicle.Type == Models.VehicleType.FourWD ? vehicle.AntennaPivot - vehicle.Wheelbase / 2 : vehicle.AntennaPivot;
+            double lead = SmartSteering.HeadingLead.FromImuRad(ahead, _configStore.Vehicle.Wheelbase,
                 Math.Sqrt(d2), _steps[stepIdx].ImuDeg, _imuNowDeg, reverse);
             if (!double.IsNaN(lead)) newHeading = Wrap(newHeading - lead);
             _gpsHeading = newHeading;

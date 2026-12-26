@@ -30,7 +30,8 @@ public sealed class HiddenPlay
     private readonly double[,] _past = new double[Window + Lags, Many];
     private readonly double[] _heading = new double[Window + Lags], _time = new double[Window + Lags];
     private int _count, _at;
-    private double _t = -1e9, _seconds, _n, _y, _yy;
+    private double _t = -1e9, _seconds, _n;
+    private readonly double[] _y = new double[Many], _yy = new double[Many];   // the turning, less what each amount of play has bent of it
     private readonly double[] _x = new double[Many * Lags], _xx = new double[Many * Lags], _xy = new double[Many * Lags];
     private bool _standing;
 
@@ -54,10 +55,13 @@ public sealed class HiddenPlay
         _standing = false;
         _count = 0;
         _t = -1e9;
-        _seconds = _n = _y = _yy = 0;
-        Array.Clear(_x); Array.Clear(_xx); Array.Clear(_xy);
+        _seconds = _n = 0;
+        Array.Clear(_y); Array.Clear(_yy); Array.Clear(_x); Array.Clear(_xx); Array.Clear(_xy);
         PlayDeg = 0;
     }
+
+    /// <summary>An articulated tractor: its front half, the heading's, turns half as far as it bends, at once.</summary>
+    public bool Bends { get; set; }
 
     /// <summary>One fix: the reading and the IMU's heading (degrees; NaN: none). <paramref name="good"/>: driving forwards on good data.</summary>
     public void Step(double t, double readingDeg, double headingDeg, double speedMs, double wheelbaseM, bool good)
@@ -97,21 +101,29 @@ public sealed class HiddenPlay
         int newest = (_at + size - 1) % size, first = (_at + Lags - 1) % size;
         double over = _time[newest] - _time[first];
         if (over < 0.5 || over > 1.5) return;
-        double y = Math.Atan(Math.IEEERemainder(_heading[newest] - _heading[first], 360) * Math.PI / 180 / over * wheelbaseM / speedMs) * 180 / Math.PI;
+        double turned = Math.IEEERemainder(_heading[newest] - _heading[first], 360);
+        double Turning(int k) => Math.Atan((turned - (Bends ? (_past[newest, k] - _past[first, k]) / 2 : 0)) * Math.PI / 180 / over * wheelbaseM / speedMs) * 180 / Math.PI;
+        double y = Turning(0);
         double now = 0;
         for (int i = 0; i < Window; i++) now += _past[(_at + i) % size, 0] / Window;
         if (Math.Abs(now) > 6 || Math.Abs(y) > 12) return;     // on the line, not in a turn: there the tyres decide
 
         double keep = Math.Exp(-0.1 / TauS);
         _seconds = _seconds * keep + 0.1;
-        _n = _n * keep + 1; _y = _y * keep + y; _yy = _yy * keep + y * y;
+        _n = _n * keep + 1;
+        Span<double> turns = stackalloc double[Many];
+        for (int k = 0; k < Many; k++)
+        {
+            turns[k] = Bends ? Turning(k) : y;
+            _y[k] = _y[k] * keep + turns[k]; _yy[k] = _yy[k] * keep + turns[k] * turns[k];
+        }
         for (int c = 0; c < Many * Lags; c++)
         {
             int k = c / Lags, from = _at + Lags - 1 - c % Lags;
             double x = 0;
             for (int i = 0; i < Window; i++) x += _past[(from + i) % size, k];
             x /= Window;
-            _x[c] = _x[c] * keep + x; _xx[c] = _xx[c] * keep + x * x; _xy[c] = _xy[c] * keep + x * y;
+            _x[c] = _x[c] * keep + x; _xx[c] = _xx[c] * keep + x * x; _xy[c] = _xy[c] * keep + x * turns[k];
         }
         if (_seconds < LeastS) return;
         double none = Told(0), best = none, before = 0, after = 0;
@@ -134,7 +146,8 @@ public sealed class HiddenPlay
         if (PlayDeg < 0.05 && play == 0) PlayDeg = 0;
     }
 
-    // how much of the turning the wheels tell with this much play (the part of its variance)
+    // how much of the turning the wheels tell with this much play (the part of its variance; what is left over counts against
+    // the turning as without play, or a play that makes the turning itself smaller would pass for a good one)
     private double Told(int play)
     {
         double most = 0;
@@ -144,8 +157,11 @@ public sealed class HiddenPlay
 
     private double ToldAt(int k)
     {
-        double xx = _xx[k] - _x[k] * _x[k] / _n, yy = _yy - _y * _y / _n, xy = _xy[k] - _x[k] * _y / _n;
-        return xx > 1e-9 && yy > 1e-9 && xy > 0 ? xy * xy / (xx * yy) : 0;
+        int play = k / Lags;
+        double xx = _xx[k] - _x[k] * _x[k] / _n, yy = _yy[play] - _y[play] * _y[play] / _n, xy = _xy[k] - _x[k] * _y[play] / _n;
+        if (!Bends) return xx > 1e-9 && yy > 1e-9 && xy > 0 ? xy * xy / (xx * yy) : 0;
+        double plain = _yy[0] - _y[0] * _y[0] / _n;
+        return xx > 1e-9 && yy > 1e-9 && plain > 1e-9 ? 1 - (xy > 0 ? yy - xy * xy / xx : yy) / plain : 0;
     }
 
     /// <summary>The angle to send so that the wheels, and not only the reading, come to the one asked.</summary>

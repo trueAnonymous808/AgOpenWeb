@@ -54,6 +54,8 @@ public partial class RoughFieldWorkTests
         public double Wheelbase, Dead, Gain, Rate, RateLeft, Play, ZeroOff, Scale, ShareRight, ShareLeft, YawLag, StopLeft, StopRight,
             AntennaHeight, AntennaPivot, AntennaPivotSet, WheelbaseSet, Kmh, Push, Slope, SlopeDir, Slide, GpsNoise, ImuNoise, ImuOffset, RollZero;
         public bool Dual, Imu;
+        public double TyreM;    // m rolled until the tyres take the side force of a new angle (then YawLag is not used)
+        public double JointM;   // an articulated tractor: from its joint (what is guided) to its front axle; 0: one that turns its wheels
         public override string ToString() => FormattableString.Invariant(
             $"wheelbase {Wheelbase:F1} (set {WheelbaseSet:F1}), dead {Dead:F2} s, gain {Gain:F1}, {Rate:F0}/{RateLeft:F0} deg/s, play {Play:F1}, zero {ZeroOff:F1}, scale {Scale:F2}, turning {ShareRight:F2}/{ShareLeft:F2}, stops -{StopLeft:F0}/{StopRight:F0}, antenna {AntennaHeight:F1} up {AntennaPivot:F1} ahead (set {AntennaPivotSet:F1}), {Kmh:F1} km/h, push {Push:F2}, slope {Slope:F0} deg, slide {Slide:F2}, {(Dual ? "dual" : Imu ? "imu" : "gps only")}");
     }
@@ -397,6 +399,7 @@ public partial class RoughFieldWorkTests
             v += Math.Clamp(wantV - v, -1.2 * Dt, 0.7 * Dt);
             double soft = 0.5 + 0.5 * Math.Sin(e / 37 + 2 * Math.Sin(n / 53)) * Math.Cos(n / 41);   // patches of soft ground
             push += -push * Dt / 2.5 + G() * 0.0032 * m.Push * (0.5 + soft);
+            if (season?.Shakes is { } shakes) push = shakes.Step((0.5 + 1.7 * m.Push) * (0.5 + soft), G(), G());
             double slopeHere = m.Slope * (0.6 + 0.4 * Math.Sin((e + n) / 60));
             double lean = slopeHere * Math.Sin(m.SlopeDir - h);                                     // + : the right side lower
             var worn = season?.Wear;
@@ -419,14 +422,23 @@ public partial class RoughFieldWorkTests
                 {
                     limit = Math.Clamp(gain * (now - reading - seenBy), -m.RateLeft * power, m.Rate * power);
                     if (Math.Abs(now - reading - seenBy) < 0.15) limit = 0;   // the module's own dead band
+                    if (season?.Drive is { } drive) limit = drive.Move(t, now - reading - seenBy, power, true);
                 }
                 else limit = Math.Clamp(4 * (handWheel - reading), -30, 30);
                 double real = Math.Clamp(((reading - readShift) / readScale + m.ZeroOff) * m.Scale + limit * m.Scale * 0.01, -m.StopLeft, m.StopRight);
                 reading = (real / m.Scale - m.ZeroOff) * readScale + readShift;
                 wheel = Math.Clamp(wheel, real - m.Play / 2, real + m.Play / 2);
                 double share = (wheel < 0 ? m.ShareLeft : m.ShareRight) * (1 - 0.25 * soft * m.Push);
-                turning += (wheel * share - turning) * 0.01 / m.YawLag;
-                h += (v * Math.Tan(turning * D) / m.Wheelbase + push * Math.Min(1, Math.Abs(v)) + v * (worn?.PullPerM(soft) ?? 0)) * 0.01;
+                double turningWas = turning;
+                turning += (wheel * share - turning) * Math.Min(1, 0.01 / (m.TyreM > 0 ? 0.05 + m.TyreM / Math.Max(0.3, Math.Abs(v)) : m.YawLag));
+                double bends = v * Math.Tan(turning * D) / m.Wheelbase;
+                if (m.JointM > 0)
+                {
+                    // bending in the middle turns the front half at once, and the joint swings out: only the axles roll without slipping
+                    bends = (v * Math.Sin(turning * D) + m.JointM * (turning - turningWas) * D / 0.01) / (m.JointM * (1 + Math.Cos(turning * D)));
+                    e -= m.JointM * bends * Math.Cos(h) * 0.01; n += m.JointM * bends * Math.Sin(h) * 0.01;
+                }
+                h += (bends + push * Math.Min(1, Math.Abs(v)) + v * (worn?.PullPerM(soft) ?? 0)) * 0.01;
                 double slide = m.Slide * Math.Sin(lean * D) * Math.Abs(v) * (0.5 + soft);
                 e += (v * Math.Sin(h) + slide * Math.Cos(h)) * 0.01;
                 n += (v * Math.Cos(h) - slide * Math.Sin(h)) * 0.01;

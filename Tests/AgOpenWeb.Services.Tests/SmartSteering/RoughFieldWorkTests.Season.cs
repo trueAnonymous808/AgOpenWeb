@@ -38,6 +38,24 @@ public partial class RoughFieldWorkTests
         public Ground Ground = Ground.Rough;
         /// <summary>The tuner on, from steering values as somebody might have left them.</summary>
         public bool Tune, WrongStart, Twin, WithImu;
+        /// <summary>
+        /// What turns a tractor besides its wheels, as measured over 10 hours of real work: short knocks that are gone within half
+        /// a second (0.19 degrees a second), and the rocking on its tyres about 1.45 times a second (0.40). Null: a push that
+        /// lasts some seconds, as from soft ground under one wheel.
+        /// </summary>
+        public Shaking? Shakes = Environment.GetEnvironmentVariable("SEASON_REAL") == "1" ? new Shaking() : null;
+        public sealed class Shaking
+        {
+            private double _knock, _rock, _rockBefore;
+            /// <summary>One tenth of a second; returns the turning (rad/s).</summary>
+            public double Step(double much, double a, double b)
+            {
+                double keep = Math.Exp(-0.1 / 0.5), hold = 0.872;
+                _knock = _knock * keep + a * 0.19 * Math.Sqrt(1 - keep * keep);
+                (_rock, _rockBefore) = (2 * hold * Math.Cos(2 * Math.PI * 1.45 * 0.1) * _rock - hold * hold * _rockBefore + b * 0.40 / 1.956, _rock);
+                return (_knock + _rock) * much * Math.PI / 180;
+            }
+        }
         /// <summary>The same day for every version compared: what happens, when, and all the noise hang on the seed and the time
         /// alone. Otherwise a tractor steered a centimetre differently has other things happen to it from there on, and two
         /// versions are compared over two different days.</summary>
@@ -189,6 +207,7 @@ public partial class RoughFieldWorkTests
         {
             var m = (Machine)machine;
             _own = new Random(seed * 7919 + 13);
+            _seed = seed;
             if (Environment.GetEnvironmentVariable("SEASON_CAB") == "1") Cab = new CabAndBox(seed);
             if (Environment.GetEnvironmentVariable("SEASON_WORN") == "1") Wear = new Worn(seed);
             m.Kmh = Kmh = 3 + 15 * _own.NextDouble();
@@ -198,15 +217,68 @@ public partial class RoughFieldWorkTests
             m.GpsNoise *= 0.4;
             if (WithImu) (m.Imu, m.Dual) = (true, false);
             if (Environment.GetEnvironmentVariable("SEASON_KIND") is { Length: > 0 } kind) (m.Imu, m.Dual) = (kind is "imu" or "dual", kind == "dual");
+            BuildAs(m, Kind ?? Environment.GetEnvironmentVariable("SEASON_MACHINE") ?? "");
             if (!Twin) return;
             // the machine the recordings were made with, by what they show of it (9 hours, Dec 2026)
             m.Dead = 0.15; m.Gain = 2.3; m.Rate = m.RateLeft = 22; m.ShareLeft = m.ShareRight = 0.7; m.YawLag = 0.1;
             m.Kmh = Kmh = 8.3; m.Wheelbase = m.WheelbaseSet = 2.8; m.Imu = true; m.Dual = false;
         }
 
+        /// <summary>
+        /// Not every machine is a tractor. A combine is guided at its front axle and steers with the rear one, by hydraulics that
+        /// take their time; its aerial is up at 4 m, so a lean moves it more, and it is heavy on soft tyres: it answers late. The
+        /// header is before it. An articulated tractor bends in the middle.
+        /// </summary>
+        /// <remarks>
+        /// From data sheets and papers: combines 3.53 to 3.72 m between the axles, 4.1 m high, 1.5 to 9.8 km/h, the wheels at the
+        /// angle asked for after 1.5 to 2 s (Zhang et al., Agriculture 2025, 15(7), 676); an articulated tractor 3.5 m, 42 degrees,
+        /// a cab of 3.6 m; self-propelled sprayers 4.47 to 4.57 m, a cab of 3.7 m. A tyre takes the side force of a new angle over a
+        /// distance rolled (0.37 m at the front, Pearson, Auburn), not over a time: the slower, the later it turns.
+        /// </remarks>
+        private void BuildAs(Machine m, string kind)
+        {
+            double A(double a, double b) => a + _own.NextDouble() * (b - a);
+            if (Environment.GetEnvironmentVariable("SEASON_TYRES") == "1") m.TyreM = kind == "combine" ? A(0.3, 0.7) : A(0.2, 0.5);
+            _kind = kind switch { "combine" => VehicleType.Harvester, "articulated" => VehicleType.FourWD, _ => VehicleType.Tractor };
+            if (kind == "sprayer")
+            {
+                m.Wheelbase = A(3.8, 4.6); m.WheelbaseSet = m.Wheelbase + A(-0.15, 0.15);
+                m.AntennaHeight = A(3.6, 4); m.AntennaPivot = A(2.5, 4.5); m.AntennaPivotSet = m.AntennaPivot + A(-0.1, 0.1);   // (the cab over the front axle)
+                m.Kmh = Kmh = A(8, 18);
+            }
+            if (_kind == VehicleType.Tractor) return;
+            bool combine = _kind == VehicleType.Harvester;
+            m.Wheelbase = A(3.4, 4.1); m.WheelbaseSet = m.Wheelbase + A(-0.15, 0.15);
+            m.AntennaHeight = combine ? A(3.6, 4.2) : A(3.3, 3.9);
+            m.AntennaPivot = combine ? A(-0.8, 1.5) : A(0.4, 2.2); m.AntennaPivotSet = m.AntennaPivot + A(-0.1, 0.1);
+            m.Gain = A(1.3, 3); m.Rate = A(8, 18); m.RateLeft = m.Rate * A(0.7, 1.3);
+            m.YawLag = combine ? A(0.2, 0.45) : A(0.1, 0.3);
+            m.StopLeft = combine ? A(28, 38) : A(32, 42); m.StopRight = combine ? A(28, 38) : A(32, 42);
+            if (combine) m.Kmh = Kmh = A(3, 9);
+            else { m.JointM = m.Wheelbase / 2; m.ShareLeft = m.ShareRight = A(0.85, 1); }
+        }
+        public SteerDrive? Drive { get; private set; }
+        private int _seed;
+        /// <summary>tractor, combine, articulated or sprayer, with real figures; null: as the environment says.</summary>
+        public string? Kind;
+        private VehicleType _kind;
+        private double _toolAhead = -1;   // m from the point that is guided to the tool or its hitch, as it is set
+
         public void Settings(ConfigurationStore cfg, object machine, double width)
         {
             _cfg = cfg;
+            if (Environment.GetEnvironmentVariable("SEASON_DRIVE") is { Length: > 0 } drive)
+            {
+                // (the command's way to the module and back takes about this long; the drive has its own lateness)
+                ((Machine)machine).Dead = 0.05;
+                Drive = new SteerDrive(drive, _seed, ((Machine)machine).Gain, cfg);
+            }
+            cfg.Vehicle.Type = _kind;
+            if (_kind == VehicleType.Harvester)
+            {
+                cfg.Tool.SetToolType("front");
+                cfg.Vehicle.FrontHitchLength = _toolAhead = 2;
+            }
             cfg.SmartSteering.Calm = SmartSteeringConfig.DefaultCalm;
             cfg.SmartSteering.HorizonS = SmartSteeringConfig.DefaultHorizonS;
             cfg.SmartSteering.RtkBridge = true;
@@ -260,7 +332,7 @@ public partial class RoughFieldWorkTests
         {
             var c = _cfg.Tool;
             double loose = Wear?.HitchM ?? 0;
-            double hitchE = e - Math.Sin(h) + Math.Cos(h) * loose, hitchN = n - Math.Cos(h) - Math.Sin(h) * loose;   // (a metre behind the axle, as it is set)
+            double hitchE = e + Math.Sin(h) * _toolAhead + Math.Cos(h) * loose, hitchN = n + Math.Cos(h) * _toolAhead - Math.Sin(h) * loose;
             if (c.IsToolTrailing)
             {
                 double l = c.TrailingHitchLength;
@@ -366,6 +438,29 @@ public partial class RoughFieldWorkTests
         TestContext.Out.WriteLine($"all: {100.0 * held / all:F1} %");
         Assert.That(all, Is.GreaterThan(2000));
         Assert.That((double)held / all, Is.GreaterThan(share));
+    }
+
+    /// <summary>
+    /// An articulated tractor bends in the middle: its front half turns at once and its joint swings out. Steered as if it had front
+    /// wheels, 51 % of the time was within 6 cm of the line, and AutoSteer went off for a sensor that was well.
+    /// </summary>
+    [Test]
+    public void An_articulated_tractor_is_held_on_the_line_and_AutoSteer_stays_on()
+    {
+        int held = 0, all = 0;
+        foreach (int seed in new[] { 34001, 34002, 34005, 34007 })
+        {
+            Clock.Set(_clock = new TestClock());
+            var season = new Season { Ground = Ground.Good, Kind = "articulated", SameDay = true };
+            var rep = Work(seed, 450, null, SteerMethod.Mpc, Job.Lines, season);
+            var straight = season.Off.Where(o => !o.Bend).ToList();
+            held += straight.Count(o => Math.Abs(o.Off) <= 0.06);
+            all += straight.Count;
+            TestContext.Out.WriteLine($"{seed}: {100.0 * straight.Count(o => Math.Abs(o.Off) <= 0.06) / Math.Max(1, straight.Count):F1} % of {straight.Count}; {string.Join(" / ", rep.Findings.Select(f => f.What))}");
+            Assert.That(rep.Findings.Select(f => f.What), Has.None.Contains("off by itself"), $"{seed}");
+        }
+        Assert.That(all, Is.GreaterThan(1000));
+        Assert.That((double)held / all, Is.GreaterThan(0.85));
     }
 
     /// <summary>

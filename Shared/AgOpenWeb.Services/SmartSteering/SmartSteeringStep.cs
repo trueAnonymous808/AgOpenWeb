@@ -271,7 +271,7 @@ internal sealed class SmartSteeringStep
     {
         if (steering && _moduleHere && !_wheelsFree && !double.IsNaN(_sentDeg))
             return _guard.NotFollowing(_t, _wheelsReading, _sentDeg, speedMs) ? NotFollowingReason
-                : _guard.Step(_t, _wheels + _offsetDeg, _sentDeg + _offsetDeg, headingRad, speedMs, WheelbaseM) ? WheelSensorReason : null;
+                : _guard.Step(_t, _wheels + _offsetDeg, _sentDeg + _offsetDeg, headingRad, speedMs, WheelbaseM, HalfBentDeg) ? WheelSensorReason : null;
         _guard.Reset();
         return null;
     }
@@ -330,9 +330,12 @@ internal sealed class SmartSteeringStep
     /// what there is without one: the two antennas, or the fixes.</summary>
     public void LearnTurning(double imuHeadingDeg, double speedMs, bool isReverse, double roll, double otherHeadingDeg = double.NaN)
     {
-        _imuHeadingDeg = imuHeadingDeg;
-        if (_simulator) return;
+        if (_simulator) { _imuHeadingDeg = imuHeadingDeg; return; }
+        _hidden.Bends = Articulated;
         _hidden.Step(_t, _wheels, double.IsNaN(imuHeadingDeg) ? otherHeadingDeg : imuHeadingDeg, speedMs, WheelbaseM, !isReverse && speedMs * 3.6 > 3 && _moduleHere && _goodData);
+        imuHeadingDeg -= HalfBentDeg;
+        otherHeadingDeg -= HalfBentDeg;
+        _imuHeadingDeg = imuHeadingDeg;
         // (as the module has them: a scale being set in the settings counts once it is sent)
         int cpd = (int)Math.Round(_zero?.CountsPerDegree ?? _store.AutoSteer.CountsPerDegree), ackermann = _zero?.Ackermann ?? _store.AutoSteer.Ackermann;
         if (cpd != _shareCpd || ackermann != _shareAckermann)
@@ -653,6 +656,23 @@ internal sealed class SmartSteeringStep
         _lastSolveT = -1e9;
     }
 
+    private bool Articulated => _store.Vehicle.Type == VehicleType.FourWD && _moduleHere && !_simulator;
+    // an articulated tractor's front half (the IMU on it) turns half as far as the tractor bends, without it going round a curve
+    private double HalfBentDeg => Articulated ? (_hidden.Wheels(_wheels) + _offsetDeg) / 2 : 0;
+
+    /// <summary>
+    /// An articulated tractor turns its front half the moment it bends, half as far as it bends, and its joint swings out: steered
+    /// as if it had front wheels it was seen turning before it went anywhere, and swung about the line. The middle between its two
+    /// axles goes the way halfway between its two halves, and turns by the bend alone, as a tractor does by its wheels. So that is
+    /// what is steered; its place is taken so that the joint, which is guided, comes onto the line (in a bend too).
+    /// </summary>
+    private Vec3 MiddleOf(Vec3 joint, double v, double wheelbase, double bentDeg)
+    {
+        double bent = (WheelsToModel(bentDeg, v) + _offsetDeg) * Math.PI / 180, along = Math.Atan(wheelbase * PathAhead.MeanCurvature(_path, 0, 3));
+        double aside = wheelbase / 2 * (Math.Sin(bent / 2) - Math.Sin(along / 2)), heading = joint.Heading - bent / 2;
+        return new Vec3(joint.Easting + Math.Cos(joint.Heading) * aside, joint.Northing - Math.Sin(joint.Heading) * aside, heading);
+    }
+
     // the model's angle without the side-hill part; NaN: Pure Pursuit's stays
     private double ModelDeg(Vec3 pivot, double v, double sideHill, double roll, double maxDeg)
     {
@@ -667,6 +687,7 @@ internal sealed class SmartSteeringStep
             double wheels = (_moduleHere ? _hidden.Wheels(_wheels) : _wheels) - sideHill;
             _gpsCalm = double.IsNaN(_imuHeadingDeg) && !_store.Connections.IsDualGps && !_simulator && (!_inTurn || _calmed)
                 ? Math.Round(Math.Clamp(1.5 - 150 * Math.Abs(AdaptiveLookAhead.TightestCurvature(_path, v * 3 + 5)), 0, 1) * 4) / 4 : 0;
+            if (Articulated) pivot = MiddleOf(pivot, v, wheelbase, wheels);
             Learn(pivot.Heading, v, wheelbase, wheels, roll);
             StepBend(v, wheelbase, wheels);
 

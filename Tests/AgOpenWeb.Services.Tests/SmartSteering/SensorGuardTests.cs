@@ -52,6 +52,26 @@ public class SensorGuardTests
         Assert.That(Seen(Swing, Swing, t => share * Swing(t - 0.2)), Is.NaN);
     }
 
+    // an articulated tractor bends 15 degrees a second at 4 km/h: its front half turns at once, half as far
+    [TestCase(false)]
+    [TestCase(true)]   // the sensor stands still: seen all the same
+    public void An_articulated_tractor_that_bends_is_no_fault_but_its_sensor_standing_still_is(bool stands)
+    {
+        var guard = new SensorGuard();
+        guard.Seen(-3);
+        guard.Seen(3);
+        double h = 0, was = 0;
+        bool seen = false;
+        for (double t = 0; t < 6; t += 0.1)
+        {
+            double bent = t < 2 ? 0 : Math.Min(25, 15 * (t - 2)), reading = stands ? 0 : bent;
+            h += 1.1 * Math.Tan(bent * D) / 3.9 * 0.1 + (bent - was) / 2 * D;
+            was = bent;
+            seen |= guard.Step(t, reading, 25, h, 1.1, 3.9, reading / 2);
+        }
+        Assert.That(seen, Is.EqualTo(stands));
+    }
+
     [Test]
     public void One_bad_reading_is_no_fault() => Assert.That(Seen(t => Math.Abs(t - 3) < 0.05 ? 25 : 1, _ => 1, _ => 1), Is.NaN);
 

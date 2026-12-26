@@ -23,7 +23,7 @@ public sealed class SensorGuard
     private const double TurnS = 0.5, ReadingS = 1.2, StillDeg = 0.15, AskedApartDeg = 1.5;
     private const double JumpDeg = 5;        // a heading that jumps in one fix is no turn
 
-    private readonly List<(double T, double Heading, double Reading, double Speed, bool Apart)> _last = new();
+    private readonly List<(double T, double Heading, double Reading, double Speed, bool Apart, double Bent)> _last = new();
     private double _since = double.NaN;
 
     // a module without a sensor says the same angle for ever: there is nothing to judge until it was seen to move
@@ -71,7 +71,9 @@ public sealed class SensorGuard
     /// <summary>One fix with AutoSteer steering forwards. True: the sensor is wrong.</summary>
     /// <param name="readingDeg">The sensor's angle, with the learnt offset in it.</param>
     /// <param name="askedDeg">The angle last sent, with the same offset in it.</param>
-    public bool Step(double t, double readingDeg, double askedDeg, double headingRad, double speedMs, double wheelbaseM)
+    /// <param name="bentDeg">An articulated tractor: how far its front half is turned by the bending alone, as the sensor has it.
+    /// Its joint has play and the heading its own delay, so the turn lies somewhere between with and without that.</param>
+    public bool Step(double t, double readingDeg, double askedDeg, double headingRad, double speedMs, double wheelbaseM, double bentDeg = 0)
     {
         if (!HasSensor || !double.IsFinite(readingDeg) || !double.IsFinite(headingRad) || speedMs < LeastMs || wheelbaseM < 0.5)
         {
@@ -85,7 +87,7 @@ public sealed class SensorGuard
             _last.Clear();
             _since = double.NaN;
         }
-        _last.Add((t, headingRad, readingDeg, speedMs, Math.Abs(askedDeg - readingDeg) > AskedApartDeg));
+        _last.Add((t, headingRad, readingDeg, speedMs, Math.Abs(askedDeg - readingDeg) > AskedApartDeg, bentDeg));
         while (_last.Count > 2 && t - _last[1].T >= ReadingS) _last.RemoveAt(0);
 
         int from = _last.Count - 1;
@@ -106,8 +108,9 @@ public sealed class SensorGuard
             apart &= _last[i].Apart;
         }
         bool still = apart && most - least < StillDeg && t - _last[0].T > ReadingS * 0.8;
-        double turns = Math.Atan(PathAhead.Wrap(headingRad - _last[from].Heading) / span * wheelbaseM / speed) * 180 / Math.PI;
-        double beyond = Math.Max(turns - high, low - turns);
+        double turned = PathAhead.Wrap(headingRad - _last[from].Heading), bent = (bentDeg - _last[from].Bent) * Math.PI / 180;
+        double Turns(double rad) => Math.Atan(rad / span * wheelbaseM / speed) * 180 / Math.PI;
+        double beyond = Math.Max(Turns(Math.Min(turned, turned - bent)) - high, low - Turns(Math.Max(turned, turned - bent)));
         if (beyond < (still ? BeyondStillDeg : BeyondDeg))
         {
             _since = double.NaN;
