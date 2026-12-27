@@ -224,6 +224,8 @@ public partial class RoughFieldWorkTests
             if (Environment.GetEnvironmentVariable("SEASON_RUTS") == "1") Tracks = new Ruts(seed);
             if (Environment.GetEnvironmentVariable("SEASON_LINK") == "1") Corrections = new Link(seed);
             if (Environment.GetEnvironmentVariable("SEASON_WORN") == "1") Wear = new Worn(seed);
+            if (Environment.GetEnvironmentVariable("SEASON_SLIDE") is { Length: > 0 }) SlideCmPerDeg = 0.4 + 1.2 * (_slideRnd = Of(seed, 79)).NextDouble();
+            if (Environment.GetEnvironmentVariable("SEASON_IMULATE") == "1") ImuLateS = 0.02 + 0.08 * Of(seed, 80).NextDouble();
             m.Kmh = Kmh = 3 + 15 * _own.NextDouble();
             if (Ground == Ground.Good) { m.Push *= 0.25; m.Slope = Math.Min(m.Slope, 2); m.Slide *= 0.3; }
             else m.Push = Math.Max(m.Push, 0.35);
@@ -352,6 +354,9 @@ public partial class RoughFieldWorkTests
             if (double.TryParse(Environment.GetEnvironmentVariable("SEASON_HOLD"), out double hold)) cfg.Guidance.GoalPointLookAheadHold = hold;
             if (double.TryParse(Environment.GetEnvironmentVariable("SEASON_INTEGRAL"), out double integral)) cfg.Guidance.PurePursuitIntegralGain = integral;
             _countsAtStart = cfg.AutoSteer.CountsPerDegree; _offsetAtStart = cfg.AutoSteer.WasOffset;
+            string slide = Environment.GetEnvironmentVariable("SEASON_SLIDE") ?? "";
+            if (slide is "held" or "known") cfg.Tool.KeepOnLine = true;
+            if (slide == "known") cfg.Tool.SlopeSlideCmPerDeg = Math.Round(SlideCmPerDeg, 1);
         }
 
         /// <summary>The module's own sums: what the tuner sets reaches the wheels through them.</summary>
@@ -389,9 +394,55 @@ public partial class RoughFieldWorkTests
         private ToolPositionService? _tool;
         private ulong _open;
 
+        /// <summary>How far a trailed implement runs down the slope beside its hitch (cm for each degree the ground leans), SEASON_SLIDE:
+        /// 1 (the operator set nothing), held (Keep on line switched on, the slide not set) or known (both). Drills measured on
+        /// slopes slid 0.8 to 1.4 cm a degree, 2 to 3 cm about that along a pass, and swung over the first 15 m after a turn.</summary>
+        public double SlideCmPerDeg;
+        /// <summary>How far down to the right the ground leans under the machine (deg).</summary>
+        public double LeanDeg;
+        private double _grip = 1;
+        private Random _slideRnd = new(0);
+        /// <summary>The implement's middle beside the line where it works, straight stretches and bends (m).</summary>
+        public readonly List<(double Off, bool Bend, double Lean)> ToolOff = new();
+
+        private static double Beside(IReadOnlyList<Vec3> line, double e, double n, double h)
+        {
+            double best = double.MaxValue, off = double.NaN;
+            for (int i = 1; i < line.Count; i++)
+            {
+                double de = line[i].Easting - line[i - 1].Easting, dn = line[i].Northing - line[i - 1].Northing, l = Math.Sqrt(de * de + dn * dn);
+                if (l < 1e-6) continue;
+                double along = ((e - line[i - 1].Easting) * de + (n - line[i - 1].Northing) * dn) / l, on = Math.Clamp(along, 0, l);
+                double fe = e - line[i - 1].Easting - de / l * on, fn = n - line[i - 1].Northing - dn / l * on, far = fe * fe + fn * fn;
+                if (far >= best) continue;
+                best = far;
+                off = ((e - line[i - 1].Easting) * dn - (n - line[i - 1].Northing) * de) / l * Math.Sign(Math.Sin(h) * de + Math.Cos(h) * dn);
+            }
+            return off;
+        }
+
+        /// <summary>How old what the IMU tells is when it goes out with a fix (s), SEASON_IMULATE=1: its own filter, the 20 ms between
+        /// its reports, the module's loop; 20 to 100 ms by the board and the sensor. The heading and the lean are as they were then.</summary>
+        public double ImuLateS;
+        private readonly double[] _headings = new double[16];
+        private int _headingAt;
+        private double _rollWas = double.NaN;
+        public double HeadingThen(double h)
+        {
+            int back = (int)Math.Round(ImuLateS / 0.01);
+            return back == 0 || _headingAt <= back ? h : _headings[(_headingAt - 1 - back) % _headings.Length];
+        }
+        public double RollThen(double roll, double dt)
+        {
+            double was = double.IsNaN(_rollWas) ? roll : _rollWas;
+            _rollWas = roll;
+            return roll + (was - roll) * Math.Min(1, ImuLateS / dt);
+        }
+
         /// <summary>A hundredth of a second of the real machine.</summary>
         public void Step(double t, double e, double n, double h, double v, GpsCycleResult? seen)
         {
+            _headings[_headingAt++ % _headings.Length] = h;
             var c = _cfg.Tool;
             double loose = Wear?.HitchM ?? 0;
             double hitchE = e + Math.Sin(h) * _toolAhead + Math.Cos(h) * loose, hitchN = n + Math.Cos(h) * _toolAhead - Math.Sin(h) * loose;
@@ -400,6 +451,13 @@ public partial class RoughFieldWorkTests
                 double l = c.TrailingHitchLength;
                 if (double.IsNaN(_toolH)) _toolH = h; else _toolH = Math.Atan2(hitchE - _toolE, hitchN - _toolN);
                 _toolE = hitchE - Math.Sin(_toolH) * l; _toolN = hitchN - Math.Cos(_toolH) * l;
+                if (SlideCmPerDeg > 0)
+                {
+                    // rolling on, it is drawn back behind the hitch in its own length: it hangs down the slope where the two are even
+                    _grip += (1 - _grip) * Math.Abs(v) * 0.01 / 25 + (_slideRnd.NextDouble() - 0.5) * 0.35 * Math.Sqrt(Math.Abs(v) * 0.01 / 25);
+                    double slip = SlideCmPerDeg / 100 * LeanDeg * Math.Clamp(_grip, 0.2, 1.8) * Math.Abs(v) * 0.01 / l;
+                    _toolE += Math.Cos(_toolH) * slip; _toolN -= Math.Sin(_toolH) * slip;
+                }
             }
             else { _toolH = h; _toolE = hitchE; _toolN = hitchN; }
             if (_tool == null) return;
@@ -435,6 +493,7 @@ public partial class RoughFieldWorkTests
             if (t - _bendT > 0.95) { _bendT = t; _bend = line is { Count: > 4 } && TighterThan(200, line, e, n); }
             Off.Add((t, off, _bend));
             Shown.Add(shown);
+            if (line is { Count: > 1 } && !double.IsNaN(_toolH)) ToolOff.Add((Beside(line, _toolE, _toolN, h), _bend, LeanDeg));
         }
 
         public void End(Boundary boundary, IReadOnlyList<Vec3>? inner)
@@ -665,6 +724,9 @@ public partial class RoughFieldWorkTests
                     text.Append(FormattableString.Invariant($"{s};{ground};{season.Kmh:F1};{Part(false, 0, 1e9):F1};{Part(true, 0, 1e9):F1};{Part(false, 0, seconds / 3):F1};{Part(false, seconds * 2 / 3, 1e9):F1};{season.Off.Count(o => !o.Bend)};{season.Off.Count(o => o.Bend)};{season.MissedPct:F2};{season.TwicePct:F2};{season.OutsideM2:F0};{season.MapWrongPct:F2};{season.WorkedHa:F2};{season.ValveS:F2};{r.Turns};{r.TurnsLost};{r.TurnRms * 100:F0};{string.Join(" / ", r.Findings.Select(f => f.What))};{r.Setup.Replace(';', ',')};{string.Join(" / ", season.Said)};{Sd(season.Off.Select(o => o.Off * 100)):F2};{Sd(season.Yaw):F2};{Sd(season.Sent):F2};{Within(false, 0.03)};{Within(false, 0.06)};{Within(true, 0.06)};{Within(true, 0.12)};{(season.Off.Count > 0 ? season.Off.Average(o => o.Off) * 100 : double.NaN):F2};{P95(season.Shown):F2};{P95(season.Off.Select((o, i) => o.Off - season.Shown[i]).ToList()):F2};{season.Off.Where((o, i) => Math.Abs(o.Off - season.Shown[i]) <= (ground == Ground.Good ? 0.03 : 0.06)).Count()}\n"));
                     if (season.Recording != null) File.WriteAllText(Path.Combine(Env("SEASON_DIR", "."), $"rec-{s}-{ground}.csv"), season.Recording.ToString());
                     if (trace != null) File.WriteAllText(Path.Combine(Env("SEASON_DIR", "."), $"trace-{s}-{ground}.txt"), r.Setup + "\n" + trace);
+                    foreach (bool bend in new[] { false, true })
+                        if (season.ToolOff.Where(o => o.Bend == bend).ToList() is { Count: > 50 } beside)
+                            text.Append(FormattableString.Invariant($"# implement {s} {ground} {(bend ? "bends" : "straight")} trailed {(r.Setup.Contains("trailed") ? 1 : 0)} slide {season.SlideCmPerDeg:F2} n {beside.Count} mean {beside.Average(o => o.Off) * 100:F2} p95 {Season.P95(beside.Select(o => o.Off)) * 100:F2} lean {beside.Average(o => Math.Abs(o.Lean)):F2} within5 {beside.Count(o => Math.Abs(o.Off) <= 0.05)}\n"));
                     foreach (var f in r.Findings) text.Append($"! {s} {ground} {f.T:F0} s {f.What}: {f.Detail}\n");
                 }
                 catch (Exception ex) { text.Append($"{s};{ground};THROWS {ex}\n"); }

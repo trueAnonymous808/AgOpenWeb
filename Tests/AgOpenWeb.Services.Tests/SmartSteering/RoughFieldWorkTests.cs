@@ -417,6 +417,7 @@ public partial class RoughFieldWorkTests
             double lean = slopeHere * Math.Sin(m.SlopeDir - h);                                     // + : the right side lower
             var worn = season?.Wear;
             worn?.Step(t, Dt, lean, v);
+            if (season != null) season.LeanDeg = lean;
             lean += worn?.LeanDeg ?? 0;
             double rock = G() * (ground == null ? 0.3 * m.Push : 0);
 
@@ -483,14 +484,15 @@ public partial class RoughFieldWorkTests
             double errE = G() * m.GpsNoise + drE + (floating ? floatE + G() * 0.03 : 0), errN = G() * m.GpsNoise + drN + (floating ? floatN + G() * 0.03 : 0);
             if (season?.Corrections is { } link) { errE += link.OffE; errN += link.OffN; }
             double aE = e + m.AntennaPivot * Math.Sin(h) + side * Math.Cos(h) + errE, aN = n + m.AntennaPivot * Math.Cos(h) - side * Math.Sin(h) + errN;
-            double course = Math.Atan2(e - e0, n - n0) / D, hd = h / D;
+            double course = Math.Atan2(e - e0, n - n0) / D, hd = h / D, hdImu = (season?.HeadingThen(h) ?? h) / D;
+            roll = season?.RollThen(roll, Dt) ?? roll;   // what the IMU tells of it; the antenna leans now
             double Deg(double a) => (a % 360 + 360) % 360;
             var w = plane.ConvertGeoCoordToWgs84(new GeoCoord(aN, aE));
             var data = new GpsData
             {
                 CurrentPosition = new Position { Latitude = w.Latitude, Longitude = w.Longitude, Heading = Deg(m.Dual ? hd + G() * 0.1 : course + G() * 0.4), Speed = Math.Abs(v) + G() * 0.02 },
                 FixQuality = floating ? 5 : 4, DifferentialAge = season?.Corrections?.Age ?? 1, SatellitesInUse = 20, Hdop = 0.6, IsValid = true,
-                HasDualHeading = m.Dual, ImuValid = m.Imu, ImuHeading = Deg(hd + m.ImuOffset * (m.Dual ? 0 : 1) + (cab?.SeenTurn ?? 0) + (ground?.SeenTurn ?? 0) + imuDrift + G() * (ground?.ImuNoise ?? m.ImuNoise)),
+                HasDualHeading = m.Dual, ImuValid = m.Imu, ImuHeading = Deg(hdImu + m.ImuOffset * (m.Dual ? 0 : 1) + (cab?.SeenTurn ?? 0) + (ground?.SeenTurn ?? 0) + imuDrift + G() * (ground?.ImuNoise ?? m.ImuNoise)),
                 ImuRoll = m.Imu ? roll + m.RollZero + G() * (ground?.RollNoise ?? 0.1) - cfg.Ahrs.RollZero : 0,   // (the parser takes the zero off)
             };
             if (season != null) { if (season.ComesIn(data) is not { } came) continue; data = came; }
