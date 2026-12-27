@@ -2511,5 +2511,6 @@
   "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Розворотна смуга завузька для цього розвороту: він сходить з проходу за {length} до її лінії, ще під час роботи.",
   "Skipping passes gives room to turn: {rows}.": "Пропуск проходів дає місце для розвороту: {rows}.",
   "Reversible plough": "Оборотний плуг",
-  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Введіть зміщення таким, яким воно є під час руху від A до B. Плуг обертається в кожному кінці, і зміщення саме змінює бік."
+  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Введіть зміщення таким, яким воно є під час руху від A до B. Плуг обертається в кожному кінці, і зміщення саме змінює бік.",
+  "Play in the steering": "Люфт кермового керування"
 }

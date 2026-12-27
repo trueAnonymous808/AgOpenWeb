@@ -2511,5 +2511,6 @@
   "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Увратината е твърде тясна за този U-завой: той напуска прохода {length} преди линията на увратината, още в работа.",
   "Skipping passes gives room to turn: {rows}.": "Пропускането на проходи дава място за завой: {rows}.",
   "Reversible plough": "Обръщателен плуг",
-  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Въведете отместването при движение от A към B. Плугът се обръща в края на всеки ход и отместването само сменя страната."
+  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Въведете отместването при движение от A към B. Плугът се обръща в края на всеки ход и отместването само сменя страната.",
+  "Play in the steering": "Луфт в кормилната уредба"
 }

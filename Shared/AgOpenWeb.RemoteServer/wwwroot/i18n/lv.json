@@ -2550,5 +2550,6 @@
   "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Apgriešanās josla šim U-pagriezienam par šauru: tas atstāj gājienu {length} pirms joslas līnijas, vēl strādājot.",
   "Skipping passes gives room to turn: {rows}.": "Izlaižot gājienus, rodas vieta pagriezienam: {rows}.",
   "Reversible plough": "Maiņvērsējarkls",
-  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Ievadiet nobīdi, kāda tā ir, braucot no A uz B. Arkls katrā galā tiek apgriezts, un nobīde pati maina pusi."
+  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Ievadiet nobīdi, kāda tā ir, braucot no A uz B. Arkls katrā galā tiek apgriezts, un nobīde pati maina pusi.",
+  "Play in the steering": "Stūres brīvkustība"
 }

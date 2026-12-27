@@ -2510,5 +2510,6 @@
   "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Pöörderiba on selle U-pöörde jaoks liiga kitsas: pööre lahkub käigult {length} enne pöörderiba joont, veel töötades.",
   "Skipping passes gives room to turn: {rows}.": "Käikude vahelejätmine annab pööramiseks ruumi: {rows}.",
   "Reversible plough": "Pöördader",
-  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Sisestage nihe nii, nagu see on sõites A-st B-sse. Ader pööratakse igas otsas ümber ja nihe vahetab ise poolt."
+  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Sisestage nihe nii, nagu see on sõites A-st B-sse. Ader pööratakse igas otsas ümber ja nihe vahetab ise poolt.",
+  "Play in the steering": "Lõtk roolis"
 }

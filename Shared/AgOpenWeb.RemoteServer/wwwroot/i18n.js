@@ -57,11 +57,21 @@ const I18n = (() => {
     return src.match(/^\s*/)[0] + out + tail;
   }
 
+  // In a language written from right to left a measure falls apart: "12 cm" after its words is shown with the unit on the
+  // far side, "-0.35°" with the minus behind it, and "0.10° → 0.35°" the other way round. Each is kept from left to
+  // right as one piece (U+2066 … U+2069); a text that brings such marks along is left as it is.
+  const RTL = new Set(['ar', 'fa', 'he', 'ur']);
+  const RTL_LETTER = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/;
+  const NUMBER = '[-+−±]?\\d(?:[\\d.,]*\\d)?(?:\\s?[°%×′″]|\\s?[A-Za-zµ]+[²³]?(?:/[A-Za-z]+[²³]?)?)*';
+  const MEASURE = new RegExp('(^|[^\\p{L}\\p{N}.,])(' + NUMBER + '(?:\\s*[→–/×:-]\\s*' + NUMBER + ')*)', 'gu');
+  const keepOrder = s => !RTL.has(lang) || !RTL_LETTER.test(s) || s.includes('\u2066') ? s
+    : s.replace(MEASURE, '$1\u2066$2\u2069');
+
   // `st` remembers what the app wrote; if the current value isn't what we put there,
   // the app has written something new.
   function resolve(st, cur) {
     const src = st && st.out === cur ? st.src : cur;
-    return { src, out: render(src) };
+    return { src, out: keepOrder(render(src)) };
   }
 
   // A textarea's text is the operator's own; its placeholder and title are the app's.

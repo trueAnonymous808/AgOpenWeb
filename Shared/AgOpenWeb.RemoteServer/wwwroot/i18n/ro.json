@@ -2511,5 +2511,6 @@
   "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Capăt prea îngust pentru întoarcere: iese din trecere cu {length} înaintea liniei capătului, încă lucrând.",
   "Skipping passes gives room to turn: {rows}.": "Sărirea unor treceri dă loc de întors: {rows}.",
   "Reversible plough": "Plug reversibil",
-  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Introduceți decalajul așa cum este la mersul de la A la B. Plugul se întoarce la fiecare capăt, iar decalajul își schimbă singur partea."
+  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Introduceți decalajul așa cum este la mersul de la A la B. Plugul se întoarce la fiecare capăt, iar decalajul își schimbă singur partea.",
+  "Play in the steering": "Joc în direcție"
 }

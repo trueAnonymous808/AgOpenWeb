@@ -2511,5 +2511,6 @@
   "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Vändtegen är för smal för U-svängen: den lämnar draget {length} före vändtegslinjen, under arbete.",
   "Skipping passes gives room to turn: {rows}.": "Hoppa över drag för att få plats att svänga: {rows}.",
   "Reversible plough": "Växelplog",
-  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Ange förskjutningen som den är vid körning från A till B. Plogen vänds i varje ände och förskjutningen byter sida av sig själv."
+  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Ange förskjutningen som den är vid körning från A till B. Plogen vänds i varje ände och förskjutningen byter sida av sig själv.",
+  "Play in the steering": "Glapp i styrningen"
 }

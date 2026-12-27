@@ -2511,5 +2511,6 @@
   "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "このUターンにはヘッドランドが狭すぎます：作業中のままヘッドランド線の{length}手前でパスを離れます。",
   "Skipping passes gives room to turn: {rows}.": "パスを飛ばすと旋回の余地ができます：{rows}。",
   "Reversible plough": "リバーシブルプラウ",
-  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "AからBへ走るときのオフセットを入力してください。プラウは枕地ごとに反転し、オフセットの左右は自動で切り替わります。"
+  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "AからBへ走るときのオフセットを入力してください。プラウは枕地ごとに反転し、オフセットの左右は自動で切り替わります。",
+  "Play in the steering": "ステアリングの遊び"
 }

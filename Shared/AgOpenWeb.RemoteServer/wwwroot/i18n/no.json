@@ -2510,5 +2510,6 @@
   "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Vendeteigen er for smal for denne vendingen: den forlater draget {length} før vendeteiglinjen, mens den fortsatt arbeider.",
   "Skipping passes gives room to turn: {rows}.": "Å hoppe over drag gir plass til å vende: {rows}.",
   "Reversible plough": "Vendeplog",
-  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Skriv inn forskyvningen slik den er ved kjøring fra A til B. Plogen vendes i hver ende, og forskyvningen bytter side av seg selv."
+  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Skriv inn forskyvningen slik den er ved kjøring fra A til B. Plogen vendes i hver ende, og forskyvningen bytter side av seg selv.",
+  "Play in the steering": "Dødgang i styringen"
 }

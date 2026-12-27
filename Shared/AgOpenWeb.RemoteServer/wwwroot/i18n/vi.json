@@ -2511,5 +2511,6 @@
   "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Đầu bờ quá hẹp cho kiểu quay đầu này: xe rời lượt trước vạch đầu bờ {length}, khi vẫn đang làm.",
   "Skipping passes gives room to turn: {rows}.": "Bỏ lượt sẽ có chỗ để quay: {rows}.",
   "Reversible plough": "Cày đảo chiều",
-  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Nhập độ lệch như khi chạy từ A đến B. Cày được lật ở mỗi đầu và độ lệch tự đổi bên."
+  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Nhập độ lệch như khi chạy từ A đến B. Cày được lật ở mỗi đầu và độ lệch tự đổi bên.",
+  "Play in the steering": "Độ rơ của cơ cấu lái"
 }

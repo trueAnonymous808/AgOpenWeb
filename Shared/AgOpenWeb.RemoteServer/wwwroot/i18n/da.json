@@ -2510,5 +2510,6 @@
   "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Forageren er for smal til denne vending: den forlader sporet {length} før foragerlinjen, mens der stadig arbejdes.",
   "Skipping passes gives room to turn: {rows}.": "At springe spor over giver plads til at vende: {rows}.",
   "Reversible plough": "Vendeplov",
-  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Indtast forskydningen, som den er ved kørsel fra A til B. Ploven vendes i hver ende, og forskydningen skifter selv side."
+  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Indtast forskydningen, som den er ved kørsel fra A til B. Ploven vendes i hver ende, og forskydningen skifter selv side.",
+  "Play in the steering": "Slør i styretøjet"
 }

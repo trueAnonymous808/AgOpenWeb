@@ -2510,5 +2510,6 @@
   "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "ہیڈلینڈ اس یو ٹرن کے لیے تنگ ہے: کام کرتے ہوئے ہی ہیڈلینڈ لائن سے {length} پہلے پھیرا چھوڑتا ہے۔",
   "Skipping passes gives room to turn: {rows}.": "پھیرے چھوڑنے سے مڑنے کی جگہ ملتی ہے: {rows}۔",
   "Reversible plough": "الٹنے والا ہل",
-  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "آفسیٹ ویسا درج کریں جیسا A سے B کی طرف چلتے ہوئے ہوتا ہے۔ ہل ہر سرے پر پلٹتا ہے اور آفسیٹ خود بخود طرف بدل لیتا ہے۔"
+  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "آفسیٹ ویسا درج کریں جیسا A سے B کی طرف چلتے ہوئے ہوتا ہے۔ ہل ہر سرے پر پلٹتا ہے اور آفسیٹ خود بخود طرف بدل لیتا ہے۔",
+  "Play in the steering": "اسٹیئرنگ میں ڈھیلا پن"
 }

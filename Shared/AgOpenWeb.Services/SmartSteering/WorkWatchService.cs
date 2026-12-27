@@ -260,7 +260,7 @@ public sealed class WorkWatchService
         HealthCheck.SensorAgrees => OperatorText.Say("Sensor against the IMU"),
         HealthCheck.MotorFollows => OperatorText.Say("Motor did not follow"),
         HealthCheck.MotorSpeed => OperatorText.Say("Turning speed"),
-        _ => OperatorText.Say("Play"),
+        _ => OperatorText.Say("Play in the steering"),   // ("Play" alone is the button that plays a recorded path)
     };
 
     private static OperatorText Detail(HealthItem i)

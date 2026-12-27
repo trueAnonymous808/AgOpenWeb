@@ -2511,5 +2511,6 @@
   "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "地头对此掉头太窄：会在地头线前 {length}、仍在作业时就离开本行。",
   "Skipping passes gives room to turn: {rows}.": "跳行可留出掉头空间：{rows}。",
   "Reversible plough": "翻转犁",
-  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "请输入从 A 到 B 行驶时的偏移量。犁在每个地头翻转，偏移量会自动换边。"
+  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "请输入从 A 到 B 行驶时的偏移量。犁在每个地头翻转，偏移量会自动换边。",
+  "Play in the steering": "转向间隙"
 }

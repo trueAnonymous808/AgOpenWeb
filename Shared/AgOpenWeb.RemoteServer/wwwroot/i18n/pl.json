@@ -2550,5 +2550,6 @@
   "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Uwrocie za wąskie na ten nawrót: opuszcza przejazd {length} przed linią uwrocia, jeszcze podczas pracy.",
   "Skipping passes gives room to turn: {rows}.": "Pomijanie przejazdów daje miejsce na nawrót: {rows}.",
   "Reversible plough": "Pług obracalny",
-  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Podaj przesunięcie takie, jakie jest podczas jazdy z A do B. Pług obraca się na każdym końcu, a przesunięcie samo zmienia stronę."
+  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Podaj przesunięcie takie, jakie jest podczas jazdy z A do B. Pług obraca się na każdym końcu, a przesunięcie samo zmienia stronę.",
+  "Play in the steering": "Luz w układzie kierowniczym"
 }

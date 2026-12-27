@@ -2511,5 +2511,6 @@
   "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Uvratine preuske za ovo U-okretanje: napušta prohod {length} pre linije uvratina, još u radu.",
   "Skipping passes gives room to turn: {rows}.": "Preskakanje prohoda daje mesta za okret: {rows}.",
   "Reversible plough": "Obrtni plug",
-  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Unesite pomak kakav je pri vožnji od A ka B. Plug se obrće na svakom kraju, a pomak sam menja stranu."
+  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Unesite pomak kakav je pri vožnji od A ka B. Plug se obrće na svakom kraju, a pomak sam menja stranu.",
+  "Play in the steering": "Zazor u upravljaču"
 }

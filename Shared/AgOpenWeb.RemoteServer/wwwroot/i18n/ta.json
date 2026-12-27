@@ -2511,5 +2511,6 @@
   "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "இந்த U-திருப்பத்துக்குத் தலைப்பகுதி குறுகல்: தலைப்பகுதிக் கோட்டுக்கு {length} முன்பே, வேலை செய்யும்போதே சாலிலிருந்து விலகுகிறது.",
   "Skipping passes gives room to turn: {rows}.": "சால்களைத் தவிர்த்தால் திரும்ப இடம் கிடைக்கும்: {rows}.",
   "Reversible plough": "திருப்பும் கலப்பை",
-  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "A இலிருந்து B நோக்கி ஓட்டும்போது உள்ள விலகலை உள்ளிடவும். ஒவ்வொரு முனையிலும் கலப்பை திருப்பப்படும், விலகல் தானாகவே பக்கம் மாறும்."
+  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "A இலிருந்து B நோக்கி ஓட்டும்போது உள்ள விலகலை உள்ளிடவும். ஒவ்வொரு முனையிலும் கலப்பை திருப்பப்படும், விலகல் தானாகவே பக்கம் மாறும்.",
+  "Play in the steering": "ஸ்டீயரிங்கில் தளர்வு"
 }

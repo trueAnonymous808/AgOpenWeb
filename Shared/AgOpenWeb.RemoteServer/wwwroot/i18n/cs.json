@@ -2540,5 +2540,6 @@
   "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Souvrať je pro toto otočení příliš úzká: opouští průjezd {length} před linií souvratě, ještě při práci.",
   "Skipping passes gives room to turn: {rows}.": "Vynechání průjezdů dá místo na otočení: {rows}.",
   "Reversible plough": "Otočný pluh",
-  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Zadejte odsazení při jízdě z A do B. Pluh se na každém konci otočí a odsazení samo změní stranu."
+  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Zadejte odsazení při jízdě z A do B. Pluh se na každém konci otočí a odsazení samo změní stranu.",
+  "Play in the steering": "Vůle v řízení"
 }

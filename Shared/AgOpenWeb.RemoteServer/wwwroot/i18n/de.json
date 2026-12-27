@@ -2552,5 +2552,6 @@
   "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Vorgewende zu schmal für diesen U-Turn: Er verlässt die Spur {length} vor der Vorgewendelinie, noch bei der Arbeit.",
   "Skipping passes gives room to turn: {rows}.": "Spuren überspringen schafft Platz zum Wenden: {rows}.",
   "Reversible plough": "Drehpflug",
-  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Den Versatz so eingeben, wie er bei der Fahrt von A nach B ist. Der Pflug wird an jedem Ende gedreht, und der Versatz wechselt die Seite von selbst."
+  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Den Versatz so eingeben, wie er bei der Fahrt von A nach B ist. Der Pflug wird an jedem Ende gedreht, und der Versatz wechselt die Seite von selbst.",
+  "Play in the steering": "Spiel in der Lenkung"
 }

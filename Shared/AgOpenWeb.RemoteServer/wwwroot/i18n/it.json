@@ -2511,5 +2511,6 @@
   "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Capezzagna troppo stretta per questa svolta: lascia la passata {length} prima della linea di capezzagna, ancora in lavoro.",
   "Skipping passes gives room to turn: {rows}.": "Saltare passate dà spazio per svoltare: {rows}.",
   "Reversible plough": "Aratro reversibile",
-  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Inserire lo scostamento com’è andando da A a B. L’aratro si ribalta a ogni estremità e lo scostamento cambia lato da solo."
+  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Inserire lo scostamento com’è andando da A a B. L’aratro si ribalta a ogni estremità e lo scostamento cambia lato da solo.",
+  "Play in the steering": "Gioco nello sterzo"
 }

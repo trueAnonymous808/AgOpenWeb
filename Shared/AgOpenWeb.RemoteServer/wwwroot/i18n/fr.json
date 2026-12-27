@@ -2511,5 +2511,6 @@
   "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Tournière trop étroite pour ce demi-tour : il quitte le passage {length} avant la ligne de tournière, encore en travail.",
   "Skipping passes gives room to turn: {rows}.": "Sauter des passages donne la place de tourner : {rows}.",
   "Reversible plough": "Charrue réversible",
-  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Saisissez le décalage tel qu’il est en allant de A vers B. La charrue se retourne à chaque bout et le décalage change de côté tout seul."
+  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Saisissez le décalage tel qu’il est en allant de A vers B. La charrue se retourne à chaque bout et le décalage change de côté tout seul.",
+  "Play in the steering": "Jeu dans la direction"
 }

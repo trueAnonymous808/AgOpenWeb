@@ -2551,5 +2551,6 @@
   "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Galulaukė per siaura šiam apsisukimui: iš važiavimo išsukama {length} prieš galulaukės liniją, dar dirbant.",
   "Skipping passes gives room to turn: {rows}.": "Praleidžiant važiavimus atsiranda vietos apsisukti: {rows}.",
   "Reversible plough": "Apverčiamasis plūgas",
-  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Įveskite poslinkį tokį, koks jis yra važiuojant iš A į B. Plūgas apverčiamas kiekviename gale, o poslinkis pats pakeičia pusę."
+  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Įveskite poslinkį tokį, koks jis yra važiuojant iš A į B. Plūgas apverčiamas kiekviename gale, o poslinkis pats pakeičia pusę.",
+  "Play in the steering": "Vairo laisvumas"
 }

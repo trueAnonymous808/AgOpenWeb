@@ -2556,5 +2556,6 @@
   "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "A forgó túl keskeny ehhez a fordulóhoz: a forgó vonala előtt {length} távolságra hagyja el a sort, még munka közben.",
   "Skipping passes gives room to turn: {rows}.": "Menetek kihagyásával lesz hely fordulni: {rows}.",
   "Reversible plough": "Váltvaforgató eke",
-  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Az eltolást úgy add meg, ahogy A-ból B felé haladva van. Az eke minden táblavégen átfordul, és az eltolás magától oldalt vált."
+  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Az eltolást úgy add meg, ahogy A-ból B felé haladva van. Az eke minden táblavégen átfordul, és az eltolás magától oldalt vált.",
+  "Play in the steering": "A kormányzás holtjátéka"
 }

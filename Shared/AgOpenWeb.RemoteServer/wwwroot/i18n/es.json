@@ -2512,5 +2512,6 @@
   "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Cabecero demasiado estrecho para este giro en U: sale de la pasada {length} antes de la línea de cabecero, aún trabajando.",
   "Skipping passes gives room to turn: {rows}.": "Saltar pasadas da sitio para girar: {rows}.",
   "Reversible plough": "Arado reversible",
-  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Introduzca el desplazamiento tal como es al ir de A a B. El arado se voltea en cada extremo y el desplazamiento cambia de lado por sí solo."
+  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Introduzca el desplazamiento tal como es al ir de A a B. El arado se voltea en cada extremo y el desplazamiento cambia de lado por sí solo.",
+  "Play in the steering": "Holgura en la dirección"
 }
