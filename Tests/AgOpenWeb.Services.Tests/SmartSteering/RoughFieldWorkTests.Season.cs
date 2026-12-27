@@ -225,6 +225,8 @@ public partial class RoughFieldWorkTests
             if (Environment.GetEnvironmentVariable("SEASON_LINK") == "1") Corrections = new Link(seed);
             if (Environment.GetEnvironmentVariable("SEASON_WORN") == "1") Wear = new Worn(seed);
             if (Environment.GetEnvironmentVariable("SEASON_SLIDE") is { Length: > 0 }) SlideCmPerDeg = 0.4 + 1.2 * (_slideRnd = Of(seed, 79)).NextDouble();
+            // the roll zero found by standing on one spot both ways round (1.5 cm of place at the antenna's height), not by eye
+            if (Environment.GetEnvironmentVariable("SEASON_ROLLZERO") == "turned") m.RollZero = (Of(seed, 81).NextDouble() - 0.5) * 2 * Math.Atan(0.0075 / m.AntennaHeight) / D;
             if (Environment.GetEnvironmentVariable("SEASON_IMULATE") == "1") ImuLateS = 0.02 + 0.08 * Of(seed, 80).NextDouble();
             m.Kmh = Kmh = 3 + 15 * _own.NextDouble();
             if (Ground == Ground.Good) { m.Push *= 0.25; m.Slope = Math.Min(m.Slope, 2); m.Slide *= 0.3; }

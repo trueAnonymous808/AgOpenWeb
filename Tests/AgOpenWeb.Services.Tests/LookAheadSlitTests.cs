@@ -130,13 +130,10 @@ public class LookAheadSlitTests
         _controlLoop = new ManualSteerMachineLoop(frequencyHz: tickHz);
         _sectionControl.TickHz = tickHz;
         _ticksPerGpsFrame = (int)Math.Round(tickHz / 10.0); // GPS at 10 Hz
-        if (_ticksPerGpsFrame > 1)
-        {
-            // Sub-frame mode requires a controllable clock so dead reckoning
-            // produces deterministic intermediate poses.
-            _testClock = new AgOpenWeb.Models.Timing.TestClock();
-            AgOpenWeb.Models.Timing.Clock.Set(_testClock);
-        }
+        // A clock of the test's own: the pose is dead reckoned by the time since its fix. On the machine's clock
+        // a pause of 25 ms in the test run was 0.17 m of ground at 25 km/h, and failed the timing tests.
+        _testClock = new AgOpenWeb.Models.Timing.TestClock();
+        AgOpenWeb.Models.Timing.Clock.Set(_testClock);
         // The production tick (ControlTick), not a copy of it.
         _controlLoop.Ticked += new ControlTick(_toolPosition, _sectionControl, _autoSteer, _estimator).Run;
         _controlLoop.Start();
@@ -210,6 +207,7 @@ public class LookAheadSlitTests
                     _controlLoop.Tick(_testClock.GetTimestamp());
                 }
             }
+            else _testClock?.AdvanceMs(1000 * dt);
         }
     }
 
