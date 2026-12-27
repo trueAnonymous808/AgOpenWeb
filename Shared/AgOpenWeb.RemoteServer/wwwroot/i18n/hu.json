@@ -2552,5 +2552,7 @@
   "Turned round": "Megfordulva",
   "Zero by turning round": "Nullázás megfordulással",
   "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "A CAN-buszon senki nem válaszol. Nézd meg, be van-e dugva a kábel, kap-e áramot a munkagép, és nincs-e felcserélve a CAN-H és a CAN-L.",
-  "It ended, and is started again soon": "Kilépett, hamarosan újraindul"
+  "It ended, and is started again soon": "Kilépett, hamarosan újraindul",
+  "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "A forgó túl keskeny ehhez a fordulóhoz: a forgó vonala előtt {length} távolságra hagyja el a sort, még munka közben.",
+  "Skipping passes gives room to turn: {rows}.": "Menetek kihagyásával lesz hely fordulni: {rows}."
 }

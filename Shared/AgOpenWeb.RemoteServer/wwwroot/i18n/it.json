@@ -2507,5 +2507,7 @@
   "Turned round": "Dopo il mezzo giro",
   "Zero by turning round": "Azzera girando il mezzo",
   "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Nessuno risponde sul bus CAN. Controlla che il cavo sia collegato, che l'attrezzo sia alimentato e che CAN-H e CAN-L non siano invertiti.",
-  "It ended, and is started again soon": "Si è chiuso e verrà riavviato a breve"
+  "It ended, and is started again soon": "Si è chiuso e verrà riavviato a breve",
+  "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Capezzagna troppo stretta per questa svolta: lascia la passata {length} prima della linea di capezzagna, ancora in lavoro.",
+  "Skipping passes gives room to turn: {rows}.": "Saltare passate dà spazio per svoltare: {rows}."
 }

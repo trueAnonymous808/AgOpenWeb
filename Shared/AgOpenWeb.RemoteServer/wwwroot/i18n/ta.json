@@ -2507,5 +2507,7 @@
   "Turned round": "திரும்பிய பின்",
   "Zero by turning round": "திரும்பி நின்று பூஜ்ஜியமாக்கல்",
   "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "CAN பஸ்ஸில் யாரும் பதிலளிக்கவில்லை. கேபிள் இணைக்கப்பட்டுள்ளதா, கருவிக்கு மின்சாரம் உள்ளதா, CAN-H மற்றும் CAN-L இடம் மாறவில்லையா எனப் பாருங்கள்.",
-  "It ended, and is started again soon": "அது நின்றது, விரைவில் மீண்டும் தொடங்கும்"
+  "It ended, and is started again soon": "அது நின்றது, விரைவில் மீண்டும் தொடங்கும்",
+  "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "இந்த U-திருப்பத்துக்குத் தலைப்பகுதி குறுகல்: தலைப்பகுதிக் கோட்டுக்கு {length} முன்பே, வேலை செய்யும்போதே சாலிலிருந்து விலகுகிறது.",
+  "Skipping passes gives room to turn: {rows}.": "சால்களைத் தவிர்த்தால் திரும்ப இடம் கிடைக்கும்: {rows}."
 }

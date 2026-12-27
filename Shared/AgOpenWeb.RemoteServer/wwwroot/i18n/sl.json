@@ -2506,5 +2506,7 @@
   "Turned round": "Po obratu",
   "Zero by turning round": "Ničla z obratom",
   "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Na vodilu CAN nihče ne odgovarja. Preverite, ali je kabel priključen, ali ima priključek napajanje in ali CAN-H in CAN-L nista zamenjana.",
-  "It ended, and is started again soon": "Končal je in se bo kmalu znova zagnal"
+  "It ended, and is started again soon": "Končal je in se bo kmalu znova zagnal",
+  "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Ozara je preozka za ta obrat: prehod zapusti {length} pred linijo ozare, še med delom.",
+  "Skipping passes gives room to turn: {rows}.": "Preskok prehodov da prostor za obrat: {rows}."
 }

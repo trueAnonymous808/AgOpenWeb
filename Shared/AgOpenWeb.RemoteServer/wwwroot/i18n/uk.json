@@ -2507,5 +2507,7 @@
   "Turned round": "Після розвороту",
   "Zero by turning round": "Нуль розворотом",
   "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "На шині CAN ніхто не відповідає. Перевірте, чи під'єднано кабель, чи є живлення у знаряддя і чи не переплутано CAN-H та CAN-L.",
-  "It ended, and is started again soon": "Завершилася і незабаром буде запущена знову"
+  "It ended, and is started again soon": "Завершилася і незабаром буде запущена знову",
+  "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Розворотна смуга завузька для цього розвороту: він сходить з проходу за {length} до її лінії, ще під час роботи.",
+  "Skipping passes gives room to turn: {rows}.": "Пропуск проходів дає місце для розвороту: {rows}."
 }

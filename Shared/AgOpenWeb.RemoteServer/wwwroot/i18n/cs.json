@@ -2536,5 +2536,7 @@
   "Turned round": "Po otočení",
   "Zero by turning round": "Nulování otočením",
   "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Na sběrnici CAN nikdo neodpovídá. Zkontrolujte, zda je kabel zapojený, stroj má napájení a CAN-H a CAN-L nejsou prohozené.",
-  "It ended, and is started again soon": "Skončil a brzy se znovu spustí"
+  "It ended, and is started again soon": "Skončil a brzy se znovu spustí",
+  "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Souvrať je pro toto otočení příliš úzká: opouští průjezd {length} před linií souvratě, ještě při práci.",
+  "Skipping passes gives room to turn: {rows}.": "Vynechání průjezdů dá místo na otočení: {rows}."
 }

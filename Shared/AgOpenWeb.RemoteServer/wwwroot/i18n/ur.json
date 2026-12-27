@@ -2506,5 +2506,7 @@
   "Turned round": "گھوم کر",
   "Zero by turning round": "گھوم کر صفر کرنا",
   "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "CAN بس پر کوئی جواب نہیں دیتا۔ دیکھیں کہ کیبل لگی ہے، آلے کو بجلی مل رہی ہے اور CAN-H اور CAN-L آپس میں بدلے ہوئے نہیں ہیں۔",
-  "It ended, and is started again soon": "یہ بند ہو گیا، جلد دوبارہ شروع ہوگا"
+  "It ended, and is started again soon": "یہ بند ہو گیا، جلد دوبارہ شروع ہوگا",
+  "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "ہیڈلینڈ اس یو ٹرن کے لیے تنگ ہے: کام کرتے ہوئے ہی ہیڈلینڈ لائن سے {length} پہلے پھیرا چھوڑتا ہے۔",
+  "Skipping passes gives room to turn: {rows}.": "پھیرے چھوڑنے سے مڑنے کی جگہ ملتی ہے: {rows}۔"
 }

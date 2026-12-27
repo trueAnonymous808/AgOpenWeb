@@ -2546,5 +2546,7 @@
   "Turned round": "Po zawróceniu",
   "Zero by turning round": "Zerowanie przez zawrócenie",
   "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Na magistrali CAN nikt nie odpowiada. Sprawdź, czy kabel jest podłączony, czy maszyna ma zasilanie i czy CAN-H i CAN-L nie są zamienione.",
-  "It ended, and is started again soon": "Zakończył działanie i wkrótce uruchomi się ponownie"
+  "It ended, and is started again soon": "Zakończył działanie i wkrótce uruchomi się ponownie",
+  "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Uwrocie za wąskie na ten nawrót: opuszcza przejazd {length} przed linią uwrocia, jeszcze podczas pracy.",
+  "Skipping passes gives room to turn: {rows}.": "Pomijanie przejazdów daje miejsce na nawrót: {rows}."
 }

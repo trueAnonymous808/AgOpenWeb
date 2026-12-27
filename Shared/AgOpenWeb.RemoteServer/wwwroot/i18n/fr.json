@@ -2507,5 +2507,7 @@
   "Turned round": "Après demi-tour",
   "Zero by turning round": "Zéro par demi-tour",
   "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Personne ne répond sur le bus CAN. Vérifiez que le câble est branché, que l’outil est alimenté et que CAN-H et CAN-L ne sont pas inversés.",
-  "It ended, and is started again soon": "Il s’est arrêté et va bientôt redémarrer"
+  "It ended, and is started again soon": "Il s’est arrêté et va bientôt redémarrer",
+  "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Tournière trop étroite pour ce demi-tour : il quitte le passage {length} avant la ligne de tournière, encore en travail.",
+  "Skipping passes gives room to turn: {rows}.": "Sauter des passages donne la place de tourner : {rows}."
 }

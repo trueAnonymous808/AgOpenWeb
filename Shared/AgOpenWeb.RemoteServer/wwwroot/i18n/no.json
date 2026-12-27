@@ -2506,5 +2506,7 @@
   "Turned round": "Snudd",
   "Zero by turning round": "Nullstill ved å snu",
   "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Ingen svarer på CAN-bussen. Se etter om kabelen er satt i, om redskapet har strøm, og om CAN-H og CAN-L ikke er byttet om.",
-  "It ended, and is started again soon": "Den stoppet og startes snart igjen"
+  "It ended, and is started again soon": "Den stoppet og startes snart igjen",
+  "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Vendeteigen er for smal for denne vendingen: den forlater draget {length} før vendeteiglinjen, mens den fortsatt arbeider.",
+  "Skipping passes gives room to turn: {rows}.": "Å hoppe over drag gir plass til å vende: {rows}."
 }

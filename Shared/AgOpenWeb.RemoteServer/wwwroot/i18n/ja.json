@@ -2507,5 +2507,7 @@
   "Turned round": "反転後",
   "Zero by turning round": "反転してゼロ合わせ",
   "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "CAN バス上で応答がありません。ケーブルが接続されているか、作業機に電源が入っているか、CAN-H と CAN-L が逆になっていないか確認してください。",
-  "It ended, and is started again soon": "終了しました。まもなく再起動します"
+  "It ended, and is started again soon": "終了しました。まもなく再起動します",
+  "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "このUターンにはヘッドランドが狭すぎます：作業中のままヘッドランド線の{length}手前でパスを離れます。",
+  "Skipping passes gives room to turn: {rows}.": "パスを飛ばすと旋回の余地ができます：{rows}。"
 }

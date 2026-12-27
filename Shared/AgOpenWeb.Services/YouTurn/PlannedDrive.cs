@@ -4,6 +4,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using AgOpenWeb.Models;
 using AgOpenWeb.Models.Base;
@@ -252,6 +253,10 @@ internal sealed class PlannedDrive
     private (StretchId From, Along Way, double LeftAt, NextStretch Onto)? _drove;
     // The end of a pass a turn left unworked, not yet told (#1113): told on the first fix with nothing else to tell.
     private OperatorText? _leftUntold;
+    // What the headland was last told to be too narrow for: the same is told once.
+    private (double Radius, double FromBoundary, double Spacing, TurnMode Mode, double WorkArea)? _narrowTold;
+    // The field with the lines the operator marked for the turns to start at; null with none.
+    private MarkedGround? _marked;
     // Asked as a turn was taken, of the end it leads to: each question, for that end to take when it is asked.
     private readonly List<(TurnRequest Request, PlannerQuestion Question)> _early = new();
     // A pass passed over for one further on (#1084): why its turn was refused, and the question of which setting
@@ -312,6 +317,7 @@ internal sealed class PlannedDrive
         _landed = null;
         _drove = null;
         _leftUntold = null;
+        _narrowTold = null;
         _place = default;
         _across = 0;
         _turnsMade = 0;
@@ -385,6 +391,7 @@ internal sealed class PlannedDrive
         GuidanceWorkingState guidance, YouTurnWorkingState turn, IPlannerView view)
     {
         YouTurnEffects? effects = null;
+        _marked = ctx.Boundary as MarkedGround;
         TellDriven(view);
         // On AutoSteer or by hand: the turns round the tractor are found before they are asked for.
         if (tickable && automatic) view.FillAround(Mode(in ctx), guidance.HowManyPathsAway);
@@ -1130,9 +1137,34 @@ internal sealed class PlannedDrive
         Aim(_turn, track, abHeading, guidance, effects, "Planner");
         turn.YouTurnCounter = 0;
         effects.SyncTurnPathToMap = true;
+        TellNarrow(end, onto, answer, path[0], effects);
         effects.StatusMessage ??= $"YouTurn path created ({path.Count} points)";
         _logger.LogDebug("[YouTurn] Planner: pass {From} to {To} ({Way}), {Length:F0} m, leaving at {Leaves:F1} m",
             end.From, onto.Stretch, onto.Way, answer.Length, answer.LeavesAt);
+    }
+
+    /// <summary>The turn taken begins in the work because the headland is too narrow for it: the operator is told while there
+    /// is still time to do something about it, once for the same headland, tool and turn settings. After the turns only an
+    /// end left whole was told (<see cref="TellDriven"/>), and a wedge at every pass end was found when the field was done.
+    /// Not at a line the operator marked for the turns to start at: there it begins where it was asked to.</summary>
+    private void TellNarrow(EndAhead end, NextStretch onto, TurnAnswer answer, Vec3 start, YouTurnEffects effects)
+    {
+        if (_mode is not { } mode || effects.TellOperator || onto.Stretch.Pass == end.From.Pass) return;
+        if (_marked?.Ahead(start, Math.Sin(start.Heading), Math.Cos(start.Heading)) != null) return;
+        var inputs = end.Planner.Inputs;
+        var key = (inputs.Settings.Radius, inputs.Settings.DistanceFromBoundary, inputs.Rig.PassSpacing, mode,
+            // The headland by its points: the list is made again with every planner.
+            inputs.Field.WorkArea?.Sum(p => p.Easting + 0.7 * p.Northing) ?? 0);
+        if (_narrowTold == key) return;
+        double givenUp = HeadlandRoom.GivenUp(end.Planner, end.From, end.Way, answer.LeavesAt);
+        if (givenUp <= AgOpenWeb.Services.Pipeline.WorkedStretches.UntoldEnd) return;
+        _narrowTold = key;
+        var text = OperatorText.Say("Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.",
+                OperatorText.Metres("length", givenUp))
+            .ThenSay("Widen the headland or reduce the U-turn radius.");
+        if (HeadlandRoom.RowsToSkip(mode, inputs.Settings.Radius, inputs.Rig.PassSpacing, onto.Stretch.Pass - end.From.Pass, givenUp) is { } rows)
+            text = text.ThenSay("Skipping passes gives room to turn: {rows}.", OperatorText.Words("rows", rows.ToString(CultureInfo.InvariantCulture)));
+        Notice(effects, text);
     }
 
     /// <summary>The turn's side, its width and the next track drawn, for the pass it lands on.</summary>

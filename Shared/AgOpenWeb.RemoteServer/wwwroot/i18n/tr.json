@@ -2507,5 +2507,7 @@
   "Turned round": "Dönmüş halde",
   "Zero by turning round": "Ters dönerek sıfırlama",
   "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "CAN veri yolunda kimse yanıt vermiyor. Kablonun takılı olduğuna, ekipmanda elektrik olduğuna ve CAN-H ile CAN-L'nin yer değiştirmediğine bakın.",
-  "It ended, and is started again soon": "Kapandı, birazdan yeniden başlatılacak"
+  "It ended, and is started again soon": "Kapandı, birazdan yeniden başlatılacak",
+  "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Tarla başı bu U dönüşü için çok dar: geçişten tarla başı çizgisine {length} kala, hâlâ çalışırken çıkıyor.",
+  "Skipping passes gives room to turn: {rows}.": "Geçiş atlamak dönüşe yer açar: {rows}."
 }

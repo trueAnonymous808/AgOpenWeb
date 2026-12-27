@@ -2507,5 +2507,7 @@
   "Turned round": "Nakon okreta",
   "Zero by turning round": "Nuliranje okretanjem",
   "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Na CAN sabirnici nitko ne odgovara. Provjerite je li kabel priključen, ima li priključni stroj napajanje i jesu li CAN-H i CAN-L zamijenjeni.",
-  "It ended, and is started again soon": "Završio je i uskoro se ponovno pokreće"
+  "It ended, and is started again soon": "Završio je i uskoro se ponovno pokreće",
+  "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Uvrtine preuske za ovaj U-okret: izlazi iz prohoda {length} prije linije uvrtina, još u radu.",
+  "Skipping passes gives room to turn: {rows}.": "Preskakanje prohoda daje mjesta za okret: {rows}."
 }

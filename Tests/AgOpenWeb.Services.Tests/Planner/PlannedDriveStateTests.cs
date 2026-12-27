@@ -94,7 +94,8 @@ public class PlannedDriveStateTests
         var at = rig.Position;
         double ahead = (landing.Easting - at.Easting) * Math.Sin(landing.Heading) + (landing.Northing - at.Northing) * Math.Cos(landing.Heading);
         Assert.That(ahead, Is.GreaterThan(-0.5), "asked no later than the landing");
-        Assert.That(rig.Notices, Is.Empty);
+        // The 12 m rig's turns begin 8 m inside its headland line, and that is told: nothing else is.
+        Assert.That(rig.Notices.Where(n => !n.Text.StartsWith("Headland too narrow for this U-turn")), Is.Empty);
     }
 
     /// <summary>

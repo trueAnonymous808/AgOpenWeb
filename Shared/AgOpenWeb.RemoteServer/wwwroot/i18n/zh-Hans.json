@@ -2507,5 +2507,7 @@
   "Turned round": "掉头后",
   "Zero by turning round": "掉头归零",
   "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "CAN 总线上没有设备应答。请检查电缆是否插好、农具是否通电，以及 CAN-H 和 CAN-L 是否接反。",
-  "It ended, and is started again soon": "已退出，即将重新启动"
+  "It ended, and is started again soon": "已退出，即将重新启动",
+  "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "地头对此掉头太窄：会在地头线前 {length}、仍在作业时就离开本行。",
+  "Skipping passes gives room to turn: {rows}.": "跳行可留出掉头空间：{rows}。"
 }
