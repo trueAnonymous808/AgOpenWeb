@@ -76,6 +76,102 @@ public class TaskControllerFilesTests
         return bytes.ToArray();
     }
 
+    // a program that ends at once, where the task controller would be
+    private string EndsAtOnce()
+    {
+        string file = Path.Combine(Directory.CreateDirectory(Path.Combine(_root, "tc")).FullName, "AOG-TaskController" + (OperatingSystem.IsWindows() ? ".exe" : ""));
+        File.Copy(OperatingSystem.IsWindows() ? Path.Combine(Environment.SystemDirectory, "where.exe") : "/usr/bin/true", file);
+        return file;
+    }
+
+    private static int Starts(TaskControllerProcess iso) => iso.Look(0).Log.Count(l => l.StartsWith(">>> AOG-TaskController started", StringComparison.Ordinal));
+
+    /// <summary>What ran before the update was started after it, whatever was said in between: told to stop, or the program closed.</summary>
+    [TestCase(true)]
+    [TestCase(false)]
+    [Platform(Include = "Win")]
+    public async Task Told_to_stop_during_an_update_it_does_not_come_back_with_the_new_version(bool closed)
+    {
+        var settings = Substitute.For<ISettingsService>();
+        settings.Settings.Returns(new AppSettings());
+        string program = EndsAtOnce();
+        var version = new Version(1, 0);
+        var installing = new TaskCompletionSource();
+        var goOn = new TaskCompletionSource();
+        using var web = new Web(Release("2.0.0", [1, 2, 3]), [1, 2, 3]);
+        var files = new TaskControllerFiles(_program, _data, true, () => new HttpClient(web, false), () => [new TaskControllerFiles.Copy(program, version)],
+            async _ => { installing.SetResult(); await goOn.Task; version = new Version(2, 0, 0); });
+        var iso = new TaskControllerProcess(settings, null, files, linux: false) { AgainAfterS = 30, Others = _ => [] };
+        try
+        {
+            await iso.Check();
+            iso.Start();
+            Assert.That(Starts(iso), Is.EqualTo(1));
+            var update = iso.Update();
+            await installing.Task.WaitAsync(TimeSpan.FromSeconds(20));
+            if (closed) iso.Dispose(); else iso.Stop();
+            goOn.SetResult();
+            await update.WaitAsync(TimeSpan.FromSeconds(20));
+            Assert.That(iso.Look(0).UpdateError, Is.Null);
+            Assert.That((Starts(iso), iso.Look(0).Running, iso.Look(0).Again, settings.Settings.IsobusRuns), Is.EqualTo((1, false, false, closed)));
+        }
+        finally { iso.Dispose(); }
+    }
+
+    /// <summary>Looking at it while it ends, just as it is started: the two waited for each other for good, and the window with them.</summary>
+    [Test]
+    public void It_can_be_looked_at_while_it_starts_and_ends()
+    {
+        if (!TaskControllerProcess.Supported) Assert.Ignore("no programs here");
+        var settings = Substitute.For<ISettingsService>();
+        settings.Settings.Returns(new AppSettings());
+        string program = EndsAtOnce();
+        var iso = new TaskControllerProcess(settings, null, new TaskControllerFiles(_program, _data, installed: () => [new TaskControllerFiles.Copy(program, new Version(1, 0))]), linux: true)
+            { AgainAfterS = 0.001, Others = _ => [] };
+        bool done = false;
+        var lookers = Enumerable.Range(0, 3).Select(_ => new Thread(() => { while (!Volatile.Read(ref done)) iso.Look(0); }) { IsBackground = true }).ToList();
+        var starter = new Thread(() => { for (int i = 0; i < 40; i++) { iso.Start(); Thread.Sleep(5); } iso.Stop(); }) { IsBackground = true };
+        lookers.ForEach(l => l.Start());
+        starter.Start();
+        Assert.That(starter.Join(30000), Is.True, "stands still");
+        Volatile.Write(ref done, true);
+        Assert.That(lookers.All(l => l.Join(5000)), Is.True, "the window stands still");
+        iso.Dispose();
+    }
+
+    /// <summary>Its folder could not be read for a moment as it was to start again: that ended the whole program.</summary>
+    [Test]
+    public void What_keeps_it_from_starting_again_is_waited_out()
+    {
+        if (!TaskControllerProcess.Supported) Assert.Ignore("no programs here");
+        var settings = Substitute.For<ISettingsService>();
+        settings.Settings.Returns(new AppSettings());
+        string program = EndsAtOnce();
+        int asked = 0;
+        string how = "";
+        using var iso = new TaskControllerProcess(settings, null, new TaskControllerFiles(_program, _data, installed: () =>
+        {
+            if (how.Length > 0) asked++;
+            if (how == "no right") throw new UnauthorizedAccessException("no right");
+            return how == "gone" ? [] : [new TaskControllerFiles.Copy(program, new Version(1, 0))];
+        }), linux: true) { AgainAfterS = 0.02, Others = _ => [] };
+        iso.Start();
+        foreach (string h in new[] { "no right", "gone", "no address" })
+        {
+            Assert.That(() => Starts(iso), Is.GreaterThanOrEqualTo(2).After(20000, 20), h);
+            if (h == "no address") settings.Settings.IsobusAdapter = "Proemion";
+            asked = 0;
+            how = h;
+            Assert.That(() => asked, Is.GreaterThanOrEqualTo(3).After(20000, 20), h + ": tried again");
+            how = "";
+            settings.Settings.IsobusAdapter = "";
+            int then = Starts(iso);
+            Assert.That(() => Starts(iso), Is.GreaterThan(then).After(20000, 20), h + " is over");
+        }
+        iso.Stop();
+        Assert.That(iso.Look(0).Again, Is.False);
+    }
+
     private TaskControllerFiles Files(bool windows, HttpMessageHandler web, Func<string, Task>? install = null, params TaskControllerFiles.Copy[] installed) =>
         new(_program, _data, windows, () => new HttpClient(web, false), () => installed, install);
 

@@ -59,6 +59,8 @@ public sealed class TaskControllerProcess : IDisposable
     // Starting and ending, one at a time (_sync is only for what is told to the window)
     private readonly object _turn = new();
     private volatile bool _wanted;   // started and not told to stop: running, or about to be started again
+    private bool _afterUpdate;       // stopped for an update only, and started again after it
+    private bool _closed;            // the program ends: nothing is started any more
     private int _ended;              // how many times in a row it ended by itself
     private double _startedAt;
     private Timer? _again;
@@ -118,17 +120,20 @@ public sealed class TaskControllerProcess : IDisposable
     /// has another than usual); not while it runs.</summary>
     public void Choose(string adapter, int channel, string? address = null)
     {
-        if (Running || !_adapters.Any(a => a.Name == adapter)) return;
-        if (address != null)
+        lock (_turn)   // (not while it is being started with the one before)
         {
-            address = address.Trim();
-            if (address.Length > 80 || address.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('.' or ':' or '-'))) return;
-            _settings.Settings.IsobusAddress = address;
+            if (Running || !_adapters.Any(a => a.Name == adapter)) return;
+            if (address != null)
+            {
+                address = address.Trim();
+                if (address.Length > 80 || address.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('.' or ':' or '-'))) return;
+                _settings.Settings.IsobusAddress = address;
+            }
+            _settings.Settings.IsobusAdapter = adapter;
+            _settings.Settings.IsobusChannel = channel;
+            _settings.Settings.IsobusChannel = Chosen().Channel;
+            _settings.Save();
         }
-        _settings.Settings.IsobusAdapter = adapter;
-        _settings.Settings.IsobusChannel = channel;
-        _settings.Settings.IsobusChannel = Chosen().Channel;
-        _settings.Save();
     }
 
     /// <summary>Looks whether there is a newer AOG-TaskController (the window was opened).</summary>
@@ -138,8 +143,9 @@ public sealed class TaskControllerProcess : IDisposable
     public Task Update()
     {
         if (!Supported) return Task.CompletedTask;
-        bool ran = false;
-        return _files.Get(() => { ran = _wanted; End(); }, () => { if (ran) Start(); });
+        return _files.Get(
+            () => { lock (_turn) { _afterUpdate = _wanted; End(); } },
+            () => { lock (_turn) { if (_afterUpdate) Start(); _afterUpdate = false; } });
     }
 
     /// <summary>With the app: only when it was left switched on.</summary>
@@ -151,7 +157,7 @@ public sealed class TaskControllerProcess : IDisposable
         {
             if (Running) return;
             _ended = 0;
-            Start(byItself: false);
+            TryStart(byItself: false);
         }
     }
 
@@ -173,19 +179,20 @@ public sealed class TaskControllerProcess : IDisposable
         double wait = AgainAfterS * Math.Min(++_ended, 3);
         Log(string.Create(CultureInfo.InvariantCulture, $">>> AOG-TaskController is started again in {wait:0.#} s"));
         _again?.Dispose();
-        _again = new Timer(_ => { lock (_turn) if (_wanted && !Running) Start(byItself: true); }, null, TimeSpan.FromSeconds(wait), Timeout.InfiniteTimeSpan);
+        _again = new Timer(_ => { lock (_turn) if (_wanted && !Running && !TryStart(byItself: true)) StartAgainLater(); }, null, TimeSpan.FromSeconds(wait), Timeout.InfiniteTimeSpan);
     }
 
-    private void Start(bool byItself)
+    // false: something is in the way
+    private bool TryStart(bool byItself)
     {
-        if (!Supported) return;
-        if (_files.Find()?.Path is not { } path) { Log("AOG-TaskController is not installed"); return; }
-        var (adapter, channel) = Chosen();
-        string where = adapter == Proemion ? _settings.Settings.IsobusAddress
-            : adapter == SocketCan ? "can" + (channel - 1).ToString(CultureInfo.InvariantCulture) : channel.ToString(CultureInfo.InvariantCulture);
-        if (where.Length == 0) { Log(OperatorText.Say("Give the address of the CAN adapter first").Wire); return; }
+        if (!Supported || _closed) return false;
         try
         {
+            if (_files.Find()?.Path is not { } path) { Log("AOG-TaskController is not installed"); return false; }
+            var (adapter, channel) = Chosen();
+            string where = adapter == Proemion ? _settings.Settings.IsobusAddress
+                : adapter == SocketCan ? "can" + (channel - 1).ToString(CultureInfo.InvariantCulture) : channel.ToString(CultureInfo.InvariantCulture);
+            if (where.Length == 0) { Log(OperatorText.Say("Give the address of the CAN adapter first").Wire); return false; }
             // One that was left running holds the CAN adapter. (Not when it only starts again: ours has ended, so that one is
             // another program's, and the two would end each other for ever.)
             var others = Others(ProgramName);
@@ -196,7 +203,7 @@ public sealed class TaskControllerProcess : IDisposable
                     try { other.Kill(); other.WaitForExit(2000); }
                     catch (Exception ex) when (ex is Win32Exception or InvalidOperationException) { }
                 }
-            if (byItself && others.Length > 0) { StartAgainLater(); return; }
+            if (byItself && others.Length > 0) return false;
             var start = new ProcessStartInfo
             {
                 FileName = path,
@@ -212,7 +219,9 @@ public sealed class TaskControllerProcess : IDisposable
             var p = new Process { StartInfo = start, EnableRaisingEvents = true };
             p.OutputDataReceived += (_, e) => Heard(e.Data, Now);
             p.ErrorDataReceived += (_, e) => Heard(e.Data, Now);
-            p.Exited += (_, _) => Ended(p);
+            // Not at once: asked whether it still runs, the process itself says that it ended, to whoever asked and with what that one
+            // holds (Look has _sync, and one that starts it _turn: each would wait for the other for good).
+            p.Exited += (_, _) => ThreadPool.QueueUserWorkItem(_ => Ended(p));
             p.Start();
             p.BeginOutputReadLine();
             p.BeginErrorReadLine();
@@ -221,12 +230,13 @@ public sealed class TaskControllerProcess : IDisposable
             _wanted = true;
             Log(">>> AOG-TaskController started: " + adapter + ", " + where);
             Remember(true);
+            return true;
         }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or IOException or UnauthorizedAccessException)
         {
             Log(ex.Message);
             _logger?.LogWarning(ex, "AOG-TaskController could not be started");
-            if (byItself) StartAgainLater();
+            return false;
         }
     }
 
@@ -245,8 +255,12 @@ public sealed class TaskControllerProcess : IDisposable
 
     public void Stop()
     {
-        Remember(false);
-        End();
+        lock (_turn)   // (one that is just being started remembers that it runs)
+        {
+            _afterUpdate = false;
+            Remember(false);
+            End();
+        }
     }
 
     private void Remember(bool on)
@@ -281,8 +295,12 @@ public sealed class TaskControllerProcess : IDisposable
     /// <summary>The app stops: so does the program it started (and it starts again with the app).</summary>
     public void Dispose()
     {
-        End();
-        _process?.Dispose();
+        lock (_turn)
+        {
+            _closed = true;
+            End();
+            _process?.Dispose();
+        }
     }
 
     /// <summary>A line it wrote, at this time (s).</summary>

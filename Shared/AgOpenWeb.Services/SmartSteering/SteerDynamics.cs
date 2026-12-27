@@ -236,7 +236,7 @@ namespace AgOpenWeb.Services.SmartSteering
             for (int i = 3; i < n; i++)
             {
                 if (!Joined(i, 3)) continue;
-                double speed = (s[i][2] - s[i - 3][2]) / (3 * StepS);
+                double speed = (s[i][2] - s[i - 3][2]) / (s[i][0] - s[i - 3][0]);
                 if (Math.Abs(speed) > MovingDegS) (speed > 0 ? right : left).Add(Math.Abs(speed));
             }
             right.Sort();

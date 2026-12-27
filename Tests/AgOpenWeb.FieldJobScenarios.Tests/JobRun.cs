@@ -133,7 +133,10 @@ public sealed class TurnRecord
     public double HeadingAtStart, UAtStart, TangentAtStart;
     /// <summary>Seconds into the turn when the tractor was back on a pass line, facing the other
     /// way, inside the cultivated area (the turn done on the ground); -1 if never seen.</summary>
-    public double BackOnPassSeconds = -1;
+    // On a pass's line and heading along it, inside the work: when first, pass by pass. A turn onto a pass that ends far back
+    // runs past others on its way (Olival, pass 4 to 3: their ends are 87 m apart), and is not on its own there.
+    public readonly Dictionary<int, double> OnPassAt = new();
+    public double BackOnPassSeconds => OnPassAt.TryGetValue(TruthPassAfter, out double at) ? at : -1;
     /// <summary>The pass the real implement was on when the turn began, and 15 s after it ended
     /// (AB lines; int.MinValue = not known).</summary>
     public int TruthPassBefore = int.MinValue, TruthPassAfter = int.MinValue;
@@ -833,13 +836,13 @@ public sealed class JobRun : IAsyncDisposable
                     turn.MaxPivotOutsideM = Math.Max(turn.MaxPivotOutsideM, pivotOut);
                     turn.MinSpeedKmh = Math.Min(turn.MinSpeedKmh, Truth.SpeedKmh);
                     turn.MaxHitchDeg = Math.Max(turn.MaxHitchDeg, Math.Abs(Truth.HitchAngleDeg));
-                    if (turn.BackOnPassSeconds < 0)
+                    if (TruthPass() is var on && !turn.OnPassAt.ContainsKey(on))
                     {
                         double dh = Math.Abs(Math.IEEERemainder((Truth.Heading - Frame.TangentHeading((Truth.E, Truth.N))) - (turn.HeadingAtStart - turn.TangentAtStart) - Math.PI, 2 * Math.PI));
                         double du = Math.Abs(U((Truth.E, Truth.N)) - turn.UAtStart);
                         double onPass = Math.Abs(du / Spacing - Math.Round(du / Spacing)) * Spacing;
                         if (dh < 5 * Math.PI / 180 && du > Spacing / 2 && onPass < 0.3 && Work != null && Ring.Inside((Truth.E, Truth.N), Work))
-                            turn.BackOnPassSeconds = Seconds - turn.StartSeconds;
+                            turn.OnPassAt[on] = Seconds - turn.StartSeconds;
                     }
                 }
                 // Before the first turn the operator looks at the U-turn arrow: a turn toward the

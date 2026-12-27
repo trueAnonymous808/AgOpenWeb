@@ -737,6 +737,7 @@ public partial class RoughFieldWorkTests
             var r = Work(seed, 300, null, SteerMethod.Auto, Job.Lines, season);
             var here = season.Landed.Where(w => w.Any(p => p.In)).Select(w => Math.Abs(w.First(p => p.In).Tool)).ToList();
             TestContext.Out.WriteLine($"{r.Setup}\n{r.Turns} turns, into the work at {string.Join(" ", here.Select(o => $"{100 * o:F0}"))} cm beside the pass");
+            Assert.That(r.TurnsLost, Is.Zero, "what never came onto its pass is not among the measured ones");
             off.AddRange(here);
         }
         off.Sort();
