@@ -90,10 +90,11 @@ for (const t of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown'])
   addEventListener(t, noteInput, { capture: true, passive: true });
 // The map keeps to a small part of what the device can do, so that a weak or hot one stays cool and the steering's page is
 // never held up. Once a second the graphics chip's time for one frame is asked; where it takes too long, or where there is
-// no chip and the processor paints, the map is drawn with fewer pixels, then also less often, then with the work in one even
-// colour. It never goes back by itself: a picture that keeps changing its look is worse than a plain one.
+// no chip and the processor paints, the map is drawn with fewer pixels, then also less often, then without the
+// ground's grain (js/ground-look.js), but never without the pattern of the work: one that turned into an even colour in the
+// middle of a field looked like a fault (reported 2026-12-27). It never goes back by itself: a picture that keeps changing its look is worse than a plain one.
 const MapLoad = (() => {
-  const STEPS = [{ dpr: 1.5, fps: 30 }, { dpr: 1, fps: 30 }, { dpr: 1, fps: 20 }, { dpr: 0.75, fps: 15, plain: true }];
+  const STEPS = [{ dpr: 1.5, fps: 30 }, { dpr: 1, fps: 30 }, { dpr: 1, fps: 20 }, { dpr: 0.75, fps: 15, bare: true }];
   const MOST_MS = 14, ASK_MS = 1000, ASKED = 8;
   let step = 0, gl = null, timer = null, query = null, open = false, asked = 0, times = [], last = 0, known = false;
   function lower(to) {
@@ -139,7 +140,7 @@ const MapLoad = (() => {
     rate = Math.min(rate + to, RATES.length - 1); twice = 0;
   }
   function end() { if (open) { gl.endQuery(timer.TIME_ELAPSED_EXT); open = false; } }
-  return { begin, end, spent, fps: () => Math.min(STEPS[step].fps, RATES[rate]), plain: () => !!STEPS[step].plain, report: () => 'step ' + step + (last ? ', ' + last.toFixed(1) + ' ms a frame on the graphics chip' : '') + (work ? ', ' + work.toFixed(1) + ' ms on the processor, ' + RATES[rate] + ' a second' : '') };
+  return { begin, end, spent, fps: () => Math.min(STEPS[step].fps, RATES[rate]), bare: () => !!STEPS[step].bare, report: () => 'step ' + step + (last ? ', ' + last.toFixed(1) + ' ms a frame on the graphics chip' : '') + (work ? ', ' + work.toFixed(1) + ' ms on the processor, ' + RATES[rate] + ' a second' : '') };
 })();
 // Standing, with nobody at the screen, the picture hardly changes: then the map is drawn five
 // times a second, which spares the battery. Moving off, a touch, a new line or another view of the

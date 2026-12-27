@@ -42,7 +42,7 @@ const GroundLook = (() => {
   const COMMON = `
     uniform shader noise;
     uniform float2 off; uniform float3x3 eye; uniform float size; uniform float4 way; uniform float light;
-    uniform float3 c1; uniform float3 c2; uniform float2 row;
+    uniform float3 c1; uniform float3 c2; uniform float2 row; uniform float bare;
     const float TURN = 6.2831853;
     // rows as far as they can be seen: further off every other one, up to four times apart, then none
     float2 rows(float u, float space, float px) {
@@ -52,8 +52,9 @@ const GroundLook = (() => {
       return float2(mix(a, b, part) * seen, seen);
     }
     float3 soil(float3 a, float3 b, float3 n, float3 m) { return mix(a, b, clamp(n.r * 0.75 + (m.g - 0.5) * 0.8 + (m.r - 0.5) * 0.35 + 0.12, 0.0, 1.0)); }
-    float3 fine(float2 p) { return float3(noise.eval((p + off) * 64.0).rgb); }
-    float3 broad(float2 p) { return float3(noise.eval((p + off) * 8.0).rgb); }
+    // (bare: a device that is slow or hot is spared the noise, most of the cost. The rows, the plants and the colours stay)
+    float3 fine(float2 p) { if (bare > 0.5) return float3(0.5); return float3(noise.eval((p + off) * 64.0).rgb); }
+    float3 broad(float2 p) { if (bare > 0.5) return float3(0.5); return float3(noise.eval((p + off) * 8.0).rgb); }
   `;
   const GROUND = COMMON + `
     half4 main(float2 at) {
@@ -124,9 +125,9 @@ const GroundLook = (() => {
       return half4(half(high / 255.0), half((v - high * 256.0) / 255.0), half(turn), 1.0);
     }`;
 
-  let effects = null, broken = false, noiseImg = null, noiseShader = null, paint = null, ways = null, stamps = [], waysPaint = null, strips = [], wayPaint = null;
+  let effects = null, broken = false, faults = 0, restUntil = 0, noiseImg = null, noiseShader = null, paint = null, ways = null, stamps = [], waysPaint = null, strips = [], wayPaint = null;
   const tool = () => OF[implementKind()] || 'till';
-  const on = () => !broken && !!CK && !!CK.RuntimeEffect && !!config && !!config.display && !!perspM;
+  const on = () => !broken && performance.now() >= restUntil && !!CK && !!CK.RuntimeEffect && !!config && !!config.display && !!perspM;
 
   // A tile that goes on at its edges, from smooth noise of several sizes: red clods, green patches, blue scattered specks.
   function makeNoise() {
@@ -190,7 +191,7 @@ const GroundLook = (() => {
     const w = along(), moves = config.display.fieldTextureMoveable !== false, E = moves ? camE : 0, N = moves ? camN : 0;
     return [rest(E, SPAN), rest(N, SPAN), ...eye(), (pitch > 0.1 ? 1.4 : 1) / (perspM[15] * pxPerM * dpr),
       w.x, w.y, rest((camE - w.e) * w.x + (camN - w.n) * w.y, row[0] * 4), 0, mapIsDay ? 1 : 0.48,
-      ...rgb(colours[0]), ...rgb(colours[1]), ...row];
+      ...rgb(colours[0]), ...rgb(colours[1]), ...row, MapLoad.bare() ? 1 : 0];
   }
   // From the screen to the ground (z = 0): the projection's inverse, column by column. Everything is painted in screen
   // pixels and each finds its place on the ground itself, so nothing that lies behind the camera is ever projected.
@@ -353,11 +354,20 @@ const GroundLook = (() => {
     const uniforms = [...common(look, look.work, look.row), x0, y1, cov.cellSize, 0,
       ...(g ? [g.e0 - camE, g.n0 + g.h * g.cell - camN, g.cell, 1] : [0, 0, 1, 0]),
       ...rgb(plant[0]), plant[1], plant[2], ...rgb(speck[0]), speck[1], ...rgb(swath[0]), swath[1],
-      ((v && v.trackWidth) || 1.8) / 2, 0.22, look.track || 0, t && t.isMultiColoredSections ? 0.45 : 0, look.plant ? 0.05 : 0.2, config.display.realisticWork && !MapLoad.plain() ? 0 : mapIsDay ? 0.8 : 0.62];
+      ((v && v.trackWidth) || 1.8) / 2, 0.22, look.track || 0, t && t.isMultiColoredSections ? 0.45 : 0, look.plant ? 0.05 : 0.2, config.display.realisticWork ? 0 : mapIsDay ? 0.8 : 0.62];
     fill(canvas, effects.work.makeShaderWithChildren(uniforms, [noiseShader, cov.lookShader, g ? g.shader : noiseShader]), area);
     return true;
   }
-  const safe = f => (...a) => { try { return f(...a); } catch (e) { broken = true; console.error('Ground look', e); return false; } };
+  // One fault of the graphics is no reason to go without the pattern for the rest of the day: made anew after a moment, and given up
+  // only when it keeps failing.
+  function fault(e) {
+    console.error('Ground look', e);
+    restUntil = performance.now() + 2000;
+    if (++faults >= 5) broken = true;
+    if (cov) cov.lookShader = cov.lookOf = null;
+    ways = null;
+  }
+  const safe = f => (...a) => { if (broken || performance.now() < restUntil) return false; try { return f(...a); } catch (e) { fault(e); return false; } };
   // The coverage is about to be drawn on (js/map-layers.js): its picture is let go here too.
   function release(c) { if (c.lookShader) c.lookShader.delete(); c.lookShader = c.lookOf = null; }
   return { eye, release: safe(release), ground: safe(ground), coverage: safe(coverage), painted: safe(painted), trail: safe(trail), reset: safe(reset), on: () => on() && !!effects, KINDS, OF };
