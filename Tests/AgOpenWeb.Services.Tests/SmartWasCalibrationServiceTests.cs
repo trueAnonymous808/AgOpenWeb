@@ -357,6 +357,8 @@ public class SmartWasCalibrationServiceTests
         // they would ask for the same step a second time
         FeedSamples(MIN_SAMPLES, _ => 2);
         ConfigurationStore.Instance.AutoSteer.WasOffset -= 200;
+        Assert.That(_service.GetSnapshot().SampleCount, Is.Zero);
+        Drive(StraightHalf + 1);   // (and the path before it)
         FeedSamples(1, _ => 0);
         Assert.That(_service.GetSnapshot().SampleCount, Is.EqualTo(1));
         Assert.That(_service.GetSnapshot().HasValidCalibration, Is.False);

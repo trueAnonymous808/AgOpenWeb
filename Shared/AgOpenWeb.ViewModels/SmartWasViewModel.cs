@@ -226,7 +226,11 @@ public partial class SmartWasViewModel : ObservableObject
         // The new zero must be one the setting takes (and so PGN 252 carries). Checked before the calibration is taken
         // with the largest correction a valid one gives, either way, so one refused is still there; the take refuses a
         // set-up whose zero or scale changed since these were read.
-        double reach = SmartWasCalibrationService.LargestOffsetDeg * PgnBuilder.SentCountsPerDegree(cpdInUse);
+        // A module that takes the zero in finer counts (the CANBUS firmware for Fendt, ten to one) has only a few degrees
+        // inside that range, less than the largest correction: there the one offered is looked at.
+        int finer = _autoSteerService.LastSensorData.WasOffsetScale;
+        double most = finer == 1 ? SmartWasCalibrationService.LargestOffsetDeg : Math.Abs(_smartWas.GetSnapshot().RecommendedOffset);
+        double reach = Math.Round(most * PgnBuilder.SentCountsPerDegree(cpdInUse) * finer);
         if (!FitsPgn(before - reach) || !FitsPgn(before + reach)) return;
         // Taken and let go in one step: a second press finds nothing, and one of another set-up is not applied.
         if (!_smartWas.TakeForApply(out var snap)) return;
@@ -236,7 +240,7 @@ public partial class SmartWasViewModel : ObservableObject
         // they are turned back into counts by that one.
         double cpd = snap.CountsPerDegree;
         if (!UsableScale(cpd)) return;
-        double after = before + Math.Round(snap.RecommendedOffset * PgnBuilder.SentCountsPerDegree(cpd));
+        double after = before + Math.Round(snap.RecommendedOffset * PgnBuilder.SentCountsPerDegree(cpd) * finer);
         if (!FitsPgn(after)) return;
 
         autoSteer.WasOffset = (int)after;

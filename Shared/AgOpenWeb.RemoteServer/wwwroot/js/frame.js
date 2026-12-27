@@ -210,6 +210,7 @@ function skFrame(ts) {
     renderCharts();
     renderRollCorr();
     renderTrackGap();
+    renderRollTurn();
     renderRoadNav();
     renderOffsetFix();
   } catch (e) {

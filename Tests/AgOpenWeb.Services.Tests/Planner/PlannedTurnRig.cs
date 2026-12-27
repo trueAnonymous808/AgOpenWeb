@@ -68,6 +68,8 @@ public sealed class PlannedTurnRig : IDisposable
     private readonly SectionControlService _sections;
     private readonly CoverageMapService _coverage;
     private readonly bool _paint;
+    private readonly bool _simulatorsTractor;
+    private double _wheels;   // degrees, with the simulator's tractor
     private double _e, _n, _h;
     private bool _executing, _reversing;
     private IReadOnlyList<Vec3>? _drivenPath;
@@ -272,7 +274,7 @@ public sealed class PlannedTurnRig : IDisposable
         {
             double to = steer - _wheels, most = Math.Abs(to) > 11 ? 6 : Math.Abs(to) > 5 ? 2 : Math.Abs(to) > 1 ? 0.5 : double.MaxValue;
             _wheels += Math.Clamp(to, -most, most);
-            _h += Step / SmartSteeringStep.SimWheelbaseM * Math.Tan(_wheels * Math.PI / 180.0);
+            _h += Step / AgOpenWeb.Services.SmartSteering.SmartSteeringStep.SimWheelbaseM * Math.Tan(_wheels * Math.PI / 180.0);
         }
         else _h += Step / Wheelbase * Math.Tan(steer * Math.PI / 180.0);
         _e += Math.Sin(_h) * Step; _n += Math.Cos(_h) * Step;

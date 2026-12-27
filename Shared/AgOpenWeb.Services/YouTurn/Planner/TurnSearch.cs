@@ -456,7 +456,18 @@ public sealed class TurnSearch
         // 50 m stretch (a bug report of 14 Dec 2026). No metre of it is cheap: every one costs what a body metre does.
         double freeLeave = asked.From is { } fromStretch ? fromStretch.Length / 2 : double.MaxValue, freeLand = to.Length / 2;
         if (k == k2 && way == landWay) freeLeave = freeLand = 0;
-        double LeaveCost(double metres) => metres + (passCost - 1) * Math.Max(0, metres - freeLeave);
+        // Where the turn leads far back, to the start of another pass, each metre left early is one less to drive back: a pass
+        // ending at an obstacle was left 75 m before it, half its length. Beyond what the turn itself needs, a metre left
+        // is dearer there than the way back over it, and the pass is worked to its end.
+        double needed = double.MaxValue, dearer = 0;
+        if (freeLeave > 0)
+        {
+            var off = _table.PointOn(k, end1, way); var onto = _table.PointOn(k2, to.Entry(landWay), landWay);
+            double back = -(Math.Sin(off.Heading) * (onto.Easting - off.Easting) + Math.Cos(off.Heading) * (onto.Northing - off.Northing));
+            if (back > 6 * r) (needed, dearer) = (3 * r, bodyCost + 0.5 - 1);
+        }
+        double LeaveCost(double metres) => metres + (metres > needed ? dearer * (metres - needed) : 0)
+            + (needed < double.MaxValue ? 0 : (passCost - 1) * Math.Max(0, metres - freeLeave));
         double LandCost(double metres) => metres + (passCost - 1) * Math.Max(0, metres - freeLand);
         (TurnAnswer, bool) No(RefusalReason why, SearchStop stop, int poses = 0, int landings = 0, double have = 0, double needed = 0, bool held = false) =>
             (TurnAnswer.Refused(new TurnRefusal(why, have, needed), new SearchReport(poses, 0, landings, stop)) with { PlainLength = plain }, held);

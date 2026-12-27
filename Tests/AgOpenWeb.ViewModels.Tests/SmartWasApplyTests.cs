@@ -142,6 +142,29 @@ public class SmartWasApplyTests
         Assert.That(_store.AutoSteer.WasOffset, Is.EqualTo(3 + 2 * sent));
     }
 
+    // The CANBUS firmware for Fendt takes the zero in counts ten times finer. A tenth of the correction was applied.
+    [TestCase((byte)10, 1.45, 3 + 2001)]
+    [TestCase((byte)10, -1.45, 3 - 2001)]
+    [TestCase((byte)0, 1.45, 3 + 200)]
+    [TestCase((byte)10, 6.0, 3)]   // past what the setting takes: left, and not taken
+    public void Apply_counts_the_zero_as_finely_as_the_module_takes_it(byte scale, double offset, int zero)
+    {
+        var autoSteer = Substitute.For<IAutoSteerService>();
+        autoSteer.LastSensorData.Returns(new AgOpenWeb.Models.SensorModuleData(0, scale));
+        var dispatcher = Substitute.For<IUiDispatcher>();
+        dispatcher.CheckAccess().Returns(true);
+        Offer(new SmartWasSnapshot
+        {
+            IsCollecting = true, SampleCount = 600, Median = -offset, RecommendedOffset = offset, Confidence = 80,
+            HasValidCalibration = true, CountsPerDegree = 138,
+        });
+        var vm = new SmartWasViewModel(_smartWas, _config, _udp, autoSteer, dispatcher);
+        vm.ApplyCommand.Execute(null);
+
+        Assert.That(_store.AutoSteer.WasOffset, Is.EqualTo(zero));
+        _smartWas.Received(zero == 3 ? 0 : 1).TakeForApply(out Arg.Any<SmartWasSnapshot>());
+    }
+
     // A set-up handed over whose scale takes the new zero past what the setting takes (the panel's ±4000, inside what
     // PGN 252 carries), though the one in use did not: a guard, as the take hands over only the set-up in use. The WAS
     // zero is left as it was.

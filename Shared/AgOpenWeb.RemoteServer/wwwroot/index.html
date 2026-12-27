@@ -592,6 +592,7 @@
       <div class="cfg-grid">
         <label>Roll zero (°)</label><input class="cfg-num" data-key="roll.rollZero" type="number" step="0.01" inputmode="decimal">
         <label></label><button id="vc-rollzero" class="cfg-act cfg-actwide" title="Take the current roll as zero (AgOpenGPS Zero Roll)">Zero Now</button>
+        <label></label><button id="vc-rollturn" class="cfg-act cfg-actwide" title="No level ground is needed: the roll is read twice on the same spot, the second time turned half round">Zero by turning round</button>
         <label></label><button id="vc-rollremove" class="cfg-act cfg-actwide" title="Set the roll offset back to 0">Remove Offset</button>
         <label>Roll filter</label><input class="cfg-num" data-key="roll.rollFilter" type="number" step="0.01" inputmode="decimal">
         <label>Invert roll</label><button class="cfg-tgl" data-key="roll.isRollInvert">Off</button>
@@ -1658,7 +1659,32 @@
       <div class="rc-row"><span>Invert roll</span><button class="rc-tgl" id="rc-invert">Off</button></div>
       <div class="rc-row"><span>Roll Zero Offset</span><span id="rc-offset" class="rc-ro">—</span></div>
       <button class="cfg-act cfg-actwide" id="rc-zero">Zero Roll</button>
+      <button class="cfg-act cfg-actwide" id="rc-turn" title="No level ground is needed: the roll is read twice on the same spot, the second time turned half round">Zero by turning round</button>
     </div>
+  </div>
+  <!-- The roll zero without level ground (js/roll-turn.js): the roll read both ways on one spot. No scrim: the
+       operator turns the tractor meanwhile. -->
+  <div id="rollturn" class="ln-panel fm-panel">
+    <div class="ln-hdr"><button class="ln-x" id="rt-back" title="Back">←</button><span class="ln-hdr-title">Zero by turning round</span><button class="ln-x ln-closex" title="Close">✕</button></div>
+    <div class="cfg-label" id="rt-title"></div>
+    <svg id="rt-pic" viewBox="0 0 300 150" aria-hidden="true">
+      <rect width="300" height="150" rx="6" fill="#8d6e63" opacity="0.3"/>
+      <g data-step="0"><use href="#tg-tractor" transform="translate(150,59) scale(1.15)"/></g>
+      <g data-step="1"><use href="#tg-tractor" transform="translate(150,91) rotate(180) scale(1.15)"/><path stroke="currentColor" stroke-width="2.5" fill="none" d="M215,108 A38,38 0 0 0 215,42 m10,-2 l-10,2 l3,10"/></g>
+      <path stroke="#e53935" stroke-width="3" fill="none" d="M118,64 v22 h7 M182,64 v22 h-7"/>
+    </svg>
+    <div class="sa-hint" id="rt-text"></div>
+    <div class="rc-rows" id="rt-rollrow">
+      <div class="rc-row"><span>Roll now</span><span id="rt-now" class="rc-ro">—</span></div>
+    </div>
+    <div class="rc-rows" id="rt-spot" hidden>
+      <div class="rc-row"><span>Turned</span><span id="rt-turned" class="rc-ro">—</span></div>
+      <div class="rc-row"><span>Beside the first spot</span><span id="rt-across" class="rc-ro">—</span></div>
+      <div class="rc-row"><span>Before or behind it</span><span id="rt-along" class="rc-ro">—</span></div>
+      <div class="sa-hint" id="rt-nofix">No RTK fix: the spot cannot be checked here, go by the marks.</div>
+    </div>
+    <div id="rt-live"></div>
+    <div class="tg-foot"><button class="cfg-act" id="rt-again">Start again</button><button class="cfg-act fj-primary" id="rt-next">Measure</button></div>
   </div>
   <!-- Track gap wizard (js/track-gap.js): a line driven both ways, the gap measured, the antenna's
        side offset set. No scrim: the operator drives meanwhile. -->
@@ -2084,7 +2110,7 @@
       <div class="sw-row"><span class="k">Offset</span><span class="v" id="sw-offset"></span></div>
       <div class="sw-row"><span class="k">Confidence</span><span class="v" id="sw-confidence">0%</span></div>
     </div>
-    <div class="sw-info">Run it while you work: implement in work, working speed, long straight passes (the angle the wheels need to go straight changes with the implement's load). Drive at &gt;2 kph with autosteer engaged. Keep the cross-track error within ±0.5 m. A sample counts only where the tractor drives straight 10 m before and after it, so curves, U-turns and the way back onto the line are left out. Click Apply once confidence reaches 40%+. Apply starts again with no samples: wait for 200 new ones before applying again.</div>
+    <div class="sw-info">Run it while you work: implement in work, working speed, long straight passes (the angle the wheels need to go straight changes with the implement's load). Drive at &gt;2 km/h with autosteer engaged. Keep the cross-track error within ±0.5 m. A sample counts only where the tractor drives straight 10 m before and after it, so curves, U-turns and the way back onto the line are left out. Click Apply once confidence reaches 40%+. Apply starts again with no samples: wait for 200 new ones before applying again.</div>
     <div class="sw-btns">
       <button id="sw-reset" class="sw-b sw-grey rn-gated" data-cmd="smartwas.reset">Reset</button>
       <button id="sw-start" class="sw-b sw-green rn-gated" data-cmd="smartwas.start">Start</button>
@@ -2540,6 +2566,7 @@
   <script src="/js/overlays.js"></script>
   <script src="/js/hud-tools.js"></script>
   <script src="/js/track-gap.js"></script>
+  <script src="/js/roll-turn.js"></script>
   <script src="/js/road-nav.js"></script>
   <script src="/js/card-pane.js"></script>
   <script src="/js/vt.js"></script>

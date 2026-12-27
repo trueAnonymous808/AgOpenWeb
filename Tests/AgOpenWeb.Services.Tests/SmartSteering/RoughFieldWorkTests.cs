@@ -153,7 +153,7 @@ public partial class RoughFieldWorkTests
             new YouTurnStateMachine(new YouTurnCreationService(NullLogger<YouTurnCreationService>.Instance, offset, cfg),
                 new YouTurnPathingService(NullLogger<YouTurnPathingService>.Instance, cfg), NullLogger<YouTurnStateMachine>.Instance, cfg),
             audio, intents, new GpsHeadingFusionService(cfg), NullLogger<GpsPipelineService>.Instance, cfg, new PositionEstimator(),
-            rnd.Next(2) >= 0 ? planner : null);
+            rnd.Next(2) >= 0 && Environment.GetEnvironmentVariable("SEASON_OLDTURN") != "1" ? planner : null);
         pipeline.SetLocalPlane(plane);
         pipeline.SynchronousMode = true;
         GpsCycleResult? last = null;

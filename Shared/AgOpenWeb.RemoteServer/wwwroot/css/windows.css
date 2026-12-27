@@ -2,7 +2,7 @@
    50 px, letters that can be read at arm's length, one plain main button at the bottom. In both looks; the
    menus and the large configuration windows have their own sizes. Before css/phone.css, which makes them as wide as the phone. */
 .ln-panel:is(#stick, #isoimport, #kmlimport, #easydrive, #roadnav, #fromexisting, #newfield, #agsettings, #agupload, #agdownload, #importtracks,
-  #kmlboundary, #fieldbuilder, #recpath, #rollcorr, #trackgap, #appsettings, #language, #hotkeys, #ntripsettings, #ntripprofiles, #ntripeditor, #smartwas,
+  #kmlboundary, #fieldbuilder, #recpath, #rollcorr, #rollturn, #trackgap, #appsettings, #language, #hotkeys, #ntripsettings, #ntripprofiles, #ntripeditor, #smartwas,
   #bugreport, #progupdate, #about, #agiocfg, #agioiso, #agiocom, #agioudp, #logviewer, #newjob, #resumejob) {
   --row: 50px;
   width: 560px; box-sizing: border-box;
@@ -87,7 +87,7 @@
 .agu-name { overflow-wrap: anywhere; }
 :root[data-theme="day"] .agu-bd.ok { color: #12692f; }
 :root[data-theme="day"] .agu-bd.no { color: #a32a1c; }
-.ln-panel:is(#agdownload, #trackgap) :is(.fj-btnrow, .tg-foot) > button { margin-top: 0; }
+.ln-panel:is(#agdownload, #rollturn, #trackgap) :is(.fj-btnrow, .tg-foot) > button { margin-top: 0; }
 /* Road navigation */
 #roadnav .nv-find .cfg-act { min-width: 110px; }
 #roadnav .cfg-act.active { font-weight: 700; }
@@ -114,8 +114,9 @@
 #smartwas .sw-row :is(.k, .v) { font-size: 16px; }
 #smartwas .sw-b:disabled { opacity: 0.45; }
 /* Beside these the map is tapped or watched while driving: they leave it room. */
-.ln-panel:is(#fieldbuilder, #recpath, #trackgap) { width: 360px; }
+.ln-panel:is(#fieldbuilder, #recpath, #rollturn, #trackgap) { width: 360px; }
 #smartwas.ln-panel { width: 420px; }
+@media (max-height: 640px) { .ln-panel#rollturn .rc-row { min-height: 34px; } }
 /* Lines, headland and tramlines; the recorded path */
 #fieldbuilder .trk-list { min-height: 150px; }
 #fieldbuilder .fb-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }

@@ -593,7 +593,7 @@ public partial class RoughFieldWorkTests
         {
             Clock.Set(_clock = new TestClock());
             var season = new Season { WithImu = true };
-            Work(seed, 1200, null, SteerMethod.Mpc, Job.Lines, season);
+            Work(seed, seed == 9042 ? 1800 : 1200, null, SteerMethod.Mpc, Job.Lines, season);   // (9042 gets to short passes, and is taken over often)
             Assert.That(season.Off.Count(o => !o.Bend), Is.GreaterThan(200), $"{seed}: enough of the straight to judge by");
             all.Add(Season.P95(season.Off.Where(o => !o.Bend).Select(o => o.Off)));
             TestContext.Out.WriteLine($"{seed}: {season.Kmh:F1} km/h, {100 * all[^1]:F1} cm");

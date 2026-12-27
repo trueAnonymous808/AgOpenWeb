@@ -251,7 +251,7 @@ public class PlannedTurnTests
             () => $"notices: [{string.Join(" | ", rig.Notices.Select(n => n.Text))}]");
         // (our own warning of the tractor about to leave the field comes as well)
         rig.DriveUntil(_ => false, 20);
-        Assert.That(rig.Notices.Count(n => n.Text.Contains("not in the field")), Is.EqualTo(1), "told once");
+        Assert.That(rig.Notices.Count(n => n.Text.Contains("past the end")), Is.EqualTo(1), "told once");
     }
 
     /// <summary>2.6, from the corpus walk (G25's tip, 56 moves by hand with nothing said): on a curve a pass far
