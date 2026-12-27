@@ -116,6 +116,7 @@ public class SectionControlRealLoopTimingTests
             if (finished) return;
             tick++;
 
+            service.TickedAt(ts);   // as ControlTick does
             service.Update(new Vec3(100, 100, 0), 0, 0, 5.0);
             var section = service.SectionStates[0];
 

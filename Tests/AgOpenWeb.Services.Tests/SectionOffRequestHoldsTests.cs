@@ -8,6 +8,7 @@ using AgOpenWeb.Models.Configuration;
 using AgOpenWeb.Models.Coverage;
 using AgOpenWeb.Models.Sections;
 using AgOpenWeb.Models.State;
+using AgOpenWeb.Models.Timing;
 using AgOpenWeb.Services.Interfaces;
 using AgOpenWeb.Services.Section;
 using NSubstitute;
@@ -70,6 +71,46 @@ public class SectionOffRequestHoldsTests
         _service.Update(new Vec3(0, _n, 0), 0, 0, 2.5);
         _n += 2.5 / Hz;
         return (_service.GetSectionBits() & 1) != 0;
+    }
+
+    /// <summary>
+    /// A computer too busy to deliver the control loop's rate: the phases last their seconds all the same. Counted in
+    /// ticks, a delay of 2 s lasted 2.65 s at 75 ticks a second.
+    /// </summary>
+    [TestCase(1.0)]
+    [TestCase(0.65)]
+    [TestCase(0.2)]
+    public void A_phase_lasts_its_seconds_however_slowly_the_loop_ticks(double delivered)
+    {
+        double dt = 1 / (Hz * delivered), t = 1;
+        bool Late()
+        {
+            _service.TickedAt((long)(t * Clock.Current.Frequency));
+            t += dt;
+            return Tick();
+        }
+        _lookOn = _lookOff = Uncovered;
+        double began = t;
+        while (!_service.SectionStates[0].IsOn && t < 20) Late();
+        Assert.That(t - began, Is.EqualTo(OnSeconds).Within(2 * dt), "on");
+        _lookOn = _lookOff = Covered;
+        began = t;
+        while (_service.SectionStates[0].IsOn && t < 20) Late();
+        Assert.That(t - began, Is.EqualTo(OffSeconds).Within(2 * dt), "off");
+    }
+
+    /// <summary>After a silence of the loop one tick that reads "off" does not switch the section off at once.</summary>
+    [Test]
+    public void One_tick_after_a_silence_is_no_whole_phase()
+    {
+        SectionOn();
+        long f = Clock.Current.Frequency;
+        _service.TickedAt(f);
+        Tick();
+        _lookOn = _lookOff = Covered;
+        _service.TickedAt(6 * f);
+        Tick();
+        Assert.That(_service.SectionStates[0].IsOn, Is.True);
     }
 
     private void SectionOn()

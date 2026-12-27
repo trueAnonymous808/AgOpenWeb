@@ -57,6 +57,29 @@ public class SectionControlService : ISectionControlService
     /// </summary>
     public double TickHz { get; set; } = 10.0;
 
+    // How many periods of TickHz the coming Update stands for: one, unless the loop could not keep its rate.
+    private int _periods = 1;
+    private long _tickedTs;
+    private double _periodsLeft;
+    private const double LongestTickS = 0.5;   // (after a longer silence nothing is known of what the ground was meanwhile)
+
+    /// <summary>
+    /// The time of the coming <see cref="Update"/>. The phases are counted in periods of <see cref="TickHz"/>: a busy
+    /// computer that delivers 75 ticks a second instead of 100 made a turn-off delay of 2 s last 2.65 s, half a metre of
+    /// overlap for each 3 km/h. A tick that comes late counts for the ones that were left out.
+    /// </summary>
+    public void TickedAt(long timestamp)
+    {
+        double periods = _tickedTs == 0 ? 1 : Clock.Current.ElapsedSeconds(_tickedTs, timestamp) * TickHz + _periodsLeft;
+        _tickedTs = timestamp;
+        periods = Math.Min(periods, Math.Max(1, LongestTickS * TickHz));
+        _periods = Math.Max(1, (int)Math.Round(periods));   // (a tick is never less than one: the one after a late tick comes early)
+        _periodsLeft = Math.Max(-1, periods - _periods);
+    }
+
+    // A phase begins with its first tick, however late that one came.
+    private int Counted(int timer) => timer == 0 ? 1 : timer + _periods;
+
     // Section ON/OFF phase ticks are derived from turnOnPhaseSec /
     // turnOffPhaseSec (which already include the SECTION_ON_DELAY_SECONDS /
     // 0.1 s minimum floors for debounce); see UpdateSection. Mapping
@@ -498,7 +521,7 @@ public class SectionControlService : ISectionControlService
         {
             section.SectionOnRequest = true;
             section.SectionOffRequest = false;
-            section.SectionOnTimer++;
+            section.SectionOnTimer = Counted(section.SectionOnTimer);
             section.SectionOffTimer = 0;
 
             // TURNING_ON phase: duration must match the look-ahead anticipation
@@ -529,7 +552,7 @@ public class SectionControlService : ISectionControlService
         {
             section.SectionOffRequest = true;
             section.SectionOnRequest = false;
-            section.SectionOffTimer++;
+            section.SectionOffTimer = Counted(section.SectionOffTimer);
             section.SectionOnTimer = 0;
 
             // TURNING_OFF phase models the valve close time. Section is still
@@ -655,7 +678,7 @@ public class SectionControlService : ISectionControlService
             section.MappingOnTimer = 0;
             return;
         }
-        section.MappingOnTimer++;
+        section.MappingOnTimer = Counted(section.MappingOnTimer);
 
         if (section.MappingOnTimer > MappingOnDelayTicks && !section.IsMappingOn)
         {
@@ -723,7 +746,7 @@ public class SectionControlService : ISectionControlService
     private void StopMapping(int index)
     {
         var section = _sectionStates[index];
-        section.MappingOffTimer++;
+        section.MappingOffTimer = Counted(section.MappingOffTimer);
 
         if (section.MappingOffTimer > MappingOffDelayTicks && section.IsMappingOn)
         {

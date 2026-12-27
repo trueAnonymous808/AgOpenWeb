@@ -134,6 +134,7 @@ public sealed class ControlTick
             _toolPositionService.Update(
                 new Vec3(p.Position.Easting, p.Position.Northing, p.Heading),
                 p.Heading);
+            _sectionControlService.TickedAt(timestampTicks);
             _sectionControlService.Update(
                 _toolPositionService.ToolPosition,
                 _toolPositionService.ToolHeading,

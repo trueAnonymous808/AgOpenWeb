@@ -45,6 +45,12 @@ public interface ISectionControlService
     void Update(Vec3 toolPosition, double toolHeading, double vehicleHeading, double speed);
 
     /// <summary>
+    /// The time (<c>Clock.Current</c>) of the coming <see cref="Update"/>, so that the sections' phases last their
+    /// seconds when the control loop cannot keep its rate. Not told: each Update counts for one period.
+    /// </summary>
+    void TickedAt(long timestamp) { }
+
+    /// <summary>
     /// Publish the field facts <see cref="Update"/> reads (boundary, headland line, field
     /// open, headland on). Called from the UI thread whenever one of them changes; the
     /// control-loop tick reads the latest whole record.
