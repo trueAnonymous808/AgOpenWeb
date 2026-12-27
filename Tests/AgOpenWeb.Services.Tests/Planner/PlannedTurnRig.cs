@@ -82,6 +82,9 @@ public sealed class PlannedTurnRig : IDisposable
     /// <summary>The stretches the cycle counts as worked.</summary>
     public IReadOnlySet<StretchId> Worked => _pipeline.PlannerLink!.Worked;
     public GpsCycleResult? Last { get; private set; }
+    /// <summary>The speed the receiver tells (it moves on at its own all the same).</summary>
+    public double ShownKmh { get; set; } = SpeedKmh;
+
     public List<DrivenTurn> Turns { get; } = new();
     /// <summary>Every notice the operator was given, in English, with the pass the guidance was on.</summary>
     public List<(int Pass, string Text)> Notices { get; } = new();
@@ -360,7 +363,7 @@ public sealed class PlannedTurnRig : IDisposable
         double deg = _h * 180 / Math.PI % 360; if (deg < 0) deg += 360;
         _gps.UpdateGpsData(new GpsData
         {
-            CurrentPosition = new Position { Latitude = w.Latitude, Longitude = w.Longitude, Easting = _e, Northing = _n, Heading = deg, Speed = SpeedKmh / 3.6 * (_reversing ? -1 : 1) },
+            CurrentPosition = new Position { Latitude = w.Latitude, Longitude = w.Longitude, Easting = _e, Northing = _n, Heading = deg, Speed = ShownKmh / 3.6 * (_reversing ? -1 : 1) },
             FixQuality = 4, HasDualHeading = true, ImuHeading = deg, ImuValid = true,
             SentenceType = GpsSentenceType.Simulator, IsValid = true,
         });

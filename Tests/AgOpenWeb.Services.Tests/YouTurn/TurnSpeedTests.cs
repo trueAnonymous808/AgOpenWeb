@@ -105,6 +105,15 @@ public class TurnSpeedTests
         for (int n = -40; n < -3; n += 2) Assert.That(Notice(sm, turn, n, 8), Is.Null);
     }
 
+    [TestCase(16, true)]
+    [TestCase(8, false)]
+    public void A_turn_by_the_button_begins_at_once_and_too_fast_is_told_then(double kmh, bool told)
+    {
+        var effects = Machine().TriggerManual(false, true, Ctx(-40, kmh), new GuidanceWorkingState(), new YouTurnWorkingState());
+        Assert.That(effects.TellOperator, Is.EqualTo(told));
+        Assert.That(OperatorText.English(effects.StatusMessage!), Does.StartWith(told ? "Too fast for the U-turn: slow down below " : "Manual right U-turn started"));
+    }
+
     private static string? Notice(YouTurnStateMachine sm, YouTurnWorkingState turn, double n, double kmh)
     {
         var effects = sm.Tick(Ctx(n, kmh), new GuidanceWorkingState(), turn);

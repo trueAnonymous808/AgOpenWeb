@@ -843,6 +843,7 @@ public sealed partial class YouTurnStateMachine
             ForgetDirectionChoice(turn);
             effects.StatusMessage = $"Manual {(turnLeft ? "left" : "right")} U-turn started";
             effects.TellOperator = false;
+            CheckTurnSpeed(path, ctx.CurrentPosition, 0, effects);   // (it begins here: told now or never)
         }
         else
         {

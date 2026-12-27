@@ -1543,6 +1543,7 @@ internal sealed class PlannedDrive
             }
             var landWay = manual.Way == Along.WithTrack ? Along.AgainstTrack : Along.WithTrack;
             StartManual(manual, track, guidance, turn, effects, view, answer, path, new NextStretch(lands, landWay));
+            _checkSpeed(path, position, 0, effects);   // (it begins here: told now or never)
             return;
         }
         if (question.IsDropped)

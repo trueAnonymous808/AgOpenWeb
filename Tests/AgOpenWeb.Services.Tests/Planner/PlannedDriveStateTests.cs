@@ -287,6 +287,20 @@ public class PlannedDriveStateTests
         Assert.That(rig.Notices, Is.Empty);
     }
 
+    [TestCase(17, true)]
+    [TestCase(7, false)]
+    public void A_manual_turn_begun_too_fast_is_told(double kmh, bool told)
+    {
+        using var rig = new PlannedTurnRig(Case("Olival|AB 159 deg|6m-r6|soft|normal"));
+        var start = rig.Planner!.Stretches(-6)[^1];
+        rig.PutOn(-6, start.Entry(Along.WithTrack) + 5, Along.WithTrack);
+        rig.Fix();
+        rig.ShownKmh = kmh;
+        rig.Manual(left: false);
+        Assert.That(rig.DriveUntil(_ => Drive(rig).State == PlannedDriveState.Turning, 5), Is.True, $"{Drive(rig).State}: {string.Join('|', rig.Notices)}");
+        Assert.That(rig.Notices.Select(x => x.Text), told ? Has.Exactly(1).StartsWith("Too fast for the U-turn") : Is.Empty);
+    }
+
     [Test]
     public void A_manual_turn_asked_on_the_planners_worker_is_asked_until_it_is_answered()
     {
