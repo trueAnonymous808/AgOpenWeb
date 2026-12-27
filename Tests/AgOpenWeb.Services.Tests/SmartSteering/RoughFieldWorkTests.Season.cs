@@ -103,6 +103,12 @@ public partial class RoughFieldWorkTests
         /// <summary>Old wheel tracks (null: none), and corrections that come late (null: always in time).</summary>
         public Ruts? Tracks;
         public Link? Corrections;
+        /// <summary>The unevenness of the ground under the wheels (null: a plane that slopes).</summary>
+        internal Uneven? Humps;
+
+        /// <summary>One of the real things that go wrong, SEASON_...: as the environment says; with SEASON_ALL=1 all of them, but for those set to 0.</summary>
+        public static string Real(string what, string all = "1") => Environment.GetEnvironmentVariable("SEASON_" + what) is { Length: > 0 } s ? s == "0" ? "" : s
+            : Environment.GetEnvironmentVariable("SEASON_ALL") == "1" ? all : "";
 
         /// <summary>
         /// A cab on springs leans out of a bend and down a slope further than the tractor under it, and swings on after a bump; the
@@ -161,9 +167,12 @@ public partial class RoughFieldWorkTests
                 _pressed = t < _touchEnd;
             }
             private double _shake; private bool _pressed;
+            // (one of the box's faults left out, to see what each costs: tilt, turn, shake or press)
+            private readonly string _without = Environment.GetEnvironmentVariable("SEASON_BOXNO") ?? "";
+            private double Unless(string what, double v) => _without == what ? 0 : v;
 
-            public double SeenRoll => (_onTheFrame ? 0 : CabDeg) + BoxRoll + _shake + (_pressed ? _pushRoll : 0) - _pullShare * Math.Atan(_pull) / D;
-            public double SeenTurn => BoxTurn + (_pressed ? _pushTurn : 0);
+            public double SeenRoll => (_onTheFrame ? 0 : CabDeg) + Unless("tilt", BoxRoll) + Unless("shake", _shake) + (_pressed ? Unless("press", _pushRoll) : 0) - _pullShare * Math.Atan(_pull) / D;
+            public double SeenTurn => Unless("turn", BoxTurn) + (_pressed ? Unless("press", _pushTurn) : 0);
         }
 
         /// <summary>What years of work and a hurried morning leave on a tractor (null: nothing).</summary>
@@ -221,14 +230,15 @@ public partial class RoughFieldWorkTests
             var m = (Machine)machine;
             _own = new Random(seed * 7919 + 13);
             _seed = seed;
-            if (Environment.GetEnvironmentVariable("SEASON_CAB") == "1") Cab = new CabAndBox(seed);
-            if (Environment.GetEnvironmentVariable("SEASON_RUTS") == "1") Tracks = new Ruts(seed);
-            if (Environment.GetEnvironmentVariable("SEASON_LINK") == "1") Corrections = new Link(seed);
-            if (Environment.GetEnvironmentVariable("SEASON_WORN") == "1") Wear = new Worn(seed);
-            if (Environment.GetEnvironmentVariable("SEASON_SLIDE") is { Length: > 0 }) SlideCmPerDeg = 0.4 + 1.2 * (_slideRnd = Of(seed, 79)).NextDouble();
+            if (Real("CAB") == "1") Cab = new CabAndBox(seed);
+            if (Real("RUTS") == "1") Tracks = new Ruts(seed);
+            if (Real("LINK") == "1") Corrections = new Link(seed);
+            if (Real("WORN") == "1") Wear = new Worn(seed);
+            if (Real("UNEVEN") == "1") Humps = new Uneven(seed, Ground == Ground.Good);
+            if (Real("SLIDE").Length > 0) SlideCmPerDeg = 0.4 + 1.2 * (_slideRnd = Of(seed, 79)).NextDouble();
             // the roll zero found by standing on one spot both ways round (1.5 cm of place at the antenna's height), not by eye
             if (Environment.GetEnvironmentVariable("SEASON_ROLLZERO") == "turned") m.RollZero = (Of(seed, 81).NextDouble() - 0.5) * 2 * Math.Atan(0.0075 / m.AntennaHeight) / D;
-            if (Environment.GetEnvironmentVariable("SEASON_IMULATE") == "1") ImuLateS = 0.02 + 0.08 * Of(seed, 80).NextDouble();
+            if (Real("IMULATE") == "1") ImuLateS = 0.02 + 0.08 * Of(seed, 80).NextDouble();
             m.Kmh = Kmh = 3 + 15 * _own.NextDouble();
             if (Ground == Ground.Good) { m.Push *= 0.25; m.Slope = Math.Min(m.Slope, 2); m.Slide *= 0.3; }
             else m.Push = Math.Max(m.Push, 0.35);
@@ -261,7 +271,7 @@ public partial class RoughFieldWorkTests
         private void BuildAs(Machine m, string kind)
         {
             double A(double a, double b) => a + _own.NextDouble() * (b - a);
-            string? tyres = Environment.GetEnvironmentVariable("SEASON_TYRES");
+            string? tyres = Real("TYRES", "2");
             // (2: as far as one and a half times the wheel's radius, as measured on large tyres at low pressure)
             if (tyres is "1" or "2") m.TyreM = kind == "combine" ? A(0.3, tyres == "2" ? 1.1 : 0.7) : A(0.2, tyres == "2" ? 0.9 : 0.5);
             _kind = kind switch { "combine" => VehicleType.Harvester, "articulated" => VehicleType.FourWD, _ => VehicleType.Tractor };
@@ -357,7 +367,7 @@ public partial class RoughFieldWorkTests
             if (double.TryParse(Environment.GetEnvironmentVariable("SEASON_HOLD"), out double hold)) cfg.Guidance.GoalPointLookAheadHold = hold;
             if (double.TryParse(Environment.GetEnvironmentVariable("SEASON_INTEGRAL"), out double integral)) cfg.Guidance.PurePursuitIntegralGain = integral;
             _countsAtStart = cfg.AutoSteer.CountsPerDegree; _offsetAtStart = cfg.AutoSteer.WasOffset;
-            string slide = Environment.GetEnvironmentVariable("SEASON_SLIDE") ?? "";
+            string slide = Real("SLIDE");
             if (slide is "held" or "known") cfg.Tool.KeepOnLine = true;
             if (slide == "known") cfg.Tool.SlopeSlideCmPerDeg = Math.Round(SlideCmPerDeg, 1);
         }

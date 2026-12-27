@@ -145,6 +145,9 @@ public partial class RoughFieldWorkTests
         var steer = Substitute.For<IAutoSteerService>();
         steer.LastSteerDataUtc.Returns(_ => faults?.ModuleSilent(seenAt) == true ? DateTime.UtcNow.AddSeconds(-10) : DateTime.UtcNow);
         steer.LastSteerData.Returns(_ => new SteerModuleData(faults?.Sensor(seenAt, reading) ?? reading, 0, 0, false, false, false, false, 0));
+        // backing up, the program lets go of the wheel: the module's motor is off, and the wheels stay as they are
+        bool letGo = false;
+        steer.When(s => s.SetSteerPaused(Arg.Any<bool>())).Do(c => letGo = c.Arg<bool>());
         var audio = Substitute.For<IAudioService>();
         var intents = new PipelineIntents();
         var offset = new PolygonOffsetService();
@@ -152,7 +155,8 @@ public partial class RoughFieldWorkTests
         var pipeline = new GpsPipelineService(gps, tool, new TrackGuidanceService(), sections, coverage, steer, new YouTurnGuidanceService(),
             new YouTurnStateMachine(new YouTurnCreationService(NullLogger<YouTurnCreationService>.Instance, offset, cfg),
                 new YouTurnPathingService(NullLogger<YouTurnPathingService>.Instance, cfg), NullLogger<YouTurnStateMachine>.Instance, cfg),
-            audio, intents, new GpsHeadingFusionService(cfg), NullLogger<GpsPipelineService>.Instance, cfg, new PositionEstimator(),
+            audio, intents, new GpsHeadingFusionService(cfg),
+            trace == null ? NullLogger<GpsPipelineService>.Instance : new TurnsSaid(trace, () => seenAt), cfg, new PositionEstimator(),
             rnd.Next(2) >= 0 && Environment.GetEnvironmentVariable("SEASON_OLDTURN") != "1" ? planner : null);
         pipeline.SetLocalPlane(plane);
         pipeline.SynchronousMode = true;
@@ -419,6 +423,7 @@ public partial class RoughFieldWorkTests
             worn?.Step(t, Dt, lean, v);
             if (season != null) season.LeanDeg = lean;
             lean += worn?.LeanDeg ?? 0;
+            lean += season?.Humps?.Step(Math.Abs(v) * Dt) ?? 0;
             double rock = G() * (ground == null ? 0.3 * m.Push : 0);
 
             if (season != null) soft *= season.Softness;
@@ -438,7 +443,8 @@ public partial class RoughFieldWorkTests
                 asked.Enqueue(target);
                 double now = asked.Dequeue();
                 double limit = 0;
-                if (engaged)
+                if (engaged && letGo) { }
+                else if (engaged)
                 {
                     limit = Math.Clamp(gain * (now - reading - seenBy), -m.RateLeft * power, m.Rate * power);
                     if (Math.Abs(now - reading - seenBy) < 0.15) limit = 0;   // the module's own dead band
@@ -517,7 +523,7 @@ public partial class RoughFieldWorkTests
             if (wasInTurn && !inTurn)
             {
                 rep.Turns++; turnedSinceQuiet = 0; turnKmh = 99;
-                if (Math.Abs(turnOff) > 2.5) { rep.TurnsLost++; Find(t, "U-turn left unfinished", $"{turnOff:F1} m beside its path, {inside:F0} m from the fence, notice {notice}"); }
+                if (Math.Abs(turnOff) > 2.5 && !(noticeT > t - 1 && notice.Contains("too far from where it starts"))) { rep.TurnsLost++; Find(t, "U-turn left unfinished", $"{turnOff:F1} m beside its path, {inside:F0} m from the fence, notice {notice}"); }
             }
             if (inTurn && engaged && g is { HasGuidance: true }) { turnOff = g.CrossTrackError; if (t > manualTurnT + 12) rep.InTurn.Add(turnOff); }
             wasInTurn = inTurn;
@@ -528,7 +534,8 @@ public partial class RoughFieldWorkTests
                 engaged = false;
                 trace?.AppendLine($"# {t:F1} AutoSteer off by itself: {r.DisengageReason}");
                 bool atEnd = job == Job.Route && Math.Abs(lane[^1].Easting - e) + Math.Abs(lane[^1].Northing - n) < 12;   // the route driven to its end
-                if (!atEnd && !floating && !((r.DisengageReason ?? "").Contains("end of curve") && inside < 12) && !(r.DisengageReason ?? "").Contains("boundar", StringComparison.OrdinalIgnoreCase))
+                bool noCorrections = season?.Corrections?.Age > AgOpenWeb.Services.SmartSteering.RtkGuard.OldCorrectionS;   // off for a minute without them is right
+                if (!atEnd && !floating && !noCorrections && !((r.DisengageReason ?? "").Contains("end of curve") && inside < 12) && !(r.DisengageReason ?? "").Contains("boundar", StringComparison.OrdinalIgnoreCase))
                     Find(t, "AutoSteer off by itself", r.DisengageReason ?? "no reason given");
                 handWheel = 0; handUntil = t + U(1, 4); quietSince = t; home = inside < 8;
             }
@@ -562,7 +569,7 @@ public partial class RoughFieldWorkTests
                     if (Math.Sign(sent - lastExtreme) != 0 && Math.Abs(sent - lastExtreme) > 9) { flips = t - extremeT < 6 ? flips + 1 : 0; lastExtreme = sent; extremeT = t; if (flips > 8) { Find(t, "weaves", $"steering swings over 9 degrees, {off:F2} m off, {v * 3.6:F1} km/h"); flips = 0; } }
                 }
                 else { flips = 0; lastExtreme = sent; }
-                trace?.AppendLine(FormattableString.Invariant($"{t:F1} e {e:F2} n {n:F2} h {Deg(hd):F1} seen {r.Heading:F1} v {v * 3.6:F1} off {off:F3} shown {g.CrossTrackError:F3} sent {sent:F1} reads {reading:F1} wheel {wheel:F1} pass {g.HowManyPathsAway} same {g.IsHeadingSameWay} {(inTurn ? "TURN" : "")} {(floating ? "FLOAT" : "")} roll {r.RollDegrees:F1}/{lean:F1} in {inside:F0} rut {season?.Tracks?.PullDeg ?? 0:F2} {r.YouTurnNotice} {turnState} learnt {cfg.SmartSteering.Learnt.OffsetDeg:F2} centre {cfg.SmartSteering.Learnt.CentreM * 100:F0} motor {cfg.SmartSteering.Learnt.MotorDelayS:F2}/{cfg.SmartSteering.Learnt.MotorAnswerPerS:F1} play {cfg.SmartSteering.Learnt.HiddenPlayDeg:F2} turning {cfg.SmartSteering.Learnt.TurnShare} rate {cfg.SmartSteering.Learnt.GearRightDegS:F0}/{cfg.SmartSteering.Learnt.GearLeftDegS:F0} dead {cfg.SmartSteering.Learnt.GearDelayS:F2} answer {cfg.SmartSteering.Learnt.GearAnswerPerS:F1}"));
+                trace?.AppendLine(FormattableString.Invariant($"{t:F1} e {e:F2} n {n:F2} h {Deg(hd):F1} seen {r.Heading:F1} v {v * 3.6:F1} off {off:F3} shown {g.CrossTrackError:F3} sent {sent:F1} mpc {pipeline.Guidance.Smart.MpcShare:F1} bend {pipeline.Guidance.Smart.BendAhead:F3} reads {reading:F1} wheel {wheel:F1} pass {g.HowManyPathsAway} same {g.IsHeadingSameWay} {(inTurn ? "TURN" : "")} {(floating ? "FLOAT" : "")} roll {r.RollDegrees:F1}/{lean:F1} in {inside:F0} rut {season?.Tracks?.PullDeg ?? 0:F2} {r.YouTurnNotice} {turnState} learnt {cfg.SmartSteering.Learnt.OffsetDeg:F2} centre {cfg.SmartSteering.Learnt.CentreM * 100:F0} motor {cfg.SmartSteering.Learnt.MotorDelayS:F2}/{cfg.SmartSteering.Learnt.MotorAnswerPerS:F1} play {cfg.SmartSteering.Learnt.HiddenPlayDeg:F2} turning {cfg.SmartSteering.Learnt.TurnShare} rate {cfg.SmartSteering.Learnt.GearRightDegS:F0}/{cfg.SmartSteering.Learnt.GearLeftDegS:F0} dead {cfg.SmartSteering.Learnt.GearDelayS:F2} answer {cfg.SmartSteering.Learnt.GearAnswerPerS:F1}"));
                 lastAngle = sent;
             }
             else

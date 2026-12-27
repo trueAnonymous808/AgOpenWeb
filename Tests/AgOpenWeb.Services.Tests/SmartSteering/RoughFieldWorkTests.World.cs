@@ -49,6 +49,49 @@ public partial class RoughFieldWorkTests
         }
     }
 
+    /// <summary>What the program's log says of the turns, into the trace of a run: when each was asked, from where and why dropped.</summary>
+    private sealed class TurnsSaid(System.Text.StringBuilder trace, Func<double> now) : Microsoft.Extensions.Logging.ILogger<AgOpenWeb.Services.Pipeline.GpsPipelineService>
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
+        public void Log<TState>(Microsoft.Extensions.Logging.LogLevel logLevel, Microsoft.Extensions.Logging.EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            string line = formatter(state, exception);
+            if (line.Contains("YouTurn]", StringComparison.Ordinal)) trace.AppendLine(FormattableString.Invariant($"# {now():F1} log {line}"));
+        }
+    }
+
+    /// <summary>
+    /// Ground is not a plane: one wheel goes higher than the other for some metres, and on the next pass, some metres beside, it is another
+    /// one. From four days of recordings (Dec 2026, fields of one farm), the lean averaged over 10 m: 0.36, 0.5, 0.75 and 0.9 degrees other
+    /// after 10, 20, 50 and 100 m, and 0.41 to 0.52 beside what the same slope gives on the pass next to it, driven the other way. It is the
+    /// tractor that leans, not the sensor that wanders: the tractor is not steered after it (0.3 to 0.8 cm a degree, the sensor's would be 5).
+    /// A walk with a pull to the middle, 50 m long, by the metres driven; two metres of it are smoothed by the tyres and the wheelbase.
+    /// </summary>
+    internal sealed class Uneven
+    {
+        private readonly Random _r;
+        private readonly double _sd;
+        private double _here, _felt;
+
+        public Uneven(int seed, bool good)
+        {
+            _r = Season.Of(seed, 93);
+            _sd = good ? 0.3 + 0.3 * _r.NextDouble() : 0.6 + 0.4 * _r.NextDouble();
+            _here = _felt = _sd * Bell();
+        }
+
+        private double Bell() => Math.Sqrt(-2 * Math.Log(1 - _r.NextDouble())) * Math.Cos(2 * Math.PI * _r.NextDouble());
+
+        /// <summary>The lean it gives (deg, + : the right side lower), so many metres on.</summary>
+        public double Step(double metres)
+        {
+            double keeps = Math.Exp(-metres / 50);
+            _here = _here * keeps + _sd * Math.Sqrt(1 - keeps * keeps) * Bell();
+            return _felt += (_here - _felt) * (1 - Math.Exp(-metres / 2));
+        }
+    }
+
     /// <summary>
     /// The way the corrections take. On the recordings they are 1.3 s old, now and then 4 to 12, on one morning half the time; once 4
     /// minutes. The receiver goes on with fixed RTK meanwhile: its place walks off slowly, and springs back with the next message.

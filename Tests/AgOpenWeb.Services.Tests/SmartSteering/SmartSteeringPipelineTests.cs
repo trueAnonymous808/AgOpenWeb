@@ -169,6 +169,27 @@ public class SmartSteeringPipelineTests
         }
         return new TrackModel { Name = "winding", Type = AgOpenWeb.Models.Track.TrackType.Curve, Points = p };
     }
+    /// <summary>
+    /// MPC, given a kink, keeps the line until the kink is behind. Handed back a metre before it, with the wheels still being
+    /// turned, iLQR asked for the opposite at once and the tractor ran 45 cm wide (simulated field work, 91074).
+    /// </summary>
+    [Test]
+    public void A_kink_begun_by_MPC_is_finished_by_it()
+    {
+        const double turned = 15 * Math.PI / 180;
+        var p = new List<Vec3>();
+        for (double n = -60; n <= 0; n += 2) p.Add(new Vec3(-Half, n, 0));
+        for (double s = 2; s < 80; s += 2) p.Add(new Vec3(-Half + Math.Sin(turned) * s, Math.Cos(turned) * s, turned));
+        var norths = new List<double>();
+        var run = Drive(s => s.SmartSteering.Method = SteerMethod.Auto,
+            new TrackModel { Name = "kink", Type = AgOpenWeb.Models.Track.TrackType.Curve, Points = p }, new Vec3(0, -50, 0), 34,
+            offLine: (_, n) => { norths.Add(n); return 0; });
+        var byMpc = norths.Zip(run.ByMpc).Where(x => x.Second > 0.5).Select(x => x.First).ToList();
+        Assert.That(byMpc, Is.Not.Empty, "the kink is seen");
+        Assert.That(byMpc.Max(), Is.InRange(2.5, 15), "until it is behind, and no longer");
+        Assert.That(norths.Zip(run.ByMpc).Where(x => x.First > byMpc.Min() && x.First < byMpc.Max()).All(x => x.Second > 0.5), Is.True, "without a break");
+    }
+
     /// <summary>The inner passes of a wave bend sharper than a machine follows: there the automatic choice gives the line to MPC.</summary>
     [TestCase(SteerMethod.Auto, 40, 0)]
     [TestCase(SteerMethod.Auto, 12, 1)]

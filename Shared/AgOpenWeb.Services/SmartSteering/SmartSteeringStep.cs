@@ -138,6 +138,8 @@ internal sealed class SmartSteeringStep
     /// <summary>The learnt own offset (degrees), MPC's share in the hybrid and whether the model gave the last angle: for tests.</summary>
     public double OffsetDeg => _offsetDeg;
     public double MpcShare => Planned ? _ilqrSteers ? 0 : 1 : _blend.MpcShare;
+    /// <summary>The sharpest bend seen ahead (1/m) when the program chose between iLQR and MPC: for tests.</summary>
+    internal double BendAhead { get; private set; }
     public bool LastByModel { get; private set; }
 
     /// <summary>This fix's time (s), what was sent on the fix before (NaN: nothing) and the wheels' reading, for the sample.</summary>
@@ -740,7 +742,11 @@ internal sealed class SmartSteeringStep
                     // stop and swung out by 1 to 2 m, MPC cut the corner. Not round the corners of a route or along a contour, which were
                     // driven once: there it ran wide 13 times on 28 machines, MPC 20 times.)
                     double wide = _ilqrSteers ? 1.5 * IlqrNearM : IlqrNearM;
-                    bool kinks = !_onWay && Math.Abs(AdaptiveLookAhead.TightestCurvature(_path, v * 3 + 5)) > (_ilqrSteers ? KinkCurvature : 0.7 * KinkCurvature);
+                    BendAhead = Math.Abs(AdaptiveLookAhead.TightestCurvature(_path, v * 3 + 5));
+                    bool kinks = !_onWay && BendAhead > (_ilqrSteers ? KinkCurvature : 0.7 * KinkCurvature);
+                    // (until the kink is behind: handed back in the middle of it, the other plan took the wheels out of it again)
+                    if (kinks) _kinkT = _t;
+                    kinks = _t - _kinkT < KinkBehindM / Math.Max(0.5, v);
                     _ilqrSteers = !Articulated && !(Config.Method == SteerMethod.Auto && (_fixS > SlowFixS || kinks)) && Math.Abs(off) < wide && Math.Abs(headingOff) < 0.35 * wide;
                     deg = _ilqrSteers ? IlqrDeg(v, wheelbase, wheels, sideHill, maxDeg, off, headingOff, fresh)
                         : MpcDeg(pivot, v, wheelbase, wheels, sideHill, maxDeg, off, headingOff, fresh);
@@ -839,6 +845,8 @@ internal sealed class SmartSteeringStep
 
     private const double SlowFixS = 0.15;       // a receiver slower than this: MPC holds bends better, and straights as well (28 machines at 5 Hz)
     private const double KinkCurvature = 1 / 20.0;
+    private const double KinkBehindM = 6;
+    private double _kinkT = -1e9;
     private const double IlqrNearM = 0.5;        // from farther off MPC comes onto the line
     private const double IlqrGpsCalm = 5;       // times firmer on the angle with the receiver alone
     private const double TyreRollM = 0.3, HeavyTyreRollM = 0.5;   // rolled until a new angle turns the machine; a combine's
