@@ -2547,5 +2547,6 @@
   "Turned": "Gedreht",
   "Turned round": "Gewendet",
   "Zero by turning round": "Nullen durch Wenden",
-  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Auf dem CAN-Bus antwortet niemand. Prüfe, ob das Kabel eingesteckt ist, das Gerät Strom hat und CAN-H und CAN-L nicht vertauscht sind."
+  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Auf dem CAN-Bus antwortet niemand. Prüfe, ob das Kabel eingesteckt ist, das Gerät Strom hat und CAN-H und CAN-L nicht vertauscht sind.",
+  "It ended, and is started again soon": "Beendet, wird gleich wieder gestartet"
 }

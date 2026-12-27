@@ -2506,5 +2506,6 @@
   "Turned": "Zakrenuto",
   "Turned round": "Posle okreta",
   "Zero by turning round": "Nuliranje okretanjem",
-  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Na CAN magistrali niko ne odgovara. Proverite da li je kabl priključen, da li priključna mašina ima napajanje i da li su CAN-H i CAN-L zamenjeni."
+  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Na CAN magistrali niko ne odgovara. Proverite da li je kabl priključen, da li priključna mašina ima napajanje i da li su CAN-H i CAN-L zamenjeni.",
+  "It ended, and is started again soon": "Završio je i uskoro se ponovo pokreće"
 }

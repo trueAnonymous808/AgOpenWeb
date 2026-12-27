@@ -2506,5 +2506,6 @@
   "Turned": "Đã quay",
   "Turned round": "Sau khi quay",
   "Zero by turning round": "Đặt 0 bằng cách quay đầu",
-  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Không ai trả lời trên bus CAN. Hãy xem cáp đã cắm chưa, nông cụ có điện không và CAN-H, CAN-L có bị đảo không."
+  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Không ai trả lời trên bus CAN. Hãy xem cáp đã cắm chưa, nông cụ có điện không và CAN-H, CAN-L có bị đảo không.",
+  "It ended, and is started again soon": "Đã thoát, sẽ sớm được khởi động lại"
 }

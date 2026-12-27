@@ -958,6 +958,7 @@
   "ISOBUS task controller data (PGN 240)": "ISOBUS task controller data (PGN 240)",
   "ISOBUS task controller not answering: the implement keeps its last state and is not told of section changes": "ISOBUS task controller not answering: the implement keeps its last state and is not told of section changes",
   "ISOBUS: no implement": "ISOBUS: no implement",
+  "It ended, and is started again soon": "It ended, and is started again soon",
   "It stops while it is changed, and the implement's section control with it.": "It stops while it is changed, and the implement's section control with it.",
   "It will be imported and converted to the new format.": "It will be imported and converted to the new format.",
   "Its AgOpenGPS files in this folder are deleted once imported.": "Its AgOpenGPS files in this folder are deleted once imported.",

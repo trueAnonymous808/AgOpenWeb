@@ -2509,5 +2509,6 @@
   "Turned": "Käännetty",
   "Turned round": "Käännettynä",
   "Zero by turning round": "Nollaus ympäri kääntämällä",
-  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "CAN-väylällä ei vastaa kukaan. Tarkista, että kaapeli on kiinni, työkoneessa on virta eivätkä CAN-H ja CAN-L ole ristissä."
+  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "CAN-väylällä ei vastaa kukaan. Tarkista, että kaapeli on kiinni, työkoneessa on virta eivätkä CAN-H ja CAN-L ole ristissä.",
+  "It ended, and is started again soon": "Se päättyi, ja se käynnistetään pian uudelleen"
 }

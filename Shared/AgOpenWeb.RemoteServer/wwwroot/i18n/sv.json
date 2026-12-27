@@ -2506,5 +2506,6 @@
   "Turned": "Vridet",
   "Turned round": "Vänd",
   "Zero by turning round": "Nollställ genom att vända",
-  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Ingen svarar på CAN-bussen. Se efter att kabeln är ansluten, att redskapet har ström och att CAN-H och CAN-L inte är förväxlade."
+  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Ingen svarar på CAN-bussen. Se efter att kabeln är ansluten, att redskapet har ström och att CAN-H och CAN-L inte är förväxlade.",
+  "It ended, and is started again soon": "Den avslutades och startas snart igen"
 }

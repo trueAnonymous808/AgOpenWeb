@@ -2506,5 +2506,6 @@
   "Turned": "Rotit",
   "Turned round": "După întoarcere",
   "Zero by turning round": "Zero prin întoarcere",
-  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Nimeni nu răspunde pe magistrala CAN. Verificați dacă este conectat cablul, dacă utilajul are curent și dacă CAN-H și CAN-L nu sunt inversate."
+  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Nimeni nu răspunde pe magistrala CAN. Verificați dacă este conectat cablul, dacă utilajul are curent și dacă CAN-H și CAN-L nu sunt inversate.",
+  "It ended, and is started again soon": "S-a închis și va fi repornit în curând"
 }

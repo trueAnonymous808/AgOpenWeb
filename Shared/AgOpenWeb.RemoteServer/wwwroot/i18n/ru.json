@@ -2509,5 +2509,6 @@
   "Turned": "Повёрнуто",
   "Turned round": "После разворота",
   "Zero by turning round": "Ноль разворотом кругом",
-  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "На шине CAN никто не отвечает. Проверьте, подключён ли кабель, есть ли питание у орудия и не перепутаны ли CAN-H и CAN-L."
+  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "На шине CAN никто не отвечает. Проверьте, подключён ли кабель, есть ли питание у орудия и не перепутаны ли CAN-H и CAN-L.",
+  "It ended, and is started again soon": "Завершилась и скоро будет запущена снова"
 }

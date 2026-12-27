@@ -2549,5 +2549,6 @@
   "Turned": "Gedraaid",
   "Turned round": "Omgedraaid",
   "Zero by turning round": "Nullen door omkeren",
-  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Op de CAN-bus antwoordt niemand. Kijk of de kabel is aangesloten, of het werktuig stroom heeft en of CAN-H en CAN-L niet zijn verwisseld."
+  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Op de CAN-bus antwoordt niemand. Kijk of de kabel is aangesloten, of het werktuig stroom heeft en of CAN-H en CAN-L niet zijn verwisseld.",
+  "It ended, and is started again soon": "Gestopt, wordt zo opnieuw gestart"
 }

@@ -2506,5 +2506,6 @@
   "Turned": "Rotation",
   "Turned round": "Après demi-tour",
   "Zero by turning round": "Zéro par demi-tour",
-  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Personne ne répond sur le bus CAN. Vérifiez que le câble est branché, que l’outil est alimenté et que CAN-H et CAN-L ne sont pas inversés."
+  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Personne ne répond sur le bus CAN. Vérifiez que le câble est branché, que l’outil est alimenté et que CAN-H et CAN-L ne sont pas inversés.",
+  "It ended, and is started again soon": "Il s’est arrêté et va bientôt redémarrer"
 }

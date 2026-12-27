@@ -2505,5 +2505,6 @@
   "Turned": "Otočené o",
   "Turned round": "Po otočení",
   "Zero by turning round": "Nulovanie otočením",
-  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Na zbernici CAN nikto neodpovedá. Skontrolujte, či je kábel zapojený, či má stroj napájanie a či CAN-H a CAN-L nie sú prehodené."
+  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Na zbernici CAN nikto neodpovedá. Skontrolujte, či je kábel zapojený, či má stroj napájanie a či CAN-H a CAN-L nie sú prehodené.",
+  "It ended, and is started again soon": "Skončil a čoskoro sa znova spustí"
 }

@@ -12,6 +12,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Threading;
 using System.Threading.Tasks;
 using AgOpenWeb.Models;
 using AgOpenWeb.Services.Interfaces;
@@ -21,7 +22,8 @@ namespace AgOpenWeb.Services.Isobus;
 
 /// <summary>
 /// AgIO's ISOBUS window without the window: starts and stops AOG-TaskController (a program of its own that comes with this one, <see cref="TaskControllerFiles"/>)
-/// with the CAN adapter chosen, and keeps what it writes. Switched on, it is started again with the app.
+/// with the CAN adapter chosen, and keeps what it writes. Switched on, it is started again with the app, and when it ends by itself
+/// (it does when the adapter does not answer as it starts: at the start of the machine the network mostly comes later).
 /// </summary>
 public sealed class TaskControllerProcess : IDisposable
 {
@@ -54,6 +56,16 @@ public sealed class TaskControllerProcess : IDisposable
     private double _notSentSince = double.NaN, _notSentLast = double.NaN;
     private Process? _process;
 
+    // Starting and ending, one at a time (_sync is only for what is told to the window)
+    private readonly object _turn = new();
+    private volatile bool _wanted;   // started and not told to stop: running, or about to be started again
+    private int _ended;              // how many times in a row it ended by itself
+    private double _startedAt;
+    private Timer? _again;
+    internal double AgainAfterS = 10;                                             // then twice, then always three times that
+    internal Func<string, Process[]> Others = Process.GetProcessesByName;         // (for the tests)
+    private const double HeldS = 60;                                              // running this long it was a good start
+
     public TaskControllerProcess(ISettingsService settings, ILogger<TaskControllerProcess>? logger = null) : this(settings, logger, new TaskControllerFiles(), OperatingSystem.IsLinux()) { }
 
     internal TaskControllerProcess(ISettingsService settings, ILogger? logger, TaskControllerFiles files, bool linux)
@@ -69,7 +81,7 @@ public sealed class TaskControllerProcess : IDisposable
 
     public sealed record Adapter(string Name, int Channels);
     public sealed record State(bool Supported, bool Installed, bool Running, string Adapter, int Channel, string Address, IReadOnlyList<Adapter> Adapters, IReadOnlyList<string> Log, int Next,
-        string? Version, string? Newest, bool IsNewer, string Update, double Progress, string? UpdateError, bool BusSilent);
+        string? Version, string? Newest, bool IsNewer, string Update, double Progress, string? UpdateError, bool BusSilent, bool Again);
 
     public State Look(int from)
     {
@@ -81,7 +93,7 @@ public sealed class TaskControllerProcess : IDisposable
             int skip = Math.Clamp(from - _firstLine, 0, _log.Count);
             return new State(Supported, here != null, Running, adapter, channel, _settings.Settings.IsobusAddress, _adapters.Select(a => new Adapter(a.Name, a.Channels)).ToList(),
                 _log.Skip(skip).ToList(), _firstLine + _log.Count,
-                files.Version, files.Newest, files.IsNewer, files.State, files.Progress, files.Error, Running && Silent(Now));
+                files.Version, files.Newest, files.IsNewer, files.State, files.Progress, files.Error, Running && Silent(Now), _wanted && !Running);
         }
     }
 
@@ -127,7 +139,7 @@ public sealed class TaskControllerProcess : IDisposable
     {
         if (!Supported) return Task.CompletedTask;
         bool ran = false;
-        return _files.Get(() => { ran = Running; End(); }, () => { if (ran) Start(); });
+        return _files.Get(() => { ran = _wanted; End(); }, () => { if (ran) Start(); });
     }
 
     /// <summary>With the app: only when it was left switched on.</summary>
@@ -135,7 +147,38 @@ public sealed class TaskControllerProcess : IDisposable
 
     public void Start()
     {
-        if (!Supported || Running) return;
+        lock (_turn)
+        {
+            if (Running) return;
+            _ended = 0;
+            Start(byItself: false);
+        }
+    }
+
+    // It ended and nobody told it to: started again after a while, seldomer each time.
+    private void Ended(Process p)
+    {
+        Log(">>> AOG-TaskController stopped");
+        lock (_turn)
+        {
+            if (!_wanted || p != _process) return;
+            if (Now - _startedAt > HeldS) _ended = 0;
+            StartAgainLater();
+        }
+    }
+
+    private void StartAgainLater()
+    {
+        _wanted = true;
+        double wait = AgainAfterS * Math.Min(++_ended, 3);
+        Log(string.Create(CultureInfo.InvariantCulture, $">>> AOG-TaskController is started again in {wait:0.#} s"));
+        _again?.Dispose();
+        _again = new Timer(_ => { lock (_turn) if (_wanted && !Running) Start(byItself: true); }, null, TimeSpan.FromSeconds(wait), Timeout.InfiniteTimeSpan);
+    }
+
+    private void Start(bool byItself)
+    {
+        if (!Supported) return;
         if (_files.Find()?.Path is not { } path) { Log("AOG-TaskController is not installed"); return; }
         var (adapter, channel) = Chosen();
         string where = adapter == Proemion ? _settings.Settings.IsobusAddress
@@ -143,13 +186,17 @@ public sealed class TaskControllerProcess : IDisposable
         if (where.Length == 0) { Log(OperatorText.Say("Give the address of the CAN adapter first").Wire); return; }
         try
         {
-            // one that was left running holds the CAN adapter
-            foreach (var other in Process.GetProcessesByName(ProgramName))
+            // One that was left running holds the CAN adapter. (Not when it only starts again: ours has ended, so that one is
+            // another program's, and the two would end each other for ever.)
+            var others = Others(ProgramName);
+            foreach (var other in others)
                 using (other)
                 {
+                    if (byItself) continue;
                     try { other.Kill(); other.WaitForExit(2000); }
                     catch (Exception ex) when (ex is Win32Exception or InvalidOperationException) { }
                 }
+            if (byItself && others.Length > 0) { StartAgainLater(); return; }
             var start = new ProcessStartInfo
             {
                 FileName = path,
@@ -165,11 +212,13 @@ public sealed class TaskControllerProcess : IDisposable
             var p = new Process { StartInfo = start, EnableRaisingEvents = true };
             p.OutputDataReceived += (_, e) => Heard(e.Data, Now);
             p.ErrorDataReceived += (_, e) => Heard(e.Data, Now);
-            p.Exited += (_, _) => Log(">>> AOG-TaskController stopped");
+            p.Exited += (_, _) => Ended(p);
             p.Start();
             p.BeginOutputReadLine();
             p.BeginErrorReadLine();
             lock (_sync) { _process?.Dispose(); _process = p; _notSentSince = _notSentLast = double.NaN; }
+            _startedAt = Now;
+            _wanted = true;
             Log(">>> AOG-TaskController started: " + adapter + ", " + where);
             Remember(true);
         }
@@ -177,6 +226,7 @@ public sealed class TaskControllerProcess : IDisposable
         {
             Log(ex.Message);
             _logger?.LogWarning(ex, "AOG-TaskController could not be started");
+            if (byItself) StartAgainLater();
         }
     }
 
@@ -208,13 +258,18 @@ public sealed class TaskControllerProcess : IDisposable
 
     private void End()
     {
-        try
+        lock (_turn)
         {
-            if (_process is not { HasExited: false } p) return;
-            // asked first, so it can leave the bus in order
-            if (!AskToEnd(p) || !p.WaitForExit(5000)) p.Kill(true);
+            _wanted = false;
+            _again?.Dispose();
+            try
+            {
+                if (_process is not { HasExited: false } p) return;
+                // asked first, so it can leave the bus in order
+                if (!AskToEnd(p) || !p.WaitForExit(5000)) p.Kill(true);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or Win32Exception) { }   // it has just ended
         }
-        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception) { }   // it has just ended
     }
 
     // It has no window to close on Linux: there SIGTERM is the way to ask.

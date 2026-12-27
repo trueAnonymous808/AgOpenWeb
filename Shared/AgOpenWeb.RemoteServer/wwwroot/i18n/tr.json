@@ -2506,5 +2506,6 @@
   "Turned": "Dönülen",
   "Turned round": "Dönmüş halde",
   "Zero by turning round": "Ters dönerek sıfırlama",
-  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "CAN veri yolunda kimse yanıt vermiyor. Kablonun takılı olduğuna, ekipmanda elektrik olduğuna ve CAN-H ile CAN-L'nin yer değiştirmediğine bakın."
+  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "CAN veri yolunda kimse yanıt vermiyor. Kablonun takılı olduğuna, ekipmanda elektrik olduğuna ve CAN-H ile CAN-L'nin yer değiştirmediğine bakın.",
+  "It ended, and is started again soon": "Kapandı, birazdan yeniden başlatılacak"
 }

@@ -2506,5 +2506,6 @@
   "Turned": "திரும்பியது",
   "Turned round": "திரும்பிய பின்",
   "Zero by turning round": "திரும்பி நின்று பூஜ்ஜியமாக்கல்",
-  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "CAN பஸ்ஸில் யாரும் பதிலளிக்கவில்லை. கேபிள் இணைக்கப்பட்டுள்ளதா, கருவிக்கு மின்சாரம் உள்ளதா, CAN-H மற்றும் CAN-L இடம் மாறவில்லையா எனப் பாருங்கள்."
+  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "CAN பஸ்ஸில் யாரும் பதிலளிக்கவில்லை. கேபிள் இணைக்கப்பட்டுள்ளதா, கருவிக்கு மின்சாரம் உள்ளதா, CAN-H மற்றும் CAN-L இடம் மாறவில்லையா எனப் பாருங்கள்.",
+  "It ended, and is started again soon": "அது நின்றது, விரைவில் மீண்டும் தொடங்கும்"
 }

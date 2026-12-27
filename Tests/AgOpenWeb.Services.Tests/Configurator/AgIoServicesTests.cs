@@ -149,6 +149,52 @@ public class AgIoServicesTests
         Assert.That(iso.Look(0).BusSilent, Is.False, "it does not run");
     }
 
+    /// <summary>With an adapter on the network it ends when that does not answer as it starts, and nobody started it again.</summary>
+    [Test]
+    public void The_task_controller_is_started_again_when_it_ends_by_itself_until_it_is_told_to_stop()
+    {
+        if (!TaskControllerProcess.Supported) Assert.Ignore("no programs here");
+        bool windows = OperatingSystem.IsWindows();
+        string dir = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+        string program = Path.Combine(Directory.CreateDirectory(Path.Combine(dir, "tc")).FullName, TaskControllerFiles.ProgramName + (windows ? ".exe" : ""));
+        try
+        {
+            // a program that ends at once
+            File.Copy(windows ? Path.Combine(Environment.SystemDirectory, "where.exe") : "/usr/bin/true", program);
+            var settings = Substitute.For<ISettingsService>();
+            settings.Settings.Returns(new AppSettings());
+            bool another = false;
+            int looked = 0;
+            using var iso = new TaskControllerProcess(settings, null, new TaskControllerFiles(dir, dir, windows, installed: () => [new TaskControllerFiles.Copy(program, new Version(1, 0))]), linux: true)
+                { AgainAfterS = 0.05, Others = _ => { if (!another) return []; looked++; return [new System.Diagnostics.Process()]; } };
+            int Started() => iso.Look(0).Log.Count(l => l.StartsWith(">>> AOG-TaskController started", StringComparison.Ordinal));
+
+            iso.Start();
+            Assert.That(() => Started(), Is.GreaterThanOrEqualTo(4).After(20000, 20), string.Join("\n", iso.Look(0).Log));
+            Assert.That(settings.Settings.IsobusRuns, Is.True);
+            iso.AgainAfterS = 30;
+            Assert.That(() => iso.Look(0).Again, Is.True.After(20000, 20), "ended, and waits: the window can stop it");
+
+            iso.Stop();
+            Assert.That((iso.Look(0).Again, iso.Look(0).Running, settings.Settings.IsobusRuns), Is.EqualTo((false, false, false)));
+            iso.AgainAfterS = 0.05;
+            int then = Started();
+            Thread.Sleep(400);
+            Assert.That(Started(), Is.EqualTo(then), "told to stop, it is left alone");
+
+            // another program's is not ended for it, and it goes on by itself once that is gone
+            iso.Start();
+            another = true;
+            Assert.That(() => looked, Is.GreaterThanOrEqualTo(3).After(20000, 20));
+            int held = Started();
+            Thread.Sleep(400);
+            Assert.That(Started(), Is.EqualTo(held), "the adapter is another program's now");
+            another = false;
+            Assert.That(() => Started(), Is.GreaterThan(held).After(20000, 20));
+        }
+        finally { try { Directory.Delete(dir, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } }
+    }
+
     [TestCase(true)]
     [TestCase(false)]
     public void An_isobus_adapter_on_the_network_has_an_address_and_does_not_start_without_it(bool linux)

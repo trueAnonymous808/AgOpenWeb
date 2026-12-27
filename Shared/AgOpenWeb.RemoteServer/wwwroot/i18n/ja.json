@@ -2506,5 +2506,6 @@
   "Turned": "回転角",
   "Turned round": "反転後",
   "Zero by turning round": "反転してゼロ合わせ",
-  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "CAN バス上で応答がありません。ケーブルが接続されているか、作業機に電源が入っているか、CAN-H と CAN-L が逆になっていないか確認してください。"
+  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "CAN バス上で応答がありません。ケーブルが接続されているか、作業機に電源が入っているか、CAN-H と CAN-L が逆になっていないか確認してください。",
+  "It ended, and is started again soon": "終了しました。まもなく再起動します"
 }

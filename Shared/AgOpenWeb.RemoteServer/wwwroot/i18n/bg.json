@@ -2506,5 +2506,6 @@
   "Turned": "Завъртян",
   "Turned round": "След обръщане",
   "Zero by turning round": "Нулиране с обръщане",
-  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Никой не отговаря по CAN шината. Проверете дали кабелът е включен, дали машината има захранване и дали CAN-H и CAN-L не са разменени."
+  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Никой не отговаря по CAN шината. Проверете дали кабелът е включен, дали машината има захранване и дали CAN-H и CAN-L не са разменени.",
+  "It ended, and is started again soon": "Спря и скоро ще бъде стартирана отново"
 }

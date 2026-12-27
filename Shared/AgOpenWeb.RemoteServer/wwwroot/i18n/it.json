@@ -2506,5 +2506,6 @@
   "Turned": "Ruotato",
   "Turned round": "Dopo il mezzo giro",
   "Zero by turning round": "Azzera girando il mezzo",
-  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Nessuno risponde sul bus CAN. Controlla che il cavo sia collegato, che l'attrezzo sia alimentato e che CAN-H e CAN-L non siano invertiti."
+  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Nessuno risponde sul bus CAN. Controlla che il cavo sia collegato, che l'attrezzo sia alimentato e che CAN-H e CAN-L non siano invertiti.",
+  "It ended, and is started again soon": "Si è chiuso e verrà riavviato a breve"
 }

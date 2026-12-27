@@ -2545,5 +2545,6 @@
   "Turned": "Pagriezts",
   "Turned round": "Apgriezies",
   "Zero by turning round": "Nulle, apgriežoties apkārt",
-  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "CAN kopnē neviens neatbild. Pārbaudiet, vai kabelis ir pievienots, vai agregātam ir strāva un vai CAN-H un CAN-L nav samainīti."
+  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "CAN kopnē neviens neatbild. Pārbaudiet, vai kabelis ir pievienots, vai agregātam ir strāva un vai CAN-H un CAN-L nav samainīti.",
+  "It ended, and is started again soon": "Beidza darbu un drīz tiks palaists no jauna"
 }

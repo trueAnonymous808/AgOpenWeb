@@ -2546,5 +2546,6 @@
   "Turned": "Pasisukta",
   "Turned round": "Apsisukus",
   "Zero by turning round": "Nulis apsisukant",
-  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "CAN magistralėje niekas neatsako. Patikrinkite, ar prijungtas kabelis, ar padargas turi maitinimą ir ar nesukeisti CAN-H ir CAN-L."
+  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "CAN magistralėje niekas neatsako. Patikrinkite, ar prijungtas kabelis, ar padargas turi maitinimą ir ar nesukeisti CAN-H ir CAN-L.",
+  "It ended, and is started again soon": "Baigė darbą ir netrukus bus paleista iš naujo"
 }
