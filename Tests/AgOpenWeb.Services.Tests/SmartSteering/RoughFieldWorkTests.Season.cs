@@ -129,8 +129,9 @@ public partial class RoughFieldWorkTests
                 double U(double a, double b) => a + _r.NextDouble() * (b - a);
                 double soft = U(0.7, 1.3), hz = U(1, 1.8);
                 _softDegPerG = soft * 11.4 / (hz * hz); _rad = 2 * Math.PI * hz; _damp = U(0.15, 0.4); _along = U(1.2, 2.2); _stop = U(2.5, 4.5);
-                _loose = U(0, 0.5); _rattle = 0.4 * _loose; _onTheFrame = _r.Next(4) == 0;
-                _touchT = U(40, 300); _pullShare = U(0, 0.6); _pullLag = U(0.2, 1);
+                _loose = U(0, 0.5); if (Environment.GetEnvironmentVariable("SEASON_BOX") == "fixed") _loose = 0;   // (screwed down: what a loose one costs)
+                _rattle = 0.4 * _loose; _onTheFrame = _r.Next(4) == 0;
+                _touchT = U(40, 300); _pullShare = Environment.GetEnvironmentVariable("SEASON_PULL") == "0" ? 0 * U(0, 0.6) : U(0, 0.6); _pullLag = U(0.2, 1);
             }
 
             public void Step(double t, double dt, double leanDeg, double h, double v, double bumpDeg)
