@@ -12,6 +12,10 @@ public partial class RoughFieldWorkTests
     /// Old wheel tracks in the field, along the line. For 30 to 150 m a front wheel runs in one that lies up to 12 cm beside where the tractor
     /// drives: its wall pushes the wheel back to its middle, as strongly as half a degree to two and a half of steering, until
     /// the tractor is steered out of it.
+    /// <para>One field in four is full of them, on the others they are far between. Of a push that the wheels do not explain 0.04 to
+    /// 0.12 is left 2 to 4 s later on the four days of recordings of Dec 2026 (one tractor, 10.6 hours). Here it is 0.00 without
+    /// tracks (the middle one of 21 drives), 0.14 with every field full of them and 0.03 like this, over 0.1 on one drive in three.
+    /// SEASON_RUTS=2: every field full of them all the same.</para>
     /// </summary>
     internal sealed class Ruts
     {
@@ -22,10 +26,11 @@ public partial class RoughFieldWorkTests
         public double PullDeg;
         public double Metres;
 
-        public Ruts(int seed)
+        public Ruts(int seed, bool everyField)
         {
             _r = Season.Of(seed, 91);
             _most = U(0.5, 2.5); _every = U(80, 400); _next = U(20, 200);
+            if (!everyField && Season.Of(seed, 92).NextDouble() >= 0.25) { _every *= 10; _next *= 10; }
         }
         private double U(double a, double b) => a + _r.NextDouble() * (b - a);
 

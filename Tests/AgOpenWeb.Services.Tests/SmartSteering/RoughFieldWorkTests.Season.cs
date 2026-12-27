@@ -231,7 +231,7 @@ public partial class RoughFieldWorkTests
             _own = new Random(seed * 7919 + 13);
             _seed = seed;
             if (Real("CAB") == "1") Cab = new CabAndBox(seed);
-            if (Real("RUTS") == "1") Tracks = new Ruts(seed);
+            if (Real("RUTS") is { Length: > 0 } ruts) Tracks = new Ruts(seed, ruts == "2");
             if (Real("LINK") == "1") Corrections = new Link(seed);
             if (Real("WORN") == "1") Wear = new Worn(seed);
             if (Real("UNEVEN") == "1") Humps = new Uneven(seed, Ground == Ground.Good);
