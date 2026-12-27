@@ -35,6 +35,14 @@ public static class BackendServices
 {
     public static IServiceCollection AddBackendServices(this IServiceCollection services)
     {
+        // The head's logging, set up before this, made one that never throws at the one who logs (SafeLoggerFactory).
+        if (services.LastOrDefault(d => d.ServiceType == typeof(Microsoft.Extensions.Logging.ILoggerFactory))?.ImplementationType is { } logging)
+        {
+            services.AddSingleton(logging);
+            services.AddSingleton<Microsoft.Extensions.Logging.ILoggerFactory>(sp =>
+                new AgOpenWeb.Services.Logging.SafeLoggerFactory((Microsoft.Extensions.Logging.ILoggerFactory)sp.GetRequiredService(logging)));
+        }
+
         // Centralized application state (single source of truth)
         // The backend's state: the statics point to it while it runs, let go when it stops (BackendStateLease).
         services.AddSingleton<AgOpenWeb.Models.State.BackendStateLease>();

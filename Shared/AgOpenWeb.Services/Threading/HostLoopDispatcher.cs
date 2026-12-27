@@ -82,16 +82,29 @@ public sealed class HostLoopDispatcher : IUiDispatcher, IUiTimerFactory, IDispos
                 // written to the debugger: a continuation after an await is a work item
                 // too, and its failure must show up in a field log.
                 System.Diagnostics.Debug.WriteLine($"[HostLoop] callback threw: {ex}");
-                if (Logger is { } errLog)
-                    Microsoft.Extensions.Logging.LoggerExtensions.LogError(errLog, ex,
-                        "[HostLoop] Work item threw ({Method})", work.Method.DeclaringType?.Name + "." + work.Method.Name);
+                Report(ex, default, work);
             }
             var took = System.Diagnostics.Stopwatch.GetElapsedTime(t0);
-            if (took > SlowWorkThreshold && Logger is { } log)
+            if (took > SlowWorkThreshold)
+                Report(null, took, work);
+        }
+    }
+
+    /// <summary>A report that cannot be written ends neither the loop nor, thrown on this thread, the program.</summary>
+    private void Report(Exception? threw, TimeSpan took, Action work)
+    {
+        if (Logger is not { } log) return;
+        try
+        {
+            string method = work.Method.DeclaringType?.Name + "." + work.Method.Name;
+            if (threw is not null)
+                Microsoft.Extensions.Logging.LoggerExtensions.LogError(log, threw, "[HostLoop] Work item threw ({Method})", method);
+            else
                 Microsoft.Extensions.Logging.LoggerExtensions.LogWarning(log,
                     "[HostLoop] Work item held the loop for {Ms:F0} ms ({Method}); {Queued} queued behind it",
-                    took.TotalMilliseconds, work.Method.DeclaringType?.Name + "." + work.Method.Name, _queue.Count);
+                    took.TotalMilliseconds, method, _queue.Count);
         }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[HostLoop] the log threw: {ex}"); }
     }
 
     public bool CheckAccess() => Environment.CurrentManagedThreadId == _threadId;
