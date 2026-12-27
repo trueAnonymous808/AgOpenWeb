@@ -40,6 +40,36 @@ function turnStartAcross(r, p, q, keep) {
   if (Math.abs(pick ? A1 : A2) < 1 || Math.abs(pick ? A1 : A2) > Math.abs(pick ? A2 : A1) + 1) return null;   // the turning side is the smaller one
   return { a: { e: a.e, n: a.n }, b: { e: b.e, n: b.n }, out: pick ? o1 : outOf(two, A2), land };
 }
+// How far the line's middle is from the edge on the turning side.
+function turnStartFromEdge(r, s) {
+  const m = { e: (s.a.e + s.b.e) / 2, n: (s.a.n + s.b.n) / 2 };
+  let best = Infinity;
+  r.forEach((p, i) => {
+    const q = r[(i + 1) % r.length], de = q.e - p.e, dn = q.n - p.n, den = s.out.e * dn - s.out.n * de;
+    if (Math.abs(den) < 1e-9) return;
+    const d = ((p.e - m.e) * dn - (p.n - m.n) * de) / den, t = ((p.e - m.e) * s.out.n - (p.n - m.n) * s.out.e) / den;
+    if (d >= -0.01 && t >= 0 && t <= 1) best = Math.min(best, Math.max(0, d));
+  });
+  return isFinite(best) ? best : 0;
+}
+// The line kept as it lies and moved out by so many metres; nothing where it would leave the field.
+function turnStartMoved(r, s, by) {
+  const at = p => ({ e: p.e + s.out.e * by, n: p.n + s.out.n * by });
+  return turnStartAcross(r, at(s.a), at(s.b), s.out);
+}
+// Of the lines, the one a tractor at p driving h (radians) comes to first; -1 when none is ahead of it (within 15 degrees of its way: none of its pass's).
+function turnStartAhead(lines, p, h) {
+  let best = -1, near = Infinity;
+  const we = Math.sin(h), wn = Math.cos(h);
+  lines.forEach((s, i) => {
+    const crossing = s.out.e * we + s.out.n * wn, de = s.b.e - s.a.e, dn = s.b.n - s.a.n, l2 = de * de + dn * dn;
+    if (crossing < 0.26 || !(l2 > 0)) return;
+    const d = ((s.a.e - p.e) * s.out.e + (s.a.n - p.n) * s.out.n) / crossing;
+    const along = ((p.e + we * d - s.a.e) * de + (p.n + wn * d - s.a.n) * dn) / l2;
+    if (d > 0 && d < near && along >= 0 && along <= 1) { near = d; best = i; }
+  });
+  return best;
+}
 
 const AbDraw = (() => {
   const $ = id => document.getElementById(id);
@@ -178,27 +208,12 @@ const AbDraw = (() => {
 
   // ---- where the turns start ----
   const lenText = m => toDisplayUnit(m, 'm').toFixed(1) + ' ' + unitLabel('m');
-  // How far the line's middle is from the edge on the turning side.
-  function fromEdge(s) {
-    const r = rings()[0], m = { e: (s.a.e + s.b.e) / 2, n: (s.a.n + s.b.n) / 2 };
-    let best = Infinity;
-    r.forEach((p, i) => {
-      const q = r[(i + 1) % r.length], de = q.e - p.e, dn = q.n - p.n, den = s.out.e * dn - s.out.n * de;
-      if (Math.abs(den) < 1e-9) return;
-      const d = ((p.e - m.e) * dn - (p.n - m.n) * de) / den, t = ((p.e - m.e) * s.out.n - (p.n - m.n) * s.out.e) / den;
-      if (d >= -0.01 && t >= 0 && t <= 1) best = Math.min(best, Math.max(0, d));
-    });
-    return isFinite(best) ? best : 0;
-  }
   // The line kept as it lies and its middle carried to a spot; nothing where it would leave the field.
   function carry(s, e, n) {
     const m = { e: (s.a.e + s.b.e) / 2, n: (s.a.n + s.b.n) / 2 }, by = (e - m.e) * s.out.e + (n - m.n) * s.out.n;
     return shift(s, by);
   }
-  function shift(s, by) {
-    const at = p => ({ e: p.e + s.out.e * by, n: p.n + s.out.n * by });
-    return turnStartAcross(rings()[0], at(s.a), at(s.b), s.out);
-  }
+  const fromEdge = s => turnStartFromEdge(rings()[0], s), shift = (s, by) => turnStartMoved(rings()[0], s, by);
   function setStart(i, s) { if (s) { starts[i] = s; startsDirty = true; } show(); }
   // A tap at an end: a line along that edge, as far in as two widths of the tool or the turn itself.
   function startAt(e, n) {

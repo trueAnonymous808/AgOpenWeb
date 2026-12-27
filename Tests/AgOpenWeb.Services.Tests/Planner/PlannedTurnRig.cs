@@ -107,6 +107,10 @@ public sealed class PlannedTurnRig : IDisposable
     internal TurnPlannerService Service => _service;
 
     private readonly List<Vec3>? _headland;
+    private readonly Boundary _boundary;
+
+    /// <summary>The operator marks the lines the turns start at (the Draw AB window's Turn start).</summary>
+    public void MarkTurnStarts(params TurnStart[] starts) => _boundary.TurnStarts = starts;
 
     /// <summary>The host loop gives the cycle the field's headland line again, unchanged, as the app does with every
     /// sync of the guidance state (a turn completed, AutoSteer switched).</summary>
@@ -171,7 +175,7 @@ public sealed class PlannedTurnRig : IDisposable
         _pipeline.Start();
         _pipeline.SetHasActiveField(true);
         _pipeline.SetSimulatorEnabled(true);
-        var boundary = new Boundary
+        var boundary = _boundary = new Boundary
         {
             OuterBoundary = new BoundaryPolygon { Points = fence.Select(p => new BoundaryPoint(p.Easting, p.Northing, 0)).ToList(), IsHard = c.Hard },
             InnerBoundaries = c.Field.Obstacles.Select(o => new BoundaryPolygon { Points = o.Select(p => new BoundaryPoint(p.Easting, p.Northing, 0)).ToList() }).ToList(),

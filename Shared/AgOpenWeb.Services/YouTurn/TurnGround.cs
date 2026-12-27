@@ -50,7 +50,10 @@ public sealed class TurnGround
             || !ReferenceEquals(track.Points, _markedKey.Track) || track.Points.Count != _markedKey.TrackCount)
         {
             _markedKey = key;
-            _marked = MarkedGround.Build(whole, marks, track.Points) ?? whole;
+            var before = _marked as MarkedGround;
+            var built = MarkedGround.Build(whole, marks, track.Points);
+            built?.LearnFrom(before);
+            _marked = built ?? whole;
         }
         return _marked;
     }

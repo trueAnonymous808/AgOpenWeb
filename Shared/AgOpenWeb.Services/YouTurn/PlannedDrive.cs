@@ -177,10 +177,14 @@ internal sealed class PlannedDrive
 
     /// <summary>The turn planned or driven: its path, where it comes from and lands, and what the working state
     /// shows of it.</summary>
-    private sealed class PlannedTurn(List<Vec3> path, NextStretch onto, double leavesAt, double landsAt)
+    private sealed class PlannedTurn(ITurnPlanner? planner, List<Vec3> path, NextStretch onto, double leavesAt, double landsAt)
     {
+        /// <summary>The planner it is of: another in use means the operator has changed something it was planned for (<see cref="Outdated"/>).</summary>
+        public ITurnPlanner? Planner = planner;
         public List<Vec3> Path { get; } = path;
-        public NextStretch Onto { get; } = onto;
+        public NextStretch Onto { get; set; } = onto;
+        /// <summary>Driven as it was planned though the operator has changed something since (<see cref="StaysAsItWas"/>).</summary>
+        public bool AsItWas;
         public double LeavesAt { get; } = leavesAt;
         /// <summary>Where its path ends on the pass it lands on, metres along that pass.</summary>
         public double LandsAt { get; } = landsAt;
@@ -264,6 +268,19 @@ internal sealed class PlannedDrive
 
     /// <summary>Where the drive was at the end of the last fix.</summary>
     public PlannedDriveState State { get; private set; }
+
+    /// <summary>The turn planned at the end ahead of the tractor: the pass and the way, where it leaves the pass, and where the
+    /// stretch it leaves ends. Null with none, one being driven, one that another <paramref name="planner"/> made, or a way
+    /// round an obstacle.</summary>
+    public ((int Pass, Along Way) End, Vec3 Start, Vec3 PassEnds)? Ahead(ITurnPlanner? planner)
+    {
+        if (planner == null || _turn is not { Driven: false, AsItWas: false, From: { } from } t || !ReferenceEquals(t.Planner, planner)
+            || (t.Onto.Stretch.Pass == from.Stretch.Pass && t.Onto.Way == from.Way)) return null;
+        foreach (var s in planner.Stretches(from.Stretch.Pass))
+            if (s.Id == from.Stretch)
+                return ((from.Stretch.Pass, from.Way), planner.PointOn(from.Stretch.Pass, t.LeavesAt, from.Way), planner.PointOn(from.Stretch.Pass, s.Exit(from.Way), from.Way));
+        return null;
+    }
 
     /// <summary>What is known of the end kept; null with none.</summary>
     public EndOutcome? End => _end?.Outcome;
@@ -573,9 +590,15 @@ internal sealed class PlannedDrive
 
             if (landed != null) _place = default; // on the stretch the turn landed on
             else if (view.Planner is { } planner && here != null)
-                state = LookAtPlace(planner, here, pass, way, ctx.Boundary, effects);
+            {
+                // Moved in, the turn planned may begin where the tractor's stretch now has ended.
+                if (here.Kind is PlaceKind.PastLastStretch or PlaceKind.NoStretch && Outdated(planner)
+                    && !StaysAsItWas(planner, StretchBehind(planner, pass, way, here)?.Id ?? _turn!.From?.Stretch ?? new StretchId(pass, 0), way, here.S, position.Speed))
+                    DropOutdated(turn, effects);
+                if (_turn is not { AsItWas: true }) state = LookAtPlace(planner, here, pass, way, ctx.Boundary, effects);
+            }
 
-            if (_turn == null && view.Planner is { } asked)
+            if (view.Planner is { } asked && (_turn == null || Outdated(asked)))
             {
                 if (landed is { } to)
                 {
@@ -724,6 +747,7 @@ internal sealed class PlannedDrive
                 if (next.End == OrderEnd.FieldDone)
                 {
                     end.Outcome = EndOutcome.FieldDone;
+                    DropOutdated(turn, effects);
                     var done = OperatorText.Say("End of field reached");
                     TellAgain(end, turn, ctx.CurrentPosition.Speed, done);
                     Tell(effects, done);
@@ -783,6 +807,7 @@ internal sealed class PlannedDrive
                 questions[end.Index] = deeper;
                 continue;
             }
+            if (StaysAsItWas(planner, on, way, notBefore, ctx.CurrentPosition.Speed)) return;
             end.FirstRefusal ??= question.Answer?.Refusal;
             if (question.Answer?.Refusal is { Reason: RefusalReason.LongerThanMaxTurnLength } tooLong
                 && (end.TooLong == null || tooLong.Needed < end.TooLong.Needed))
@@ -1071,6 +1096,7 @@ internal sealed class PlannedDrive
     private void NoTurn(EndAhead end, YouTurnWorkingState turn, double speed, YouTurnEffects effects, OperatorText why)
     {
         end.Outcome = EndOutcome.NoTurn;
+        DropOutdated(turn, effects);
         TellAgain(end, turn, speed, why);
         Tell(effects, why);
     }
@@ -1100,7 +1126,7 @@ internal sealed class PlannedDrive
         YouTurnEffects effects, EndAhead end, NextStretch onto, TurnAnswer answer, IReadOnlyList<Vec3> path)
     {
         end.Outcome = EndOutcome.Turn;
-        _turn = new PlannedTurn(WithLeadOut(end.Planner, path, onto), onto, answer.LeavesAt, answer.LandsAt) { From = (end.From, end.Way) };
+        _turn = new PlannedTurn(end.Planner, WithLeadOut(end.Planner, path, onto), onto, answer.LeavesAt, answer.LandsAt) { From = (end.From, end.Way) };
         Aim(_turn, track, abHeading, guidance, effects, "Planner");
         turn.YouTurnCounter = 0;
         effects.SyncTurnPathToMap = true;
@@ -1209,6 +1235,49 @@ internal sealed class PlannedDrive
         _turn = null;
         _end = null;
         YouTurnStateMachine.DiscardPlannedTurn(turn);
+    }
+
+    /// <summary>
+    /// The turn planned and not yet driven is of a planner no longer in use: the operator has moved the turns in or out,
+    /// or changed the radius, the headland or the field since. Its end is asked again of the planner there is, and it stays
+    /// until that has the new turn (<see cref="Accept"/>) or none (<see cref="DropOutdated"/>), or the tractor comes to it.
+    /// </summary>
+    private bool Outdated(ITurnPlanner planner) => _turn is { Driven: false } t && !ReferenceEquals(t.Planner, planner);
+
+    /// <summary>
+    /// Changed as the tractor comes to its turn, with no turn left for the change onto the pass that comes first, or the
+    /// tractor already past where that would begin: the one planned before is driven as it was, for with none, or one to a
+    /// pass further on, the operator has no time left to act. The change is for the next turn. <paramref name="on"/> is the
+    /// stretch it leaves, as the planner in use has it.
+    /// </summary>
+    private bool StaysAsItWas(ITurnPlanner planner, StretchId on, Along way, double s, double speed)
+    {
+        if (!Outdated(planner) || _turn is not { From: { } from } t || from.Stretch.Pass != on.Pass || from.Way != way
+            || (t.LeavesAt - s) * (int)way > TurnSpeed.AheadOf(speed)) return false;
+        if (_end is { } end)
+        {
+            end.CallOffFrom(0);
+            end.Deeper.Clear();
+            end.Outcome = EndOutcome.Turn;
+        }
+        t.Planner = planner;
+        t.AsItWas = true;
+        t.From = (on, way);
+        // The stretches are counted anew with the change: the one it lands on, by where that is.
+        foreach (var to in planner.Stretches(t.Onto.Stretch.Pass))
+            if (t.LandsAt >= Math.Min(to.Entry(t.Onto.Way), to.Exit(t.Onto.Way)) && t.LandsAt <= Math.Max(to.Entry(t.Onto.Way), to.Exit(t.Onto.Way)))
+                t.Onto = t.Onto with { Stretch = to.Id };
+        return true;
+    }
+
+    /// <summary>With what the operator changed there is no turn at this end: the one planned before is no longer shown.</summary>
+    private void DropOutdated(YouTurnWorkingState turn, YouTurnEffects effects)
+    {
+        if (_turn is not { Driven: false }) return;
+        _turn = null;
+        YouTurnStateMachine.DiscardPlannedTurn(turn);
+        effects.SyncTurnPathToMap = true;
+        effects.SyncNextTrackToMap = true;
     }
 
     /// <summary>How far ahead of the tractor a turn asked on this fix may first leave its pass: what the tractor
@@ -1477,7 +1546,7 @@ internal sealed class PlannedDrive
     private void StartManual(ManualAsk manual, Models.Track.Track track, GuidanceWorkingState guidance, YouTurnWorkingState turn,
         YouTurnEffects effects, IPlannerView view, TurnAnswer answer, IReadOnlyList<Vec3> path, NextStretch onto)
     {
-        _turn = new PlannedTurn(view.Planner is { } planner ? WithLeadOut(planner, path, onto) : path.ToList(), onto, answer.LeavesAt, answer.LandsAt)
+        _turn = new PlannedTurn(view.Planner, view.Planner is { } planner ? WithLeadOut(planner, path, onto) : path.ToList(), onto, answer.LeavesAt, answer.LandsAt)
         {
             Driven = true,
         };
