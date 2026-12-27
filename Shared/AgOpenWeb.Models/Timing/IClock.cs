@@ -36,6 +36,9 @@ public interface IClock
 
     /// <summary>Time multiplier. 1.0 = real time, 10.0 = 10x speed.</summary>
     double TimeScale { get; set; }
+
+    /// <summary>A wait of <paramref name="ms"/> milliseconds of this clock's time.</summary>
+    Task Delay(int ms, CancellationToken stop) => Task.Delay(ms, stop);
 }
 
 /// <summary>

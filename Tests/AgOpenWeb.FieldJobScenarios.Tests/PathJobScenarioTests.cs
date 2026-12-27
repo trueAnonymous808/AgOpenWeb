@@ -8,7 +8,7 @@ namespace AgOpenWeb.FieldJobScenarios.Tests;
 /// Whole jobs on lines that are not straight (<see cref="PathJobs"/>): curves, the boundary as
 /// a loop, a water pivot, contour, a recorded path. Long, so [Category("Scenario")]. Switches:
 /// AGOPENWEB_SCENARIO_ONLY=P1,P3 picks jobs; AGOPENWEB_SCENARIO_REPORT=path.md;
-/// AGOPENWEB_SCENARIO_PACE=ms per fix (8).
+/// AGOPENWEB_SCENARIO_PACE=ms waited after a fix (0).
 /// </summary>
 [TestFixture]
 [Category("Scenario")]

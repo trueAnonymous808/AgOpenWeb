@@ -797,7 +797,7 @@ public partial class MainViewModel : ObservableObject
                     UpdateStatusMessage();
                 }
 
-                await System.Threading.Tasks.Task.Delay(100, _backendStopping.Token); // Check every 100ms for fast response
+                await Clock.Current.Delay(100, _backendStopping.Token); // Check every 100ms for fast response
             }
         }
         catch (OperationCanceledException) { /* the backend stopped */ }

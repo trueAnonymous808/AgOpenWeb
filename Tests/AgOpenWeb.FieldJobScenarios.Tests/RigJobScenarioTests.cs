@@ -8,7 +8,7 @@ namespace AgOpenWeb.FieldJobScenarios.Tests;
 /// Whole jobs with the testers' rigs and tracks (<see cref="RigJobs"/>): implements shifted to
 /// one side, a curve recorded by driving, a wide implement skipping rows. Long, so
 /// [Category("Scenario")]. Switches: AGOPENWEB_SCENARIO_ONLY=J8,J10 picks jobs;
-/// AGOPENWEB_SCENARIO_REPORT=path.md; AGOPENWEB_SCENARIO_PACE=ms per fix (8).
+/// AGOPENWEB_SCENARIO_REPORT=path.md; AGOPENWEB_SCENARIO_PACE=ms waited after a fix (0).
 /// </summary>
 [TestFixture]
 [Category("Scenario")]

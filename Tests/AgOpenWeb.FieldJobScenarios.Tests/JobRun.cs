@@ -162,8 +162,9 @@ public sealed class TurnRecord
 public sealed class JobRun : IAsyncDisposable
 {
     public const double FixSeconds = 0.1;
-    /// <summary>Real ms per simulated fix (0.1 s): 8 = about 12x real time.</summary>
-    public static int PaceMs = int.TryParse(Environment.GetEnvironmentVariable("AGOPENWEB_SCENARIO_PACE"), out var p) ? p : 8;
+    /// <summary>Real ms waited after a simulated fix (0.1 s) on top of its work. 0: the next fix as soon as AgOpenWeb is
+    /// done with this one, 50 to 80x real time (a wait of 8 ms was 16 on Windows, and three quarters of a job's time).</summary>
+    public static int PaceMs = int.TryParse(Environment.GetEnvironmentVariable("AGOPENWEB_SCENARIO_PACE"), out var p) ? p : 0;
     public static readonly bool Verbose = Environment.GetEnvironmentVariable("AGOPENWEB_SCENARIO_VERBOSE") != "0";
 
     public JobSpec Spec { get; }
@@ -407,6 +408,15 @@ public sealed class JobRun : IAsyncDisposable
     /// operator's tap runs.</summary>
     private int PaceNow => Fix < _realTimeUntilFix ? Math.Max(PaceMs, 100) : PaceMs;
 
+    /// <summary>The next fix when AgOpenWeb is done with this one: the app's timers a fix further, and what the fix
+    /// and they put on the host loop has run. At a pace above 0 that long after it as well.</summary>
+    private async Task PaceAsync(int ms)
+    {
+        if (SimTime != null) Rig.AdvanceTimers(FixSeconds * 1000);
+        await Rig.CaughtUpAsync();
+        if (ms > 0) await Task.Delay(ms);
+    }
+
     /// <summary>What the operator did, with the job's clock, in the timeline and the trace.</summary>
     public void Did(string what)
     {
@@ -570,7 +580,7 @@ public sealed class JobRun : IAsyncDisposable
             Module.TickNow(); Module.TickNow();
             SendFix();
             for (int t = 0; t < 10; t++) { SimTime?.AdvanceMs(10); Rig.TickLoop(1); }
-            await Task.Delay(PaceMs);
+            await PaceAsync(PaceMs);
         }
     }
 
@@ -578,7 +588,9 @@ public sealed class JobRun : IAsyncDisposable
     {
         // Before the app's recorder (3000 fixes) has gone round.
         if (++_fixesSent % 2000 == 0) Ev?.PullGpsLog();
-        Steer.Wheels(Truth.Steer);
+        // The wheels as they are at this fix: taken in before it, not when the network's thread happens to run.
+        int heard = Rig.WheelsHeard;
+        if (Steer.Wheels(Truth.Steer)) WaitFor(() => Rig.WheelsHeard - heard, 1);
         // The planner's time moves with the job's (PlannerClock).
         Rig.PlannerNextFix();
         var (ae, an) = Truth.Antenna;
@@ -708,7 +720,7 @@ public sealed class JobRun : IAsyncDisposable
             EndedBy = F($"a run from pass {StartedAtPass} on (AGOPENWEB_SCENARIO_FROM_PASS), the passes before it not worked");
             Did(EndedBy);
         }
-        for (int i = 0; i < 30; i++) { Truth.Advance(FixSeconds, 0); SimTime?.AdvanceMs(100); SendFix(); await Task.Delay(PaceMs); }
+        for (int i = 0; i < 30; i++) { Truth.Advance(FixSeconds, 0); SimTime?.AdvanceMs(100); SendFix(); await PaceAsync(PaceMs); }
         await Rig.WaitForVmAsync();
         await SendAsync("autosteer.toggle");
         if (!await Rig.ReadAsync(() => Rig.Vm.IsAutoSteerEngaged)) { Harness("AutoSteer did not engage at the start: " + string.Join(" | ", Collect())); return false; }
@@ -1110,14 +1122,14 @@ public sealed class JobRun : IAsyncDisposable
             // evenly apart. Ten sent together, then a pause of ten, read a bend to AgOpenWeb's pose
             // estimator (heading change over the time between arrivals) as many times faster than it
             // is, and the implement was turned off the tractor's heading between fixes (#971).
-            await Task.Delay(PaceNow);
+            await PaceAsync(PaceNow);
         }
         CyclesAtEnd = Rig.CycleCount; FixesAtEnd = Fix;
         if (Fix >= maxFixes) Problems.Add(F($"stopped after {Seconds / 60:0} simulated minutes without AgOpenWeb reporting the end of the field"));
         S.Step(F($"drove {Seconds / 60:0.0} simulated minutes, {Turns.Count} U-turns, passes {_passEdges.Keys.DefaultIfEmpty(0).Min()}..{_passEdges.Keys.DefaultIfEmpty(0).Max()}; {(FieldDone ? (EndedBy.Length > 0 ? EndedBy : "AgOpenWeb reported the end of the field") : "the field was not reported done")}"));
         if (await Rig.ReadAsync(() => Rig.Vm.IsSectionMasterOn)) await SendAsync("section.master");
         if (await Rig.ReadAsync(() => Rig.Vm.IsAutoSteerEngaged)) await SendAsync("autosteer.toggle");
-        for (int i = 0; i < 10; i++) { Truth.Advance(FixSeconds, 0); SimTime?.AdvanceMs(100); SendFix(); await Task.Delay(PaceMs); }
+        for (int i = 0; i < 10; i++) { Truth.Advance(FixSeconds, 0); SimTime?.AdvanceMs(100); SendFix(); await PaceAsync(PaceMs); }
         foreach (var e in Collect()) Said.Add(F($"{Seconds:0.0} s: {e}"));
         return true;
     }
@@ -1284,7 +1296,7 @@ public sealed class JobRun : IAsyncDisposable
             for (int t = 0; t < 10; t++) { SimTime?.AdvanceMs(10); Rig.TickLoop(1); SweepMapping(); }
             Valves.BeginFix(10, null);
             if (Rig.LastCycle is { } lc) Sweep(lc, Module.SectionsOpen);
-            await Task.Delay(PaceNow);
+            await PaceAsync(PaceNow);
         }
         if (Module.SectionsSpraying != 0) { Harness("the valves stayed open 5 s after the sections were switched off for a move by hand"); return false; }
 
@@ -1303,7 +1315,7 @@ public sealed class JobRun : IAsyncDisposable
             Math.Atan2(Along.E * dir, Along.N * dir));
         // No sweep joins the old place to the new one: the truth's, the screen's and the mapping's.
         Array.Clear(_prevEdge); Array.Clear(_prevAppEdge); Array.Clear(_prevMapEdge);
-        for (int i = 0; i < 30; i++) { Truth.Advance(FixSeconds, 0); SimTime?.AdvanceMs(100); SendFix(); await Task.Delay(PaceMs); }
+        for (int i = 0; i < 30; i++) { Truth.Advance(FixSeconds, 0); SimTime?.AdvanceMs(100); SendFix(); await PaceAsync(PaceMs); }
         await Rig.WaitForVmAsync();
 
         // The next turn toward the side with ground still to work: the nearest pass with some.
@@ -1365,13 +1377,15 @@ public sealed class JobRun : IAsyncDisposable
 
     /// <summary>Wait up to 5 ms of wall time for the module to have <paramref name="sent"/> more
     /// PGN 239 frames than <paramref name="before"/>; the number it got.</summary>
-    private int WaitForFrames(int before, int sent)
+    private int WaitForFrames(int before, int sent) => WaitFor(() => Module.Count(239) - before, sent);
+
+    private static int WaitFor(Func<int> count, int sent)
     {
         long until = System.Diagnostics.Stopwatch.GetTimestamp() + System.Diagnostics.Stopwatch.Frequency / 200;
         var spin = new SpinWait();
         int got;
-        while ((got = Module.Count(239) - before) < sent && System.Diagnostics.Stopwatch.GetTimestamp() < until)
-            spin.SpinOnce();
+        while ((got = count()) < sent && System.Diagnostics.Stopwatch.GetTimestamp() < until)
+            spin.SpinOnce(sleep1Threshold: -1);   // a Sleep(1) is up to 16 ms on Windows
         return got;
     }
 

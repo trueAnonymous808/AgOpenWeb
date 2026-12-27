@@ -9,7 +9,7 @@ namespace AgOpenWeb.FieldJobScenarios.Tests;
 /// and inches through the real web client, and centimetres typed into the inch boxes. Needs
 /// Chromium for Playwright (`pwsh bin/Debug/net10.0/playwright.ps1 install chromium`, or
 /// AGOPENWEB_CHROMIUM=path). Long, so [Category("Scenario")]. Switches: AGOPENWEB_SCENARIO_ONLY=U0,U1;
-/// AGOPENWEB_SCENARIO_REPORT=path.md; AGOPENWEB_SCENARIO_PACE=ms per fix (8).
+/// AGOPENWEB_SCENARIO_REPORT=path.md; AGOPENWEB_SCENARIO_PACE=ms waited after a fix (0).
 /// </summary>
 [TestFixture]
 [Category("Scenario")]

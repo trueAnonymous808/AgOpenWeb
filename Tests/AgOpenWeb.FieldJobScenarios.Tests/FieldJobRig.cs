@@ -198,6 +198,8 @@ public sealed class FieldJobRig : IAsyncDisposable
         // Each fix runs its GPS cycle inline (the test mode of the pipeline), so the steer
         // angle for a fix is known before the simulated tractor moves on.
         rig.Pipeline.SynchronousMode = true;
+        // After the app's own listeners, which were there first.
+        sp.GetRequiredService<IUdpCommunicationService>().DataReceived += (_, e) => { if (e.PGN == 253) Interlocked.Increment(ref rig._wheelsHeard); };
         rig.Pipeline.CycleCompleted += r => { Volatile.Write(ref rig._lastCycle, r); Interlocked.Increment(ref rig._cycleCount); };
         await rig.DrainAsync();
         rig.TakeEvents();
@@ -364,6 +366,20 @@ public sealed class FieldJobRig : IAsyncDisposable
         }
     }
 
+    /// <summary>The app's timers <paramref name="ms"/> of the job's time on.</summary>
+    public void AdvanceTimers(double ms) => _dispatcher.AdvanceTimers(ms);
+
+    private int _wheelsHeard;
+    /// <summary>The steer module's messages (PGN 253) the app has taken in.</summary>
+    public int WheelsHeard => Volatile.Read(ref _wheelsHeard);
+
+    /// <summary>The host loop has run what was queued before this call.</summary>
+    public async Task CaughtUpAsync()
+    {
+        try { await _hostLoop.InvokeAsync(() => { }).WaitAsync(TimeSpan.FromSeconds(30)); }
+        catch (TimeoutException) { _events.Enqueue(new RigEvent(RigEventKind.Hang, "host loop did not answer within 30 s")); }
+    }
+
     /// <summary>Read VM state on the host loop (where the VM lives).</summary>
     public async Task<T> ReadAsync<T>(Func<T> read)
     {
@@ -522,7 +538,26 @@ internal sealed class CapturingDispatcher : IUiDispatcher, IUiTimerFactory
     public Task InvokeAsync(Action action, UiDispatcherPriority priority = UiDispatcherPriority.Default) =>
         _inner.InvokeAsync(Wrap(action), priority);
 
-    public IUiTimer Create() => new TimerWrapper(_inner.Create(), this);
+    public IUiTimer Create()
+    {
+        var t = new TimerWrapper(_inner.Create(), this);
+        lock (_timers) _timers.Add(t);
+        return t;
+    }
+
+    private readonly List<TimerWrapper> _timers = new();
+    private volatile bool _stepped;
+
+    /// <summary>The app's timers in the job's time: once called they tick only by it, each as often as its interval
+    /// goes into the time driven (once a call at most), on the host loop. By the wall clock the 100 ms look at the
+    /// modules came every tenth or fiftieth fix, as fast as the harness happened to drive.</summary>
+    public void AdvanceTimers(double ms)
+    {
+        _stepped = true;
+        TimerWrapper[] all;
+        lock (_timers) all = _timers.ToArray();
+        foreach (var t in all) if (t.Due(ms)) _inner.Post(t.Fire);
+    }
 
     private Action Wrap(Action action) => () =>
     {
@@ -540,11 +575,27 @@ internal sealed class CapturingDispatcher : IUiDispatcher, IUiTimerFactory
         {
             _inner = inner;
             _owner = owner;
-            _inner.Tick += (s, e) =>
-            {
-                try { _tick?.Invoke(s, e); }
-                catch (Exception ex) { _owner.OnException(ex); throw; }
-            };
+            _inner.Tick += (s, e) => { if (!_owner._stepped) Tell(s, e); };
+        }
+
+        private double _sinceMs;
+
+        /// <summary>The timer's interval is over after <paramref name="ms"/> more of the job's time.</summary>
+        public bool Due(double ms)
+        {
+            if (!_inner.IsEnabled) { _sinceMs = 0; return false; }
+            _sinceMs += ms;
+            if (_sinceMs < _inner.Interval.TotalMilliseconds) return false;
+            _sinceMs = 0;
+            return true;
+        }
+
+        public void Fire() { if (_inner.IsEnabled) Tell(this, EventArgs.Empty); }
+
+        private void Tell(object? s, EventArgs e)
+        {
+            try { _tick?.Invoke(s, e); }
+            catch (Exception ex) { _owner.OnException(ex); throw; }
         }
 
         public TimeSpan Interval { get => _inner.Interval; set => _inner.Interval = value; }
@@ -552,7 +603,11 @@ internal sealed class CapturingDispatcher : IUiDispatcher, IUiTimerFactory
         public event EventHandler? Tick { add => _tick += value; remove => _tick -= value; }
         public void Start() => _inner.Start();
         public void Stop() => _inner.Stop();
-        public void Dispose() => (_inner as IDisposable)?.Dispose();
+        public void Dispose()
+        {
+            lock (_owner._timers) _owner._timers.Remove(this);
+            (_inner as IDisposable)?.Dispose();
+        }
     }
 }
 
