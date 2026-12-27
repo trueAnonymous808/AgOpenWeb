@@ -14,14 +14,16 @@ namespace AgOpenWeb.RemoteServer.Tests;
 [TestFixture]
 public class WizardTextPageTests
 {
-    private static string Page(string function, string text, bool english = false)
+    private static string Page(string function, string text, bool english = false) => Run(function, text, english, "");
+
+    private static string Run(string function, string text, bool english, string more)
     {
         var dir = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
         while (dir != null && !File.Exists(Path.Combine(dir.FullName, "AgOpenWeb.sln"))) dir = dir.Parent;
         var www = Path.Combine(dir!.FullName, "Shared", "AgOpenWeb.RemoteServer", "wwwroot");
         var main = $"const I18n = {{ dict: {(english ? "null" : File.ReadAllText(Path.Combine(www, "i18n", "hu.json")))} }};\n"
             + File.ReadAllText(Path.Combine(www, "js", "operator-text.js")) + File.ReadAllText(Path.Combine(www, "js", "wizard-text.js"))
-            + $"\nprocess.stdout.write({function}(JSON.parse(process.argv[2])));";
+            + more + $"\nprocess.stdout.write({function}(JSON.parse(process.argv[2])));";
         var file = Path.Combine(Path.GetTempPath(), $"wizard-text-{Guid.NewGuid():N}.js");
         File.WriteAllText(file, main);
         try
@@ -76,6 +78,25 @@ public class WizardTextPageTests
     [TestCase("Error: No answer from 10.0.0.5:2101.", "Hiba: Nem válaszol: 10.0.0.5:2101.")]
     public void The_hosts_notices_are_translated(string english, string expected) =>
         Assert.That(Page("hostText", english), Is.EqualTo(expected));
+
+    // Seen on 2026-12-27: told in English for good, as it came before the language's words had been fetched.
+    [TestCase("let was = I18n.dict; I18n.dict = null; showHostToast(m, true); I18n.dict = was; words();", "10:11:12-kor kikapcsolt: a szakaszok. A vezérlő képernyő elvesztette a kapcsolatot")]
+    [TestCase("showHostToast(m, true); words();", "10:11:12-kor kikapcsolt: a szakaszok. A vezérlő képernyő elvesztette a kapcsolatot")]
+    [TestCase("showHostToast(m, true); showToast('Mentve'); words();", "Mentve")]
+    [TestCase("showHostToast(m, true); tapped(); words();", "")]
+    public void A_notice_that_came_before_the_languages_words_is_shown_in_them(string happens, string shown)
+    {
+        var dir = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "AgOpenWeb.sln"))) dir = dir.Parent;
+        string alerts = File.ReadAllText(Path.Combine(dir!.FullName, "Shared", "AgOpenWeb.RemoteServer", "wwwroot", "js", "alerts.js")).ReplaceLineEndings("\n");
+        int from = alerts.IndexOf("function showToast(", StringComparison.Ordinal), to = alerts.IndexOf("// ---- Alert sounds", StringComparison.Ordinal);
+        string page = "\nconst classes = new Set(); let words, tapped, toastMsg = '', toastStays = '', toastTimer;\n"
+            + "const toast = { textContent: '', addEventListener: (_, f) => tapped = () => f({ stopPropagation() {} }), classList: { add: c => classes.add(c), remove: c => classes.delete(c),"
+            + " contains: c => classes.has(c), toggle: (c, on) => on ? classes.add(c) : classes.delete(c) } };\n"
+            + "const document = { getElementById: () => toast }; function addEventListener(_, f) { words = f; }\n"
+            + alerts[from..to] + "function run(m) { " + happens + " clearTimeout(toastTimer); return classes.has('show') ? toast.textContent : ''; }\n";
+        Assert.That(Run("run", "the sections turned off at 10:11:12: the screen in control lost its connection", false, page), Is.EqualTo(shown));
+    }
 
     [Test]
     public void A_profiles_summary_has_its_labels_translated() =>

@@ -2504,5 +2504,6 @@
   "Turn round and put the rear wheels back on the marks, each on the other one's. Stand still and press Measure.": "Otočte sa a postavte zadné kolesá späť na značky, každé na značku toho druhého. Stojte a stlačte Merať.",
   "Turned": "Otočené o",
   "Turned round": "Po otočení",
-  "Zero by turning round": "Nulovanie otočením"
+  "Zero by turning round": "Nulovanie otočením",
+  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Na zbernici CAN nikto neodpovedá. Skontrolujte, či je kábel zapojený, či má stroj napájanie a či CAN-H a CAN-L nie sú prehodené."
 }

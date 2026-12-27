@@ -2505,5 +2505,6 @@
   "Turn round and put the rear wheels back on the marks, each on the other one's. Stand still and press Measure.": "પાછા ફરો અને પાછળનાં પૈડાં ફરી નિશાન પર મૂકો, દરેક બીજાના નિશાન પર. સ્થિર રહો અને 'માપો' દબાવો.",
   "Turned": "ફર્યું",
   "Turned round": "ફેરવ્યા પછી",
-  "Zero by turning round": "ઊલટું ફેરવીને ઝીરો"
+  "Zero by turning round": "ઊલટું ફેરવીને ઝીરો",
+  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "CAN બસ પર કોઈ જવાબ આપતું નથી. જુઓ કે કેબલ જોડાયેલ છે, ઓજારને પાવર મળે છે અને CAN-H તથા CAN-L અદલાબદલી થયા નથી."
 }

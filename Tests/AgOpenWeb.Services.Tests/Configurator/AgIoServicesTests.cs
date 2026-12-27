@@ -128,6 +128,27 @@ public class AgIoServicesTests
         Assert.That(settings.Settings.IsobusRuns, Is.False, "what never ran is not started with the program");
     }
 
+    [Test]
+    public void A_can_bus_where_nobody_answers_is_noticed()
+    {
+        const string notSent = "[TC Status] Failed to send TC Status message!";
+        var settings = Substitute.For<ISettingsService>();
+        settings.Settings.Returns(new AppSettings());
+        using var iso = new TaskControllerProcess(settings, null, new TaskControllerFiles("nowhere", "nowhere", installed: () => []), linux: true);
+
+        iso.Heard("Started", 100);
+        Assert.That(iso.Silent(101), Is.False, "nothing went wrong");
+        for (double t = 102; t <= 104; t += 2) iso.Heard(notSent, t);
+        Assert.That(iso.Silent(105), Is.False, "one that has only just come onto the bus");
+        for (double t = 106; t <= 110; t += 2) { iso.Heard(notSent, t); iso.Heard("something else", t + 1); }
+        Assert.That(iso.Silent(111), Is.True, "nothing sent for 8 s");
+        Assert.That(iso.Silent(116), Is.False, "the cable is in: it says it no more");
+        iso.Heard(notSent, 120);
+        Assert.That(iso.Silent(120), Is.False, "once more is not for a while");
+        Assert.That(iso.Look(0).Log.Count(l => l == notSent), Is.EqualTo(6), "the lines are kept as they are");
+        Assert.That(iso.Look(0).BusSilent, Is.False, "it does not run");
+    }
+
     [TestCase(true)]
     [TestCase(false)]
     public void An_isobus_adapter_on_the_network_has_an_address_and_does_not_start_without_it(bool linux)

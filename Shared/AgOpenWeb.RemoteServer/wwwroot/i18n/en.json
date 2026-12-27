@@ -1336,6 +1336,7 @@
   "No visible tracks": "No visible tracks",
   "No way to the receiver: no module network": "No way to the receiver: no module network",
   "No wheel movement detected up to Kp={0}. Check motor wiring, MaxPWM, and supply voltage.": "No wheel movement detected up to Kp={0}. Check motor wiring, MaxPWM, and supply voltage.",
+  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.",
   "None": "None",
   "none (optional)": "none (optional)",
   "Normal": "Normal",

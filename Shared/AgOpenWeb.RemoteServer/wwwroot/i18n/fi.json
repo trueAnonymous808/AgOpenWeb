@@ -2508,5 +2508,6 @@
   "Turn round and put the rear wheels back on the marks, each on the other one's. Stand still and press Measure.": "Käännä traktori ympäri ja aja takapyörät takaisin merkeille, kumpikin toisen merkille. Pysähdy ja paina Mittaa.",
   "Turned": "Käännetty",
   "Turned round": "Käännettynä",
-  "Zero by turning round": "Nollaus ympäri kääntämällä"
+  "Zero by turning round": "Nollaus ympäri kääntämällä",
+  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "CAN-väylällä ei vastaa kukaan. Tarkista, että kaapeli on kiinni, työkoneessa on virta eivätkä CAN-H ja CAN-L ole ristissä."
 }

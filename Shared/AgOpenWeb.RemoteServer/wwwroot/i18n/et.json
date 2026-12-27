@@ -2504,5 +2504,6 @@
   "Turn round and put the rear wheels back on the marks, each on the other one's. Stand still and press Measure.": "Keera ümber ja aja tagarattad tagasi märkidele, kumbki teise märgile. Seisa paigal ja vajuta Mõõda.",
   "Turned": "Pööratud",
   "Turned round": "Ümber keeratud",
-  "Zero by turning round": "Nullimine ümberkeeramisega"
+  "Zero by turning round": "Nullimine ümberkeeramisega",
+  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "CAN-siinil ei vasta keegi. Vaata, kas kaabel on ühendatud, kas haakeriistal on vool ja kas CAN-H ja CAN-L ei ole vahetusse läinud."
 }

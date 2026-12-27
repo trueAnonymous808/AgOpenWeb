@@ -2505,5 +2505,6 @@
   "Turn round and put the rear wheels back on the marks, each on the other one's. Stand still and press Measure.": "Обърнете и върнете задните колела на белезите, всяко на белега на другото. Не мърдайте и натиснете Измери.",
   "Turned": "Завъртян",
   "Turned round": "След обръщане",
-  "Zero by turning round": "Нулиране с обръщане"
+  "Zero by turning round": "Нулиране с обръщане",
+  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Никой не отговаря по CAN шината. Проверете дали кабелът е включен, дали машината има захранване и дали CAN-H и CAN-L не са разменени."
 }

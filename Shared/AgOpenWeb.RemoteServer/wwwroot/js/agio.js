@@ -157,6 +157,7 @@ const AgIo = (() => {
       $('ai-start').disabled = $('ai-stop').disabled = !iHoldControl;
       $('ai-dot').style.background = s.running ? (statusBar && statusBar.isobus ? '#22c55e' : '#f59e0b') : '#6b7280';
       $('ai-state').textContent = !s.running ? tr('Stopped') : statusBar && statusBar.isobus ? tr('Running, heard on the network') : tr('Running');
+      $('ai-silent').hidden = !s.busSilent;
     },
   };
   $('ai-start').addEventListener('pointerdown', e => { e.stopPropagation(); act('iso.start'); });

@@ -2505,5 +2505,6 @@
   "Turn round and put the rear wheels back on the marks, each on the other one's. Stand still and press Measure.": "Geri dönün ve arka tekerlekleri işaretlere koyun, her biri diğerinin işaretine. Hareketsiz durup Ölç'e basın.",
   "Turned": "Dönülen",
   "Turned round": "Dönmüş halde",
-  "Zero by turning round": "Ters dönerek sıfırlama"
+  "Zero by turning round": "Ters dönerek sıfırlama",
+  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "CAN veri yolunda kimse yanıt vermiyor. Kablonun takılı olduğuna, ekipmanda elektrik olduğuna ve CAN-H ile CAN-L'nin yer değiştirmediğine bakın."
 }

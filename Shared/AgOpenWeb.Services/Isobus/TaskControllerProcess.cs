@@ -29,6 +29,10 @@ public sealed class TaskControllerProcess : IDisposable
     private const string ProgramName = TaskControllerFiles.ProgramName;
     private const int KeptLines = 1000;
 
+    // It says every 2 s that it could not send, when no other device on the bus takes its messages.
+    private const string NotSent = "Failed to send TC Status message";
+    private const double SilentAfterS = 5, NotSentAnyMoreS = 5;
+
     private const string SocketCan = "SocketCAN";
     private const string Proemion = "Proemion";   // on the network: it has an address, no channels
 
@@ -47,6 +51,7 @@ public sealed class TaskControllerProcess : IDisposable
     private readonly object _sync = new();
     private readonly List<string> _log = new();
     private int _firstLine;
+    private double _notSentSince = double.NaN, _notSentLast = double.NaN;
     private Process? _process;
 
     public TaskControllerProcess(ISettingsService settings, ILogger<TaskControllerProcess>? logger = null) : this(settings, logger, new TaskControllerFiles(), OperatingSystem.IsLinux()) { }
@@ -64,7 +69,7 @@ public sealed class TaskControllerProcess : IDisposable
 
     public sealed record Adapter(string Name, int Channels);
     public sealed record State(bool Supported, bool Installed, bool Running, string Adapter, int Channel, string Address, IReadOnlyList<Adapter> Adapters, IReadOnlyList<string> Log, int Next,
-        string? Version, string? Newest, bool IsNewer, string Update, double Progress, string? UpdateError);
+        string? Version, string? Newest, bool IsNewer, string Update, double Progress, string? UpdateError, bool BusSilent);
 
     public State Look(int from)
     {
@@ -76,9 +81,15 @@ public sealed class TaskControllerProcess : IDisposable
             int skip = Math.Clamp(from - _firstLine, 0, _log.Count);
             return new State(Supported, here != null, Running, adapter, channel, _settings.Settings.IsobusAddress, _adapters.Select(a => new Adapter(a.Name, a.Channels)).ToList(),
                 _log.Skip(skip).ToList(), _firstLine + _log.Count,
-                files.Version, files.Newest, files.IsNewer, files.State, files.Progress, files.Error);
+                files.Version, files.Newest, files.IsNewer, files.State, files.Progress, files.Error, Running && Silent(Now));
         }
     }
+
+    private static double Now => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
+
+    /// <summary>Nobody answers on the CAN bus: for a while now it could send nothing (a message counts as sent once another device
+    /// has taken it: the cable is out, the implement has no power, or the two wires are swapped).</summary>
+    internal bool Silent(double now) { lock (_sync) return now - _notSentLast < NotSentAnyMoreS && _notSentLast - _notSentSince >= SilentAfterS; }
 
     private bool Running { get { try { return _process is { HasExited: false }; } catch (InvalidOperationException) { return false; } } }
 
@@ -152,13 +163,13 @@ public sealed class TaskControllerProcess : IDisposable
             foreach (string a in new[] { "--can_adapter=" + adapter, "--can_channel=" + where })
                 start.ArgumentList.Add(a);
             var p = new Process { StartInfo = start, EnableRaisingEvents = true };
-            p.OutputDataReceived += (_, e) => Log(e.Data);
-            p.ErrorDataReceived += (_, e) => Log(e.Data);
+            p.OutputDataReceived += (_, e) => Heard(e.Data, Now);
+            p.ErrorDataReceived += (_, e) => Heard(e.Data, Now);
             p.Exited += (_, _) => Log(">>> AOG-TaskController stopped");
             p.Start();
             p.BeginOutputReadLine();
             p.BeginErrorReadLine();
-            lock (_sync) { _process?.Dispose(); _process = p; }
+            lock (_sync) { _process?.Dispose(); _process = p; _notSentSince = _notSentLast = double.NaN; }
             Log(">>> AOG-TaskController started: " + adapter + ", " + where);
             Remember(true);
         }
@@ -217,6 +228,18 @@ public sealed class TaskControllerProcess : IDisposable
     {
         End();
         _process?.Dispose();
+    }
+
+    /// <summary>A line it wrote, at this time (s).</summary>
+    internal void Heard(string? line, double now)
+    {
+        if (line != null && line.Contains(NotSent, StringComparison.Ordinal))
+            lock (_sync)
+            {
+                if (!(now - _notSentLast < NotSentAnyMoreS)) _notSentSince = now;
+                _notSentLast = now;
+            }
+        Log(line);
     }
 
     private void Log(string? line)

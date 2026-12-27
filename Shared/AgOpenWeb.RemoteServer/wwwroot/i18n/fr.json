@@ -2505,5 +2505,6 @@
   "Turn round and put the rear wheels back on the marks, each on the other one's. Stand still and press Measure.": "Faites demi-tour et replacez les roues arrière sur les repères, chacune sur celui de l’autre. Ne bougez plus et appuyez sur Mesurer.",
   "Turned": "Rotation",
   "Turned round": "Après demi-tour",
-  "Zero by turning round": "Zéro par demi-tour"
+  "Zero by turning round": "Zéro par demi-tour",
+  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Personne ne répond sur le bus CAN. Vérifiez que le câble est branché, que l’outil est alimenté et que CAN-H et CAN-L ne sont pas inversés."
 }

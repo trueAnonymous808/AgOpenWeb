@@ -2550,5 +2550,6 @@
   "Turn round and put the rear wheels back on the marks, each on the other one's. Stand still and press Measure.": "Fordulj meg, és állítsd a hátsó kerekeket vissza a jelekre, mindkettőt a másik jelére. Állj meg, és nyomd meg a Mérés gombot.",
   "Turned": "Elfordulás",
   "Turned round": "Megfordulva",
-  "Zero by turning round": "Nullázás megfordulással"
+  "Zero by turning round": "Nullázás megfordulással",
+  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "A CAN-buszon senki nem válaszol. Nézd meg, be van-e dugva a kábel, kap-e áramot a munkagép, és nincs-e felcserélve a CAN-H és a CAN-L."
 }

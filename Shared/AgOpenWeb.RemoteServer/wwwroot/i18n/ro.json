@@ -2505,5 +2505,6 @@
   "Turn round and put the rear wheels back on the marks, each on the other one's. Stand still and press Measure.": "Întoarceți tractorul și puneți roțile din spate înapoi pe semne, fiecare pe semnul celeilalte. Stați pe loc și apăsați Măsoară.",
   "Turned": "Rotit",
   "Turned round": "După întoarcere",
-  "Zero by turning round": "Zero prin întoarcere"
+  "Zero by turning round": "Zero prin întoarcere",
+  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Nimeni nu răspunde pe magistrala CAN. Verificați dacă este conectat cablul, dacă utilajul are curent și dacă CAN-H și CAN-L nu sunt inversate."
 }

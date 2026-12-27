@@ -2544,5 +2544,6 @@
   "Turn round and put the rear wheels back on the marks, each on the other one's. Stand still and press Measure.": "Zawróć i ustaw tylne koła z powrotem na znakach, każde na znaku drugiego. Stój i naciśnij Pomiar.",
   "Turned": "Obrócono",
   "Turned round": "Po zawróceniu",
-  "Zero by turning round": "Zerowanie przez zawrócenie"
+  "Zero by turning round": "Zerowanie przez zawrócenie",
+  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Na magistrali CAN nikt nie odpowiada. Sprawdź, czy kabel jest podłączony, czy maszyna ma zasilanie i czy CAN-H i CAN-L nie są zamienione."
 }

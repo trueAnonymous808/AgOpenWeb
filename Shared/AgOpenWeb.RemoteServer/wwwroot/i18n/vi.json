@@ -2505,5 +2505,6 @@
   "Turn round and put the rear wheels back on the marks, each on the other one's. Stand still and press Measure.": "Quay đầu và đặt hai bánh sau lại lên dấu, mỗi bánh vào dấu của bánh kia. Đứng yên rồi bấm Đo.",
   "Turned": "Đã quay",
   "Turned round": "Sau khi quay",
-  "Zero by turning round": "Đặt 0 bằng cách quay đầu"
+  "Zero by turning round": "Đặt 0 bằng cách quay đầu",
+  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Không ai trả lời trên bus CAN. Hãy xem cáp đã cắm chưa, nông cụ có điện không và CAN-H, CAN-L có bị đảo không."
 }

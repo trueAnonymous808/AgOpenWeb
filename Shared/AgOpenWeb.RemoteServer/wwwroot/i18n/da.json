@@ -2504,5 +2504,6 @@
   "Turn round and put the rear wheels back on the marks, each on the other one's. Stand still and press Measure.": "Vend om, og sæt baghjulene tilbage på mærkerne, hvert på det andets. Hold stille, og tryk Mål.",
   "Turned": "Drejet",
   "Turned round": "Vendt om",
-  "Zero by turning round": "Nulstil ved at vende om"
+  "Zero by turning round": "Nulstil ved at vende om",
+  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Ingen svarer på CAN-bussen. Se efter, om kablet er sat i, om redskabet har strøm, og om CAN-H og CAN-L ikke er byttet om."
 }

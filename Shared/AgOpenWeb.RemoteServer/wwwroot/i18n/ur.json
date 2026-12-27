@@ -2504,5 +2504,6 @@
   "Turn round and put the rear wheels back on the marks, each on the other one's. Stand still and press Measure.": "گھوم کر پچھلے پہیے دوبارہ نشانوں پر رکھیں، ہر پہیہ دوسرے کے نشان پر۔ ساکن رہیں اور 'ناپیں' دبائیں۔",
   "Turned": "گھوما",
   "Turned round": "گھوم کر",
-  "Zero by turning round": "گھوم کر صفر کرنا"
+  "Zero by turning round": "گھوم کر صفر کرنا",
+  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "CAN بس پر کوئی جواب نہیں دیتا۔ دیکھیں کہ کیبل لگی ہے، آلے کو بجلی مل رہی ہے اور CAN-H اور CAN-L آپس میں بدلے ہوئے نہیں ہیں۔"
 }

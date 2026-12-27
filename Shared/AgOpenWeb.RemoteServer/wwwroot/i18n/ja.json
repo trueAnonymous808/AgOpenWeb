@@ -2505,5 +2505,6 @@
   "Turn round and put the rear wheels back on the marks, each on the other one's. Stand still and press Measure.": "向きを逆にして、後輪を印に戻してください（左右の印は入れ替わります）。停止して「測定」を押してください。",
   "Turned": "回転角",
   "Turned round": "反転後",
-  "Zero by turning round": "反転してゼロ合わせ"
+  "Zero by turning round": "反転してゼロ合わせ",
+  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "CAN バス上で応答がありません。ケーブルが接続されているか、作業機に電源が入っているか、CAN-H と CAN-L が逆になっていないか確認してください。"
 }

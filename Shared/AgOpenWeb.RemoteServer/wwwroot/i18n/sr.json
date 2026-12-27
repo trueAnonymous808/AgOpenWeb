@@ -2505,5 +2505,6 @@
   "Turn round and put the rear wheels back on the marks, each on the other one's. Stand still and press Measure.": "Okrenite se i vratite zadnje točkove na oznake, svaki na oznaku drugog. Stojte i pritisnite Meri.",
   "Turned": "Zakrenuto",
   "Turned round": "Posle okreta",
-  "Zero by turning round": "Nuliranje okretanjem"
+  "Zero by turning round": "Nuliranje okretanjem",
+  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Na CAN magistrali niko ne odgovara. Proverite da li je kabl priključen, da li priključna mašina ima napajanje i da li su CAN-H i CAN-L zamenjeni."
 }

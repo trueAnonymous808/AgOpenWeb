@@ -109,6 +109,16 @@ function showToast(msg, ms = 4000) {
   if (msg === toastStays) return;
   toastTimer = setTimeout(() => { if (toastStays) showToast(toastStays, Infinity); else t.classList.remove('show'); }, ms);
 }
+// What the host tells. The first of them may come before the language's words are here: then it is shown again in them.
+let toastOfHost = null;
+function showHostToast(msg, stays) {
+  showToast(hostText(msg), stays ? Infinity : undefined);
+  toastOfHost = { msg, shown: toastMsg, stays };
+}
+addEventListener('languagechange-app', () => {
+  const h = toastOfHost;
+  if (h && toastMsg === h.shown && document.getElementById('toast').classList.contains('show')) showHostToast(h.msg, h.stays);
+});
 document.getElementById('toast').addEventListener('pointerdown', e => {
   e.stopPropagation(); toastStays = '';
   document.getElementById('toast').classList.remove('show');

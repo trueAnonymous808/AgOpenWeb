@@ -2548,5 +2548,6 @@
   "Turn round and put the rear wheels back on the marks, each on the other one's. Stand still and press Measure.": "Keer om en zet de achterwielen terug op de merken, elk op dat van het andere. Sta stil en druk op Meten.",
   "Turned": "Gedraaid",
   "Turned round": "Omgedraaid",
-  "Zero by turning round": "Nullen door omkeren"
+  "Zero by turning round": "Nullen door omkeren",
+  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Op de CAN-bus antwoordt niemand. Kijk of de kabel is aangesloten, of het werktuig stroom heeft en of CAN-H en CAN-L niet zijn verwisseld."
 }

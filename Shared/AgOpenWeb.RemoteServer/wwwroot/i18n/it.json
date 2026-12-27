@@ -2505,5 +2505,6 @@
   "Turn round and put the rear wheels back on the marks, each on the other one's. Stand still and press Measure.": "Gira e rimetti le ruote posteriori sui segni, ognuna su quello dell'altra. Stai fermo e premi Misura.",
   "Turned": "Ruotato",
   "Turned round": "Dopo il mezzo giro",
-  "Zero by turning round": "Azzera girando il mezzo"
+  "Zero by turning round": "Azzera girando il mezzo",
+  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Nessuno risponde sul bus CAN. Controlla che il cavo sia collegato, che l'attrezzo sia alimentato e che CAN-H e CAN-L non siano invertiti."
 }

@@ -44,7 +44,7 @@ public class WizardFrameTests
         string js = File.ReadAllText(Path.Combine(Js(), "alerts.js"));
         int from = js.IndexOf("let toastMsg = ", StringComparison.Ordinal), to = js.IndexOf("// ---- Alert sounds", StringComparison.Ordinal);
         string output = Node($$"""
-            let toastTimer = null, later = null, tap = null;
+            let toastTimer = null, later = null, tap = null; const addEventListener = () => {};
             const set = new Set(), el = { textContent: '', classList: { add: c => set.add(c), remove: c => set.delete(c), toggle: (c, on) => on ? set.add(c) : set.delete(c) }, addEventListener: (_, f) => { tap = f; } };
             const document = { getElementById: () => el }, setTimeout = f => { later = f; return 1; }, clearTimeout = () => { later = null; };
             {{js[from..to]}}

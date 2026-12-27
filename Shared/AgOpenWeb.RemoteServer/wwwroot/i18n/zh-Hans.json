@@ -2505,5 +2505,6 @@
   "Turn round and put the rear wheels back on the marks, each on the other one's. Stand still and press Measure.": "掉头后将后轮放回记号上，左右轮互换记号。保持静止，按“测量”。",
   "Turned": "已转角度",
   "Turned round": "掉头后",
-  "Zero by turning round": "掉头归零"
+  "Zero by turning round": "掉头归零",
+  "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "CAN 总线上没有设备应答。请检查电缆是否插好、农具是否通电，以及 CAN-H 和 CAN-L 是否接反。"
 }
