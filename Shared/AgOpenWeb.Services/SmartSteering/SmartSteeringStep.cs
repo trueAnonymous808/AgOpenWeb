@@ -240,7 +240,7 @@ internal sealed class SmartSteeringStep
         _asked.Clear();
         _turnGate.Reset();
         _sentDeg = double.NaN;
-        _lastSolveT = _lastMpcT = -1e9;
+        _lastSolveT = _lastMpcT = _turnT = -1e9;
     }
 
     // a new sensor zero moves the reading at the same wheel position: the learnt offset moves back by as much, and is
@@ -459,7 +459,9 @@ internal sealed class SmartSteeringStep
         double deg;
         if (ModelSteers)
         {
+            _inTurn = StillTurned(output.CrossTrackError, input.PivotPosition.Heading, sideHill);
             deg = ModelDeg(input.PivotPosition, v, sideHill, input.ImuRoll, input.MaxSteerAngle);
+            _inTurn = false;
             if (!double.IsFinite(deg)) return output.SteerAngle;
             _byModel = true;
             deg += sideHill;
@@ -545,6 +547,23 @@ internal sealed class SmartSteeringStep
 
     // ---- the angle along a U-turn ----
 
+    private double _turnT = -1e9;   // when it was last driven
+    private const double AfterTurnS = 6, StraightDeg = 1.5, AfterTurnNearM = 1.5, AfterTurnNearRad = 0.6;
+
+    // Handed over from its U-turn, the tractor is near the pass and all but along it, and the wheels are still turned: a motor of
+    // 10 degrees a second needs two seconds for them. The methods for the line, which go by how far off it is, took that for
+    // holding the line, and one tractor in eight ran over it, its implement 30 cm and more beside the pass where the work
+    // begins. The U-turn's own steering, which looks as far ahead as the wheels need, goes on until they are straight.
+    private bool StillTurned(double off, double heading, double sideHill)
+    {
+        double since = _t - _turnT;
+        if (since > AfterTurnS) return false;
+        bool near = Math.Abs(off) < AfterTurnNearM && _path.Count > 1 && Math.Abs(PathAhead.Wrap(heading - PathAhead.StartHeading(_path))) < AfterTurnNearRad;
+        if (near && (since < 0.5 || Math.Abs(_wheels - sideHill + _offsetDeg) >= StraightDeg)) return true;
+        _turnT = -1e9;
+        return false;
+    }
+
     private Vec3 _turnFirst;
     private int _turnCount, _turnAt;
     internal int TurnPoint => _turnAt;
@@ -584,6 +603,7 @@ internal sealed class SmartSteeringStep
             pivot = new Vec3(pivot.Easting + shift * pn, pivot.Northing - shift * pe, pivot.Heading);
         }
         (_inTurn, _onWay) = (!held, held);
+        if (!calmed) _turnT = _t;
         double deg = ModelDeg(pivot, v, sideHill, held ? rollDeg : double.NaN, maxDeg) + sideHill;
         _inTurn = _onWay = false;
         if (!double.IsFinite(deg)) return double.NaN;

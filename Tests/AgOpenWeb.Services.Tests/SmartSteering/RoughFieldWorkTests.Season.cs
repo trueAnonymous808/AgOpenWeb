@@ -747,6 +747,28 @@ public partial class RoughFieldWorkTests
     }
 
     /// <summary>
+    /// The U-turn over, the tractor is near its pass with the wheels still turned. Handed to the line's own method there and then,
+    /// these ran over the pass: the implement came to its work 17 cm beside it on average.
+    /// </summary>
+    [Test]
+    public void The_U_turn_steers_until_its_wheels_are_straight_again()
+    {
+        var off = new List<double>();
+        foreach (int seed in new[] { 97002, 97010, 97060, 98205, 98208, 98259 })
+        {
+            Clock.Set(_clock = new TestClock());
+            var season = new Season { WithImu = true, Tune = true, Turns = true };
+            var r = Work(seed, 400, null, SteerMethod.Auto, Job.Lines, season);
+            var here = season.Landed.Where(w => w.Any(p => p.In)).Select(w => Math.Abs(w.First(p => p.In).Tool)).ToList();
+            TestContext.Out.WriteLine($"{seed}: into the work at {string.Join(" ", here.Select(o => $"{100 * o:F0}"))} cm beside the pass");
+            foreach (double o in here) off.Add(o);
+        }
+        TestContext.Out.WriteLine($"on average {100 * off.Average():F1} cm, {off.Count} turns");
+        Assert.That(off, Has.Count.GreaterThan(20));
+        Assert.That(off.Average(), Is.LessThan(0.11));   // (7 cm with it, 17 without)
+    }
+
+    /// <summary>
     /// A recorded route round an 8 m corner: weighted as if it were coming onto a line, the tractor ran 1.3 m wide of it with
     /// half its steering unused. (The corner is measured itself, 70 to 85 s. The findings only begin 30 s after the operator last
     /// did something, here at 80 s: they saw the last of the way back and nothing of the corner.)
