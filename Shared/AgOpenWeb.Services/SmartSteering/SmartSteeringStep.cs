@@ -554,6 +554,7 @@ internal sealed class SmartSteeringStep
     // 10 degrees a second needs two seconds for them. The methods for the line, which go by how far off it is, took that for
     // holding the line, and one tractor in eight ran over it, its implement 30 cm and more beside the pass where the work
     // begins. The U-turn's own steering, which looks as far ahead as the wheels need, goes on until they are straight.
+    internal bool TurnJustDriven => _t - _turnT <= AfterTurnS;
     private bool StillTurned(double off, double heading, double sideHill)
     {
         double since = _t - _turnT;
@@ -1029,6 +1030,7 @@ internal sealed class SmartSteeringStep
         _asked.Clear();
         if (_moduleHere) _asked.Add((_t, _wheels));
         _sentDeg = double.NaN;
+        _turnT = -1e9;   // (a turn it was switched off in is over: switched on again elsewhere, it does not go on)
         _path.Clear();
         NotNow();
     }
