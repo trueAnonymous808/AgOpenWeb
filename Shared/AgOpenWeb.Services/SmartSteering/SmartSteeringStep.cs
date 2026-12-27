@@ -170,7 +170,7 @@ internal sealed class SmartSteeringStep
     private double PlanRateDegS(double sideDegS)
     {
         if (_simulator) return DefaultRateDegS;
-        if (double.IsNaN(_gearKept.SlowerDegS)) return UnknownRateDegS;
+        if (double.IsNaN(_gearKept.SlowerDegS)) return _gearKept.SupposedDegS(UnknownRateDegS);
         return double.IsNaN(sideDegS) ? TurnRateDegS : Math.Clamp(sideDegS, 5, 60);
     }
 
@@ -1027,8 +1027,8 @@ internal sealed class SmartSteeringStep
         if (_t - _analyzedT < 10)
         {
             // its speed and its motor's answer are wanted at once; the other figures not: a dead time from too few movements, taken in
-            // again and again, stayed wrong. (For iLQR, which pushes hard on a motor it takes for a slow one; the others do well without.)
-            if (!Planned || _gear.Ready || (_motorKnown && !double.IsNaN(_gearKept.SlowerDegS)) || _t - _earlyT < 2) return;
+            // again and again, stayed wrong.
+            if (_gear.Ready || (_motorKnown && !double.IsNaN(_gearKept.SlowerDegS)) || _t - _earlyT < 2) return;
             _earlyT = _t;
             _gear.AnalyzeEarly();
             if (double.IsNaN(_gearKept.SlowerDegS)) _gearKept.TakeEarly(_gear);

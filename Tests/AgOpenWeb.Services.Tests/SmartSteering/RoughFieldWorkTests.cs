@@ -103,6 +103,18 @@ public partial class RoughFieldWorkTests
         var field = fields[rnd.Next(fields.Count)];
         int trackNo = rnd.Next(field.Tracks.Count);
         double width = new[] { 3.0, 4, 6, 9, 12 }[rnd.Next(5)], radius = U(5, 9);
+        bool turns = season?.Turns == true && job == Job.Lines;
+        if (turns)
+        {
+            // short passes on a plain field: a U-turn every minute, and all of them left to the program
+            var own = new Random(seed * 13 + 5);
+            double way = own.NextDouble() * 2 * Math.PI, half = 70 + 25 * own.NextDouble(), slant = 0.6 * (own.NextDouble() - 0.5) * own.Next(2);
+            Vec2 At(double x, double y) => new(x * Math.Cos(way) + (y + slant * x) * Math.Sin(way), -x * Math.Sin(way) + (y + slant * x) * Math.Cos(way));
+            var a = At(0, -half); var b = At(0, half);
+            field = field with { Name = "Turns", Fence = new List<Vec2> { At(-110, -half), At(-110, half), At(110, half), At(110, -half) }, Obstacles = new List<List<Vec2>>(),
+                Tracks = new List<(string, IReadOnlyList<Vec3>)> { ("AB", new List<Vec3> { new(a.Easting, a.Northing, way), new(b.Easting, b.Northing, way) }) } };
+            trackNo = 0;
+        }
         var method = new[] { SteerMethod.PurePursuit, SteerMethod.Mpc, SteerMethod.Lqr, SteerMethod.Hybrid, SteerMethod.Hybrid, SteerMethod.Hybrid }[rnd.Next(6)];
         bool stanley = rnd.Next(10) == 0, trailed = rnd.Next(3) == 0, adaptive = rnd.Next(2) == 0;
         if (only is { } o) { method = o; stanley = false; }
@@ -130,6 +142,7 @@ public partial class RoughFieldWorkTests
         cfg.SmartSteering.RtkBridge = rnd.Next(2) == 0;
         cfg.Connections.IsDualGps = m.Dual; cfg.Connections.AutoDualFix = false;
         season?.Settings(cfg, m, width);
+        if (turns) { byHand = false; if (seed % 3 == 0) season!.Front(cfg, 3 + seed % 5 * 0.5); }
         string how = stanley ? "Stanley" : method + (method == SteerMethod.PurePursuit && adaptive ? " adaptive" : "");
 
         var fence = field.Fence.ToList();
@@ -174,6 +187,7 @@ public partial class RoughFieldWorkTests
         double headland = Math.Max(width * 2, radius * 2 + 4);
         var head = offset.CreateInwardOffset(fence, headland);
         var headLine = head is { Count: > 2 } ? offset.CalculatePointHeadings(head) : null;
+        if (season != null) season.WorkArea = head;
         pipeline.SetHeadlandLine(headLine);
         pipeline.SetHeadlandOn(headLine != null);
         sections.SetFieldContext(new SectionFieldContext(boundary, headLine, true, headLine != null));
@@ -372,7 +386,7 @@ public partial class RoughFieldWorkTests
                 if (engaged) { trace?.AppendLine($"# {t:F1} by hand: contour ahead {w1.ContourAhead} at {w1.ContourAheadM:F0} m"); HandOver(t); handUntil = t; }
             }
             seenAt = t;
-            if (t > nextEvent && !home && turnHand == 0 && faults == null)
+            if (t > nextEvent && !turns && !home && turnHand == 0 && faults == null)
             {
                 if (sameDay) rnd = Season.Of(seed, -1 - events++);
                 nextEvent = (sameDay ? nextEvent : t) + U(25, 90);
@@ -525,6 +539,7 @@ public partial class RoughFieldWorkTests
                 rep.Turns++; turnedSinceQuiet = 0; turnKmh = 99;
                 if (Math.Abs(turnOff) > 2.5 && !(noticeT > t - 1 && notice.Contains("too far from where it starts"))) { rep.TurnsLost++; Find(t, "U-turn left unfinished", $"{turnOff:F1} m beside its path, {inside:F0} m from the fence, notice {notice}"); }
             }
+            if (wasInTurn != inTurn) season?.TurnEnds(!inTurn && engaged && Math.Abs(turnOff) <= 2.5);
             if (inTurn && engaged && g is { HasGuidance: true }) { turnOff = g.CrossTrackError; if (t > manualTurnT + 12) rep.InTurn.Add(turnOff); }
             wasInTurn = inTurn;
             if (floating || t < bogUntil || t < stopUntil || t < reverseUntil || Math.Abs(v) < 0.4) quietSince = t;
@@ -556,6 +571,7 @@ public partial class RoughFieldWorkTests
                 // a corner of the lap tighter than the tractor turns: nobody drives that one, and it takes a while to be back
                 if (job == Job.Contour && g.DisplayTrack is { Points.Count: > 4 } lap && TighterThan(radius * 1.1, lap.Points, e, n)) { quietSince = Math.Max(quietSince, t - 18); offT = -99; }   // (cutting it, the nearest side of it changes)
                 double quiet = t - quietSince;
+                season?.AfterTurn(!inTurn && turnHand == 0 && t >= reverseUntil && !floating && t >= bogUntil, v * Dt * season.FixEvery, off, h, g.DisplayTrack?.Points);
                 if (job != Job.Lines && offT > t - 0.15 && Math.Abs(off - offWas) > 1) Find(t, "the line jumps", $"{offWas:F1} m off, then {off:F1} m, {inside:F0} m from the fence");
                 offWas = off; offT = t;
                 turnedSinceQuiet += Math.IEEERemainder(h - lastHeading, 2 * Math.PI) / D;

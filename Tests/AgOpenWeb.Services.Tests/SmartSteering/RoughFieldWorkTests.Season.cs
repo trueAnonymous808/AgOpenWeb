@@ -333,6 +333,16 @@ public partial class RoughFieldWorkTests
         private VehicleType _kind;
         private double _toolAhead = -1;   // m from the point that is guided to the tool or its hitch, as it is set
 
+        /// <summary>SEASON_TURNS=1: short passes on a plain field, a U-turn about every minute, and nobody interferes.</summary>
+        public bool Turns = Environment.GetEnvironmentVariable("SEASON_TURNS") == "1";
+
+        /// <summary>The implement carried in front of the tractor, so far before the axle (m).</summary>
+        public void Front(ConfigurationStore cfg, double ahead)
+        {
+            cfg.Tool.SetToolType("front");
+            cfg.Vehicle.FrontHitchLength = _toolAhead = ahead;
+        }
+
         public void Settings(ConfigurationStore cfg, object machine, double width)
         {
             _cfg = cfg;
@@ -509,6 +519,28 @@ public partial class RoughFieldWorkTests
             if (line is { Count: > 1 } && !double.IsNaN(_toolH)) ToolOff.Add((Beside(line, _toolE, _toolN, h), _bend, LeanDeg));
         }
 
+        /// <summary>Each U-turn driven to its end: the tractor and the implement beside the pass over the next 40 m, and whether the
+        /// implement was inside the work area.</summary>
+        public readonly List<List<(double Gone, double Off, double Tool, bool In)>> Landed = new();
+        public IReadOnlyList<Vec2>? WorkArea;
+        public bool Trailed => _cfg.Tool.IsToolTrailing;
+        private double _gone = double.NaN;
+
+        public void TurnEnds(bool driven)
+        {
+            _gone = driven ? 0 : double.NaN;
+            if (driven) Landed.Add(new());
+        }
+
+        public void AfterTurn(bool quiet, double wayM, double off, double h, IReadOnlyList<Vec3>? line)
+        {
+            if (double.IsNaN(_gone)) return;
+            if (!quiet && _gone < 25) { Landed.RemoveAt(Landed.Count - 1); _gone = double.NaN; return; }
+            _gone += wayM;
+            if (!quiet || _gone > 40) { _gone = double.NaN; return; }
+            if (line is { Count: > 1 } && !double.IsNaN(_toolH)) Landed[^1].Add((_gone, off, Beside(line, _toolE, _toolN, h), WorkArea is { Count: > 2 } w && Among(w, _toolE, _toolN)));
+        }
+
         public void End(Boundary boundary, IReadOnlyList<Vec3>? inner)
         {
             var ring = (inner?.Select(p => new Vec2(p.Easting, p.Northing)) ?? boundary.OuterBoundary!.Points.Select(p => new Vec2(p.Easting, p.Northing))).ToList();
@@ -534,7 +566,7 @@ public partial class RoughFieldWorkTests
             OutsideM2 = outside * Cell * Cell; WorkedHa = done * Cell * Cell / 1e4;
         }
 
-        private static bool Among(List<Vec2> ring, double e, double n)
+        private static bool Among(IReadOnlyList<Vec2> ring, double e, double n)
         {
             bool inside = false;
             for (int a = 0, b = ring.Count - 1; a < ring.Count; b = a++)
@@ -691,6 +723,29 @@ public partial class RoughFieldWorkTests
     }
 
     /// <summary>
+    /// What a U-turn is for: the implement is on the next pass where its work begins. A motor whose speed was never found out was
+    /// taken for a slow one, and a sprayer in front of the tractor came to its work 2 m beside the pass.
+    /// </summary>
+    [Test]
+    public void After_a_U_turn_the_implement_is_on_its_pass_where_the_work_begins()
+    {
+        var off = new List<double>();
+        foreach (int seed in new[] { 97002, 97003, 97005, 97014, 97018, 97030, 97045, 97060 })
+        {
+            Clock.Set(_clock = new TestClock());
+            var season = new Season { WithImu = true, Tune = true, Turns = true };
+            var r = Work(seed, 300, null, SteerMethod.Auto, Job.Lines, season);
+            var here = season.Landed.Where(w => w.Any(p => p.In)).Select(w => Math.Abs(w.First(p => p.In).Tool)).ToList();
+            TestContext.Out.WriteLine($"{r.Setup}\n{r.Turns} turns, into the work at {string.Join(" ", here.Select(o => $"{100 * o:F0}"))} cm beside the pass");
+            off.AddRange(here);
+        }
+        off.Sort();
+        Assert.That(off, Has.Count.GreaterThan(20));
+        Assert.That(off[off.Count / 2], Is.LessThan(0.16));
+        Assert.That(off[off.Count * 9 / 10], Is.LessThan(0.4));
+    }
+
+    /// <summary>
     /// A recorded route round an 8 m corner: weighted as if it were coming onto a line, the tractor ran 1.3 m wide of it with
     /// half its steering unused. (The corner is measured itself, 70 to 85 s. The findings only begin 30 s after the operator last
     /// did something, here at 80 s: they saw the last of the way back and nothing of the corner.)
@@ -740,6 +795,8 @@ public partial class RoughFieldWorkTests
                     foreach (bool bend in new[] { false, true })
                         if (season.ToolOff.Where(o => o.Bend == bend).ToList() is { Count: > 50 } beside)
                             text.Append(FormattableString.Invariant($"# implement {s} {ground} {(bend ? "bends" : "straight")} trailed {(r.Setup.Contains("trailed") ? 1 : 0)} slide {season.SlideCmPerDeg:F2} n {beside.Count} mean {beside.Average(o => o.Off) * 100:F2} p95 {Season.P95(beside.Select(o => o.Off)) * 100:F2} lean {beside.Average(o => Math.Abs(o.Lean)):F2} within5 {beside.Count(o => Math.Abs(o.Off) <= 0.05)}\n"));
+                    foreach (var way in season.Landed.Where(w => w.Count > 0 && w[^1].Gone > 24))
+                        text.Append(FormattableString.Invariant($"# landed {s} {ground} at {way[0].Off * 100:F0} most {way.Max(p => Math.Abs(p.Off)) * 100:F0} tool at {way[0].Tool * 100:F0} most {way.Max(p => Math.Abs(p.Tool)) * 100:F0} mean20 {way.Where(p => p.Gone <= 20).Average(p => Math.Abs(p.Tool)) * 100:F1} entry {(way.Any(p => p.In) ? Math.Abs(way.First(p => p.In).Tool) * 100 : -1):F0} from {(way.Any(p => p.In) ? way.First(p => p.In).Gone : -1):F1} tr {(season.Trailed ? 1 : 0)} settled {way.Where(p => Math.Abs(p.Tool) > 0.1).Select(p => p.Gone).DefaultIfEmpty(0).Max():F1}\n"));
                     foreach (var f in r.Findings) text.Append($"! {s} {ground} {f.T:F0} s {f.What}: {f.Detail}\n");
                 }
                 catch (Exception ex) { text.Append($"{s};{ground};THROWS {ex}\n"); }
