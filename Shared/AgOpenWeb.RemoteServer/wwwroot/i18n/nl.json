@@ -2552,5 +2552,7 @@
   "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Op de CAN-bus antwoordt niemand. Kijk of de kabel is aangesloten, of het werktuig stroom heeft en of CAN-H en CAN-L niet zijn verwisseld.",
   "It ended, and is started again soon": "Gestopt, wordt zo opnieuw gestart",
   "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Kopakker te smal voor deze U-bocht: die verlaat de werkgang {length} vóór de kopakkerlijn, nog tijdens het werk.",
-  "Skipping passes gives room to turn: {rows}.": "Werkgangen overslaan geeft ruimte om te keren: {rows}."
+  "Skipping passes gives room to turn: {rows}.": "Werkgangen overslaan geeft ruimte om te keren: {rows}.",
+  "Reversible plough": "Wentelploeg",
+  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Voer de verschuiving in zoals die is bij het rijden van A naar B. De ploeg wordt aan elk eind gewenteld en de verschuiving wisselt vanzelf van kant."
 }

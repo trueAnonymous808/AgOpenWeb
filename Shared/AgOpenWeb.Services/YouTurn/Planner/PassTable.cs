@@ -246,7 +246,8 @@ public sealed class PassTable
 
             // The tractor going with the track and coming back: on the pass, or with a tool to one side beside it.
             var with = new Vec3(e - re * side, n - rn * side, h);
-            var against = new Vec3(e + re * side, n + rn * side, h + Math.PI);
+            double back = inputs.Rig.Tool.Reversible ? -side : side;   // a reversible plough's tractor drives the same line both ways
+            var against = new Vec3(e + re * back, n + rn * back, h + Math.PI);
             double fence = Math.Min(goes ? area.ToFence(with.Easting, with.Northing) : double.MaxValue, comes ? area.ToFence(against.Easting, against.Northing) : double.MaxValue);
             double obstacle = Math.Min(goes ? area.ToObstacle(with.Easting, with.Northing) : double.MaxValue, comes ? area.ToObstacle(against.Easting, against.Northing) : double.MaxValue);
             margin[i] = (float)(fence - fromBoundary);

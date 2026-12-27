@@ -135,7 +135,7 @@ internal sealed class ContourStep
                     bool painting = false;
                     var states = _sectionControlService.SectionStates;
                     for (int i = 0; i < states.Count && !painting; i++) painting = states[i].IsMappingOn;
-                    _contour.Record(painting, pivot, config.Tool.Offset);
+                    _contour.Record(painting, pivot, config.Tool.OffsetFor(_sectionControlService.ToolTurnedOver));
                     _lastContourPos = new Vec2(pivotE, pivotN);
                 }
                 if (contourOn && (onward || _lookNow))
@@ -211,7 +211,7 @@ internal sealed class ContourStep
     {
         var c = _configStore;
         return new ContourParams(
-            c.ActualToolWidth, c.Tool.Overlap, c.Tool.Offset,
+            c.ActualToolWidth, c.Tool.Overlap, c.Tool.OffsetFor(_sectionControlService.ToolTurnedOver),
             c.Guidance.IsStanley, c.Guidance.StanleyHeadingErrorGain, c.Guidance.StanleyDistanceErrorGain,
             c.Vehicle.Wheelbase, c.Vehicle.MaxSteerAngle, c.Guidance.PurePursuitIntegralGain,
             c.AutoSteer.SideHillCompensation, GoalLookAheadDistance.For(_configStore, speedKmh, _contour.LastCrossTrackError));

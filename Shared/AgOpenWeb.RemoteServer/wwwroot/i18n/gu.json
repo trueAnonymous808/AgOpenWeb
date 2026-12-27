@@ -2509,5 +2509,7 @@
   "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "CAN બસ પર કોઈ જવાબ આપતું નથી. જુઓ કે કેબલ જોડાયેલ છે, ઓજારને પાવર મળે છે અને CAN-H તથા CAN-L અદલાબદલી થયા નથી.",
   "It ended, and is started again soon": "તે બંધ થયું, અને થોડી વારમાં ફરી શરૂ થશે",
   "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "આ યુ-ટર્ન માટે શેઢાડું બહુ સાંકડું છે: તે શેઢાડા લાઇનથી {length} પહેલાં, કામ ચાલુ હોય ત્યારે જ પાસ છોડે છે.",
-  "Skipping passes gives room to turn: {rows}.": "પાસ છોડવાથી વળવા જગ્યા મળે: {rows}."
+  "Skipping passes gives room to turn: {rows}.": "પાસ છોડવાથી વળવા જગ્યા મળે: {rows}.",
+  "Reversible plough": "રિવર્સિબલ હળ",
+  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "A થી B તરફ ચલાવતી વખતે જે ઓફસેટ હોય તે દાખલ કરો. દરેક છેડે હળ પલટાય છે અને ઓફસેટ આપમેળે બાજુ બદલે છે."
 }

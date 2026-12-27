@@ -2512,5 +2512,7 @@
   "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "CAN-väylällä ei vastaa kukaan. Tarkista, että kaapeli on kiinni, työkoneessa on virta eivätkä CAN-H ja CAN-L ole ristissä.",
   "It ended, and is started again soon": "Se päättyi, ja se käynnistetään pian uudelleen",
   "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Päiste liian kapea tälle U-käännökselle: kone lähtee ajokerralta {length} ennen päisteen linjaa, vielä työssä.",
-  "Skipping passes gives room to turn: {rows}.": "Ajokertojen ohittaminen antaa tilaa kääntyä: {rows}."
+  "Skipping passes gives room to turn: {rows}.": "Ajokertojen ohittaminen antaa tilaa kääntyä: {rows}.",
+  "Reversible plough": "Kääntöaura",
+  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Anna siirtymä sellaisena kuin se on ajettaessa A:sta B:hen. Aura käännetään jokaisessa päässä, ja siirtymä vaihtaa puolta itsestään."
 }

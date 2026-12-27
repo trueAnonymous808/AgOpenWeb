@@ -2508,5 +2508,7 @@
   "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "CAN-siinil ei vasta keegi. Vaata, kas kaabel on ühendatud, kas haakeriistal on vool ja kas CAN-H ja CAN-L ei ole vahetusse läinud.",
   "It ended, and is started again soon": "See lõpetas ja käivitatakse peagi uuesti",
   "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Pöörderiba on selle U-pöörde jaoks liiga kitsas: pööre lahkub käigult {length} enne pöörderiba joont, veel töötades.",
-  "Skipping passes gives room to turn: {rows}.": "Käikude vahelejätmine annab pööramiseks ruumi: {rows}."
+  "Skipping passes gives room to turn: {rows}.": "Käikude vahelejätmine annab pööramiseks ruumi: {rows}.",
+  "Reversible plough": "Pöördader",
+  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Sisestage nihe nii, nagu see on sõites A-st B-sse. Ader pööratakse igas otsas ümber ja nihe vahetab ise poolt."
 }

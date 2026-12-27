@@ -2546,5 +2546,7 @@
   "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Ninguém responde no barramento CAN. Veja se o cabo está ligado, se a alfaia tem corrente e se CAN-H e CAN-L não estão trocados.",
   "It ended, and is started again soon": "Terminou e será iniciado de novo em breve",
   "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Cabeceira estreita demais para esta volta: sai da passada {length} antes da linha da cabeceira, ainda trabalhando.",
-  "Skipping passes gives room to turn: {rows}.": "Pular passadas dá espaço para virar: {rows}."
+  "Skipping passes gives room to turn: {rows}.": "Pular passadas dá espaço para virar: {rows}.",
+  "Reversible plough": "Charrua reversível",
+  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Introduza o desvio tal como é ao andar de A para B. A charrua vira-se em cada extremidade e o desvio muda de lado sozinho."
 }

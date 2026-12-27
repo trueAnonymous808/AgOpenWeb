@@ -134,6 +134,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
     private readonly UTurnStep _uTurnStep;
     // The guidance: its working state, the steering's memory and the lines shown, its own (GuidanceStep).
     private readonly GuidanceStep _guidance;
+    private readonly Models.Tool.PloughSide _plough = new();
 
     // ── Logging throttle ────────────────────────────────────────────────
     private int _cycleCounter;
@@ -721,6 +722,8 @@ public sealed class GpsPipelineService : IGpsPipelineService
             pos.Heading);
         _autoSteerService.SetReverse(_poseStep.IsReverse); // deadzone is off in reverse (#110)
         _sectionControlService.IsReversing = _poseStep.IsReverse; // Auto sections off in reverse (#173)
+        _sectionControlService.ToolTurnedOver = _plough.Step(_configStore.Tool.IsReversible,
+            hasTrack ? GuidanceStep.HeadingAt(track!, driftedEasting, driftedNorthing) : null, headingRad, Math.Abs(pos.Speed) * 0.1);
 
         // ── Step 6: the pose to the estimator ────────────────────────────
         PublishPose(data, pos, driftedEasting, driftedNorthing, headingRad);

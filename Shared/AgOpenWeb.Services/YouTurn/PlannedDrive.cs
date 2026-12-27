@@ -1172,16 +1172,17 @@ internal sealed class PlannedDrive
     {
         int nextPath = t.Onto.Stretch.Pass;
         double widthMinusOverlap = _config.ActualToolWidth - _config.Tool.Overlap;
-        // The next pass is driven the other way: the tool shift changes sign (#446).
-        double toolShift = Models.Track.PassGeometry.ToolShift(_config.Tool.Offset, guidance.IsHeadingSameWay);
+        // The next pass is driven the other way: the tool shift changes sign (#446), a reversible plough's does not.
+        double toolShift = Models.Track.PassGeometry.ToolShift(_config.Tool, guidance.IsHeadingSameWay),
+            nextShift = Models.Track.PassGeometry.ToolShift(_config.Tool, !guidance.IsHeadingSameWay);
         // With the nudge, as the line steered after the turn (#591).
-        double nextDistAway = Models.Track.PassGeometry.Offset(track, nextPath, widthMinusOverlap, guidance.NudgeOffset, -toolShift);
+        double nextDistAway = Models.Track.PassGeometry.Offset(track, nextPath, widthMinusOverlap, guidance.NudgeOffset, nextShift);
         int pathDiff = nextPath - guidance.HowManyPathsAway;
         // A higher pass number lies right of the track's heading.
         bool positiveOffset = pathDiff > 0;
         t.IsTurnLeft = positiveOffset ^ guidance.IsHeadingSameWay;
         t.WasHeadingSameWay = guidance.IsHeadingSameWay;
-        t.NextTrackTurnOffset = (pathDiff * widthMinusOverlap + 2 * toolShift) * (positiveOffset ? 1 : -1);
+        t.NextTrackTurnOffset = (pathDiff * widthMinusOverlap + toolShift - nextShift) * (positiveOffset ? 1 : -1);
 
         if (track.Points.Count == 2)
         {

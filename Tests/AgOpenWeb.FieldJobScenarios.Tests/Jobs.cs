@@ -285,7 +285,7 @@ public static class Jobs
             string where = a.MissedInWorkedPasses >= 0.9 * left ? "unsprayed inside the worked passes (passes it drove, but not along their whole length)"
                 : a.MissedInWorkedPasses <= 0.1 * left ? "a side of the field, or passes it skipped"
                 : F($"{a.MissedInWorkedPasses:0} m² unsprayed inside the worked passes, {left - a.MissedInWorkedPasses:0} m² on a side of the field or in passes it skipped");
-            flag(Severity.Bug, "FIELD-LEFT-UNDONE", F($"{(r.EndedBy.Length > 0 ? "The job ended (" + r.EndedBy + ")" : "AgOpenWeb reported the end of the field")} with {Pct(left, a.Work)} of the cultivated area never sprayed outside the strips between passes, the pass ends and the obstacles: {where}."));
+            flag(Severity.Bug, "FIELD-LEFT-UNDONE", F($"{(r.EndedBy.Length > 0 ? "The job ended (" + r.EndedBy + ")" : "AgOpenWeb reported the end of the field")} with {Pct(left, a.Work)} of the cultivated area never sprayed outside the strips between passes, the pass ends and the obstacles: ."));
         }
         else if (a.MissedLeftInMiddle > 0.003 * a.Work && r.PathOp == null)
             sc.Ok(F($"the field was worked as the operator chose: {Pct(a.Sprayed, a.Work)} of the cultivated area sprayed, {Pct(a.MissedLeftInMiddle, a.Work)} left where the operator turned back in the middle of a pass; {(r.EndedBy.Length > 0 ? r.EndedBy : F($"AgOpenWeb reported the end of the field after {r.Turns.Count} U-turns"))}"));
@@ -358,16 +358,12 @@ public static class Jobs
         {
             // A section is in the headland only with both its ends in it (AgOpenGPS): where a pass
             // meets the headland line at an angle, up to a section's width lands past the line so
-            // that nothing inside it is left unsprayed. Only spray further in is a fault. A
-            // reversible plough works FieldOffset to one side of where AgOpenWeb shows it (J19): its
-            // spray is measured where AgOpenWeb's plough was (JobRun.Measure).
+            // that nothing inside it is left unsprayed. Only spray further in is a fault.
             double widest = spec.T.HeadlandAllowance;
-            string where = spec.T.FieldOffset == 0 ? ""
-                : F($" (measured where AgOpenWeb shows the implement, {Math.Abs(spec.T.FieldOffset):0.0} m to one side of where it works)");
             if (a.InHeadlandPastSection > 20)
-                flag(Severity.Bug, "SPRAYED-IN-HEADLAND", F($"{a.InHeadlandPastSection:0} m² of the headland were sprayed further past the headland line than a section's width ({widest:0.00} m){where}, with section control in the headland on (the sections should be off there); {a.InHeadland:0} m² in all."));
+                flag(Severity.Bug, "SPRAYED-IN-HEADLAND", F($"{a.InHeadlandPastSection:0} m² of the headland were sprayed further past the headland line than a section's width ({widest:0.00} m), with section control in the headland on (the sections should be off there); {a.InHeadland:0} m² in all."));
             else
-                sc.Ok(F($"the headland was left alone: {a.InHeadland:0} m² sprayed in it, all within a section's width ({widest:0.00} m) of the line{where}, where a section crosses it at an angle and stays on until both its ends are in (AgOpenGPS)"));
+                sc.Ok(F($"the headland was left alone: {a.InHeadland:0} m² sprayed in it, all within a section's width ({widest:0.00} m) of the line, where a section crosses it at an angle and stays on until both its ends are in (AgOpenGPS)"));
         }
 
         // ---- the map against the valves

@@ -63,6 +63,10 @@ public interface ISectionControlService
     /// </summary>
     bool IsReversing { get; set; }
 
+    /// <summary>A reversible plough is turned over now: its offset is to the tractor's other side (set each GPS cycle by the
+    /// pipeline, <see cref="AgOpenWeb.Models.Tool.PloughSide"/>).</summary>
+    bool ToolTurnedOver { get; set; }
+
     /// <summary>
     /// True while the machine module that works the valves has stopped answering (set by the
     /// module check). The sections keep their state and their bits still go out, so the

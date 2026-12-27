@@ -2509,5 +2509,7 @@
   "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Na CAN magistrali niko ne odgovara. Proverite da li je kabl priključen, da li priključna mašina ima napajanje i da li su CAN-H i CAN-L zamenjeni.",
   "It ended, and is started again soon": "Završio je i uskoro se ponovo pokreće",
   "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Uvratine preuske za ovo U-okretanje: napušta prohod {length} pre linije uvratina, još u radu.",
-  "Skipping passes gives room to turn: {rows}.": "Preskakanje prohoda daje mesta za okret: {rows}."
+  "Skipping passes gives room to turn: {rows}.": "Preskakanje prohoda daje mesta za okret: {rows}.",
+  "Reversible plough": "Obrtni plug",
+  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Unesite pomak kakav je pri vožnji od A ka B. Plug se obrće na svakom kraju, a pomak sam menja stranu."
 }

@@ -2509,5 +2509,7 @@
   "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Ingen svarar på CAN-bussen. Se efter att kabeln är ansluten, att redskapet har ström och att CAN-H och CAN-L inte är förväxlade.",
   "It ended, and is started again soon": "Den avslutades och startas snart igen",
   "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Vändtegen är för smal för U-svängen: den lämnar draget {length} före vändtegslinjen, under arbete.",
-  "Skipping passes gives room to turn: {rows}.": "Hoppa över drag för att få plats att svänga: {rows}."
+  "Skipping passes gives room to turn: {rows}.": "Hoppa över drag för att få plats att svänga: {rows}.",
+  "Reversible plough": "Växelplog",
+  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Ange förskjutningen som den är vid körning från A till B. Plogen vänds i varje ände och förskjutningen byter sida av sig själv."
 }

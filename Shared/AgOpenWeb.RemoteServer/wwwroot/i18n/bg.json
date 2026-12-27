@@ -2509,5 +2509,7 @@
   "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Никой не отговаря по CAN шината. Проверете дали кабелът е включен, дали машината има захранване и дали CAN-H и CAN-L не са разменени.",
   "It ended, and is started again soon": "Спря и скоро ще бъде стартирана отново",
   "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Увратината е твърде тясна за този U-завой: той напуска прохода {length} преди линията на увратината, още в работа.",
-  "Skipping passes gives room to turn: {rows}.": "Пропускането на проходи дава място за завой: {rows}."
+  "Skipping passes gives room to turn: {rows}.": "Пропускането на проходи дава място за завой: {rows}.",
+  "Reversible plough": "Обръщателен плуг",
+  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Въведете отместването при движение от A към B. Плугът се обръща в края на всеки ход и отместването само сменя страната."
 }

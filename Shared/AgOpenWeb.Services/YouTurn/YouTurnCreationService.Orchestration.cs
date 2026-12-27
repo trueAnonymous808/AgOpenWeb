@@ -228,7 +228,7 @@ public partial class YouTurnCreationService
         var outerPolygon = hardOuter
             ? boundary!.OuterBoundary!.Points.Select(p => new Vec2(p.Easting, p.Northing)).ToList()
             : null;
-        ToolGeometry toolGeom = hardOuter ? BuildToolGeometry(config) : default;
+        ToolGeometry toolGeom = hardOuter ? BuildToolGeometry(config, headingRadians, guidance.IsHeadingSameWay) : default;
         double clearanceMargin = config.Guidance.UTurnInset;
 
         // Diagnostic: one line per turn build to see whether the clearance path is
@@ -464,8 +464,8 @@ public partial class YouTurnCreationService
     /// </summary>
     // Real implement width comes from the active sections (ActualToolWidth), not Tool.Width:
     // the latter is a stored fallback (often the 6 m default).
-    private static ToolGeometry BuildToolGeometry(ConfigurationStore config) =>
-        RigGeometry.Geometry(config.Vehicle, config.Tool, config.ActualToolWidth);
+    private static ToolGeometry BuildToolGeometry(ConfigurationStore config, double heading, bool sameWay) =>
+        RigGeometry.Geometry(config.Vehicle, config.Tool, config.ActualToolWidth, sameWay ? heading : heading + Math.PI);
 
     /// <summary>
     /// True when the implement swept along <paramref name="path"/> stays clear of a
@@ -474,7 +474,7 @@ public partial class YouTurnCreationService
     /// is how far the worst implement point pushes past the margin (&gt; 0 = violated).
     /// </summary>
     private static bool ImplementClearsHardBoundary(
-        IReadOnlyList<Vec3> path, Boundary? boundary, ConfigurationStore config, out double intrusion)
+        IReadOnlyList<Vec3> path, Boundary? boundary, ConfigurationStore config, double heading, bool sameWay, out double intrusion)
     {
         intrusion = 0.0;
         if (boundary?.OuterBoundary == null || !boundary.OuterBoundary.IsValid
@@ -482,7 +482,7 @@ public partial class YouTurnCreationService
             return true;
 
         var outerPolygon = boundary.OuterBoundary.Points.Select(p => new Vec2(p.Easting, p.Northing)).ToList();
-        var swept = ImplementSweptPath.Compute(path, BuildToolGeometry(config));
+        var swept = ImplementSweptPath.Compute(path, BuildToolGeometry(config, heading, sameWay));
         double margin = config.Guidance.UTurnInset;
         var clearance = TurnClearance.Evaluate(swept, outerPolygon, TurnClearance.KeepSide.Inside, margin);
         intrusion = clearance.MaxIntrusion;
@@ -578,7 +578,7 @@ public partial class YouTurnCreationService
 
         double widthMinusOverlap = toolWidth - config.Tool.Overlap;
         double offsetDistance = Models.Track.PassGeometry.Offset(track, guidance.HowManyPathsAway, widthMinusOverlap, guidance.NudgeOffset,
-            Models.Track.PassGeometry.ToolShift(config.Tool.Offset, guidance.IsHeadingSameWay));
+            Models.Track.PassGeometry.ToolShift(config.Tool, guidance.IsHeadingSameWay));
         var (basePoints, currentCurvePoints) = PassForTurn(track, outerPoints, offsetDistance);
         if (currentCurvePoints.Count < 2)
         {
@@ -640,6 +640,7 @@ public partial class YouTurnCreationService
             ToolWidth = toolWidth,
             ToolOverlap = config.Tool.Overlap,
             ToolOffset = config.Tool.Offset,
+            ToolTurnsOver = config.Tool.IsReversible,
             TurnRadius = config.Guidance.UTurnRadius,
 
             // Matches the cyan next-track line exactly.
@@ -789,7 +790,7 @@ public partial class YouTurnCreationService
         var a = track.Points[0];
         double width = _configStore.ActualToolWidth - _configStore.Tool.Overlap;
         double passOffset = Models.Track.PassGeometry.Offset(track, guidance.HowManyPathsAway, width, guidance.NudgeOffset,
-            Models.Track.PassGeometry.ToolShift(_configStore.Tool.Offset, guidance.IsHeadingSameWay));
+            Models.Track.PassGeometry.ToolShift(_configStore.Tool, guidance.IsHeadingSameWay));
         double rightE = Math.Cos(abHeading), rightN = -Math.Sin(abHeading);
         double perp = (pos.Easting - a.Easting) * rightE + (pos.Northing - a.Northing) * rightN;
         double shift = passOffset - perp;
@@ -1036,11 +1037,12 @@ public partial class YouTurnCreationService
         // with a tool offset twice the offset more or less, since the next pass is driven the
         // other way (AgOpenGPS BuildManualYouTurn: rowSkipsWidth ± tool.offset * 2).
         int side = (turnLeft ^ guidance.IsHeadingSameWay) ? 1 : -1;
-        double toolShift = Models.Track.PassGeometry.ToolShift(config.Tool.Offset, guidance.IsHeadingSameWay);
+        double toolShift = Models.Track.PassGeometry.ToolShift(config.Tool, guidance.IsHeadingSameWay),
+            nextShift = Models.Track.PassGeometry.ToolShift(config.Tool, !guidance.IsHeadingSameWay);
         // A tool offset over half the pass makes it negative turning away from the tool: the line
         // steered on the next pass is on the other side of the tractor, and the turn loops back
         // across to it, as in AgOpenGPS (J8: a 3 m mower 2.5 m to one side).
-        double nearestPassOffset = trackWidth + 2 * toolShift * side;
+        double nearestPassOffset = trackWidth + (toolShift - nextShift) * side;
         double turnOffset = trackWidth * uTurnSkipRows + nearestPassOffset;
         if (trackWidth < 0.1)
         {
@@ -1127,7 +1129,7 @@ public partial class YouTurnCreationService
 
         // Hard boundary: a manual turn is anchored at the tractor, so it can't be
         // shifted inward — if the implement would swing into the fence, refuse it.
-        if (!ImplementClearsHardBoundary(path, boundary, config, out double intrusion))
+        if (!ImplementClearsHardBoundary(path, boundary, config, lineHeading, guidance.IsHeadingSameWay, out double intrusion))
         {
             _logger.LogWarning("[ManualYouTurn] Implement would swing into hard boundary (intrusion {I:F2}m) — refusing",
                 intrusion);

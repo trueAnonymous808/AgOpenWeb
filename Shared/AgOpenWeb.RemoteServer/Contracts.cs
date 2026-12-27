@@ -522,7 +522,7 @@ public record ToolConfigDto(
     double SlowSpeedCutoff, double CoverageMargin,
     bool IsWorkSwitchEnabled, bool IsWorkSwitchActiveLow, bool IsWorkSwitchManualSections,
     bool IsSteerSwitchEnabled, bool IsSteerSwitchManualSections,
-    double TotalWidth, bool IsSectionHalfIn, bool KeepOnLine, double SlopeSlide, string Look = "");
+    double TotalWidth, bool IsSectionHalfIn, bool KeepOnLine, double SlopeSlide, string Look = "", bool IsReversible = false);
 
 /// <summary>U-Turn tab (ConfigStore.Guidance). Style: 0 Omega, 1 Sagitta.</summary>
 public record UturnConfigDto(int Style, double Extension, int Smoothing, double Radius, double DistanceFromBoundary, double MaxTurnLength, bool ToolInside = false, bool Preview = false);

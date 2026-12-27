@@ -2548,5 +2548,7 @@
   "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "CAN kopnē neviens neatbild. Pārbaudiet, vai kabelis ir pievienots, vai agregātam ir strāva un vai CAN-H un CAN-L nav samainīti.",
   "It ended, and is started again soon": "Beidza darbu un drīz tiks palaists no jauna",
   "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Apgriešanās josla šim U-pagriezienam par šauru: tas atstāj gājienu {length} pirms joslas līnijas, vēl strādājot.",
-  "Skipping passes gives room to turn: {rows}.": "Izlaižot gājienus, rodas vieta pagriezienam: {rows}."
+  "Skipping passes gives room to turn: {rows}.": "Izlaižot gājienus, rodas vieta pagriezienam: {rows}.",
+  "Reversible plough": "Maiņvērsējarkls",
+  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Ievadiet nobīdi, kāda tā ir, braucot no A uz B. Arkls katrā galā tiek apgriezts, un nobīde pati maina pusi."
 }

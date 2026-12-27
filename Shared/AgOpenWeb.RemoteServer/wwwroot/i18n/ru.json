@@ -2512,5 +2512,7 @@
   "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "На шине CAN никто не отвечает. Проверьте, подключён ли кабель, есть ли питание у орудия и не перепутаны ли CAN-H и CAN-L.",
   "It ended, and is started again soon": "Завершилась и скоро будет запущена снова",
   "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Разворотная полоса слишком узкая для этого разворота: он уходит с прохода за {length} до линии полосы, ещё во время работы.",
-  "Skipping passes gives room to turn: {rows}.": "Пропуск проходов даёт место для разворота: {rows}."
+  "Skipping passes gives room to turn: {rows}.": "Пропуск проходов даёт место для разворота: {rows}.",
+  "Reversible plough": "Оборотный плуг",
+  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Введите смещение таким, каким оно бывает при движении от A к B. Плуг оборачивается в каждом конце, и смещение само меняет сторону."
 }

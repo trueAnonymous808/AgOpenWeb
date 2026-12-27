@@ -2549,5 +2549,7 @@
   "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "CAN magistralėje niekas neatsako. Patikrinkite, ar prijungtas kabelis, ar padargas turi maitinimą ir ar nesukeisti CAN-H ir CAN-L.",
   "It ended, and is started again soon": "Baigė darbą ir netrukus bus paleista iš naujo",
   "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Galulaukė per siaura šiam apsisukimui: iš važiavimo išsukama {length} prieš galulaukės liniją, dar dirbant.",
-  "Skipping passes gives room to turn: {rows}.": "Praleidžiant važiavimus atsiranda vietos apsisukti: {rows}."
+  "Skipping passes gives room to turn: {rows}.": "Praleidžiant važiavimus atsiranda vietos apsisukti: {rows}.",
+  "Reversible plough": "Apverčiamasis plūgas",
+  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Įveskite poslinkį tokį, koks jis yra važiuojant iš A į B. Plūgas apverčiamas kiekviename gale, o poslinkis pats pakeičia pusę."
 }

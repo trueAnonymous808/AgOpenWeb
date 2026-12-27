@@ -111,7 +111,8 @@ namespace AgOpenWeb.Models.Tool
         }
 
         /// <summary>The implement's geometry for <see cref="ImplementSweptPath"/>.</summary>
-        public static ToolGeometry Geometry(VehicleConfig vehicle, ToolConfig tool, double width) => new(
+        /// <param name="fieldAlong">The heading from A to B, radians, which a reversible plough's side goes by.</param>
+        public static ToolGeometry Geometry(VehicleConfig vehicle, ToolConfig tool, double width, double fieldAlong = 0) => new(
             Mount: Mount(tool),
             Width: width,
             Offset: tool.Offset,
@@ -121,7 +122,9 @@ namespace AgOpenWeb.Models.Tool
             TrailingHitchLength: IsRigid(Mount(tool)) ? 0 : tool.TrailingHitchLength,
             TrailingToolToPivotLength: IsRigid(Mount(tool)) ? 0 : tool.TrailingToolToPivotLength,
             TankTrailingHitchLength: Mount(tool) == ToolMount.TBT ? tool.TankTrailingHitchLength : 0,
-            Length: tool.Length);
+            Length: tool.Length,
+            Reversible: tool.IsReversible,
+            FieldAlong: tool.IsReversible ? fieldAlong : 0);
 
         /// <summary>
         /// A stamp of every setting that moves the tool relative to the tractor: a value worked out
@@ -129,6 +132,6 @@ namespace AgOpenWeb.Models.Tool
         /// </summary>
         public static int Stamp(VehicleConfig vehicle, ToolConfig tool) => HashCode.Combine(
             Mount(tool), AttachX(vehicle, tool), tool.TrailingHitchLength,
-            tool.TrailingToolToPivotLength, tool.TankTrailingHitchLength, tool.Offset, tool.Length);
+            tool.TrailingToolToPivotLength, tool.TankTrailingHitchLength, tool.Offset, tool.Length, tool.IsReversible);
     }
 }

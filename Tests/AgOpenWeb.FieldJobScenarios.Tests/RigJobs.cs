@@ -72,14 +72,11 @@ public static class RigJobs
             "The Case Maxxum with a 3.2 m seeding roller towed from a bar across the lift arms (the pivot taken as the drill's, 1.54 m behind the rear axle; the roller 2.0 m behind it is its own axle, assumed), which swings about 60° each way before the bar stops it (120° in all), one section, AB line at 159°, J14's page settings: radius 4.3 m, Keyhole, distance from boundary 2.8 m, extension 12.5 m, headland 18 m. Does a Keyhole turn ask the roller to swing past its stop?",
             "Olival", "AB 159 deg", Machines.Maxxum, Machines.Roller32, Puma)
         { HeadlandM = 18, UTurnRadius = 4.3, UTurnDistanceFromBoundary = 2.8, UTurnStyle = 2, Extra = new[] { "uturn.extension:12.5" }, PassCheck = true };
-        var plough = new PloughWatch();
         yield return new JobSpec("J19", "Olival, a mounted reversible plough (6 furrows)",
-            "The Case Puma with a 6-furrow reversible plough (2.7 m), 7 km/h, AB line at 159°, headland 16 m. The plough turns over at each end so it always throws the soil the same way: its working width sits 0.9 m to the same side of the field whichever way the tractor drives. AgOpenWeb's tool offset is to one side of the tractor and would change side with it, so the operator leaves it at 0. Do the passes still meet, and where does AgOpenWeb show the plough?",
+            "The Case Puma with a 6-furrow reversible plough (2.7 m), 7 km/h, AB line at 159°, headland 16 m. The plough turns over at each end so it always throws the soil the same way: its working width sits 0.9 m to the same side of the field whichever way the tractor drives. The operator enters 0.9 m to the right and switches Reversible plough on. Do the passes meet, and does AgOpenWeb show the plough where it works?",
             "Olival", "AB 159 deg", Machines.Puma, Machines.ReversiblePlough6, Puma)
         {
-            SpeedKmh = 7, OnFix = plough.OnFixAsync, ExtraJudge = plough.Judge,
-            // AgOpenWeb draws the plough 0.9 m from where it works: its map is off by that much at the field's sides.
-            Expected = new[] { "MAP-SHOWS-UNSPRAYED", "SPRAYED-NOT-ON-MAP", "TOOL-POSITION-OFF" },
+            SpeedKmh = 7,
         };
         foreach (var j in SkipWorkedJobs.Jobs()) yield return j;
     }
@@ -139,33 +136,5 @@ public static class RigJobs
         var (mode, rows) = await r.Rig.ReadAsync(() => (r.Rig.Vm.UTurnSkipMode, r.Rig.Vm.UTurnSkipRows));
         r.S.Step(JobRun.F($"skip rows: mode {mode} ({(mode == 1 ? "alternative" : mode == 2 ? "ignore worked tracks" : "normal")}), {rows} row(s)"));
         if (mode != 1 || rows != 1) r.Harness(JobRun.F($"skip rows did not go to alternative, 1 row (mode {mode}, {rows} rows)"));
-    }
-
-    /// <summary>J19: where AgOpenWeb shows the reversible plough against where it works, across the
-    /// field (the plough keeps to one side of the field, AgOpenWeb's offset to one side of the tractor).</summary>
-    private sealed class PloughWatch
-    {
-        private double _sum, _abs;
-        private int _n;
-
-        public Task OnFixAsync(JobRun r)
-        {
-            var c = r.Rig.LastCycle;
-            if (c == null || r.InTurn || r.Module.SectionsOpen == 0 || (c.ToolEasting == 0 && c.ToolNorthing == 0)) return Task.CompletedTask;
-            var t = r.Truth.ToolCentre;
-            double d = r.U((c.ToolEasting, c.ToolNorthing)) - r.U((t.E, t.N));
-            _sum += d; _abs += Math.Abs(d); _n++;
-            return Task.CompletedTask;
-        }
-
-        public void Judge(Scenario sc, JobRun r, Action<Severity, string, string> flag)
-        {
-            if (_n == 0) return;
-            double mean = _sum / _n, abs = _abs / _n, left = r.UnsprayedShare();
-            sc.Row.Metrics.Add(("AgOpenWeb's plough against the real one, across the field (mean / mean size)", JobRun.F($"{mean:+0.00;-0.00;+0.00} m / {abs:0.00} m")));
-            if (abs > 0.3)
-                flag(Severity.Improvement, "REVERSIBLE-PLOUGH-NO-SETTING", JobRun.F($"a reversible plough works {r.Spec.T.FieldOffset:0.0} m to the same side of the field whichever way it is driven; AgOpenWeb's tool offset is to one side of the tractor and changes side with it at every turn, so the offset stays at 0 and AgOpenWeb shows the plough {abs:0.00} m across from where it works on every pass (its map and section timing with it). The passes still meet ({left * 100:0.0} % of the cultivated area left). A 'reversible' setting (the offset kept to one side of the field) would put it right."));
-            else sc.Ok(JobRun.F($"AgOpenWeb shows the plough where it works (within {abs:0.00} m across)"));
-        }
     }
 }

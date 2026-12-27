@@ -38,6 +38,7 @@ const SETTING_NAMES = {
   totalWidth: tr('Total width'),
   isSectionHalfIn: tr('Section on when half in'),
   keepOnLine: tr('Keep the implement on the line'),
+  isReversible: tr('Reversible plough'),
   slopeSlide: tr('Slide on a slope'),
   style: tr('Style'),
   toolInside: tr('Implement stays inside'),

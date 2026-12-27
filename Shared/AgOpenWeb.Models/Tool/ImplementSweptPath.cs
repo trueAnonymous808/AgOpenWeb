@@ -40,6 +40,9 @@ namespace AgOpenWeb.Models.Tool
     /// is counted separately). 0 collapses the body to the working-centre line
     /// (legacy behaviour).
     /// </param>
+    /// <param name="Reversible">A reversible plough: <paramref name="Offset"/> is the one going A to B, and to the other
+    /// side coming back.</param>
+    /// <param name="FieldAlong">With <paramref name="Reversible"/>: the heading from A to B, radians.</param>
     public readonly record struct ToolGeometry(
         ToolMount Mount,
         double Width,
@@ -48,7 +51,14 @@ namespace AgOpenWeb.Models.Tool
         double TrailingHitchLength,
         double TrailingToolToPivotLength,
         double TankTrailingHitchLength,
-        double Length = 0.0);
+        double Length = 0.0,
+        bool Reversible = false,
+        double FieldAlong = 0.0)
+    {
+        /// <summary>The offset (+ = right) with the tool heading <paramref name="heading"/>: a reversible plough is turned
+        /// over as the tractor comes round.</summary>
+        public double OffsetAt(double heading) => Reversible && Math.Cos(heading - FieldAlong) < 0 ? -Offset : Offset;
+    }
 
     /// <summary>
     /// The implement's swept path along a candidate vehicle-pivot trajectory.
@@ -163,7 +173,7 @@ namespace AgOpenWeb.Models.Tool
                 // the whole implement (working line and body) by the same amount.
                 double perpH = toolHeading + Math.PI / 2.0;
                 double sp = Math.Sin(perpH), cp = Math.Cos(perpH);
-                double offE = sp * geom.Offset, offN = cp * geom.Offset;
+                double offset = geom.OffsetAt(toolHeading), offE = sp * offset, offN = cp * offset;
 
                 toolCenter = new Vec3(toolCenter.Easting + offE, toolCenter.Northing + offN, toolHeading);
 

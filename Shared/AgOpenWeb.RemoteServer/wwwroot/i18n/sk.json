@@ -2508,5 +2508,7 @@
   "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Na zbernici CAN nikto neodpovedá. Skontrolujte, či je kábel zapojený, či má stroj napájanie a či CAN-H a CAN-L nie sú prehodené.",
   "It ended, and is started again soon": "Skončil a čoskoro sa znova spustí",
   "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Úvrať je pre túto otočku príliš úzka: jazdu opúšťa {length} pred líniou úvrate, ešte počas práce.",
-  "Skipping passes gives room to turn: {rows}.": "Vynechanie jázd dá miesto na otočenie: {rows}."
+  "Skipping passes gives room to turn: {rows}.": "Vynechanie jázd dá miesto na otočenie: {rows}.",
+  "Reversible plough": "Otočný pluh",
+  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Zadajte odsadenie pri jazde z A do B. Pluh sa na každom konci otočí a odsadenie samo zmení stranu."
 }

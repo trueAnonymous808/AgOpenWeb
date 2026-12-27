@@ -211,7 +211,8 @@ public class SectionControlService : ISectionControlService
         {
             if (e.PropertyName == nameof(ToolConfig.SectionWidths) ||
                 e.PropertyName == nameof(ToolConfig.TotalSectionWidth) ||
-                e.PropertyName == nameof(ToolConfig.Offset))
+                e.PropertyName == nameof(ToolConfig.Offset) ||
+                e.PropertyName == nameof(ToolConfig.IsReversible))
             {
                 RecalculateSectionPositions();
             }
@@ -226,6 +227,11 @@ public class SectionControlService : ISectionControlService
     /// <inheritdoc/>
     public bool HoldPainting { get => _holdPainting; set => _holdPainting = value; }
 
+    private volatile bool _turnedOver;
+    private bool _placedTurnedOver;
+    /// <inheritdoc/>
+    public bool ToolTurnedOver { get => _turnedOver; set => _turnedOver = value; }
+
     public void SetFieldContext(AgOpenWeb.Models.Sections.SectionFieldContext context) => Volatile.Write(ref _field, context);
 
     // The headland line's strip index for the per-tick headland test.
@@ -235,6 +241,7 @@ public class SectionControlService : ISectionControlService
     {
         var tool = _configStore.Tool;
         int numSections = NumSections;
+        if (_turnedOver != _placedTurnedOver) RecalculateSectionPositions();
 
         // Calculate tool vs vehicle heading difference (for trailed implements)
         // When tool is "catching up" after a turn, this difference is large
@@ -1109,7 +1116,8 @@ public class SectionControlService : ISectionControlService
         }
 
         // Position sections from left to right, centered on tool
-        double currentPos = -totalWidth / 2.0 + tool.Offset;
+        bool turnedOver = _placedTurnedOver = _turnedOver;
+        double currentPos = -totalWidth / 2.0 + tool.OffsetFor(turnedOver);
 
         for (int i = 0; i < numSections; i++)
         {

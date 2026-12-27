@@ -249,7 +249,7 @@ internal sealed class GuidanceStep
         displayTrack = null;
         baseTrack = null;
         guideLines = null;
-        (double Width, double Shift, bool Extend, int Count)? guideArgs = null;
+        (double Width, double Shift, double OtherShift, bool Extend, int Count)? guideArgs = null;
         toolPass = null;
         (double Width, bool Extend)? toolPassArgs = null;
         shownLandingPass = null; // the pass a U-turn being driven lands on, while it is the one shown
@@ -264,7 +264,8 @@ internal sealed class GuidanceStep
             // after it completes takes the new one.
             if (!isInYouTurn)
                 _guidanceWorking.IsHeadingSameWay = IsHeadingSameWayOn(track!, driftedEasting, driftedNorthing, headingRad);
-            double toolShift = Models.Track.PassGeometry.ToolShift(config2.Tool.Offset, _guidanceWorking.IsHeadingSameWay);
+            double toolShift = Models.Track.PassGeometry.ToolShift(config2.Tool, _guidanceWorking.IsHeadingSameWay),
+                otherShift = Models.Track.PassGeometry.ToolShift(config2.Tool, !_guidanceWorking.IsHeadingSameWay);
             double widthMinusOverlap = config2.ActualToolWidth - config2.Tool.Overlap;
             // While a U-turn is driven, the pass shown is the one it lands on, as AgOpenGPS, which
             // moves to the next pass when the turn starts (CYouTurn.YouTurnTrigger): the line, the
@@ -276,7 +277,7 @@ internal sealed class GuidanceStep
             if (isInYouTurn && uTurn.TurnTargetPass() is { } landing)
             {
                 shownPass = landing;
-                shownShift = -toolShift;
+                shownShift = otherShift;
                 shownLandingPass = landing;
             }
             double distAway = Models.Track.PassGeometry.Offset(track, shownPass, widthMinusOverlap, nudgeOffset, shownShift);
@@ -326,8 +327,8 @@ internal sealed class GuidanceStep
 
             if (config2.Display.ExtraGuidelines)
             {
-                guideArgs = (widthMinusOverlap, toolShift, extendDisp, config2.Display.ExtraGuidelinesCount);
-                guideLines = GuideLines(track, shownPass, widthMinusOverlap, nudgeOffset, toolShift, extendDisp,
+                guideArgs = (widthMinusOverlap, toolShift, otherShift, extendDisp, config2.Display.ExtraGuidelinesCount);
+                guideLines = GuideLines(track, shownPass, widthMinusOverlap, nudgeOffset, toolShift, otherShift, extendDisp,
                     config2.Display.ExtraGuidelinesCount, uTurn.TurnTargetPass());
             }
         }
@@ -546,7 +547,7 @@ internal sealed class GuidanceStep
                 baseTrack = onReference ? null : track;
                 // The guidelines go either side of the pass shown.
                 if (guideArgs is { } ga)
-                    guideLines = GuideLines(track!, nearestPass, ga.Width, nudgeOffset, ga.Shift, ga.Extend, ga.Count, uTurn.TurnTargetPass());
+                    guideLines = GuideLines(track!, nearestPass, ga.Width, nudgeOffset, ga.Shift, ga.OtherShift, ga.Extend, ga.Count, uTurn.TurnTargetPass());
                 if (toolPassArgs is { } ta)
                     toolPass = ToolPass(track!, nearestPass, ta.Width, nudgeOffset, ta.Extend);
 
@@ -698,7 +699,7 @@ internal sealed class GuidanceStep
         bool isHeadingSameWay = _guidanceWorking.IsHeadingSameWay;
         double widthMinusOverlap = config.ActualToolWidth - config.Tool.Overlap;
         double distAway = Models.Track.PassGeometry.Offset(track, passNumber, widthMinusOverlap, nudgeOffset,
-            Models.Track.PassGeometry.ToolShift(config.Tool.Offset, isHeadingSameWay));
+            Models.Track.PassGeometry.ToolShift(config.Tool, isHeadingSameWay));
 
         if (cycleCounter % 50 == 0)
         {
@@ -918,7 +919,7 @@ internal sealed class GuidanceStep
         return _toolPass = line;
     }
 
-    private (Models.Track.Track Track, List<Vec3> Points, int Pass, double Width, double Nudge, double Shift, bool Extend, int Count, int? Target) _guideKey;
+    private (Models.Track.Track Track, List<Vec3> Points, int Pass, double Width, double Nudge, double Shift, double OtherShift, bool Extend, int Count, int? Target) _guideKey;
     private IReadOnlyList<IReadOnlyList<Vec3>>? _guideLines;
 
     /// <summary>
@@ -934,10 +935,10 @@ internal sealed class GuidanceStep
     /// pivot (CABCurve.BuildCurveCurrentList), and rings round the centre were drawn (#590).
     /// </summary>
     private IReadOnlyList<IReadOnlyList<Vec3>> GuideLines(Models.Track.Track track, int pass, double widthMinusOverlap,
-        double nudge, double toolShift, bool extend, int count, int? turnTarget)
+        double nudge, double toolShift, double otherShift, bool extend, int count, int? turnTarget)
     {
         if (track.IsPivot) return Array.Empty<IReadOnlyList<Vec3>>();
-        var key = (track, track.Points, pass, widthMinusOverlap, nudge, toolShift, extend, count, turnTarget);
+        var key = (track, track.Points, pass, widthMinusOverlap, nudge, toolShift, otherShift, extend, count, turnTarget);
         if (_guideLines != null && _guideKey.Equals(key)) return _guideLines;
 
         var lines = new List<IReadOnlyList<Vec3>>(2 * count);
@@ -945,7 +946,7 @@ internal sealed class GuidanceStep
             foreach (int side in new[] { -1, 1 })
             {
                 int q = pass + side * k;
-                double shift = Models.Track.PassGeometry.IsDrivenOtherWay(q, pass, turnTarget) ? -toolShift : toolShift;
+                double shift = Models.Track.PassGeometry.IsDrivenOtherWay(q, pass, turnTarget) ? otherShift : toolShift;
                 double dist = Models.Track.PassGeometry.Offset(track, q, widthMinusOverlap, nudge, shift);
                 if (track.Points.Count == 2)
                 {
@@ -989,7 +990,7 @@ internal sealed class GuidanceStep
         // auto-select to fight the nudge each cycle.
         // With a tool offset the pass is the one nearest the tool, and the line shown is the one
         // the tractor steers to put the tool on it (#446).
-        double toolShift = Models.Track.PassGeometry.ToolShift(config.Tool.Offset, _guidanceWorking.IsHeadingSameWay);
+        double toolShift = Models.Track.PassGeometry.ToolShift(config.Tool, _guidanceWorking.IsHeadingSameWay);
         int nearestPass = Models.Track.PassGeometry.Nearest(track, sampleDist, widthMinusOverlap, nudgeOffset, toolShift);
         // The pass is picked again at most every 0.66 s, as AgOpenGPS (CABLine / CABCurve
         // BuildCurrentLine): between picks the line stays put, so it doesn't flick between two
@@ -1138,15 +1139,20 @@ internal sealed class GuidanceStep
     /// its A→B heading, a curve by its nearest segment.</summary>
     private static bool IsHeadingSameWayOn(Models.Track.Track track, double easting, double northing, double headingRad)
     {
-        var pts = track.Points;
-        if (pts.Count < 2) return true;
-        double trackHeading = pts.Count == 2
-            ? Math.Atan2(pts[1].Easting - pts[0].Easting, pts[1].Northing - pts[0].Northing)
-            : FindNearestSegmentHeading(pts, easting, northing);
-        double diff = headingRad - trackHeading;
+        if (track.Points.Count < 2) return true;
+        double diff = headingRad - HeadingAt(track, easting, northing);
         while (diff > Math.PI) diff -= 2 * Math.PI;
         while (diff < -Math.PI) diff += 2 * Math.PI;
         return Math.Abs(diff) < Math.PI / 2;
+    }
+
+    /// <summary>The way from A to B of the track (two points or more) where the tractor is, radians.</summary>
+    internal static double HeadingAt(Models.Track.Track track, double easting, double northing)
+    {
+        var pts = track.Points;
+        return pts.Count == 2
+            ? Math.Atan2(pts[1].Easting - pts[0].Easting, pts[1].Northing - pts[0].Northing)
+            : FindNearestSegmentHeading(pts, easting, northing);
     }
 
     private static double FindNearestSegmentHeading(List<Vec3> points, double easting, double northing)

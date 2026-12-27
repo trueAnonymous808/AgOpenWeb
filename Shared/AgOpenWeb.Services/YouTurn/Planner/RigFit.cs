@@ -124,7 +124,7 @@ public sealed class RigFit
             atN = workN = pose.Northing + PlannerMath.Cos(pose.Heading) * _tool.AttachX;
         }
         // A metre to the tool's right is (cos, -sin).
-        double sideE = cos * _tool.Offset, sideN = -sin * _tool.Offset, halfE = cos * _tool.Width / 2, halfN = -sin * _tool.Width / 2;
+        double offset = _tool.OffsetAt(heading), sideE = cos * offset, sideN = -sin * offset, halfE = cos * _tool.Width / 2, halfN = -sin * _tool.Width / 2;
         atE += sideE; atN += sideN; workE += sideE; workN += sideN;
         double back = _tool.Mount == ToolMount.FrontFixed ? -_tool.Length : _tool.Length;
         double rearE = atE - sin * back, rearN = atN - cos * back;

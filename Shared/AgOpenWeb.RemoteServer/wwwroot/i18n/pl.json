@@ -2548,5 +2548,7 @@
   "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Na magistrali CAN nikt nie odpowiada. Sprawdź, czy kabel jest podłączony, czy maszyna ma zasilanie i czy CAN-H i CAN-L nie są zamienione.",
   "It ended, and is started again soon": "Zakończył działanie i wkrótce uruchomi się ponownie",
   "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Uwrocie za wąskie na ten nawrót: opuszcza przejazd {length} przed linią uwrocia, jeszcze podczas pracy.",
-  "Skipping passes gives room to turn: {rows}.": "Pomijanie przejazdów daje miejsce na nawrót: {rows}."
+  "Skipping passes gives room to turn: {rows}.": "Pomijanie przejazdów daje miejsce na nawrót: {rows}.",
+  "Reversible plough": "Pług obracalny",
+  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Podaj przesunięcie takie, jakie jest podczas jazdy z A do B. Pług obraca się na każdym końcu, a przesunięcie samo zmienia stronę."
 }

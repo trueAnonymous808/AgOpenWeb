@@ -246,6 +246,7 @@ public static class SettingsSweep
         new("autosteer.tuneBaseline", "", "", Probe.None, Effect.None, "needs the automatic tuner on (SteerAutoTunerTests)"),
         new("uturn.maxTurnLength", "", "", Probe.None, Effect.Steer, "read only with the U-turn planner switched on"),
         new("autosteer.uTurnCompensation", "", "", Probe.None, Effect.Steer, "needs a U-turn"),
+        new("tool.isReversible", "", "", Probe.None, Effect.Steer, "needs an offset and passes both ways (ReversiblePloughTests)"),
         new("tool.keepOnLine", "", "", Probe.None, Effect.Steer, "moves a trailed implement in curves (TrailedImplementTests)"),
         new("tool.slopeSlide", "", "", Probe.None, Effect.Steer, "needs tool.keepOnLine and a slope (TrailedImplementTests)"),
         new("vehicle.look", "", "", Probe.None, Effect.None, "the make drawn on the 3D map (MachinesPageTests)"),

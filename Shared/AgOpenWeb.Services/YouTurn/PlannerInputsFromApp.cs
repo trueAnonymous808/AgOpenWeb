@@ -51,7 +51,8 @@ public static class PlannerInputsFromApp
         return new PlannerInputs(
             new PlannerField(fence, outer.IsHard || config.Guidance.UTurnToolInside, obstacles, workArea),
             new PlannerTrack(track.Points.ToList(), track.IsClosed, track.NoPassOffset, nudge, track.IsPivot),
-            new PlannerRig(RigGeometry.Geometry(config.Vehicle, config.Tool, width), width - config.Tool.Overlap),
+            new PlannerRig(RigGeometry.Geometry(config.Vehicle, config.Tool, width,
+                Math.Atan2(track.Points[^1].Easting - track.Points[0].Easting, track.Points[^1].Northing - track.Points[0].Northing)), width - config.Tool.Overlap),
             // The landing room is the operator's Extension (the leg out of the turn along the new pass, saved with
             // the tool): what this rig needs to come straight on a pass at the speed it is worked at.
             new TurnSettings(guidance.UTurnRadius, guidance.UTurnInset, guidance.MaxTurnLength, guidance.UTurnExtension));

@@ -225,6 +225,8 @@ public sealed class JobRun : IAsyncDisposable
     public byte[]? MeasureMarks { get; private set; }
     private readonly (double E, double N)?[] _prevMapEdge = new (double E, double N)?[65];
     private ISectionControlService? _scs; private IToolPositionService? _tps;
+    /// <summary>The implement's offset right of the tractor as AgOpenWeb has it now (it turns a reversible plough over itself).</summary>
+    private double AppOffset => Spec.T.Reversible && _scs?.ToolTurnedOver == true ? -Spec.T.Offset : Spec.T.Offset;
 
     public List<(double E, double N)> Outer = new();
     public List<(double E, double N)>? Work;   // the headland line
@@ -655,8 +657,8 @@ public sealed class JobRun : IAsyncDisposable
         // on the left, against A->B for one on the right. The tractor's own line must run in the
         // cultivated area too. A job that starts on the edge pass on purpose (EdgePass) goes along
         // A->B with whatever the tractor's line does.
-        int dir = Spec.T.Offset > 0 && !Spec.EdgePass ? -1 : 1;
-        double TractorU(int i) => (i + 0.5) * Spacing - Spec.T.Offset * dir;
+        int dir = Spec.T.Offset > 0 && !Spec.T.Reversible && !Spec.EdgePass ? -1 : 1;
+        double TractorU(int i) => (i + 0.5) * Spacing - Spec.T.FieldSide(dir);
         for (k = kMin; k <= kMax && (InsideChordM(k) < 20 || (!Spec.EdgePass && Spec.T.Offset != 0 && InsideChordAtU(TractorU(k)) < 20)); k++) { }
         // A run from a pass on (AGOPENWEB_SCENARIO_FROM_PASS): the tractor starts on that pass,
         // driven the way the whole job would drive it (the passes alternate), the passes before it
@@ -869,7 +871,7 @@ public sealed class JobRun : IAsyncDisposable
                     double he = Math.Atan2(end.Easting - pre.Easting, end.Northing - pre.Northing);
                     double rightU = Math.Cos(he) * Across.E - Math.Sin(he) * Across.N;
                     var tcNow = Truth.ToolCentre;
-                    double uEnd = U((end.Easting, end.Northing)) + Spec.T.Offset * rightU, uNow = U((tcNow.E, tcNow.N));
+                    double uEnd = U((end.Easting, end.Northing)) + (Spec.T.Reversible ? Spec.T.Offset : Spec.T.Offset * rightU), uNow = U((tcNow.E, tcNow.N));
                     int target = (int)Math.Floor(uEnd / Spacing);
                     if (_handArrowUp is bool up)
                     {
@@ -961,7 +963,7 @@ public sealed class JobRun : IAsyncDisposable
                     var tcc = Truth.ToolCentre;
                     // AgOpenWeb's tool position is the implement's reference point; its sections
                     // sit Offset to the right of it (SectionControlService), as the real one's.
-                    double off = Spec.T.Offset, th = c.ToolHeadingRadians;
+                    double off = AppOffset, th = c.ToolHeadingRadians;
                     double de = c.ToolEasting + Math.Cos(th) * off - tcc.E, dn = c.ToolNorthing - Math.Sin(th) * off - tcc.N;
                     double along = de * Math.Sin(tcc.Heading) + dn * Math.Cos(tcc.Heading);
                     double across = de * Math.Cos(tcc.Heading) - dn * Math.Sin(tcc.Heading);
@@ -1302,7 +1304,7 @@ public sealed class JobRun : IAsyncDisposable
 
         // Lined up as at the start of the job: 12 m before the boundary where the stretch begins at the field's edge,
         // else 12 m before the stretch, the tractor beside the implement's line by its offset.
-        double tractorU = (best.Pass + 0.5) * Spacing - Spec.T.Offset * dir;
+        double tractorU = (best.Pass + 0.5) * Spacing - Spec.T.FieldSide(dir);
         var onLine = (A.E + Across.E * tractorU, A.N + Across.N * tractorU);
         var work = Ring.LineCrossings(onLine, Along, Work ?? Outer);
         var outer = Ring.LineCrossings(onLine, Along, Outer);
@@ -1460,7 +1462,7 @@ public sealed class JobRun : IAsyncDisposable
         {
             double are = Math.Cos(c.ToolHeadingRadians), arn = -Math.Sin(c.ToolHeadingRadians);
             var acur = new (double E, double N)[n + 1];
-            for (int s = 0; s <= n; s++) { double o = Spec.T.Edge(s) + Spec.T.Offset; acur[s] = (c.ToolEasting + are * o, c.ToolNorthing + arn * o); }
+            for (int s = 0; s <= n; s++) { double o = Spec.T.Edge(s) + AppOffset; acur[s] = (c.ToolEasting + are * o, c.ToolNorthing + arn * o); }
             ScreenGrid.BeginFix();
             for (int s = 0; s < n && s < 64; s++)
                 if (s < ss.Length && ss[s] && _prevAppEdge[s] is { } q0 && _prevAppEdge[s + 1] is { } q1)
@@ -1756,11 +1758,7 @@ public sealed class JobRun : IAsyncDisposable
                     a.InHeadland += cell;
                     // A section is in the headland only with both ends in it (AgOpenGPS), so where
                     // a pass meets the line at an angle up to a section's width goes past the line.
-                    // A reversible plough works FieldOffset right of A->B from where AgOpenWeb shows
-                    // it (J19): its spray is judged where AgOpenWeb's plough was, which AgOpenWeb
-                    // closed, so the offset counts on the side it points to only.
-                    var shown = (c.E - Spec.T.FieldOffset * Across.E, c.N - Spec.T.FieldOffset * Across.N);
-                    if (Work != null && !Ring.Inside(shown, Work) && Ring.DistToRing(shown, Work) > headlandAllowance + TruthGrid.Cell) { a.InHeadlandPastSection += cell; marks[i] |= Marks.HeadlandPast; }
+                    if (Work != null && Ring.DistToRing(c, Work) > headlandAllowance + TruthGrid.Cell) { a.InHeadlandPastSection += cell; marks[i] |= Marks.HeadlandPast; }
                 }
                 if (!app && !g.Near(i, j => Coverage.IsPointCovered(g.Centre(j).E, g.Centre(j).N), 2)) { a.SprayedNotAppPainted += cell; marks[i] |= Marks.SprayedNotMap; }
             }

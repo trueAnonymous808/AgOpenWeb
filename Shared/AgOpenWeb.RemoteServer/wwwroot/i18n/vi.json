@@ -2509,5 +2509,7 @@
   "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Không ai trả lời trên bus CAN. Hãy xem cáp đã cắm chưa, nông cụ có điện không và CAN-H, CAN-L có bị đảo không.",
   "It ended, and is started again soon": "Đã thoát, sẽ sớm được khởi động lại",
   "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Đầu bờ quá hẹp cho kiểu quay đầu này: xe rời lượt trước vạch đầu bờ {length}, khi vẫn đang làm.",
-  "Skipping passes gives room to turn: {rows}.": "Bỏ lượt sẽ có chỗ để quay: {rows}."
+  "Skipping passes gives room to turn: {rows}.": "Bỏ lượt sẽ có chỗ để quay: {rows}.",
+  "Reversible plough": "Cày đảo chiều",
+  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Nhập độ lệch như khi chạy từ A đến B. Cày được lật ở mỗi đầu và độ lệch tự đổi bên."
 }

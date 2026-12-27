@@ -2509,5 +2509,7 @@
   "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Nessuno risponde sul bus CAN. Controlla che il cavo sia collegato, che l'attrezzo sia alimentato e che CAN-H e CAN-L non siano invertiti.",
   "It ended, and is started again soon": "Si è chiuso e verrà riavviato a breve",
   "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Capezzagna troppo stretta per questa svolta: lascia la passata {length} prima della linea di capezzagna, ancora in lavoro.",
-  "Skipping passes gives room to turn: {rows}.": "Saltare passate dà spazio per svoltare: {rows}."
+  "Skipping passes gives room to turn: {rows}.": "Saltare passate dà spazio per svoltare: {rows}.",
+  "Reversible plough": "Aratro reversibile",
+  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Inserire lo scostamento com’è andando da A a B. L’aratro si ribalta a ogni estremità e lo scostamento cambia lato da solo."
 }

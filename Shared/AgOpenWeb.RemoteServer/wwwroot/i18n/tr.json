@@ -2509,5 +2509,7 @@
   "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "CAN veri yolunda kimse yanıt vermiyor. Kablonun takılı olduğuna, ekipmanda elektrik olduğuna ve CAN-H ile CAN-L'nin yer değiştirmediğine bakın.",
   "It ended, and is started again soon": "Kapandı, birazdan yeniden başlatılacak",
   "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Tarla başı bu U dönüşü için çok dar: geçişten tarla başı çizgisine {length} kala, hâlâ çalışırken çıkıyor.",
-  "Skipping passes gives room to turn: {rows}.": "Geçiş atlamak dönüşe yer açar: {rows}."
+  "Skipping passes gives room to turn: {rows}.": "Geçiş atlamak dönüşe yer açar: {rows}.",
+  "Reversible plough": "Döner kulaklı pulluk",
+  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Kaydırmayı A’dan B’ye giderken olduğu gibi girin. Pulluk her uçta döndürülür ve kaydırma kendiliğinden taraf değiştirir."
 }

@@ -219,6 +219,7 @@ public static partial class RemoteServerWiring
             case "tool.isSectionsNotZones": tool.IsSectionsNotZones = B(); return;
             case "tool.isMultiColoredSections": tool.IsMultiColoredSections = B(); return;
             case "tool.keepOnLine": tool.KeepOnLine = B(); return;
+            case "tool.isReversible": tool.IsReversible = B(); return;
             case "tool.slopeSlide": if (D(out var tss)) tool.SlopeSlideCmPerDeg = tss; return;
             case "tool.isSectionHalfIn": tool.IsSectionHalfIn = B(); return;
             case "tool.isSectionOffWhenOut": tool.IsSectionOffWhenOut = B(); return;

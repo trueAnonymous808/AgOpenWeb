@@ -2508,5 +2508,7 @@
   "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "Ingen svarer på CAN-bussen. Se efter, om kablet er sat i, om redskabet har strøm, og om CAN-H og CAN-L ikke er byttet om.",
   "It ended, and is started again soon": "Den stoppede og startes snart igen",
   "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "Forageren er for smal til denne vending: den forlader sporet {length} før foragerlinjen, mens der stadig arbejdes.",
-  "Skipping passes gives room to turn: {rows}.": "At springe spor over giver plads til at vende: {rows}."
+  "Skipping passes gives room to turn: {rows}.": "At springe spor over giver plads til at vende: {rows}.",
+  "Reversible plough": "Vendeplov",
+  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "Indtast forskydningen, som den er ved kørsel fra A til B. Ploven vendes i hver ende, og forskydningen skifter selv side."
 }

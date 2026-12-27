@@ -114,6 +114,8 @@ body.look-aog .aog-pic { display: flex; flex-direction: column; align-items: cen
 .look-aog #toolcfg #tcs-timing .cfg-diaggrid { grid-template-columns: repeat(3, 1fr); align-items: start; padding-top: 20px; }
 .look-aog #toolcfg #tcs-timing .vc-diag { height: 330px; max-width: 260px; }
 .look-aog #tcs-offset:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding-top: 30px; }
+.look-aog #tcs-offset .tc-plough { grid-column: 1 / -1; }
+.look-aog #tcs-offset .tc-plough .aog-cell { flex-direction: row; gap: 16px; }
 .look-aog #toolcfg #tcs-offset .vc-diagrow { padding: 14px 6px; border: 1px solid var(--btn-line); border-radius: 3px; }
 .look-aog :is(#tcs-offset, #tcs-pivot) .aog-pic { width: 128px; }
 .look-aog :is(#tcs-offset, #tcs-pivot) .aog-pic::before { height: 130px; }

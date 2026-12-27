@@ -424,7 +424,7 @@ window.RemoteTransport = {
             isSectionOffWhenOut: !!u8(), isHeadlandSectionControl: !!u8(), minCoverage: i32(),
             slowSpeedCutoff: f64(), coverageMargin: f64(),
             isWorkSwitchEnabled: !!u8(), isWorkSwitchActiveLow: !!u8(), isWorkSwitchManualSections: !!u8(),
-            isSteerSwitchEnabled: !!u8(), isSteerSwitchManualSections: !!u8(), totalWidth: f64(), isSectionHalfIn: !!u8(), keepOnLine: !!u8(), slopeSlide: f64(), look: str(),
+            isSteerSwitchEnabled: !!u8(), isSteerSwitchManualSections: !!u8(), totalWidth: f64(), isSectionHalfIn: !!u8(), keepOnLine: !!u8(), slopeSlide: f64(), look: str(), isReversible: !!u8(),
           };
           const uturn = { style: i32(), extension: f64(), smoothing: i32(), radius: f64(), distanceFromBoundary: f64(), maxTurnLength: f64(), toolInside: !!u8(), preview: !!u8() };
           const tram = { passes: i32(), display: !!u8(), line: i32(), width: f64(), outerInverted: !!u8() };

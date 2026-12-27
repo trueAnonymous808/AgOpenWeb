@@ -2509,5 +2509,7 @@
   "Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.": "CAN 总线上没有设备应答。请检查电缆是否插好、农具是否通电，以及 CAN-H 和 CAN-L 是否接反。",
   "It ended, and is started again soon": "已退出，即将重新启动",
   "Headland too narrow for this U-turn: it leaves the pass {length} before the headland line, still working.": "地头对此掉头太窄：会在地头线前 {length}、仍在作业时就离开本行。",
-  "Skipping passes gives room to turn: {rows}.": "跳行可留出掉头空间：{rows}。"
+  "Skipping passes gives room to turn: {rows}.": "跳行可留出掉头空间：{rows}。",
+  "Reversible plough": "翻转犁",
+  "Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.": "请输入从 A 到 B 行驶时的偏移量。犁在每个地头翻转，偏移量会自动换边。"
 }
