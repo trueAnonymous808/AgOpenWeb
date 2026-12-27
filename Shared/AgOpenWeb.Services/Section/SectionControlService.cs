@@ -497,7 +497,10 @@ public class SectionControlService : ISectionControlService
         // Look-ahead is for anticipating boundaries, not overriding physical position.
         if (!isInBoundary)
         {
+            // Its valve is on the way shut from here on. Only here: what the operator shuts opens with its whole time.
+            int closing = section.IsOn ? 1 : section.ClosingTimer > 0 ? Counted(section.ClosingTimer) : 0;
             UpdateSectionOff(index);
+            section.ClosingTimer = closing;
             return;
         }
 
@@ -535,9 +538,15 @@ public class SectionControlService : ISectionControlService
             // tick-period of late spray at any tick rate).
             int turnOnPhaseTicks = Math.Max(1, (int)Math.Round(turnOnPhaseSec * TickHz));
 
-            if (section.SectionOnTimer >= turnOnPhaseTicks)
+            // Shut at once over the boundary and wanted again before its valve could close (a lap along the edge): it
+            // never was shut. With the whole opening time counted again, the screen and the map had a hole of 3 m where
+            // it had sprayed.
+            bool stillOpen = section.ClosingTimer > 0 && section.ClosingTimer < (int)Math.Round(turnOffPhaseSec * TickHz);
+
+            if (stillOpen || section.SectionOnTimer >= turnOnPhaseTicks)
             {
                 section.IsOn = true;
+                section.ClosingTimer = 0;
                 section.SectionOnRequest = false;
                 StartMapping(index, leftEdge, rightEdge, toolHeading);
             }
@@ -574,6 +583,7 @@ public class SectionControlService : ISectionControlService
             if (section.SectionOffTimer >= turnOffPhaseTicks)
             {
                 section.IsOn = false;
+                section.ClosingTimer = 0;   // it has had its closing time
                 section.SectionOffRequest = false;
                 StopMapping(index);
             }
@@ -598,6 +608,7 @@ public class SectionControlService : ISectionControlService
             // steady-on branch: clear any stale SectionOnRequest from a
             // transient shouldBeOn flicker so the section doesn't render
             // as "Turning ON" (orange, code 4) indefinitely.
+            if (section.ClosingTimer > 0) section.ClosingTimer = Counted(section.ClosingTimer);
             section.SectionOnTimer = 0;
             section.SectionOffTimer = 0;
             section.SectionOnRequest = false;
@@ -629,6 +640,7 @@ public class SectionControlService : ISectionControlService
         {
             section.IsOn = false;
         }
+        section.ClosingTimer = 0;
         if (section.IsMappingOn)
         {
             StopMapping(index);
