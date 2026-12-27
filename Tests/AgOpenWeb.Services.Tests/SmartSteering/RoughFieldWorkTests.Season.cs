@@ -100,20 +100,25 @@ public partial class RoughFieldWorkTests
 
         /// <summary>The sprung cab with the antenna on its roof, and the box in it that is not quite fixed (null: stiff and fixed).</summary>
         public CabAndBox? Cab;
+        /// <summary>Old wheel tracks (null: none), and corrections that come late (null: always in time).</summary>
+        public Ruts? Tracks;
+        public Link? Corrections;
 
         /// <summary>
         /// A cab on springs leans out of a bend and down a slope further than the tractor under it, and swings on after a bump; the
         /// antenna on its roof goes with it. The box with the IMU gives way when somebody leans on it or presses its button, and does
         /// not come back quite to where it was: from then on it tells another lean, and another heading.
+        /// Its springs give a few centimetres only, about 0.65 m beside the middle, and then it stands on its rubber stops: 3 to 5
+        /// degrees at the most. How far it leans in a pull follows from how fast it swings (a stiffer spring leans less).
         /// </summary>
         public sealed class CabAndBox
         {
             private readonly Random _r;
-            private readonly double _softDegPerG, _rad, _damp, _bump, _loose, _rattle;
+            private readonly double _softDegPerG, _rad, _damp, _along, _stop, _loose, _rattle;
             private readonly bool _onTheFrame;   // the box under the cab: it does not see the cab swing
             private readonly double _pullShare, _pullLag;   // how much of the pull in a bend the IMU takes for a lean
             private double _pull;
-            private double _speed, _lastH = double.NaN, _touchT, _touchEnd = -1, _pushRoll, _pushTurn;
+            private double _speed, _rock, _lastH = double.NaN, _touchT, _touchEnd = -1, _pushRoll, _pushTurn;
             /// <summary>The cab against the tractor (deg, + : the right side lower), and where the box stands now.</summary>
             public double CabDeg, BoxRoll, BoxTurn;
             public double MostCab, MostBox;
@@ -122,7 +127,8 @@ public partial class RoughFieldWorkTests
             {
                 _r = Of(seed, 77);
                 double U(double a, double b) => a + _r.NextDouble() * (b - a);
-                _softDegPerG = U(2, 25); _rad = 2 * Math.PI * U(1, 1.8); _damp = U(0.15, 0.4); _bump = U(1, 5);
+                double soft = U(0.7, 1.3), hz = U(1, 1.8);
+                _softDegPerG = soft * 11.4 / (hz * hz); _rad = 2 * Math.PI * hz; _damp = U(0.15, 0.4); _along = U(1.2, 2.2); _stop = U(2.5, 4.5);
                 _loose = U(0, 0.5); _rattle = 0.4 * _loose; _onTheFrame = _r.Next(4) == 0;
                 _touchT = U(40, 300); _pullShare = U(0, 0.6); _pullLag = U(0.2, 1);
             }
@@ -132,11 +138,15 @@ public partial class RoughFieldWorkTests
                 double yaw = double.IsNaN(_lastH) ? 0 : (h - _lastH) / dt;
                 _lastH = h;
                 _pull += (v * yaw / 9.81 - _pull) * dt / (_pullLag + dt);
-                double wants = _softDegPerG * (Math.Sin(leanDeg * D) - v * yaw / 9.81) + _bump * bumpDeg;
+                double wants = _softDegPerG * (Math.Sin(leanDeg * D) - v * yaw / 9.81);
+                // the tractor rocks under it and throws its floor sideways too: that much more than it turns it
+                double under = _along * (bumpDeg - _rock) / dt;
+                _rock = bumpDeg;
                 for (int i = 0; i < 10; i++)
                 {
-                    _speed += (_rad * _rad * (wants - CabDeg) - 2 * _damp * _rad * _speed) * dt / 10;
-                    CabDeg += _speed * dt / 10;
+                    double over = CabDeg - Math.Clamp(CabDeg, -_stop, _stop);
+                    _speed += (_rad * _rad * (wants - CabDeg - 10 * over) - 2 * _damp * _rad * (over != 0 ? 4 : 1) * (_speed - under)) * dt / 10;
+                    CabDeg += (_speed - under) * dt / 10;
                 }
                 double a = _r.NextDouble(), b = _r.NextDouble(), c = _r.NextDouble(), d = _r.NextDouble();
                 if (t > _touchT)
@@ -211,6 +221,8 @@ public partial class RoughFieldWorkTests
             _own = new Random(seed * 7919 + 13);
             _seed = seed;
             if (Environment.GetEnvironmentVariable("SEASON_CAB") == "1") Cab = new CabAndBox(seed);
+            if (Environment.GetEnvironmentVariable("SEASON_RUTS") == "1") Tracks = new Ruts(seed);
+            if (Environment.GetEnvironmentVariable("SEASON_LINK") == "1") Corrections = new Link(seed);
             if (Environment.GetEnvironmentVariable("SEASON_WORN") == "1") Wear = new Worn(seed);
             m.Kmh = Kmh = 3 + 15 * _own.NextDouble();
             if (Ground == Ground.Good) { m.Push *= 0.25; m.Slope = Math.Min(m.Slope, 2); m.Slide *= 0.3; }
@@ -244,7 +256,9 @@ public partial class RoughFieldWorkTests
         private void BuildAs(Machine m, string kind)
         {
             double A(double a, double b) => a + _own.NextDouble() * (b - a);
-            if (Environment.GetEnvironmentVariable("SEASON_TYRES") == "1") m.TyreM = kind == "combine" ? A(0.3, 0.7) : A(0.2, 0.5);
+            string? tyres = Environment.GetEnvironmentVariable("SEASON_TYRES");
+            // (2: as far as one and a half times the wheel's radius, as measured on large tyres at low pressure)
+            if (tyres is "1" or "2") m.TyreM = kind == "combine" ? A(0.3, tyres == "2" ? 1.1 : 0.7) : A(0.2, tyres == "2" ? 0.9 : 0.5);
             _kind = kind switch { "combine" => VehicleType.Harvester, "articulated" => VehicleType.FourWD, _ => VehicleType.Tractor };
             if (kind == "sprayer")
             {
@@ -510,6 +524,30 @@ public partial class RoughFieldWorkTests
         }
         Assert.That(all, Is.GreaterThan(1000));
         Assert.That((double)held / all, Is.GreaterThan(0.85));
+    }
+
+    /// <summary>
+    /// A cab on springs with the antenna on its roof, and the box with the IMU in it loose and touched now and then, on rough ground:
+    /// no weaving, AutoSteer does not go off for it, and the line is held nearly as with a stiff cab.
+    /// </summary>
+    [Test]
+    public void A_sprung_cab_and_a_box_that_gives_way_neither_make_it_weave_nor_switch_it_off()
+    {
+        int held = 0, all = 0;
+        foreach (int seed in new[] { 65002, 65005, 65013, 65017, 65019, 65026, 74002, 74005, 74023, 74030 })   // the softest, and those that wove or went off with a cab without stops
+        {
+            Clock.Set(_clock = new TestClock());
+            var season = new Season { Ground = Ground.Rough, SameDay = true, Cab = new Season.CabAndBox(seed) };
+            var rep = Work(seed, 500, null, SteerMethod.Auto, Job.Lines, season);
+            var straight = season.Off.Where(o => !o.Bend).ToList();
+            held += straight.Count(o => Math.Abs(o.Off) <= 0.06);
+            all += straight.Count;
+            TestContext.Out.WriteLine($"{seed}: {100.0 * straight.Count(o => Math.Abs(o.Off) <= 0.06) / Math.Max(1, straight.Count):F1} % of {straight.Count}; {string.Join(" / ", rep.Findings.Select(f => f.What))}");
+            Assert.That(rep.Findings.Select(f => f.What), Has.None.Contains("off by itself").And.None.Contains("weaves"), $"{seed}");
+        }
+        TestContext.Out.WriteLine($"all: {100.0 * held / all:F1} %");
+        Assert.That(all, Is.GreaterThan(2000));
+        Assert.That((double)held / all, Is.GreaterThan(0.92));
     }
 
     /// <summary>

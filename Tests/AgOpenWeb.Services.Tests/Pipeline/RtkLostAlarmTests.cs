@@ -204,14 +204,14 @@ public class RtkLostAlarmTests
     }
 
     [Test]
-    public void OldCorrections_AreLostRtk_TenSecondOldOnesAreNot()
+    public void CorrectionsOverAMinuteOld_AreLostRtk_YoungerOnesAreNot()
     {
         EngagedOnRtk(alarm: true, action: 0);
-        Fix(4, age: 12);
+        Fix(4, age: 45);
         Assert.That(Last.GpsValid, Is.True);
         Assert.That(Last.RtkLost, Is.Null);
         _audio.DidNotReceive().Play(SoundEffect.RtkLost);
-        Fix(4, age: 16);
+        Fix(4, age: 61);
         Assert.That(Last.RtkLost?.LinkDown, Is.True);
         _audio.Received(1).Play(SoundEffect.RtkLost);
     }

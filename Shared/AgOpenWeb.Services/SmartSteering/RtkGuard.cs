@@ -20,8 +20,10 @@ public sealed class RtkGuard
 {
     public const int RtkFix = 4;
     /// <summary>The receiver itself says RTK fix: corrections up to this old are good. (On a UM982 the position moved no more
-    /// at 400 refreshes of 8-12 s old corrections than between any two fixes, median 0.8 cm.)</summary>
-    public const double OldCorrectionS = 15;
+    /// at 400 refreshes of 8-12 s old corrections than between any two fixes, median 0.8 cm; and when new ones came after 17, 38
+    /// and 272 s it sprang by 0.5, 1.9 and 1.0 cm. With 15 s here a short hole in the mobile network switched AutoSteer off.
+    /// A receiver gives its fix up by itself, after a minute as a rule: then this is a loss at once.)</summary>
+    public const double OldCorrectionS = 60;
     /// <summary>The fix is gone and the corrections were this late: it was the link, not the sky.</summary>
     public const double LateCorrectionS = 5;
     /// <summary>The marks are handed on this often along the way (m): the page gets the whole field's lines anew each time.</summary>

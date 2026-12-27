@@ -20,6 +20,11 @@ public sealed class SensorGuard
     public const double ScaleOff = 1.7;      // the wheels may be worth so many times the reading
     public const double HeldS = 0.4;         // for so long
     public const double LeastMs = 0.8;       // slower, the heading says too little
+    // The turn is taken over half a second, slowly over longer: BeyondDeg must be this much of heading. At 3.5 km/h it was 1.2 degrees
+    // in half a second, and a hand on the box with the IMU, which gave way by 1.5, switched AutoSteer off on a tractor that was well.
+    private const double LeastTurnRad = 3 * Math.PI / 180, MostTurnS = 1.5;
+    private static double TurnTime(double speedMs, double wheelbaseM) =>
+        Math.Clamp(LeastTurnRad * wheelbaseM / (Math.Tan(BeyondDeg * Math.PI / 180) * speedMs), TurnS, MostTurnS);
     private const double TurnS = 0.5, ReadingS = 1.2, StillDeg = 0.15, AskedApartDeg = 1.5;
     private const double JumpDeg = 5;        // a heading that jumps in one fix is no turn
 
@@ -87,13 +92,14 @@ public sealed class SensorGuard
             _last.Clear();
             _since = double.NaN;
         }
+        double turnS = TurnTime(speedMs, wheelbaseM);
         _last.Add((t, headingRad, readingDeg, speedMs, Math.Abs(askedDeg - readingDeg) > AskedApartDeg, bentDeg));
-        while (_last.Count > 2 && t - _last[1].T >= ReadingS) _last.RemoveAt(0);
+        while (_last.Count > 2 && t - _last[1].T >= Math.Max(ReadingS, turnS + ReadingS - TurnS)) _last.RemoveAt(0);
 
         int from = _last.Count - 1;
-        while (from > 0 && t - _last[from].T < TurnS) from--;
+        while (from > 0 && t - _last[from].T < turnS) from--;
         double span = t - _last[from].T;
-        if (span < TurnS * 0.8) return false;
+        if (span < turnS * 0.8) return false;
         double low = 0, high = 0, least = double.MaxValue, most = double.MinValue, speed = 0;
         bool apart = true;
         for (int i = 0; i < _last.Count; i++)

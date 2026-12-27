@@ -929,7 +929,8 @@ public sealed class GpsPipelineService : IGpsPipelineService
             Simulator = simulatorEnabled,
             Rough = _poseStep.Rough.Report,
         };
-        string? leavingField = _autoSteerRules.LeavingField(boundary, steerSample, _configStore.Vehicle.Wheelbase)
+        string? leavingField = _autoSteerRules.LeavingField(boundary, steerSample, _configStore.Vehicle.Wheelbase,
+                contourOn || recordedPath != null ? displayTrack?.Points : null, smart.RateDegS)
             ?? _autoSteerRules.SteeringOutside(boundary, steerSample, youTurnEnabled);
 
         // The immutable result: the one way out to the host loop.

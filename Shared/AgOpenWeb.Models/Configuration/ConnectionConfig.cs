@@ -243,7 +243,7 @@ public class ConnectionConfig : SettingsObject
         set => Set(ref _rtkOffAfterS, value);
     }
 
-    private double _maxDifferentialAge = 15.0;   // as long as an RTK fix is relied on (RtkGuard.OldCorrectionS)
+    private double _maxDifferentialAge = 60.0;   // as long as an RTK fix is relied on (RtkGuard.OldCorrectionS)
     public double MaxDifferentialAge
     {
         get => _maxDifferentialAge;
