@@ -92,6 +92,17 @@ public sealed class FieldJobRig : IAsyncDisposable
         Pipeline = (GpsPipelineService)sp.GetRequiredService<IGpsPipelineService>();
         Store = sp.GetRequiredService<AgOpenWeb.Models.Configuration.ConfigurationStore>();
         Config = sp.GetRequiredService<IConfigurationService>();
+        _planner = sp.GetService<TurnPlannerService>();
+    }
+
+    private readonly TurnPlannerService? _planner;
+
+    /// <summary>A fix of the job's time has come for the planner on the job's clock (<see cref="PlannerClock"/>):
+    /// the answers due are given and the table filled as far as a fix allows. On the GPS cycle's thread (the
+    /// harness's, the pipeline being synchronous), before the fix is sent.</summary>
+    public void PlannerNextFix()
+    {
+        if (_planner?.FixesToAnswer != null) _planner.NextFix();
     }
 
     public static async Task<FieldJobRig> StartAsync(string dataRoot)
@@ -123,6 +134,7 @@ public sealed class FieldJobRig : IAsyncDisposable
 
         // The sequence of WebBackend.StartAsync, with a free port instead of 5174 so a running
         // AgOpenWeb on the same machine is left alone.
+        sp.GetRequiredService<AgOpenWeb.Services.SettingRefusalReporter>(); // listening before the first file is read (#1098)
         sp.GetRequiredService<ISettingsService>().Load();
         var configService = sp.GetRequiredService<IConfigurationService>();
         configService.LoadAppSettings();
@@ -286,6 +298,10 @@ public sealed class FieldJobRig : IAsyncDisposable
         services.AddSingleton<YouTurnGuidanceService>();
         services.AddSingleton<YouTurnPathingService>();
         services.AddSingleton<YouTurnStateMachine>();
+        // As BackendServices: the search planner makes the U-turns unless the old method is turned on.
+        // On the job's clock, not the wall clock (PlannerClock).
+        if (AgOpenWeb.Models.FeatureSwitches.UTurnPlanner)
+            services.AddSingleton(sp => PlannerClock.Make(sp.GetRequiredService<ILogger<TurnPlannerService>>()));
         services.AddSingleton<IToolPositionService, ToolPositionService>();
         services.AddSingleton<IWorkedAreaService, WorkedAreaService>();
         services.AddSingleton<ICoverageMapService, CoverageMapService>();
@@ -296,6 +312,7 @@ public sealed class FieldJobRig : IAsyncDisposable
         services.AddSingleton<IToolProfileService, ToolProfileService>();
         services.AddSingleton<INtripProfileService, NtripProfileService>();
         services.AddSingleton<IConfigurationService, ConfigurationService>();
+        services.AddSingleton<AgOpenWeb.Services.SettingRefusalReporter>(); // what the store refuses (#1098)
         services.AddSingleton<IElevationLogService, ElevationLogService>();
         services.AddSingleton<AgOpenWeb.Models.Pipeline.IPipelineIntents, PipelineIntents>();
         services.AddSingleton<IGpsHeadingFusionService, GpsHeadingFusionService>();

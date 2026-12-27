@@ -14,6 +14,7 @@
 // E/N stay f64 (live position precision). Coverage cells — the bandwidth hog —
 // go out as raw i32 triples (~12 B/cell vs ~30 B as JSON).
 
+using System.Buffers;
 using System.Text;
 
 namespace AgOpenWeb.RemoteServer;
@@ -24,7 +25,24 @@ public static class WireCodec
         ControlState = 6, Hello = 7, Config = 8, Profiles = 9, Wizard = 10, NtripProfiles = 11,
         FieldOps = 12, AgShare = 13, AppInfo = 14, FieldTools = 15, RecordedPath = 16, Boundary = 17,
         Sound = 18, Pong = 19, CoverageEdge = 20, ViewPrefs = 21, Prompt = 22, Toast = 23, DrivePick = 24, HardwareMessage = 25,
-        Vt = 26, VtImage = 27, NtripMountpoints = 28, WebCards = 29, RoadNav = 30, WorkTrail = 31;
+        Vt = 26, VtImage = 27, NtripMountpoints = 28, WebCards = 29, RoadNav = 30, WorkTrail = 31, CoverageRuns = 32;
+
+    // The buffer the biggest frames are written in (the Scene at every U-turn laid out, App Info at every line logged),
+    // kept from one frame to the next: a new one each time, doubled as it grew, left behind up to three times the frame.
+    // One for the process; a frame written on another thread at the same moment gets one of its own.
+    private const int MostKeptBytes = 1 << 20;
+    private static MemoryStream? _keptBuffer;
+
+    private static MemoryStream TakeBuffer() => Interlocked.Exchange(ref _keptBuffer, null) ?? new MemoryStream(16 * 1024);
+
+    // The frame written in a buffer from TakeBuffer, which is given back (one grown out of size is let go).
+    private static byte[] FrameIn(MemoryStream ms)
+    {
+        byte[] frame = ms.ToArray();
+        ms.SetLength(0);
+        if (ms.Capacity <= MostKeptBytes) Volatile.Write(ref _keptBuffer, ms);
+        return frame;
+    }
 
     /// <summary>The way the implement went, for the rows of the work; the frame's first byte is left free in it.</summary>
     public static byte[] EncodeWorkTrail(byte[] trail)
@@ -202,8 +220,8 @@ public static class WireCodec
 
     public static byte[] EncodeAppInfo(AppInfoDto a)
     {
-        using var ms = new MemoryStream();
-        using var w = new BinaryWriter(ms);
+        var ms = TakeBuffer();
+        var w = new BinaryWriter(ms);
         w.Write(AppInfo);
         WriteStr(w, a.Version);
         WriteStr(w, a.GitHash);
@@ -218,7 +236,7 @@ public static class WireCodec
         foreach (var lg in a.Logs) { WriteStr(w, lg.Time); w.Write(lg.Level); WriteStr(w, lg.Message); }
         WriteStr(w, a.BugReportStatus);
         WriteStr(w, a.BugReportSendStatus);
-        return ms.ToArray();
+        return FrameIn(ms);
     }
 
     public static byte[] EncodeAgShare(AgShareDto a)
@@ -559,8 +577,8 @@ public static class WireCodec
 
     public static byte[] EncodeScene(SceneDto s)
     {
-        using var ms = new MemoryStream();
-        using var w = new BinaryWriter(ms);
+        var ms = TakeBuffer();
+        var w = new BinaryWriter(ms);
         w.Write(Scene);
         w.Write(s.Version);          // i64
         w.Write(s.OriginLat);        // f64
@@ -668,7 +686,7 @@ public static class WireCodec
         w.Write(s.TurnStarts?.Count ?? 0);
         foreach (var line in s.TurnStarts ?? System.Array.Empty<IReadOnlyList<Vec2Dto>>()) WritePts(w, line);
 
-        return ms.ToArray();
+        return FrameIn(ms);
     }
 
     public static byte[] EncodeTick(TickDto t)
@@ -946,6 +964,13 @@ public static class WireCodec
             w.Write(rl.Seconds);
             w.Write(rl.ErrorCm);
         }
+        // The control loop's delivered rate (append-only): f32 measured Hz, f32 requested Hz,
+        // f32 worst tick gap ms. 0 = not measured yet.
+        w.Write((float)s.ControlLoopHz);
+        w.Write((float)s.ControlLoopTargetHz);
+        w.Write((float)s.ControlLoopWorstMs);
+        // Append-only: is the loop running but silent (as opposed to merely unmeasured yet)?
+        w.Write((byte)(s.ControlLoopStalled ? 1 : 0));
         return ms.ToArray();
     }
 
@@ -1053,6 +1078,18 @@ public static class WireCodec
         return buf;
     }
 
+    /// <summary>[u8 type][i32 intCount][i32 × intCount]: (x, y, length, argb) per run, as
+    /// <see cref="EncodeCoverageCells"/> lays out its cells.</summary>
+    public static byte[] EncodeCoverageRuns(CoverageRunsDto r)
+    {
+        var runs = r.Runs;
+        var buf = new byte[1 + 4 + runs.Length * 4];
+        buf[0] = CoverageRuns;
+        BitConverter.TryWriteBytes(buf.AsSpan(1, 4), runs.Length);
+        Buffer.BlockCopy(runs, 0, buf, 5, runs.Length * 4);
+        return buf;
+    }
+
     private static void WritePts(BinaryWriter w, IReadOnlyList<Vec2Dto> pts)
     {
         w.Write(pts.Count);
@@ -1066,10 +1103,17 @@ public static class WireCodec
         WritePts(w, pts);
     }
 
+    // Encoded into a buffer that is not left behind: the App Info frame carries the last 200 log lines and is sent
+    // again at every line logged, and an array for each string was a third of what one line cost.
     private static void WriteStr(BinaryWriter w, string? s)
     {
-        var b = Encoding.UTF8.GetBytes(s ?? "");
-        w.Write(b.Length);           // i32 byte length
-        w.Write(b);
+        s ??= "";
+        int most = Encoding.UTF8.GetMaxByteCount(s.Length);
+        byte[]? rented = most > 512 ? ArrayPool<byte>.Shared.Rent(most) : null;
+        Span<byte> buffer = rented ?? stackalloc byte[512];
+        int length = Encoding.UTF8.GetBytes(s, buffer);
+        w.Write(length);             // i32 byte length
+        w.Write(buffer[..length]);
+        if (rented != null) ArrayPool<byte>.Shared.Return(rented);
     }
 }

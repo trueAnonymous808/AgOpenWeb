@@ -781,6 +781,18 @@ public class AutoSteerService : IAutoSteerService
 
     public void SetSectionBits(ulong sectionBits) => _state.SectionStates = sectionBits;
 
+    // How fast the implement's tips go, in tenths of m/s as PGN 229 carries them (bytes 13 and 14): the left
+    // tip (the left edge of section 1) in the low byte, the right tip (the right edge of the last section) in the high
+    // byte. Written by the control tick in one write and read once, so a PGN 229 built on another thread (the GPS
+    // cycle's loopback copy) never pairs one tick's left tip with another's right. Kept out of _state: a receiver's
+    // sentence parsed aside while the simulator is the source copies _state and puts the copy back whole, which put
+    // back the pair from before a tick written in between.
+    private volatile ushort _toolTipSpeedTenths;
+
+    /// <inheritdoc/>
+    public void SetToolTipSpeeds(double leftMps, double rightMps)
+        => _toolTipSpeedTenths = (ushort)(PgnBuilder.TipSpeedTenths(leftMps) | PgnBuilder.TipSpeedTenths(rightMps) << 8);
+
     /// <summary>
     /// Set the current track for guidance.
     /// Called by MainViewModel when active track changes.
@@ -916,7 +928,7 @@ public class AutoSteerService : IAutoSteerService
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void ProcessSimulatedPosition(double latitude, double longitude, double altitude,
         double headingDegrees, double speedMps, int fixQuality, int satellites, double hdop,
-        double easting, double northing)
+        double easting, double northing, bool measuredBy)
     {
         if (!_isEnabled) return;
 
@@ -940,6 +952,11 @@ public class AutoSteerService : IAutoSteerService
         _state.Northing = northing;
         _state.GpsValid = true;
         _state.MarkParseEnd(); // Mark parse complete (even though we skipped parsing)
+
+        // Smart WAS keeps the pivot's path to judge its samples straight on: the two numbers of one fix, from this
+        // thread, never read back from the state the receive thread would see half written. A place it may not
+        // measure by (turned down by the fix checks) is a gap in that path.
+        _smartWas?.AddPosition(easting, northing, measuredBy);
 
         // Calculate guidance if we have an active track
         if (_currentTrack != null && _currentTrack.Points.Count >= 2)
@@ -1089,14 +1106,29 @@ public class AutoSteerService : IAutoSteerService
         // Sent every GPS cycle so machine module has current section/speed info
         _udpService.SendToModules(BuildMachinePgn());
 
-        // PGN 229 (64-section on/off) goes with every 239, whatever the section count, as
-        // AgOpenGPS sends it on every fix. The ISOBUS task controller (AOG-TaskController)
-        // reads the sections from 229 only, so with 16 sections or fewer it got none and an
-        // ISOBUS implement never followed AgOpenWeb (#696's harness). The AiO machine
-        // firmware doesn't listen for 229; the HAT prefers a fresh 229 over 254.
-        var sections64Pgn = PgnBuilder.BuildSection64Pgn(ref _state);
-        _udpService.SendToModules(sections64Pgn);
+        // PGN 229 (64-section on/off) goes with every 239 while a field is open, whatever the
+        // section count, as AgOpenGPS sends it on every fix with a job started. The ISOBUS task
+        // controller (AOG-TaskController) reads the sections from 229 only, so with 16 sections or
+        // fewer it got none and an ISOBUS implement never followed AgOpenWeb (#696's harness); it
+        // also takes the first 229 for a field opened and switches section control on, so none
+        // goes with no field (#1164), and one with every section off when the field closes. The
+        // AiO machine firmware doesn't listen for 229; the HAT prefers a fresh 229 over 254 and
+        // goes back to 254 a second after the last one.
+        if (_fieldOpen)
+        {
+            _udpService.SendToModules(PgnBuilder.BuildSection64Pgn(ref _state, _toolTipSpeedTenths));
+        }
+        else if (_sectionsOffPending)
+        {
+            _sectionsOffPending = false;
+            _udpService.SendToModules(PgnBuilder.BuildSection64Pgn(0, _toolTipSpeedTenths));
+        }
     }
+
+    // Written by the host loop (SetFieldOpen, through the GPS pipeline), read by the control tick.
+    // The pending flag is set before the open flag clears, so the tick that sees the field closed sees it.
+    private volatile bool _fieldOpen;
+    private volatile bool _sectionsOffPending;
 
     /// <summary>
     /// Control ticks (10 ms each) during which a PGN 254 with the same status as the last one sent
@@ -1141,6 +1173,14 @@ public class AutoSteerService : IAutoSteerService
             geoStop: _state.GeoStopState);
 
     /// <inheritdoc />
+    public void SetFieldOpen(bool open)
+    {
+        if (open == _fieldOpen) return;
+        _sectionsOffPending = !open;
+        _fieldOpen = open;
+    }
+
+    /// <inheritdoc />
     public void SendLoopbackPgns(bool hasActiveField)
     {
         if (!_isEnabled) return;
@@ -1151,7 +1191,7 @@ public class AutoSteerService : IAutoSteerService
         if (hasActiveField)
         {
             _udpService.SendToLoopback(BuildMachinePgn());
-            _udpService.SendToLoopback(PgnBuilder.BuildSection64Pgn(ref _state));
+            _udpService.SendToLoopback(PgnBuilder.BuildSection64Pgn(ref _state, _toolTipSpeedTenths));
         }
     }
 

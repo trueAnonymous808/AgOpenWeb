@@ -2404,5 +2404,7 @@
   "{off} left of where it is set, give or take {within}": "{off} vasemmalla asetetusta, ±{within}",
   "Set the measured antenna offset": "Aseta mitattu antennin siirtymä",
   "The antenna seems to stand elsewhere than set. Measure it, or set the antenna offset to {offset}": "Antenni näyttää olevan muualla kuin asetettu. Mittaa se tai aseta antennin siirtymäksi {offset}",
-  "For a quick result drive a steady 5 km/h on level ground and swing left and right for 3 minutes, one swing in 5 seconds": "Nopea tulos: aja tasaisesti 5 km/h tasaisella maalla ja mutkittele vasemmalle ja oikealle 3 minuuttia, yksi heilahdus 5 sekunnissa"
+  "For a quick result drive a steady 5 km/h on level ground and swing left and right for 3 minutes, one swing in 5 seconds": "Nopea tulos: aja tasaisesti 5 km/h tasaisella maalla ja mutkittele vasemmalle ja oikealle 3 minuuttia, yksi heilahdus 5 sekunnissa",
+  "Faster (+0.5 kph)": "Nopeammin (+0,5 km/h)",
+  "Direction reset. Drive forward above 1.5 kph.": "Suunta nollattu. Aja eteenpäin yli 1,5 km/h"
 }

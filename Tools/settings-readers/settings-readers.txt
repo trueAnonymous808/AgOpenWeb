@@ -14,6 +14,7 @@ autosteer.ackermann
   app      SteerBaseline.From
   app      WorkWatchService.Health
   app      WorkWatchService.KeepZeroOfTheDay
+  app      SmartWasCalibrationService.SetupNow
   page     SceneProjector.BuildAutoSteer -> Ackermann
   page     SceneProjector.ConfigFingerprint
   js       ackermann: wizards.js; shown in index.html
@@ -80,6 +81,7 @@ autosteer.countsPerDegree
   app      PgnBuilder.BuildSteerSettingsPgn
   app      PgnBuilder.BuildSteerSettingsPgn  (via AutoSteerConfig.NoteSentToModule)
   app      SmartSteeringStep.LearnTurning
+  app      SmartWasCalibrationService.SetupNow
   app      SmartWasViewModel.Apply
   app      SmartWasViewModel.RecommendedOffsetCounts
   app      SteerBaseline.From
@@ -232,6 +234,8 @@ autosteer.invertWas
   app      PgnBuilder.BuildSteerSettingsPgn  (via AutoSteerConfig.NoteSentToModule)
   app      SteerAutoTuner.SeenNow
   app      SteerBaseline.From
+  app      SmartWasCalibrationService.SetupNow
+  app      SmartWasViewModel.Apply
   app      WasCalibrationStepViewModel.OnEntering
   app      WasCalibrationStepViewModel.OnStoreChanged
   app      WasCalibrationStepViewModel.ZeroWas
@@ -637,6 +641,8 @@ autosteer.wasOffset
   app      PgnBuilder.BuildSteerSettingsPgn
   app      PgnBuilder.BuildSteerSettingsPgn  (via AutoSteerConfig.NoteSentToModule)
   app      SteerBaseline.From
+  app      SmartWasCalibrationService.SetupNow
+  app      SmartWasViewModel.Apply
   app      WasCalibrationStepViewModel.OnEntering
   app      WasCalibrationStepViewModel.OnStoreChanged
   app      WasCalibrationStepViewModel.ZeroWas
@@ -1144,7 +1150,7 @@ roll.rollZero
   app      SteerBaseline.From
   page     SceneProjector.BuildConfig -> RollZero
   page     SceneProjector.ConfigFingerprint
-  js       rollZero: hud-tools.js, wizards.js; shown in index.html
+  js       rollZero: hud-tools.js, left-nav.js, wizards.js; shown in index.html, settings-panels.js
   save     VehicleProfileJsonService
 
 roll.setZero
@@ -1157,7 +1163,7 @@ roll.setZero
   app      SteerBaseline.From
   page     SceneProjector.BuildConfig -> RollZero
   page     SceneProjector.ConfigFingerprint
-  js       rollZero: hud-tools.js, wizards.js; shown in index.html
+  js       rollZero: hud-tools.js, left-nav.js, wizards.js; shown in index.html, settings-panels.js
   save     VehicleProfileJsonService
 
 tool.coverageMargin
@@ -1203,6 +1209,8 @@ tool.defaultSectionWidth
   app      MainViewModel.InitializeTrackCommands  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      MainViewModel.InitializeTrackCommands  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth > VehicleToolLimits.WhyCannotSteer)
   app      MainViewModel.InitializeTrackCommands  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      MainViewModel.KeepWhereDriven  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      MainViewModel.KeepWhereDriven  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      MainViewModel.LoadDefaultVehicleProfile  (via ConfigurationStore.NumSections)
   app      MainViewModel.LoadDefaultVehicleProfile  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      MainViewModel.LoadDefaultVehicleProfile  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
@@ -1217,8 +1225,6 @@ tool.defaultSectionWidth
   app      MainViewModel.RestoreSettings  (via ConfigurationStore.NumSections)
   app      MainViewModel.RestoreSettings  (via ToolConfig.GetSectionWidth)
   app      MainViewModel.RestoreSettings  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth)
-  app      MainViewModel.SaveTracksToFile  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
-  app      MainViewModel.SaveTracksToFile  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      MainViewModel.SelectedTrack  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      MainViewModel.SelectedTrack  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      MainViewModel.SteeringGeometry  (via ConfigurationStore.NumSections)
@@ -1236,6 +1242,10 @@ tool.defaultSectionWidth
   app      PassEnds.RigSides  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      PgnBuilder.BuildSectionDimensionsPgn  (via ToolConfig.GetSectionWidth)
   app      PgnBuilder.BuildSectionDimensionsPgn  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth)
+  app      PlannedDrive.Aim  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      PlannedDrive.Aim  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      PlannedDrive.Complete  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      PlannedDrive.Complete  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      PlannerInputsFromApp.Build  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      PlannerInputsFromApp.Build  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      RemoteServerWiring.ApplyCheckedConfigSet  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth > VehicleToolLimits.Check)
@@ -1300,8 +1310,6 @@ tool.defaultSectionWidth
   report   DebugDumpService.BuildConfigSnapshot  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   report   DebugDumpService.BuildConfigSnapshot  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   routing  RemoteServerWiring.ApplyConfigSet  (via ConfigurationStore.ApplySectionCount)
-  routing  RemoteServerWiring.ApplyConfigSet  (via ToolConfig.SetAllSectionWidths > ConfigurationStore.ApplyDefaultSectionWidth)
-  routing  RemoteServerWiring.ApplyConfigSet  (via ToolConfig.SetSectionWidth)
   js       defaultSectionWidth: used by no script; shown in index.html
   js       numSections: used by no script; shown in config-panels.js, index.html
   js       totalWidth: core.js; shown in config-panels.js
@@ -1468,6 +1476,8 @@ tool.numSections
   app      MainViewModel.InitializeTrackCommands  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
   app      MainViewModel.InitializeTrackCommands  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth > VehicleToolLimits.WhyCannotSteer)
   app      MainViewModel.InitializeTrackCommands  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      MainViewModel.KeepWhereDriven  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
+  app      MainViewModel.KeepWhereDriven  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      MainViewModel.LoadDefaultVehicleProfile
   app      MainViewModel.LoadDefaultVehicleProfile  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
   app      MainViewModel.LoadDefaultVehicleProfile  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
@@ -1481,8 +1491,6 @@ tool.numSections
   app      MainViewModel.RemoteCreateHeadlandWholeBoundary  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      MainViewModel.RestoreSettings
   app      MainViewModel.RestoreSettings  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth)
-  app      MainViewModel.SaveTracksToFile  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
-  app      MainViewModel.SaveTracksToFile  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      MainViewModel.SelectedTrack  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
   app      MainViewModel.SelectedTrack  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      MainViewModel.SteeringGeometry
@@ -1498,6 +1506,10 @@ tool.numSections
   app      PassEnds.RigSides  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
   app      PassEnds.RigSides  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      PgnBuilder.BuildSectionDimensionsPgn  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth)
+  app      PlannedDrive.Aim  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
+  app      PlannedDrive.Aim  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      PlannedDrive.Complete  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
+  app      PlannedDrive.Complete  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      PlannerInputsFromApp.Build  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
   app      PlannerInputsFromApp.Build  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      RemoteServerWiring.ApplyCheckedConfigSet  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth > VehicleToolLimits.Check)
@@ -1567,10 +1579,10 @@ tool.offset
   app      GuidanceStep.Run
   app      GuidanceStep.UpdateDisplayTrack
   app      JobRig.From
-  app      MainViewModel.InitializeTrackCommands  (via VehicleToolLimits.WhyCannotSteer)
   app      MainViewModel.RefSideOffset
   app      MainViewModel.SteeringGeometry
   app      PassEnds.RigSides
+  app      PlannedDrive.Aim
   app      RigGeometry.Geometry
   app      RigGeometry.Stamp
   app      SectionControlService.RecalculateSectionPositions
@@ -1596,10 +1608,10 @@ tool.offsetSide
   app      GuidanceStep.Run
   app      GuidanceStep.UpdateDisplayTrack
   app      JobRig.From
-  app      MainViewModel.InitializeTrackCommands  (via VehicleToolLimits.WhyCannotSteer)
   app      MainViewModel.RefSideOffset
   app      MainViewModel.SteeringGeometry
   app      PassEnds.RigSides
+  app      PlannedDrive.Aim
   app      RigGeometry.Geometry
   app      RigGeometry.Stamp
   app      SectionControlService.RecalculateSectionPositions
@@ -1626,14 +1638,16 @@ tool.overlap
   app      GuidanceStep.UpdateDisplayTrack
   app      MainViewModel.InitializeTrackCommands
   app      MainViewModel.InitializeTrackCommands  (via VehicleToolLimits.WhyCannotSteer)
+  app      MainViewModel.KeepWhereDriven
   app      MainViewModel.PassWidth
   app      MainViewModel.RefHalfWorkingWidth
   app      MainViewModel.RefSideOffset
-  app      MainViewModel.SaveTracksToFile
   app      MainViewModel.SelectedTrack
   app      MainViewModel.SteeringGeometry
   app      MainViewModel.SwapTrackAB
   app      MainViewModel.TramValueRefused  (via VehicleToolLimits.Check)
+  app      PlannedDrive.Aim
+  app      PlannedDrive.Complete
   app      PlannerInputsFromApp.Build
   app      RemoteServerWiring.ApplyCheckedConfigSet  (via VehicleToolLimits.Check)
   app      UTurnPlannerLink.KeyOf
@@ -1668,14 +1682,16 @@ tool.overlapSide
   app      GuidanceStep.UpdateDisplayTrack
   app      MainViewModel.InitializeTrackCommands
   app      MainViewModel.InitializeTrackCommands  (via VehicleToolLimits.WhyCannotSteer)
+  app      MainViewModel.KeepWhereDriven
   app      MainViewModel.PassWidth
   app      MainViewModel.RefHalfWorkingWidth
   app      MainViewModel.RefSideOffset
-  app      MainViewModel.SaveTracksToFile
   app      MainViewModel.SelectedTrack
   app      MainViewModel.SteeringGeometry
   app      MainViewModel.SwapTrackAB
   app      MainViewModel.TramValueRefused  (via VehicleToolLimits.Check)
+  app      PlannedDrive.Aim
+  app      PlannedDrive.Complete
   app      PlannerInputsFromApp.Build
   app      RemoteServerWiring.ApplyCheckedConfigSet  (via VehicleToolLimits.Check)
   app      UTurnPlannerLink.KeyOf
@@ -1738,19 +1754,21 @@ tool.sectionWidth
   app      MainViewModel.HeadlandCalculatedWidth  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      MainViewModel.InitializeTrackCommands  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth > VehicleToolLimits.WhyCannotSteer)
   app      MainViewModel.InitializeTrackCommands  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      MainViewModel.KeepWhereDriven  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      MainViewModel.LoadDefaultVehicleProfile  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      MainViewModel.PassWidth  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      MainViewModel.RefHalfWorkingWidth  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      MainViewModel.RefSideOffset  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      MainViewModel.RemoteCreateHeadlandWholeBoundary  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      MainViewModel.RestoreSettings  (via ToolConfig.GetSectionWidth)
-  app      MainViewModel.SaveTracksToFile  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      MainViewModel.SelectedTrack  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      MainViewModel.SteeringGeometry  (via ToolConfig.GetSectionWidth)
   app      MainViewModel.SwapTrackAB  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      MainViewModel.TramValueRefused  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth > VehicleToolLimits.Check)
   app      PassEnds.RigSides  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      PgnBuilder.BuildSectionDimensionsPgn  (via ToolConfig.GetSectionWidth)
+  app      PlannedDrive.Aim  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      PlannedDrive.Complete  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      PlannerInputsFromApp.Build  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      RemoteServerWiring.ApplyCheckedConfigSet  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth > VehicleToolLimits.Check)
   app      RenderPose.OnRenderPullTick  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
@@ -1957,6 +1975,7 @@ units
   app      MainViewModel.TramValueRefused  (via VehicleToolLimits.Check)
   app      MainViewModel.WorkRateDisplay
   app      RemoteServerWiring.ApplyCheckedConfigSet  (via VehicleToolLimits.Check)
+  app      RemoteServerWiring.SetWizardProp
   page     SceneProjector.BuildStatus -> IsMetric
   page     SceneProjector.ProfilesFingerprint
   report   DebugDumpService.BuildConfigSnapshot
@@ -1984,6 +2003,8 @@ uturn.distanceFromBoundary
 
 uturn.extension
   writes   GuidanceConfig.UTurnExtension
+  app      PlannerInputsFromApp.Build
+  app      UTurnPlannerLink.KeyOf
   app      YouTurnCreationService.BuildCreationInput
   app      YouTurnCreationService.SimpleFallback
   app      YouTurnStateMachine.EndKey
@@ -2016,6 +2037,7 @@ uturn.radius
   app      MainViewModel.LoadDefaultVehicleProfile
   app      MainViewModel.RecalculateDubinsPreview
   app      MainViewModel.StartDrivingRecordedPath
+  app      PlannedDrive.Trigger
   app      PlannerInputsFromApp.Build
   app      UTurnPlannerLink.KeyOf
   app      UTurnStep.OpeningTurnRoom
@@ -2024,10 +2046,11 @@ uturn.radius
   app      YouTurnCreationService.SimpleFallback
   app      YouTurnPathingService.Landing
   app      YouTurnStateMachine.EndKey
+  app      YouTurnStateMachine.Tick
   page     SceneProjector.BuildConfig -> Radius
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
-  js       radius: used by no script; shown in index.html
+  js       radius: used by no script; shown in cfg-controls.js, index.html
   save     ProfileJsonServiceV1, ToolProfileJsonService, ToolProfileService
 
 uturn.smoothing
@@ -2061,7 +2084,6 @@ vehicle.antennaHeight
   app      AntennaSetupStepViewModel.ReloadFromStore
   app      AntennaToPivotTransform.Apply
   app      MainViewModel.HandleGpsUiUpdates
-  app      MainViewModel.InitializeTrackCommands  (via VehicleToolLimits.WhyCannotSteer)
   app      MainViewModel.SteeringGeometry
   app      PgnBuilder.BuildVehicleGeometryPgn
   app      SteerAutoTuner.SeenNow
@@ -2076,7 +2098,6 @@ vehicle.antennaOffset
   app      AntennaSetupStepViewModel.OnEntering
   app      AntennaSetupStepViewModel.ReloadFromStore
   app      AntennaToPivotTransform.Apply
-  app      MainViewModel.InitializeTrackCommands  (via VehicleToolLimits.WhyCannotSteer)
   app      MainViewModel.SteeringGeometry
   app      PgnBuilder.BuildVehicleGeometryPgn
   app      SteerAutoTuner.SeenNow
@@ -2084,7 +2105,7 @@ vehicle.antennaOffset
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
   routing  RemoteServerWiring.ApplyConfigSet
-  js       antennaOffset: used by no script; shown in cfg-controls.js, index.html
+  js       antennaOffset: wizards.js; shown in cfg-controls.js, index.html
   save     ConfigurationService, ProfileJsonServiceV1, VehicleProfileJsonService
 
 vehicle.antennaPivot
@@ -2094,7 +2115,6 @@ vehicle.antennaPivot
   app      AntennaToPivotTransform.Apply
   app      GpsHeadingFusionService.FuseHeading
   app      GpsPipelineService.SendPgns
-  app      MainViewModel.InitializeTrackCommands  (via VehicleToolLimits.WhyCannotSteer)
   app      MainViewModel.SteeringGeometry
   app      PgnBuilder.BuildVehicleGeometryPgn
   app      SteerAutoTuner.SeenNow
@@ -2109,7 +2129,6 @@ vehicle.antennaSide
   app      AntennaSetupStepViewModel.OnEntering
   app      AntennaSetupStepViewModel.ReloadFromStore
   app      AntennaToPivotTransform.Apply
-  app      MainViewModel.InitializeTrackCommands  (via VehicleToolLimits.WhyCannotSteer)
   app      MainViewModel.SteeringGeometry
   app      PgnBuilder.BuildVehicleGeometryPgn
   app      SteerAutoTuner.SeenNow
@@ -2117,7 +2136,7 @@ vehicle.antennaSide
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
   routing  RemoteServerWiring.ApplyConfigSet
-  js       antennaOffset: used by no script; shown in cfg-controls.js, index.html
+  js       antennaOffset: wizards.js; shown in cfg-controls.js, index.html
   save     ConfigurationService, ProfileJsonServiceV1, VehicleProfileJsonService
 
 vehicle.frontHitchLength
@@ -2183,7 +2202,7 @@ vehicle.threePointHitchLength
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
   js       threePointHitchLength: used by no script; shown in config-panels.js, index.html, settings-panels.js
-  save     AgOpenGpsSettings, ConfigurationService, HitchMigration, VehicleProfileJsonService
+  save     AgOpenGpsSettings, HitchMigration, VehicleProfileJsonService
 
 vehicle.trackWidth
   writes   VehicleConfig.TrackWidth
@@ -2232,7 +2251,6 @@ vehicle.wheelbase
   app      GuidanceStep.CalculateTrackGuidance
   app      GuidanceStep.CalculateYouTurnGuidance
   app      GuidanceStep.Run
-  app      MainViewModel.InitializeTrackCommands  (via VehicleToolLimits.WhyCannotSteer)
   app      MainViewModel.LoadDefaultVehicleProfile
   app      MainViewModel.SteeringGeometry
   app      PgnBuilder.BuildVehicleGeometryPgn

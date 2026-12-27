@@ -26,19 +26,19 @@ public sealed class SpeedGainSender
         _moduleHere = here;
         if (c.ProportionalGainFast <= 0)
         {
-            c.GainSpeedKmh = 0;   // (switching it off sends the plain one, as any change of the settings)
+            c.SetGainSpeed(0);   // (switching it off sends the plain one, as any change of the settings)
             return false;
         }
         if (!double.IsFinite(speedKmh)) return false;
         int slow = c.ProportionalGain, fast = c.ProportionalGainFast;
         if (cameBack)
         {
-            c.GainSpeedKmh = speedKmh;
+            c.SetGainSpeed(speedKmh);
             _sentT = t;
             return true;
         }
         if (t - _sentT < LeastBetweenS || !SpeedGain.WorthSending(SpeedGain.Kp(slow, fast, speedKmh), c.GainToSend, slow, fast)) return false;
-        c.GainSpeedKmh = speedKmh;
+        c.SetGainSpeed(speedKmh);
         _sentT = t;
         return true;
     }

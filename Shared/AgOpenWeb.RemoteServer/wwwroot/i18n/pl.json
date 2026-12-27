@@ -2439,5 +2439,8 @@
   "{off} left of where it is set, give or take {within}": "{off} na lewo od ustawienia, ±{within}",
   "Set the measured antenna offset": "Ustaw zmierzone przesunięcie anteny",
   "The antenna seems to stand elsewhere than set. Measure it, or set the antenna offset to {offset}": "Antena chyba stoi gdzie indziej, niż ustawiono. Zmierz ją lub ustaw przesunięcie anteny na {offset}",
-  "For a quick result drive a steady 5 km/h on level ground and swing left and right for 3 minutes, one swing in 5 seconds": "Aby szybko uzyskać wynik, jedź równo 5 km/h po płaskim i przez 3 minuty skręcaj w lewo i w prawo, jedno wahnięcie w 5 sekund"
+  "For a quick result drive a steady 5 km/h on level ground and swing left and right for 3 minutes, one swing in 5 seconds": "Aby szybko uzyskać wynik, jedź równo 5 km/h po płaskim i przez 3 minuty skręcaj w lewo i w prawo, jedno wahnięcie w 5 sekund",
+  "Faster (+0.5 kph)": "Szybciej (+0,5 km/h)",
+  "Slower (−0.5 kph)": "Wolniej (−0,5 km/h)",
+  "Direction reset. Drive forward above 1.5 kph.": "Reset kierunku. Jedź do przodu powyżej 1,5 km/h."
 }

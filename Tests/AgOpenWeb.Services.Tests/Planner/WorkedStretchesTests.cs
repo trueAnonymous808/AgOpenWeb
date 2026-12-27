@@ -70,6 +70,36 @@ public class WorkedStretchesTests
         Assert.That(w.LookAt(s.Id, (e, n) => Gap(n, 30)), Is.False, "30 m left: taken over part-way");
     }
 
+    /// <summary>The field job harness, J1 (2026-12-12; Olival, a 16 m headland, the turn line 2 m from the fence): a pass
+    /// runs to the turn line and the sections are off in the headland, so 14 m at each end of every pass is never
+    /// covered, more than the landing room, and no pass was ever worked by the map. With the passes driven forgotten
+    /// (a planner made again) the job turned back onto ground it had sprayed. With a headland, the worked ground is what
+    /// lies inside it.</summary>
+    [Test]
+    public void With_a_headland_a_pass_covered_inside_it_is_worked()
+    {
+        var headland = new List<Vec2> { new(16, 16), new(284, 16), new(284, 284), new(16, 284) };
+        var p = TurnPlanner.Make(new PlannerInputs(
+            new PlannerField(Square, false, Array.Empty<IReadOnlyList<Vec2>>(), headland),
+            new PlannerTrack(new List<Vec3> { new(20, 50, 0), new(20, 150, 0) }),
+            new PlannerRig(new ToolGeometry(ToolMount.RearFixed, 6, 0, -1, 0, 0, 0), 6),
+            new TurnSettings(6, 2, TurnSettings.DefaultMaxTurnLength)));
+        var s = p.Stretches(10)[0];
+        Assert.That(s.Length, Is.GreaterThan(290), "the pass runs to the turn line, through the headland");
+        bool InHeadland(double e, double n) => e > 16 && e < 284 && n > 16 && n < 284;
+
+        var w = new WorkedStretches();
+        w.Use(p);
+        Assert.That(w.LookAt(s.Id, InHeadland), Is.True, "sprayed everywhere inside the headland line");
+        w.Use(null); w.Use(p);
+        Assert.That(w.LookAt(s.Id, (e, n) => InHeadland(e, n) && n < 250), Is.False, "34 m inside the headland left");
+        // A pass with none of it inside the headland (along the edge) is judged whole, as with no headland.
+        var edge = p.Stretches(p.PassRange!.Value.Lowest)[0];
+        w.Use(null); w.Use(p);
+        Assert.That(w.LookAt(edge.Id, (_, _) => false), Is.False);
+        Assert.That(w.LookAt(edge.Id, (_, _) => true), Is.True);
+    }
+
     [Test]
     public void Driven_on_AutoSteer_counts_with_no_coverage_map_and_part_way_does_not()
     {
@@ -124,6 +154,24 @@ public class WorkedStretchesTests
     }
 
     [Test]
+    public void A_stretch_left_by_a_turn_driven_whole_is_worked_at_once()
+    {
+        // The next turn is planned the fix after this one ends: the stretch just finished is in the worked set then, not
+        // when the round of looks next comes to it (Couto Ribeira: from pass 23 the app turned straight back onto pass 21
+        // stretch 2, just driven, and drove it again).
+        var p = Box();
+        var s = p.Stretches(10)[0];
+        var w = new WorkedStretches();
+        w.Use(p);
+        w.TurnDriven(p.Stretches(9)[0].Id, Along.AgainstTrack, landedOn: new NextStretch(s.Id, Along.WithTrack));
+        for (double at = s.From + 25; at <= s.To - 15; at += 0.28)
+            w.Drove(p.Locate(new Vec2(PassE(10), 50 + at), 10, Along.WithTrack), working: true);
+        w.TurnDriven(s.Id, Along.WithTrack, landedOn: new NextStretch(p.Stretches(11)[0].Id, Along.AgainstTrack));
+        Assert.That(w.Worked, Does.Contain(s.Id));
+        Assert.That(w.Worked, Does.Not.Contain(p.Stretches(11)[0].Id), "only landed on");
+    }
+
+    [Test]
     public void A_fix_looks_at_no_more_than_its_share_of_the_coverage()
     {
         var p = Box();
@@ -147,6 +195,20 @@ public class WorkedStretchesTests
         Assert.That(w.Worked, Is.Not.Empty);
         w.Use(Box(toolOffset: 1));
         Assert.That(w.Worked, Is.Empty);
+    }
+
+    [Test]
+    public void Forgotten_nothing_is_worked_and_the_coverage_tells_again()
+    {
+        var p = Box();
+        var w = LookedAt(p, (_, _) => true);
+        Assert.That(w.Worked, Has.Count.EqualTo(StretchCount(p)));
+        w.Forget();
+        Assert.That(w.Worked, Is.Empty);
+        for (int i = 0; i < 200; i++) w.Look((_, _) => false);
+        Assert.That(w.Worked, Is.Empty, "cleared, it is not covered");
+        for (int i = 0; i < 200; i++) w.Look((_, _) => true);
+        Assert.That(w.Worked, Has.Count.EqualTo(StretchCount(p)), "worked again, it is seen again");
     }
 
     // ── In the cycle ────────────────────────────────────────────────────────────────────────────
@@ -174,5 +236,25 @@ public class WorkedStretchesTests
                 Assert.That(link.Worked, Is.Empty);
             }
         }
+    }
+
+    [Test, NonParallelizable] // the harness sets the ConfigurationStore singleton
+    public void In_the_cycle_a_field_whose_coverage_is_cleared_is_unworked()
+    {
+        // The maintainer's drive of 2026-12-11: the whole field driven, the coverage cleared and the tractor put
+        // back at the start to drive it again. Every stretch was still held as worked, and at every end: "No
+        // U-turn: the next pass in this mode is not in the field - take over manually at the end of this pass."
+        var planner = new TurnPlannerService(NullLogger<TurnPlannerService>.Instance);
+        using var h = new HotPathHarness(PassTrack.ABLine, Skip.Normal, fieldWorked: true, planner: planner);
+        h.Drive(-200, -199);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (planner.Planner == null && clock.Elapsed < TimeSpan.FromSeconds(60)) Thread.Sleep(10);
+        h.Drive(-199, -150);
+        var link = h.Pipeline.PlannerLink!;
+        Assert.That(link.Worked, Has.Count.EqualTo(StretchCount(planner.Planner!)));
+
+        h.Coverage.ClearAll();
+        h.Drive(-150, -140);
+        Assert.That(link.Worked, Is.Empty);
     }
 }

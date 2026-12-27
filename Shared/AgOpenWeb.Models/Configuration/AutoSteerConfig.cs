@@ -10,7 +10,7 @@ namespace AgOpenWeb.Models.Configuration;
 /// AutoSteer module configuration.
 /// Settings sent to the steering module via PGN 251/252.
 /// </summary>
-public class AutoSteerConfig : ObservableObject
+public class AutoSteerConfig : SettingsObject
 {
     // Tab 1 (Pure Pursuit / Stanley), the look-ahead speed factor and U-turn
     // compensation live on GuidanceConfig — the values the guidance pipeline
@@ -38,7 +38,7 @@ public class AutoSteerConfig : ObservableObject
     public int WasOffset
     {
         get => _wasOffset;
-        set => SetProperty(ref _wasOffset, value);
+        set => Set(ref _wasOffset, value);
     }
 
     private double _countsPerDegree = 110;
@@ -49,7 +49,7 @@ public class AutoSteerConfig : ObservableObject
     public double CountsPerDegree
     {
         get => _countsPerDegree;
-        set => SetProperty(ref _countsPerDegree, value);
+        set => Set(ref _countsPerDegree, value);
     }
 
     private int _ackermann = 100;
@@ -61,7 +61,7 @@ public class AutoSteerConfig : ObservableObject
     public int Ackermann
     {
         get => _ackermann;
-        set => SetProperty(ref _ackermann, value);
+        set => Set(ref _ackermann, value);
     }
 
     // Max steer angle lives on VehicleConfig — the value guidance clamps with (#106).
@@ -79,7 +79,7 @@ public class AutoSteerConfig : ObservableObject
     public double DeadzoneHeading
     {
         get => _deadzoneHeading;
-        set => SetProperty(ref _deadzoneHeading, value);
+        set => Set(ref _deadzoneHeading, value);
     }
 
     private int _deadzoneDelay = 5;
@@ -90,7 +90,7 @@ public class AutoSteerConfig : ObservableObject
     public int DeadzoneDelay
     {
         get => _deadzoneDelay;
-        set => SetProperty(ref _deadzoneDelay, value);
+        set => Set(ref _deadzoneDelay, value);
     }
 
     private double _acquireFactor = 0.9;
@@ -102,7 +102,7 @@ public class AutoSteerConfig : ObservableObject
     public double AcquireFactor
     {
         get => _acquireFactor;
-        set => SetProperty(ref _acquireFactor, value);
+        set => Set(ref _acquireFactor, value);
     }
 
     // ============================================
@@ -117,7 +117,7 @@ public class AutoSteerConfig : ObservableObject
     public int ProportionalGain
     {
         get => _proportionalGain;
-        set => SetProperty(ref _proportionalGain, value);
+        set => Set(ref _proportionalGain, value);
     }
 
     private int _proportionalGainFast;
@@ -128,12 +128,13 @@ public class AutoSteerConfig : ObservableObject
     public int ProportionalGainFast
     {
         get => _proportionalGainFast;
-        set => SetProperty(ref _proportionalGainFast, value);
+        set => Set(ref _proportionalGainFast, value);
     }
 
     /// <summary>The speed the gain sent to the module is for; not a setting (see SpeedGainSender).</summary>
     [System.Text.Json.Serialization.JsonIgnore]
-    public double GainSpeedKmh { get; set; }
+    public double GainSpeedKmh { get; private set; }
+    public void SetGainSpeed(double kmh) => GainSpeedKmh = kmh;
 
     /// <summary>The gain the steer settings carry now.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
@@ -147,7 +148,7 @@ public class AutoSteerConfig : ObservableObject
     public int MaxPwm
     {
         get => _maxPwm;
-        set => SetProperty(ref _maxPwm, value);
+        set => Set(ref _maxPwm, value);
     }
 
     private int _minPwm = 25;
@@ -158,7 +159,7 @@ public class AutoSteerConfig : ObservableObject
     public int MinPwm
     {
         get => _minPwm;
-        set => SetProperty(ref _minPwm, value);
+        set => Set(ref _minPwm, value);
     }
 
     // ============================================
@@ -202,7 +203,7 @@ public class AutoSteerConfig : ObservableObject
     public int TurnSensorCounts
     {
         get => _turnSensorCounts;
-        set => SetProperty(ref _turnSensorCounts, Math.Clamp(value, 0, 255));
+        set => Set(ref _turnSensorCounts, value);
     }
 
     private int _pressureTripPoint = 0;
@@ -212,7 +213,7 @@ public class AutoSteerConfig : ObservableObject
     public int PressureTripPoint
     {
         get => _pressureTripPoint;
-        set => SetProperty(ref _pressureTripPoint, Math.Clamp(value, 0, 99));
+        set => Set(ref _pressureTripPoint, value);
     }
 
     private int _currentTripPoint = 0;
@@ -222,7 +223,7 @@ public class AutoSteerConfig : ObservableObject
     public int CurrentTripPoint
     {
         get => _currentTripPoint;
-        set => SetProperty(ref _currentTripPoint, Math.Clamp(value, 0, 99));
+        set => Set(ref _currentTripPoint, value);
     }
 
     // ============================================
@@ -293,7 +294,7 @@ public class AutoSteerConfig : ObservableObject
     public int MotorDriver
     {
         get => _motorDriver;
-        set => SetProperty(ref _motorDriver, value);
+        set => Set(ref _motorDriver, value);
     }
 
     private int _adConverter = 1;
@@ -303,7 +304,7 @@ public class AutoSteerConfig : ObservableObject
     public int AdConverter
     {
         get => _adConverter;
-        set => SetProperty(ref _adConverter, value);
+        set => Set(ref _adConverter, value);
     }
 
     private int _imuAxisSwap = 0;
@@ -313,7 +314,7 @@ public class AutoSteerConfig : ObservableObject
     public int ImuAxisSwap
     {
         get => _imuAxisSwap;
-        set => SetProperty(ref _imuAxisSwap, value);
+        set => Set(ref _imuAxisSwap, value);
     }
 
     private int _externalEnable = 0;
@@ -323,7 +324,7 @@ public class AutoSteerConfig : ObservableObject
     public int ExternalEnable
     {
         get => _externalEnable;
-        set => SetProperty(ref _externalEnable, value);
+        set => Set(ref _externalEnable, value);
     }
 
     // ============================================
@@ -338,7 +339,7 @@ public class AutoSteerConfig : ObservableObject
     public double SideHillCompensation
     {
         get => _sideHillCompensation;
-        set => SetProperty(ref _sideHillCompensation, value);
+        set => Set(ref _sideHillCompensation, value);
     }
 
     private bool _steerInReverse = false;
@@ -372,7 +373,7 @@ public class AutoSteerConfig : ObservableObject
     public double ManualTurnsSpeed
     {
         get => _manualTurnsSpeed;
-        set => SetProperty(ref _manualTurnsSpeed, value);
+        set => Set(ref _manualTurnsSpeed, value);
     }
 
     private double _minSteerSpeed = 0.0;
@@ -382,7 +383,7 @@ public class AutoSteerConfig : ObservableObject
     public double MinSteerSpeed
     {
         get => _minSteerSpeed;
-        set => SetProperty(ref _minSteerSpeed, value);
+        set => Set(ref _minSteerSpeed, value);
     }
 
     private double _maxSteerSpeed = 15.0;
@@ -392,7 +393,7 @@ public class AutoSteerConfig : ObservableObject
     public double MaxSteerSpeed
     {
         get => _maxSteerSpeed;
-        set => SetProperty(ref _maxSteerSpeed, value);
+        set => Set(ref _maxSteerSpeed, value);
     }
 
     // ============================================
@@ -406,7 +407,7 @@ public class AutoSteerConfig : ObservableObject
     public int LineWidth
     {
         get => _lineWidth;
-        set => SetProperty(ref _lineWidth, value);
+        set => Set(ref _lineWidth, value);
     }
 
     private int _nudgeDistance = 20;
@@ -416,7 +417,7 @@ public class AutoSteerConfig : ObservableObject
     public int NudgeDistance
     {
         get => _nudgeDistance;
-        set => SetProperty(ref _nudgeDistance, value);
+        set => Set(ref _nudgeDistance, value);
     }
 
     private int _refNudgeDistance = 5;
@@ -427,7 +428,7 @@ public class AutoSteerConfig : ObservableObject
     public int RefNudgeDistance
     {
         get => _refNudgeDistance;
-        set => SetProperty(ref _refNudgeDistance, Math.Clamp(value, 1, 500));
+        set => Set(ref _refNudgeDistance, value);
     }
 
     private double _nextGuidanceTime = 1.5;
@@ -437,7 +438,7 @@ public class AutoSteerConfig : ObservableObject
     public double NextGuidanceTime
     {
         get => _nextGuidanceTime;
-        set => SetProperty(ref _nextGuidanceTime, value);
+        set => Set(ref _nextGuidanceTime, value);
     }
 
     private int _cmPerPixel = 5;
@@ -447,7 +448,7 @@ public class AutoSteerConfig : ObservableObject
     public int CmPerPixel
     {
         get => _cmPerPixel;
-        set => SetProperty(ref _cmPerPixel, value);
+        set => Set(ref _cmPerPixel, value);
     }
 
     private bool _lightbarEnabled = true;
@@ -687,8 +688,11 @@ public class AutoSteerConfig : ObservableObject
         InvertWas = false;
         InvertMotor = false;
         InvertRelays = false;
-        MotorDriver = 0;
-        AdConverter = 0;
+        // AgOpenGPS's setArdSteer_setting0 = 56: Cytron and a single A/D input, as a fresh store starts. Its steer
+        // switch (0x20) is not taken: with no switch wired the module never steers, so a new steering starts with
+        // none, as a fresh store does.
+        MotorDriver = 1;
+        AdConverter = 1;
         ImuAxisSwap = 0;
         ExternalEnable = 0;
 
@@ -748,8 +752,8 @@ public record AutoSteerConfigDto
     public bool InvertWas { get; init; } = false;
     public bool InvertMotor { get; init; } = false;
     public bool InvertRelays { get; init; } = false;
-    public int MotorDriver { get; init; } = 0;
-    public int AdConverter { get; init; } = 0;
+    public int MotorDriver { get; init; } = 1;
+    public int AdConverter { get; init; } = 1;
     public int ImuAxisSwap { get; init; } = 0;
     public int ExternalEnable { get; init; } = 0;
 

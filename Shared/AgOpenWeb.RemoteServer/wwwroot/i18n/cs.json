@@ -2430,5 +2430,7 @@
   "{off} left of where it is set, give or take {within}": "{off} vlevo od nastavení, ±{within}",
   "Set the measured antenna offset": "Nastavit změřené posunutí antény",
   "The antenna seems to stand elsewhere than set. Measure it, or set the antenna offset to {offset}": "Anténa zřejmě stojí jinde, než je nastaveno. Změřte ji nebo nastavte posunutí antény na {offset}",
-  "For a quick result drive a steady 5 km/h on level ground and swing left and right for 3 minutes, one swing in 5 seconds": "Pro rychlý výsledek jeďte stálých 5 km/h po rovině a 3 minuty kličkujte vlevo a vpravo, jeden výkyv za 5 sekund"
+  "For a quick result drive a steady 5 km/h on level ground and swing left and right for 3 minutes, one swing in 5 seconds": "Pro rychlý výsledek jeďte stálých 5 km/h po rovině a 3 minuty kličkujte vlevo a vpravo, jeden výkyv za 5 sekund",
+  "Faster (+0.5 kph)": "Rychleji (+0.5 kph)",
+  "Direction reset. Drive forward above 1.5 kph.": "Reset směru. Jeďte vpřed rychlostí vyšší než 1,5 km/h."
 }

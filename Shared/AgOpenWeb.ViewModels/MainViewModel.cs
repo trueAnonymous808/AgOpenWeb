@@ -1442,10 +1442,10 @@ public partial class MainViewModel : ObservableObject
     /// closing it: when the app stops or goes to the background. Settings take effect as they
     /// are typed and reach the profile only with Save Profile or a switch to another profile, so
     /// closing the app lost them; AgOpenGPS saves its vehicle and tool settings when it closes
-    /// (FormGPS_FormClosing). The active job's coverage goes to its job folder. Coverage painted with
-    /// no job goes to a new job: nobody is there to answer the unsaved-coverage question, and
-    /// dropping it loses the work. Callable from any thread: it runs on the host loop and waits
-    /// up to <paramref name="timeout"/>. Returns false if it didn't finish in time or failed.
+    /// (FormGPS_FormClosing). The active job's coverage and job.json go to its job folder. Coverage
+    /// painted with no job goes to a new job: nobody is there to answer the unsaved-coverage question,
+    /// and dropping it loses the work. Callable from any thread: it runs on the host loop and waits up
+    /// to <paramref name="timeout"/>. Returns false if it didn't finish in time or failed.
     /// </summary>
     public bool SaveOpenFieldForExit(TimeSpan timeout)
     {
@@ -1473,6 +1473,7 @@ public partial class MainViewModel : ObservableObject
         }
         if (_jobService.ActiveJob is { } active)
             _coverageMapService.SaveToFile(field.DirectoryPath, active.TaskName);
+        _jobService.SaveActiveJob(_coverageMapService.TotalWorkedArea); // the job's totals (#1195)
         SaveFieldFiles(field);
         _logger.LogDebug("[Field] Saved '{FieldName}' at exit", field.Name);
     }
@@ -1544,11 +1545,9 @@ public partial class MainViewModel : ObservableObject
             SaveFieldFiles(ActiveField);
             _elevationLogService.Clear();
 
-            // Suspend rather than close. M2 has no explicit "Close Job"
-            // operator action — closing a field should leave the job
-            // in-progress so the next open of the same field resumes it.
-            // The dialog UI in M3+ will surface explicit close/done.
-            _jobService.SuspendCurrentJob();
+            // Suspend rather than close: no operator action closes a job, so the field's next open
+            // resumes it. Its totals are written, the area the coverage's just saved under it (#1195).
+            _jobService.SuspendCurrentJob(_coverageMapService.TotalWorkedArea);
         }
         catch (Exception ex)
         {
@@ -1813,6 +1812,7 @@ public partial class MainViewModel : ObservableObject
                 // Sync IsActive state with selection
                 if (oldValue != null)
                 {
+                    if (value != null) KeepWhereDriven(oldValue); // left for another line, it keeps its pass and nudge, as a line made does (AgOpenGPS: CTrk.nudgeDistance)
                     DiscardPendingRefNudge(oldValue); // an unsaved Ref Nudge move doesn't follow to the next line (#489)
                     DiscardPendingSmooth(oldValue);   // nor a curve's unsaved smoothing (#929)
                     oldValue.IsActive = false;
@@ -1828,26 +1828,11 @@ public partial class MainViewModel : ObservableObject
                     // track before its tram systems are loaded and builds the lines once after.
                     if (!_restoringTrack) UpdateTramLines(value);
 
-                    // Phase D D6: compute the initial pass number + nudge offset
-                    // locally from the track's persisted NudgeDistance (inverse of
-                    // NudgeDistance = widthMinusOverlap * pathsAway + nudgeOffset).
-                    // The cycle is the sole writer of State.Guidance post-D3, so
-                    // we don't touch it here — the values flow into _guidanceWorking
-                    // via SyncGuidanceStateToPipeline's SetActiveTrack below, and
-                    // the next cycle's snapshot mirrors them back to State.Guidance.
+                    // The pass and nudge the track was left on, read in the width they were counted in (TrackPassPosition):
+                    // the cycle is the sole writer of State.Guidance, so they go to it with SetActiveTrack below.
                     double widthMinusOverlap = ConfigStore.ActualToolWidth - Tool.Overlap;
-                    if (widthMinusOverlap > 0.1)
-                    {
-                        _pendingInitialPathsAway = (int)Math.Round(value.NudgeDistance / widthMinusOverlap);
-                        _pendingInitialNudgeOffset = value.NudgeDistance - (_pendingInitialPathsAway.Value * widthMinusOverlap);
-                        _logger.LogDebug($"[NUDGE] SelectedTrack setter: '{value.Name}' NudgeDistance={value.NudgeDistance:F2}m -> pathsAway={_pendingInitialPathsAway}, nudgeOffset={_pendingInitialNudgeOffset:F3}m");
-                    }
-                    else
-                    {
-                        _pendingInitialPathsAway = 0;
-                        _pendingInitialNudgeOffset = 0;
-                        _logger.LogDebug("[NUDGE] SelectedTrack setter: '{TrackName}' widthMinusOverlap too small, pathsAway=0", value.Name);
-                    }
+                    (_pendingInitialPathsAway, _pendingInitialNudgeOffset) = TrackPassPosition.Read(value, widthMinusOverlap);
+                    _logger.LogDebug($"[NUDGE] SelectedTrack setter: '{value.Name}' NudgeDistance={value.NudgeDistance:F2}m in passes of {value.PassWidth:F2}m -> pathsAway={_pendingInitialPathsAway}, nudgeOffset={_pendingInitialNudgeOffset:F3}m");
 
                     // For curved tracks, calculate and display max inward passes
                     if (value.Points.Count > 2)
@@ -2195,16 +2180,11 @@ public partial class MainViewModel : ObservableObject
         StatusMessage = $"Active track: {track.Name}";
     }
 
-    /// <summary>Replace the contour strips with the field's (none when null) (#110).</summary>
-    private void LoadContoursFromField(string? fieldPath)
+    /// <summary>The field's contour strips (#110), none when the file does not read. Any thread.</summary>
+    private List<List<Vec3>> ReadContours(string fieldPath)
     {
-        var strips = new List<List<Vec3>>();
-        if (!string.IsNullOrEmpty(fieldPath))
-        {
-            try { strips = Services.GeoJson.GeoJsonFieldService.LoadContours(fieldPath); }
-            catch (Exception ex) { _logger.LogWarning(ex, "[Contour] Failed to load contours"); }
-        }
-        _gpsPipelineService.LoadContours(strips);
+        try { return Services.GeoJson.GeoJsonFieldService.LoadContours(fieldPath); }
+        catch (Exception ex) { _logger.LogWarning(ex, "[Contour] Failed to load contours"); return new(); }
     }
 
     /// <summary>Append contour strips finished since the last save to the field's contours (#110).</summary>
@@ -4179,16 +4159,8 @@ public partial class MainViewModel : ObservableObject
             return; // No active field to save to
         }
 
-        // Update selected track's NudgeDistance from current pass number + nudge offset before
-        // saving — but only when State.Guidance is the cycle's mirror FOR this track. Right after
-        // selecting a new track (e.g. just created), the mirror still holds the previous track's
-        // pass/nudge until the next cycle, and writing it here stamped them onto the new track (#107).
-        if (refreshNudgeFromGuidance && SelectedTrack != null && ReferenceEquals(State.Guidance.ActiveTrack, SelectedTrack))
-        {
-            double widthMinusOverlap = ConfigStore.ActualToolWidth - Tool.Overlap;
-            SelectedTrack.NudgeDistance = State.Guidance.HowManyPathsAway * widthMinusOverlap + State.Guidance.NudgeOffset;
-            _logger.LogDebug($"[NUDGE] SaveTracksToFile: SelectedTrack '{SelectedTrack.Name}' NudgeDistance = {State.Guidance.HowManyPathsAway} * {widthMinusOverlap:F2} + {State.Guidance.NudgeOffset:F3} = {SelectedTrack.NudgeDistance:F2}m");
-        }
+        // The selected track keeps the pass and nudge it is driven on, only while the cycle's mirror is its own (#107).
+        if (refreshNudgeFromGuidance) KeepWhereDriven(SelectedTrack);
 
         // Debug: Log all tracks' NudgeDistance before saving
         foreach (var track in SavedTracks)
@@ -4205,6 +4177,14 @@ public partial class MainViewModel : ObservableObject
         {
             _logger.LogDebug("[NUDGE] SaveTracksToFile: FAILED - {ErrorMessage}", ex.Message);
         }
+    }
+
+    /// <summary>The track keeps the pass and nudge it is driven on, from the cycle's mirror (TrackPassPosition.Driven).</summary>
+    private void KeepWhereDriven(Track? track)
+    {
+        if (TrackPassPosition.Driven(track, State.Guidance, ConfigStore.ActualToolWidth - Tool.Overlap) is not { } kept) return;
+        (track!.NudgeDistance, track.PassWidth, track.Nudge) = kept;
+        _logger.LogDebug($"[NUDGE] '{track.Name}' keeps pass {State.Guidance.HowManyPathsAway}, nudge {State.Guidance.NudgeOffset:F3}m: NudgeDistance={track.NudgeDistance:F2}m");
     }
 
     /// <summary>

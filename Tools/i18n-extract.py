@@ -195,6 +195,7 @@ NOTICE_CALLS = re.compile(r"\b(?:ReportFailure|ShowErrorDialog|ShowConfirmationD
 # …and the reasons and refusals worked out elsewhere and handed to them: the texts of these files that match.
 NOTICE_FILES = {
     "AgOpenWeb.Models/FieldNames.cs": r" ",
+    "AgOpenWeb.Models/Configuration/SettingRules.cs": r"^(?!(?:Config|Infinity|NaN|Hz)$)(?:[A-Z0-9][^.]*$|.*\s)",   # the settings' names too, not their keys
     "AgOpenWeb.Models/Configuration/VehicleToolLimits.cs": r"^[^.]*$|\s",   # its settings' names too, not their keys
     "AgOpenWeb.Services/AutoSteer/AutoSteerService.cs": r"trip point|runaway",
     "AgOpenWeb.Services/DataQuality/FixRateSensor.cs": r"^(?:Set the|at the|only)",

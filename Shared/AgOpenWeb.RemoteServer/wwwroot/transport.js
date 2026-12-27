@@ -16,6 +16,7 @@ window.RemoteTransport = {
    *           onTick?:  (tick:object)=>void,
    *           onCoverageInit?: (init:object)=>void,
    *           onCoverageCells?: (cells:object)=>void,
+   *           onCoverageRuns?: (runs:object)=>void,
    *           onStatusBar?:(status:object)=>void,
    *           onHello?:(clientId:string, features:number)=>void,
    *           onControlState?:(state:object)=>void,
@@ -70,7 +71,7 @@ window.RemoteTransport = {
     window.addEventListener('offline', () => note('the device is offline'));
     window.addEventListener('online', () => note('the device is online'));
 
-    const TYPE = { SCENE: 1, TICK: 2, COVERAGE_INIT: 3, COVERAGE_CELLS: 4, STATUS: 5, CONTROL_STATE: 6, HELLO: 7, CONFIG: 8, PROFILES: 9, WIZARD: 10, NTRIP_PROFILES: 11, FIELD_OPS: 12, AGSHARE: 13, APP_INFO: 14, FIELD_TOOLS: 15, RECORDED_PATH: 16, BOUNDARY: 17, SOUND: 18, PONG: 19, COVERAGE_EDGE: 20, VIEW_PREFS: 21, PROMPT: 22, TOAST: 23, DRIVE_PICK: 24, HW_MSG: 25, VT: 26, VT_IMAGE: 27, NTRIP_MOUNTPOINTS: 28, WEB_CARDS: 29, ROAD_NAV: 30, WORK_TRAIL: 31 };
+    const TYPE = { SCENE: 1, TICK: 2, COVERAGE_INIT: 3, COVERAGE_CELLS: 4, STATUS: 5, CONTROL_STATE: 6, HELLO: 7, CONFIG: 8, PROFILES: 9, WIZARD: 10, NTRIP_PROFILES: 11, FIELD_OPS: 12, AGSHARE: 13, APP_INFO: 14, FIELD_TOOLS: 15, RECORDED_PATH: 16, BOUNDARY: 17, SOUND: 18, PONG: 19, COVERAGE_EDGE: 20, VIEW_PREFS: 21, PROMPT: 22, TOAST: 23, DRIVE_PICK: 24, HW_MSG: 25, VT: 26, VT_IMAGE: 27, NTRIP_MOUNTPOINTS: 28, WEB_CARDS: 29, ROAD_NAV: 30, WORK_TRAIL: 31, COVERAGE_RUNS: 32 };
     const td = new TextDecoder();
 
     function decode(buffer) {
@@ -278,6 +279,11 @@ window.RemoteTransport = {
             dataQuality.push({ name: str(), finding: u8(), faulty: !!u8(), rateHz: f32(), nominalHz: f32(), amount: f32() });
           // The RTK fix is lost (append-only); null while it is there.
           const rtkLost = u8() ? { fixQuality: u8(), linkDown: !!u8(), bridged: !!u8(), seconds: i32(), errorCm: i32() } : null;
+          // The host control loop's delivered rate (append-only): measured Hz, requested Hz, the
+          // worst gap between ticks in the last second (ms), and whether it is running but silent.
+          // 0 Hz means "not measured yet" unless that last flag says otherwise.
+          const controlLoopHz = f32(), controlLoopTargetHz = f32(), controlLoopWorstMs = f32();
+          const controlLoopStalled = !!u8();
           handlers.onStatusBar && handlers.onStatusBar({
             fixQuality, fixText, age, sats, isMetric,
             gpsOk, imuOk, autoSteerOk, machineOk, imuIp, autoSteerIp, machineIp,
@@ -290,6 +296,7 @@ window.RemoteTransport = {
             simPanelVisible, driftEasting, driftNorthing, unsavedCoveragePrompt,
             devOverlay, gpsToPgnLatencyMs, gpsSentence, dualHeadingMissing, ntripRtcm, systemData,
             gpsLost, receiverLost, isobus, fieldData, sendCorrectedPosition, scanReplySubnet, ntripSession, dataQuality, rtkLost,
+            controlLoopHz, controlLoopTargetHz, controlLoopWorstMs, controlLoopStalled,
           });
           break;
         }
@@ -517,6 +524,14 @@ window.RemoteTransport = {
           const strips = [];
           for (let k = i32(); k > 0; k--) { const left = f32(), n = i32(); strips.push({ left, pairs: new Float32Array(buffer.slice(o, o + n * 16)) }); o += n * 16; }
           handlers.onWorkTrail && handlers.onWorkTrail(strips);
+          break;
+        }
+        case TYPE.COVERAGE_RUNS: {
+          // The seed (#1105): flat [cellX, cellY, length, packedRgb, ...] int32 quads, a run of
+          // painted cells going east from (cellX, cellY). Copied for alignment, as the cells.
+          const n = i32();
+          const runs = new Int32Array(buffer.slice(o, o + n * 4));
+          handlers.onCoverageRuns && handlers.onCoverageRuns({ runs });
           break;
         }
         case TYPE.SOUND: {

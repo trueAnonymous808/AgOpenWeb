@@ -2439,5 +2439,8 @@
   "{off} left of where it is set, give or take {within}": "{off} pa kreisi no iestatītā, ±{within}",
   "Set the measured antenna offset": "Iestatīt izmērīto antenas nobīdi",
   "The antenna seems to stand elsewhere than set. Measure it, or set the antenna offset to {offset}": "Antena, šķiet, ir citur, nekā iestatīts. Izmēriet to vai iestatiet antenas nobīdi {offset}",
-  "For a quick result drive a steady 5 km/h on level ground and swing left and right for 3 minutes, one swing in 5 seconds": "Ātram rezultātam brauciet vienmērīgi 5 km/h pa līdzenu zemi un 3 minūtes līkumojiet pa kreisi un pa labi, viena svārstība 5 sekundēs"
+  "For a quick result drive a steady 5 km/h on level ground and swing left and right for 3 minutes, one swing in 5 seconds": "Ātram rezultātam brauciet vienmērīgi 5 km/h pa līdzenu zemi un 3 minūtes līkumojiet pa kreisi un pa labi, viena svārstība 5 sekundēs",
+  "Direction reset. Drive forward above 1.5 kph.": "Virziens atiestatīts. Brauciet uz priekšu ar ātrumu virs 1,5 km/h.",
+  "Faster (+0.5 kph)": "Ātrāk (+0,5 km/h)",
+  "Slower (−0.5 kph)": "Lēnām palielina stūrēšanas leņķi, lai samazinātu šķērskļūdu"
 }

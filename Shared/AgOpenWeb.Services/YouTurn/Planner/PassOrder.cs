@@ -20,7 +20,9 @@ namespace AgOpenWeb.Services.YouTurn.Planner;
 /// of that pass, the same way, in every mode: the tractor drives round the obstacle.</item>
 /// <item><see cref="TurnOrder.Normal"/>: the pass the rows skipped plus one over, on the side the
 /// work goes, then the ones after it at the same step, then those on the other side. Never a
-/// pass the skip leaves out.</item>
+/// pass the skip leaves out. The side is the caller's: the drive takes it from the first turn or the
+/// operator's arrow, and then from each turn it drives (<c>PlannedDrive.SideFollows</c>), so an order
+/// that has turned back goes on that way.</item>
 /// <item><see cref="TurnOrder.Alternate"/>: out by the step, back by one less to fill in, as
 /// AgOpenGPS (with a step of 2: 0, 2, 1, 3, 5, 4, 6). Read from what is worked: the pass one less
 /// than the step behind is next when it is unworked and lies between worked passes; otherwise
@@ -35,7 +37,9 @@ namespace AgOpenWeb.Services.YouTurn.Planner;
 /// is not offered: the turn would be longer than the ground it opens. A stretch with the landing
 /// room at neither end (a pocket between two obstacles) has no turn onto it: rounding an obstacle
 /// it is passed over for the stretch beyond, and such stretches come last in the answer, after
-/// every pass that can be landed on, for their reason.</para>
+/// every pass that can be landed on, for their reason. A stretch with nothing of it in the work
+/// area is in the headland: offered while ground is left to work, and once none is, not ground
+/// left (#1145).</para>
 /// <para><b>Thread.</b> Nothing changes once made; the answers are lookups over the table.</para>
 /// </summary>
 internal sealed class PassOrder
@@ -45,11 +49,18 @@ internal sealed class PassOrder
 
     private readonly PassTable _table;
     private readonly PlannerInputs _in;
+    private readonly IReadOnlySet<StretchId> _noWork;
 
-    public PassOrder(PassTable table)
+    /// <param name="noWork">The stretches with nothing of them in the work area: in the headland, worked by the
+    /// passes round the field, not by these. Offered as any other while there is ground left to work (driven, such
+    /// a pass is the way to pieces that are otherwise too far off: J14, Baetas); once there is none, they are not
+    /// ground left and the field is done (#1145: at the end of a field the passes along the side fence were
+    /// searched across the field until the time ran out).</param>
+    public PassOrder(PassTable table, IReadOnlySet<StretchId>? noWork = null)
     {
         _table = table;
         _in = table.Inputs;
+        _noWork = noWork ?? new HashSet<StretchId>();
     }
 
     /// <summary>How many passes on from one to the next in a mode: the rows skipped and one; the
@@ -82,6 +93,16 @@ internal sealed class PassOrder
         return covered > st.Length / 2;
     }
 
+    /// <summary>Whether any stretch with ground in the work area is not yet worked.</summary>
+    private bool WorkLeft(IReadOnlySet<StretchId> worked)
+    {
+        if (_table.PassRange is not { } range) return false;
+        for (int pass = range.Lowest; pass <= range.Highest; pass++)
+            foreach (var st in _table.Stretches(pass))
+                if (st.Low.Cause != EndCause.NoEnd && !_noWork.Contains(st.Id) && !IsWorked(st, worked)) return true;
+        return false;
+    }
+
     /// <summary>The next stretch of the same pass the way it is driven, of those that may be driven that way.</summary>
     private Stretch? Beyond(Stretch from, Along way)
     {
@@ -102,6 +123,9 @@ internal sealed class PassOrder
             return new NextAnswer(Array.Empty<NextStretch>(), OrderEnd.NoPassThatWay);
         var exit = _table.PointOn(fromId.Pass, from.Exit(way), way);
         var list = new List<NextStretch>();
+        // With no ground left to work, the stretches in the headland are not offered: they count as worked.
+        if (_noWork.Count > 0 && !WorkLeft(drive.Worked))
+            drive = drive with { Worked = new HashSet<StretchId>(drive.Worked.Concat(_noWork)) };
 
         // Round the obstacle: the rest of this pass, the same way.
         // A pocket between two obstacles too short to land on is passed over: the stretch beyond it is next.
@@ -123,11 +147,9 @@ internal sealed class PassOrder
         if (list.Count > MostCandidates) list.RemoveRange(MostCandidates, list.Count - MostCandidates);
         if (list.Count > 0) return new NextAnswer(list);
 
-        // Nothing to offer: is there still ground the mode works?
-        int step = Step(mode);
-        for (int k = range.Lowest; k <= range.Highest; k++)
-            if ((mode.Order != TurnOrder.Normal || (k - fromId.Pass) % step == 0) && Unworked(k, drive.Worked))
-                return new NextAnswer(Array.Empty<NextStretch>(), OrderEnd.NoPassThatWay);
+        // Nothing to offer: the field is done. What may be left is pieces of a pass further off than they are
+        // long, or another stretch of this pass; the operator is not told of them (the maintainer, 2026-12-12:
+        // the planner ends as it always does, talk of little pieces only confuses).
         return new NextAnswer(Array.Empty<NextStretch>(), OrderEnd.FieldDone);
     }
 
@@ -201,8 +223,12 @@ internal sealed class PassOrder
             bool same = st.Only is { } only ? only == way : canBack == canSame ? toSame < toBack - 2 * _in.Settings.Radius : canSame;
             double d = same ? toSame : toBack;
             // Further off than it is long: the turn would be longer than the ground it opens.
-            if (d - across > st.Length) continue;
-            found.Add((d, canBack || canSame, new NextStretch(st.Id, same ? way : back)));
+            if (d - across <= st.Length) found.Add((d, canBack || canSame, new NextStretch(st.Id, same ? way : back)));
+            // The same way is a step sideways round an obstacle, and may have no room where a U-turn onto the stretch
+            // has: driven back, it is offered too, after (the job harness, J6: the U-turn was never asked, and the
+            // operator was told to take over).
+            if (same && st.Only == null && canBack && toBack - across <= st.Length)
+                found.Add((toBack, true, new NextStretch(st.Id, back)));
         }
         found.Sort(static (x, y) => x.Far != y.Far ? x.Far.CompareTo(y.Far) : x.Next.Stretch.Index.CompareTo(y.Next.Stretch.Index));
         bool any = false;

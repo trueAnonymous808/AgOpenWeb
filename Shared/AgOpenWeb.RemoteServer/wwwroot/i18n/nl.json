@@ -2443,5 +2443,8 @@
   "{off} left of where it is set, give or take {within}": "{off} links van de ingestelde plek, ±{within}",
   "Set the measured antenna offset": "Gemeten antenne-offset instellen",
   "The antenna seems to stand elsewhere than set. Measure it, or set the antenna offset to {offset}": "De antenne lijkt ergens anders te staan dan ingesteld. Meet na of stel de antenne-offset in op {offset}",
-  "For a quick result drive a steady 5 km/h on level ground and swing left and right for 3 minutes, one swing in 5 seconds": "Rijd voor een snel resultaat met constant 5 km/h op vlakke grond en slinger 3 minuten naar links en rechts, één slingering in 5 seconden"
+  "For a quick result drive a steady 5 km/h on level ground and swing left and right for 3 minutes, one swing in 5 seconds": "Rijd voor een snel resultaat met constant 5 km/h op vlakke grond en slinger 3 minuten naar links en rechts, één slingering in 5 seconden",
+  "Direction reset. Drive forward above 1.5 kph.": "Richting opnieuw ingesteld. Rij vooruit met meer dan 1.5 km/h.",
+  "Faster (+0.5 kph)": "Sneller (+0.5 km/h)",
+  "Slower (−0.5 kph)": "Langzamer (−0.5 km/h)"
 }

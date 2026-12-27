@@ -40,7 +40,6 @@
 /* Recorded Path panel. */
 .rp-tabs { margin-bottom: 8px; }
 .rp-tab { flex: 1; height: 32px; }
-.rp-tab.active { background: rgba(80,160,255,0.28); border-color: #4a90d9; color: var(--text); }
 .rp-tabbody { display: none; flex-direction: column; gap: 8px; }
 .rp-tabbody.active { display: flex; }
 .rp-iconrow { display: flex; gap: 10px; justify-content: center; }
@@ -73,6 +72,8 @@
 @media (max-width: 560px) { .bm-toolbar { flex-wrap: wrap; } .bm-tbtn { flex-basis: calc(25% - 3px); } }
 .bm-tbtn:hover { background: rgba(var(--ov),0.12); }
 .bm-tbtn img { width: 32px; height: 32px; flex: none; }
+/* The wheel is 72 x 48 with room each side: shown whole in a 32 px square it was squashed */
+#bm-drivearound img { object-fit: cover; }
 .bm-tbtn:disabled { opacity: 0.35; cursor: default; }
 .bm-tlbl { font-size: 11px; line-height: 1.15; text-align: center; overflow-wrap: break-word; hyphens: auto; max-width: 100%; }
 :root[data-theme="day"] .bm-plus { color: #147a30; text-shadow: 0 0 3px #fff; }

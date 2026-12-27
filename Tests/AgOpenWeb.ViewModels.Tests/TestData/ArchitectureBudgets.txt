@@ -3,7 +3,7 @@
 # A count may only go down. The lines under "static", "built by the view model" and "no thread stated"
 # are the places that were there when the checks came in; a new one fails.
 424 MainViewModel fields
-15422 MainViewModel lines
+15403 MainViewModel lines
 2 built by the view model DubinsPathService in Shared/AgOpenWeb.ViewModels/MainViewModel.RecordedPath.cs
 1 built by the view model PolygonOffsetService in Shared/AgOpenWeb.ViewModels/MainViewModel.Headland.Remote.cs
 1 no thread stated AgShareDownloaderService in Shared/AgOpenWeb.Services/AgShare/AgShareDownloaderService.cs
@@ -32,7 +32,6 @@
 1 no thread stated HeadlandBuilderService in Shared/AgOpenWeb.Services/Headland/HeadlandBuilderService.cs
 1 no thread stated HeadlandDetectionService in Shared/AgOpenWeb.Services/Boundary/HeadlandDetectionService.cs
 1 no thread stated IsobusTaskControllerService in Shared/AgOpenWeb.Services/Isobus/IsobusTaskControllerService.cs
-1 no thread stated JobService in Shared/AgOpenWeb.Services/JobService.cs
 1 no thread stated ModuleCommunicationService in Shared/AgOpenWeb.Services/ModuleCommunicationService.cs
 1 no thread stated NtripClientService in Shared/AgOpenWeb.Services/NtripClientService.cs
 1 no thread stated NtripProfileService in Shared/AgOpenWeb.Services/NtripProfileService.cs
@@ -42,7 +41,6 @@
 1 no thread stated PolygonOffsetService in Shared/AgOpenWeb.Services/Geometry/PolygonOffsetService.cs
 1 no thread stated SectionControlService in Shared/AgOpenWeb.Services/Section/SectionControlService.cs
 1 no thread stated SettingsService in Shared/AgOpenWeb.Services/SettingsService.cs
-1 no thread stated SmartWasCalibrationService in Shared/AgOpenWeb.Services/AutoSteer/SmartWasCalibrationService.cs
 1 no thread stated ToolProfileService in Shared/AgOpenWeb.Services/ToolProfileService.cs
 1 no thread stated TrackCopierService in Shared/AgOpenWeb.Services/TrackCopierService.cs
 1 no thread stated TrackGuidanceService in Shared/AgOpenWeb.Services/Track/TrackGuidanceService.cs

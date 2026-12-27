@@ -43,7 +43,8 @@ function showDrivePick(fields) {
   for (const f of fields) {
     const row = document.createElement('div');
     row.className = 'dp-row';
-    row.innerHTML = '<span class="dp-name"></span><span class="dp-num"></span><span class="dp-num"></span>';
+    // A field's name is the operator's words: never translated (translate="no", Docs/TRANSLATIONS.md).
+    row.innerHTML = '<span class="dp-name" translate="no"></span><span class="dp-num"></span><span class="dp-num"></span>';
     row.querySelector('.dp-name').textContent = f.name;
     const nums = row.querySelectorAll('.dp-num');
     nums[0].textContent = fmtUnit(f.distanceKm * 1000, 'm', 0);
@@ -220,7 +221,8 @@ document.getElementById('nf-create').addEventListener('pointerdown', e => {
 function fillSelect(sel, items) {
   const prev = sel.value;
   sel.innerHTML = '';
-  for (const it of items) { const o = document.createElement('option'); o.value = it; o.textContent = it; sel.appendChild(o); }
+  // field and file names, the operator's words: never translated (translate="no")
+  for (const it of items) { const o = document.createElement('option'); o.value = it; o.textContent = it; o.translate = false; sel.appendChild(o); }
   if (items.includes(prev)) sel.value = prev;
 }
 // The files of the Import folder: with none of them the window says where they go. The field gets the file's name till another is typed.
@@ -296,7 +298,7 @@ function renderJobs() {
   for (const j of jobs) {
     const row = document.createElement('div');
     row.className = 'fj-jrow wk-row';
-    row.innerHTML = '<div class="wk-text"><div class="wk-name" translate="no"><span class="wk-field"></span> – <span class="fj-jname"></span></div>'
+    row.innerHTML = '<div class="wk-text"><div class="wk-name" translate="no"><span class="wk-field" translate="no"></span> – <span class="fj-jname"></span></div>'
       + '<div class="fj-jsub"><span class="fj-jst"></span> <span class="fj-jwt"></span> <span class="wk-when"></span></div></div>'
       + '<button class="wk-del" title="Delete Job" aria-label="Delete Job"><img src="/icons/Trash.png" alt=""></button>';
     row.querySelector('.wk-field').textContent = j.fieldName;
@@ -352,7 +354,7 @@ function renderAgUpload() {
     const row = document.createElement('label'); row.className = 'agu-row';
     const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = aguSel.has(f.name);
     cb.addEventListener('change', () => { if (cb.checked) aguSel.add(f.name); else aguSel.delete(f.name); });
-    const nm = document.createElement('span'); nm.className = 'agu-name'; nm.textContent = f.name;
+    const nm = document.createElement('span'); nm.className = 'agu-name'; nm.translate = false; nm.textContent = f.name;
     const bd = document.createElement('span'); bd.className = 'agu-bd ' + (f.hasBoundary ? 'ok' : 'no'); bd.textContent = f.hasBoundary ? tr('Has boundary') : tr('No boundary');
     row.appendChild(cb); row.appendChild(nm); row.appendChild(bd); list.appendChild(row);
   }
@@ -378,7 +380,7 @@ function renderAgDownload() {
   if (!cf.length) list.innerHTML = '<div class="fj-empty">No cloud fields (Refresh to load).</div>';
   for (const f of cf) {
     const row = document.createElement('div'); row.className = 'fj-jrow' + (f.id === agdSel ? ' sel' : '');
-    row.innerHTML = '<div class="fj-jtop"><span class="fj-jname"></span><span class="fj-jwt"></span></div>';
+    row.innerHTML = '<div class="fj-jtop"><span class="fj-jname" translate="no"></span><span class="fj-jwt"></span></div>';
     row.querySelector('.fj-jname').textContent = f.name;
     row.querySelector('.fj-jwt').textContent = fmtUnit(f.areaHa, 'ha');
     row.addEventListener('pointerdown', ev => { ev.stopPropagation(); agdSel = f.id; renderAgDownload(); });

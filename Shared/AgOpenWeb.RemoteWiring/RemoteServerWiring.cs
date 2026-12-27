@@ -89,9 +89,15 @@ public static partial class RemoteServerWiring
 
                     if (services.GetService<AgOpenWeb.Services.Navigation.RoadNavigationService>() is { } roadNav) RoadNavigationRemote.Start(server, roadNav, vm);
 
+                    var commandStore = services.GetRequiredService<AgOpenWeb.Models.Configuration.ConfigurationStore>();
                     server.CommandHandler = (cmd, arg) =>
                         dispatcher.Post(() =>
                         {
+                            // Whatever a command writes to the store is held to the settings' rules
+                            // (SettingRules, #1098): a value refused is said to the operator, and the
+                            // setting keeps its value. config.set answers for its own (below).
+                            using var sent = AgOpenWeb.Models.Configuration.SettingSource.Command(commandStore, cmd,
+                                refused => vm.ReportFailure(string.Join(". ", refused.Select(r => r.Reason))));
                             // A feature switched off (VT, web cards, AgShare) takes no
                             // commands: its controls are gone, and an old page can't reach it.
                             if (!AgOpenWeb.Models.FeatureSwitches.Allows(cmd, arg, AgOpenWeb.Models.FeatureSwitches.Enabled)) return;
@@ -486,7 +492,9 @@ public static partial class RemoteServerWiring
                                     vm.RemoteImportKmlBoundary(arg);
                                     return;
                                 case "boundary.fromMapPoints": // Phase MT — Draw boundary on map.
+                                case "boundary.obstacleFromMapPoints": // An obstacle drawn (#1082).
                                 {                              // arg = "e,n;e,n;…" (field E/N from s2w).
+                                    bool obstacle = cmd == "boundary.obstacleFromMapPoints";
                                     var bmp = new System.Collections.Generic.List<(double, double)>();
                                     foreach (var pair in arg.Split(';'))
                                     {
@@ -496,8 +504,10 @@ public static partial class RemoteServerWiring
                                             && FiniteNumber(en[1], out var pn))
                                             bmp.Add((pe, pn));
                                     }
-                                    vm.RemoteCreateBoundaryFromMapPoints(bmp);
-                                    CaptureBoundaryImagery(bmp);
+                                    vm.RemoteCreateBoundaryFromMapPoints(bmp, obstacle);
+                                    // The aerial is the field's, for its outer boundary: an
+                                    // obstacle leaves it as it is.
+                                    if (!obstacle) CaptureBoundaryImagery(bmp);
                                     return;
                                 }
                                 case "boundary.captureImagery": // Boundary menu: the aerial for the
@@ -670,12 +680,15 @@ public static partial class RemoteServerWiring
                                     wizardActive = false;
                                     return;
                                 case "wizard.hw": // arg = hardware level 0/1/2
-                                    SetWizardProp(vm.SteerWizardViewModel, "HardwareLevel", arg);
+                                    SetWizardProp(services.GetRequiredService<AgOpenWeb.Models.Configuration.ConfigurationStore>(),
+                                        vm.SteerWizardViewModel, "HardwareLevel", arg);
                                     return;
                                 case "wizard.set": // arg = "Property:value" on the current step
                                 {
                                     var wi = arg.IndexOf(':');
-                                    if (wi > 0) SetWizardProp(vm.SteerWizardViewModel, arg[..wi], arg[(wi + 1)..]);
+                                    if (wi > 0 && SetWizardProp(services.GetRequiredService<AgOpenWeb.Models.Configuration.ConfigurationStore>(),
+                                            vm.SteerWizardViewModel, arg[..wi], arg[(wi + 1)..]) is { } wizardRefused)
+                                        vm.ReportFailure(wizardRefused); // the field keeps its value
                                     return;
                                 }
                                 case "wizard.action": // arg = command base name on the current step
@@ -965,6 +978,9 @@ public static partial class RemoteServerWiring
 
                     // Refusals and failures (#109): shown as a short notification on the web.
                     vm.FailureReported += msg => server.ShowToast(msg, stays: msg == controlLostNotice);
+                    // A file's settings the store refused (a profile, appsettings.json): told once,
+                    // to the first screen when none is connected yet (#1098).
+                    services.GetRequiredService<AgOpenWeb.Services.SettingRefusalReporter>().Tell(server.ShowToastOrHold);
                     vm.NtripNoticeReported += msg => server.ShowToast(msg);
 
                     // AiO board messages (PGN 221), when "AiO Board Msgs" is on (#110).
@@ -1119,6 +1135,18 @@ public static partial class RemoteServerWiring
                         }
                         return list;
                     };
+                    // The control loop's delivered rate against the rate it asks for, and its
+                    // worst gap in the last second: the dev overlay's TICK readout, and the same
+                    // numbers in the bug report dump. A host whose timer cannot keep the 10 ms
+                    // period (Windows at 15.6 ms: ~65 Hz for a requested 100) is why a section
+                    // delay set to 2 s takes ~3 s there.
+                    var controlLoopSvc = services.GetService<AgOpenWeb.Services.Interfaces.ISteerMachineLoopService>();
+                    if (controlLoopSvc is not null)
+                    {
+                        server.ControlLoopProvider = () =>
+                            (controlLoopSvc.MeasuredHz, controlLoopSvc.FrequencyHz, controlLoopSvc.WorstTickMs,
+                             controlLoopSvc.IsStalled);
+                    }
                     server.SystemDataProvider = () =>
                     {
                         var d = gpsSvc.CurrentData;
@@ -1153,53 +1181,15 @@ public static partial class RemoteServerWiring
                     };
 
                     server.HeadlandCanUndoProvider = () => vm.CanUndoHeadland; // #978
-                    server.HeadlandSegsProvider = () =>
-                    {
-                        var segs = vm.HeadlandSegments;
-                        var list = new System.Collections.Generic.List<AgOpenWeb.RemoteServer.HeadlandSegInfoDto>(segs.Count);
-                        for (int i = 0; i < segs.Count; i++)
-                        {
-                            var s = segs[i];
-                            var edit = vm.GetHeadlandSegmentEditLine(s);
-                            var editPts = new System.Collections.Generic.List<AgOpenWeb.RemoteServer.Vec2Dto>(edit.Count);
-                            foreach (var p in edit) editPts.Add(new AgOpenWeb.RemoteServer.Vec2Dto(p.Easting, p.Northing));
-                            var bp = s.BoundaryPoints;
-                            var endA = bp.Count > 0 ? new AgOpenWeb.RemoteServer.Vec2Dto(bp[0].Easting, bp[0].Northing) : new AgOpenWeb.RemoteServer.Vec2Dto(0, 0);
-                            var endB = bp.Count > 0 ? new AgOpenWeb.RemoteServer.Vec2Dto(bp[^1].Easting, bp[^1].Northing) : new AgOpenWeb.RemoteServer.Vec2Dto(0, 0);
-                            list.Add(new AgOpenWeb.RemoteServer.HeadlandSegInfoDto(
-                                i, s.Name, s.Type.ToString(), s.Offset, s.IsEffective, editPts, endA, endB));
-                        }
-                        return list;
-                    };
+                    server.HeadlandSegsProvider = new HeadlandSegsProjection(
+                        () => vm.HeadlandSegments, vm.GetHeadlandSegmentEditLine).Segments;
 
                     // Tram lines: the generated geometry lives in ITramLineService (pipeline
-                    // state, not injected into the projector), so project it here. Native draws
-                    // FOUR collections (SetTramLines): the outer + inner boundary tracks, the
-                    // parallel lines, and the boundary-extra passes — gather them all.
-                    var tramSvc = services.GetRequiredService<AgOpenWeb.Services.Interfaces.ITramLineService>();
-                    server.TramLinesProvider = () =>
-                    {
-                        var outLines = new System.Collections.Generic.List<System.Collections.Generic.IReadOnlyList<AgOpenWeb.RemoteServer.Vec2Dto>>();
-                        void Add(System.Collections.Generic.IReadOnlyList<AgOpenWeb.Models.Base.Vec2> line)
-                        {
-                            if (line == null || line.Count < 2) return;
-                            var pl = new System.Collections.Generic.List<AgOpenWeb.RemoteServer.Vec2Dto>(line.Count);
-                            foreach (var p in line) pl.Add(new AgOpenWeb.RemoteServer.Vec2Dto(p.Easting, p.Northing));
-                            outLines.Add(pl);
-                        }
-                        // Display mode (#111): All, Lines only (parallel) or Outer only
-                        // (boundary tracks) — AgOpenGPS tram.displayMode. Off is gated client-side.
-                        var mode = services.GetRequiredService<AgOpenWeb.Models.Configuration.ConfigurationStore>().Tram.DisplayMode;
-                        bool bnd = mode != AgOpenWeb.Models.Configuration.TramDisplayMode.LinesOnly;
-                        bool par = mode != AgOpenWeb.Models.Configuration.TramDisplayMode.OuterOnly;
-                        if (bnd)
-                        {
-                            Add(tramSvc.OuterBoundaryTrack);
-                            Add(tramSvc.InnerBoundaryTrack);
-                            foreach (var line in tramSvc.BoundaryExtraLines) Add(line);
-                        }
-                        if (par) foreach (var line in tramSvc.ParallelTramLines) Add(line);
-                        return outLines;
-                    };
+                    // state, not injected into the projector), so project it here, once per change
+                    // of the lines (TramLinesProjection).
+                    var tramLines = new TramLinesProjection(
+                        services.GetRequiredService<AgOpenWeb.Services.Interfaces.ITramLineService>(),
+                        services.GetRequiredService<AgOpenWeb.Models.Configuration.ConfigurationStore>().Tram);
+                    server.TramLinesProvider = tramLines.Lines;
     }
 }

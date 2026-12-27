@@ -7,6 +7,7 @@ using AgOpenWeb.Models.Base;
 using AgOpenWeb.Models.Configuration;
 using AgOpenWeb.Models.GPS;
 using AgOpenWeb.Models.Guidance;
+using AgOpenWeb.Models.Sections;
 using AgOpenWeb.Models.State;
 using AgOpenWeb.Models.Timing;
 using AgOpenWeb.Services.AutoSteer;
@@ -20,6 +21,7 @@ using AgOpenWeb.Services.Tool;
 using AgOpenWeb.Services.Track;
 using AgOpenWeb.Services.YouTurn;
 using AgOpenWeb.Services.YouTurn.Planner;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using TrackModel = AgOpenWeb.Models.Track.Track;
@@ -35,6 +37,10 @@ public sealed record DrivenTurn(int From, int To, double PathEndHeading)
     public double? PassHeadingAfter { get; set; }
     /// <summary>Whether the operator was told anything in the fix the turn completed.</summary>
     public string? NoticeAtCompletion { get; init; }
+    /// <summary>Whether, in the fix the turn completed, the end it led to had its answer: a turn planned, or none and why.</summary>
+    public bool EndAnsweredAtCompletion { get; init; }
+    /// <summary>Whether, in the fix the turn completed, the planner had answered that the end it led to has no turn.</summary>
+    public bool NoTurnAheadAtCompletion { get; init; }
 }
 
 /// <summary>
@@ -47,6 +53,8 @@ public sealed class PlannedTurnRig : IDisposable
 {
     private const double Wheelbase = 2.9, SpeedKmh = 9, Dt = 0.1, Hitch = 1.0, Headland = 16;
     private static readonly double Step = SpeedKmh / 3.6 * Dt;
+    /// <summary>How far ahead of the tractor a turn asked at the rig's speed leaves its pass: what it drives in the answer time allowed.</summary>
+    public static double Ahead => SearchOptions.DrivenInAnswerTime(SpeedKmh / 3.6);
 
     private readonly GpsService _gps;
     private readonly TestClock? _clock;   // the fixes 0.1 s apart for the steering too, however fast the computer runs them
@@ -57,6 +65,9 @@ public sealed class PlannedTurnRig : IDisposable
     private readonly TrackModel _track;
     private readonly TurnPlannerService _service;
     private readonly TurnJudge _judge;
+    private readonly SectionControlService _sections;
+    private readonly CoverageMapService _coverage;
+    private readonly bool _paint;
     private double _e, _n, _h;
     private bool _executing, _reversing;
     private IReadOnlyList<Vec3>? _drivenPath;
@@ -65,27 +76,62 @@ public sealed class PlannedTurnRig : IDisposable
     public CorpusCase Case { get; }
     /// <summary>The planner the app made for the field, once made (the first fix).</summary>
     public ITurnPlanner? Planner => _service.Planner;
+
+    /// <summary>The stretches the cycle counts as worked.</summary>
+    public IReadOnlySet<StretchId> Worked => _pipeline.PlannerLink!.Worked;
     public GpsCycleResult? Last { get; private set; }
     public List<DrivenTurn> Turns { get; } = new();
     /// <summary>Every notice the operator was given, in English, with the pass the guidance was on.</summary>
     public List<(int Pass, string Text)> Notices { get; } = new();
     /// <summary>Every notice as the toast carries it to the page (<see cref="OperatorText.Wire"/>).</summary>
     public List<string> RawNotices { get; } = new();
+
+    /// <summary>Every cycle that failed (the pipeline logs the exception and goes on).</summary>
+    public IReadOnlyList<Exception> CycleErrors => _errors.Errors;
+    private readonly ErrorLog _errors = new();
+
+    private sealed class ErrorLog : ILogger<GpsPipelineService>
+    {
+        public readonly List<Exception> Errors = new();
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Error;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel >= LogLevel.Error && exception != null) Errors.Add(exception);
+        }
+    }
     internal GpsPipelineService Pipeline => _pipeline;
     /// <summary>The planner's service: on its own worker when the rig was made with <c>inline: false</c>.</summary>
     internal TurnPlannerService Service => _service;
+
+    private readonly List<Vec3>? _headland;
+
+    /// <summary>The host loop gives the cycle the field's headland line again, unchanged, as the app does with every
+    /// sync of the guidance state (a turn completed, AutoSteer switched).</summary>
+    public void HostSendsTheHeadlandAgain() => _pipeline.SetHeadlandLine(_headland);
 
     /// <param name="inline">The planner answers on the cycle's thread, as asked (the default: a run is the same every
     /// time); false, on its own worker, as in the app, and its answers come on a later fix.</param>
     /// <param name="stanley">Steer with Stanley in place of pure pursuit.</param>
     /// <param name="configure">Settings of the operator's, set before the planner is made.</param>
-    public PlannedTurnRig(CorpusCase c, bool inline = true, bool stanley = false, Action<ConfigurationStore>? configure = null)
+    /// <param name="fixesToAnswer">With <paramref name="inline"/>: every answer comes this many fixes after its search
+    /// began, one search at a time, as from the planner's worker on slow hardware.</param>
+    /// <param name="paint">The sections in Auto and one control tick a fix (as <c>ControlTick</c>): the coverage is
+    /// painted where the tool works, and section control is off in the headland.</param>
+    /// <param name="fillPosesPerFix">With <paramref name="fixesToAnswer"/>: the poses of the table's filling the worker
+    /// has time for in a fix with nothing asked; 0, the table is not filled ahead.</param>
+    /// <param name="simulatorsTractor">The wheels turn and the tractor answers as the program's simulator's do (GpsSimulationService): the
+    /// turns are steered by a model of it, and one whose wheels jump to any angle at once is another tractor.</param>
+    public PlannedTurnRig(CorpusCase c, bool inline = true, bool stanley = false, Action<ConfigurationStore>? configure = null, int fixesToAnswer = 0, double fillPosesPerFix = 0, bool paint = false, bool simulatorsTractor = false)
     {
+        _simulatorsTractor = simulatorsTractor;
         Case = c;
         if (inline) Clock.Set(_clock = new TestClock());
+        _paint = paint;
         _service = inline
             ? new TurnPlannerService(NullLogger<TurnPlannerService>.Instance, inline: true)
             : new TurnPlannerService(NullLogger<TurnPlannerService>.Instance);
+        if (inline && fixesToAnswer > 0) { _service.FixesToAnswer = _ => fixesToAnswer; _service.FillPosesPerFix = fillPosesPerFix; }
         _judge = new TurnJudge(c.Inputs);
         var rig = c.Rig;
         var cfg = new ConfigurationStore();
@@ -105,9 +151,9 @@ public sealed class PlannedTurnRig : IDisposable
         _plane = new LocalPlane(new Wgs84(39.5, -8.0), new SharedFieldProperties());
         _gps = new GpsService(); _gps.Start();
         _tool = new ToolPositionService(cfg);
-        var coverage = new CoverageMapService(cfg);
+        var coverage = _coverage = new CoverageMapService(cfg);
         coverage.SetFieldBounds(fence.Min(p => p.Easting) - 20, fence.Max(p => p.Easting) + 20, fence.Min(p => p.Northing) - 20, fence.Max(p => p.Northing) + 20);
-        var sections = new SectionControlService(_tool, coverage, cfg);
+        var sections = _sections = new SectionControlService(_tool, coverage, cfg);
         var autoSteer = new AutoSteerService(new TrackGuidanceService(), Substitute.For<IUdpCommunicationService>(), _gps, cfg);
         var offset = new PolygonOffsetService();
         _pipeline = new GpsPipelineService(_gps, _tool, new TrackGuidanceService(), sections, coverage, autoSteer,
@@ -116,21 +162,28 @@ public sealed class PlannedTurnRig : IDisposable
                 new YouTurnPathingService(NullLogger<YouTurnPathingService>.Instance, cfg),
                 NullLogger<YouTurnStateMachine>.Instance, cfg),
             Substitute.For<IAudioService>(), _intents, new GpsHeadingFusionService(cfg),
-            NullLogger<GpsPipelineService>.Instance, cfg, new PositionEstimator(), _service);
+            _errors, cfg, new PositionEstimator(), _service);
         _pipeline.SetLocalPlane(_plane);
         _pipeline.SynchronousMode = true;
         _pipeline.CycleCompleted += r => Last = r;
         _pipeline.Start();
         _pipeline.SetHasActiveField(true);
         _pipeline.SetSimulatorEnabled(true);
-        _pipeline.SetBoundary(new Boundary
+        var boundary = new Boundary
         {
             OuterBoundary = new BoundaryPolygon { Points = fence.Select(p => new BoundaryPoint(p.Easting, p.Northing, 0)).ToList(), IsHard = c.Hard },
             InnerBoundaries = c.Field.Obstacles.Select(o => new BoundaryPolygon { Points = o.Select(p => new BoundaryPoint(p.Easting, p.Northing, 0)).ToList() }).ToList(),
-        });
+        };
+        _pipeline.SetBoundary(boundary);
         var head = offset.CreateInwardOffset(fence, Headland);
-        _pipeline.SetHeadlandLine(head is { Count: > 2 } ? offset.CalculatePointHeadings(head) : null);
+        _headland = head is { Count: > 2 } ? offset.CalculatePointHeadings(head) : null;
+        _pipeline.SetHeadlandLine(_headland);
         _pipeline.SetHeadlandOn(true);
+        if (paint)
+        {
+            sections.SetFieldContext(new SectionFieldContext(boundary, _headland, true, true));
+            sections.SetAllAuto();
+        }
         var m = c.Mode;
         _pipeline.SetYouTurnConfig(m.Order == TurnOrder.Normal ? m.SkipRows : Math.Max(1, m.SkipRows), m.Order == TurnOrder.Snake, Headland, Headland,
             isAlternateSkipMode: m.Order == TurnOrder.Alternate);
@@ -169,6 +222,19 @@ public sealed class PlannedTurnRig : IDisposable
         _executing = false; _drivenPath = null; _sinceCompleted = -1;
     }
 
+    /// <summary>The tractor put at <paramref name="pose"/> with the guidance on <paramref name="pass"/>, AutoSteer off
+    /// for three fixes and then on: a pass the planner need not have (the operator's lateral move takes the line there).</summary>
+    public void PutAt(int pass, Vec3 pose)
+    {
+        _pipeline.SetAutoSteerEngaged(false);
+        _intents.RequestClearYouTurn();
+        _pipeline.SetActiveTrack(_track, pass, 0);
+        _e = pose.Easting; _n = pose.Northing; _h = pose.Heading;
+        for (int i = 0; i < 3; i++) Cycle();
+        _pipeline.SetAutoSteerEngaged(true);
+        _executing = false; _drivenPath = null; _sinceCompleted = -1;
+    }
+
     private Vec3 PointOn(int pass, double s, Along way) =>
         (Planner ?? throw new InvalidOperationException("the app made no planner for this field")).PointOn(pass, s, way);
 
@@ -184,7 +250,7 @@ public sealed class PlannedTurnRig : IDisposable
         {
             var a = _drivenPath[^2]; var b = _drivenPath[^1];
             Turns.Add(new DrivenTurn(_fromPass, r.Guidance?.HowManyPathsAway ?? _fromPass, Math.Atan2(b.Easting - a.Easting, b.Northing - a.Northing))
-                { NoticeAtCompletion = r.YouTurnNotice });
+                { NoticeAtCompletion = r.YouTurnNotice, EndAnsweredAtCompletion = _pipeline.PlannerDrive?.End is { } end && end != EndOutcome.Asking, NoTurnAheadAtCompletion = _pipeline.PlannerDrive?.End == EndOutcome.NoTurn });
             _drivenPath = null;
             _sinceCompleted = 0;
         }
@@ -202,7 +268,13 @@ public sealed class PlannedTurnRig : IDisposable
             _sinceCompleted = -1;
         }
         double steer = _pipeline.SimulatorSteerAngle;
-        _h += Step / Wheelbase * Math.Tan(steer * Math.PI / 180.0);
+        if (_simulatorsTractor)
+        {
+            double to = steer - _wheels, most = Math.Abs(to) > 11 ? 6 : Math.Abs(to) > 5 ? 2 : Math.Abs(to) > 1 ? 0.5 : double.MaxValue;
+            _wheels += Math.Clamp(to, -most, most);
+            _h += Step / SmartSteeringStep.SimWheelbaseM * Math.Tan(_wheels * Math.PI / 180.0);
+        }
+        else _h += Step / Wheelbase * Math.Tan(steer * Math.PI / 180.0);
         _e += Math.Sin(_h) * Step; _n += Math.Cos(_h) * Step;
         return r;
     }
@@ -257,7 +329,10 @@ public sealed class PlannedTurnRig : IDisposable
     }
 
     public bool AutoSteerOn => _pipeline.IsAutoSteerEngaged;
+    /// <summary>Whether the job's coverage has the point (with <c>paint</c>).</summary>
+    public bool Covered(double e, double n) => _coverage.IsPointCovered(e, n);
     public double FenceDistance => _judge.FenceDistance(_e, _n);
+    public double ObstacleDistance => _judge.ObstacleDistance(_e, _n);
     public Vec2 Position => new(_e, _n);
     /// <summary>The tractor's heading, radians clockwise from north.</summary>
     public double Heading => _h;
@@ -265,7 +340,9 @@ public sealed class PlannedTurnRig : IDisposable
     private GpsCycleResult Cycle()
     {
         _clock?.AdvanceMs(Dt * 1000);
+        if (_service.FixesToAnswer != null) _service.NextFix();
         _tool.Update(new Vec3(_e, _n, _h), _h);
+        if (_paint) _sections.Update(_tool.ToolPosition, _tool.ToolHeading, _h, SpeedKmh / 3.6);
         var w = _plane.ConvertGeoCoordToWgs84(new GeoCoord(_n, _e));
         double deg = _h * 180 / Math.PI % 360; if (deg < 0) deg += 360;
         _gps.UpdateGpsData(new GpsData

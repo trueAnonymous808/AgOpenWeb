@@ -261,6 +261,8 @@ const SB = {
   age: document.getElementById('sb-age'), hz: document.getElementById('sb-hz'), rot: document.getElementById('sb-rot'),
   speed: document.getElementById('sb-speed'), unit: document.getElementById('sb-unit'),
   hdg: document.getElementById('sb-hdg'),
+  steerWrap: document.querySelector('.sb-steer-wrap'),
+  steerSet: document.getElementById('sb-steerset'), steerAct: document.getElementById('sb-steeract'),
   modAgg: document.getElementById('sb-modagg'), modBtn: document.getElementById('sb-modbtn'),
   modPop: document.getElementById('sb-modpop'),
   mGps: document.getElementById('sb-gps'), mImu: document.getElementById('sb-imu'),
@@ -278,7 +280,7 @@ const SB = {
   // Dev diagnostics line (marker-gated by .show_dev_overlay).
   diagRow: document.getElementById('sb-diag'),
   sbdFps: document.getElementById('sbd-fps'), sbdLink: document.getElementById('sbd-link'),
-  sbdCtrl: document.getElementById('sbd-ctrl'),
+  sbdCtrl: document.getElementById('sbd-ctrl'), sbdTick: document.getElementById('sbd-tick'),
 };
 // GPS fix-quality → dot colour.
 function fixColor(q) {
@@ -351,9 +353,13 @@ SB.bar.addEventListener('pointerdown', e => e.stopPropagation());
 // In the desktop launcher (Photino) the web view ignores the Fullscreen API: the button asks
 // the launcher over its message channel, which answers with the window's state (#498).
 const inLauncher = !!(window.external && typeof window.external.sendMessage === 'function');
+// In the Android app the app is full screen from the start, Android's bars hidden, and its web view
+// ignores the Fullscreen API: the button shows and hides Android's bars through the app
+// (window.agscreen, WebScreenBridge, from Android 11, where the app hides them).
+const inAndroidApp = !!(window.agscreen && typeof window.agscreen.showBars === 'function');
 document.addEventListener('click', function startFs() {
   document.removeEventListener('click', startFs, true);
-  if (inLauncher) return;
+  if (inLauncher || inAndroidApp) return;
   if (!(config && config.display && config.display.startFullscreen)) return;
   if (document.fullscreenElement || document.webkitFullscreenElement) return;
   const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
@@ -367,6 +373,7 @@ if (fsBtn) {
   // exitFullscreen needs no activation, so that always worked first tap.
   fsBtn.addEventListener('click', () => {
     if (inLauncher) { window.external.sendMessage('fullscreen|toggle'); return; }
+    if (inAndroidApp) { window.agscreen.showBars(!window.agscreen.barsShown()); androidBarsIcon(); return; }
     if (fsEl()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
     const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
     if (req) { try { const p = req.call(el); if (p && p.catch) p.catch(() => {}); } catch (_) {} }
@@ -389,6 +396,22 @@ if (fsBtn) {
     });
     window.external.sendMessage('fullscreen|state'); // Start Fullscreen may have opened it so
   }
+  // The Android app opens full screen. Its icons are drawn, four corners in to leave full screen and out to go back to
+  // it: Android's fonts have no 🗗, which showed as an empty box. While the bars show, the app keeps the page between
+  // them (MainActivity.BarsInsetsListener), so the page's own safe-area insets are none then (html.android-bars in
+  // css/base.css), or the bars' room was counted twice: a strip of map above the status bar.
+  const ANDROID_FS_ICONS = {
+    exit: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" '
+      + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>',
+    enter: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" '
+      + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+  };
+  function androidBarsIcon() {
+    const shown = window.agscreen.barsShown();
+    document.documentElement.classList.toggle('android-bars', shown);
+    fsBtn.innerHTML = ANDROID_FS_ICONS[shown ? 'enter' : 'exit'];
+  }
+  if (inAndroidApp) androidBarsIcon();
 }
 SB.modBtn.addEventListener('pointerdown', e => {
   e.stopPropagation();
@@ -519,6 +542,7 @@ function renderStatusBar() {
   // Heading readout (right of speed) — Tick heading is radians (0 = N, CW).
   const hdgDeg = lastTick ? (lastTick.heading * 180 / Math.PI) : null;
   SB.hdg.textContent = hdgDeg != null ? fmtHdg(hdgDeg) : '—';
+  renderSteerAngles(s, tick);
   // GPS-detail card — populated only while open (the fix dot toggles it).
   if (SB.gpsCard.style.display === 'block') {
     SB.gcLat.textContent = s.lat != null ? s.lat.toFixed(7) : '—';
@@ -550,10 +574,47 @@ function renderStatusBar() {
       SB.sbdFps.textContent = fps.toFixed(0);
       SB.sbdLink.textContent = linkRttMs != null ? linkRttMs.toFixed(1) + ' ms' : '—';
       SB.sbdCtrl.textContent = (s.gpsToPgnLatencyMs || 0).toFixed(1) + ' ms';
+      // The host control loop's delivered rate against the rate it asks for. Below 90% of the
+      // target the phases that count seconds run long: Windows' 15.6 ms timer runs 100 Hz at
+      // ~65 Hz, so a 2 s section delay takes ~3 s there. A loop that is running but silent is
+      // the worst case of all and says so. With no rate yet — the first second after a start, and
+      // always for a hand-driven loop — there is nothing to warn about, so it shows what the dump
+      // does: nothing.
+      const loopHz = s.controlLoopHz || 0, loopTarget = s.controlLoopTargetHz || 0;
+      const loopStalled = !!s.controlLoopStalled;
+      const loopMeasured = loopHz > 0 && loopTarget > 0;
+      SB.sbdTick.textContent = loopStalled
+        ? tr('not ticking')
+        : loopMeasured
+          ? loopHz.toFixed(1) + '/' + loopTarget.toFixed(0) + ' Hz'
+          : '—';
+      SB.sbdTick.title = loopStalled
+        ? tr('the control loop is running but has not ticked for over 2 s')
+        : s.controlLoopWorstMs > 0
+          ? tr('worst tick gap {ms} ms', { ms: s.controlLoopWorstMs.toFixed(1) })
+          : '';
+      SB.sbdTick.style.color = loopStalled || (loopMeasured && loopHz < loopTarget * 0.9)
+        ? 'salmon' : '';
     }
   } else if (SB.diagRow.style.display !== 'none') {
     SB.diagRow.style.display = 'none';
   }
+}
+// The live steer angles, commanded over actual, one decimal each, while a steer module is heard (the
+// Modules list's AutoSteer row): AgOpenGPS wrote them on its AutoSteer Configuration button (#1104).
+// Commanded is the angle the module is sent: the guidance's, from the tick (its chart value, 10 Hz), or
+// in free drive the free-drive angle; the status frame's setSteerAngle is that one only, 0 otherwise.
+function renderSteerAngles(s, t) {
+  const heard = !!s.autoSteerOk;
+  if (SB.steerWrap.hidden === heard) SB.steerWrap.hidden = !heard;
+  if (!heard) return;
+  SB.steerSet.textContent = fmtSteer(s.steerFreeDrive ? s.setSteerAngle : t ? t.chartSetSteer : NaN);
+  SB.steerAct.textContent = fmtSteer(t ? t.chartActualSteer : s.actualSteerAngle);
+}
+// A steer angle in degrees, one decimal; a value that rounds to 0 shows 0.0°, never -0.0°.
+function fmtSteer(deg) {
+  if (!Number.isFinite(deg)) return '—';
+  return (Math.abs(deg) < 0.05 ? 0 : deg).toFixed(1) + '°';
 }
 // Heading in AgOpen 000.0° form (constant width). Input degrees, any sign.
 function fmtHdg(deg) {
@@ -818,6 +879,7 @@ function renderUTurnIndicator() {
   const from = uturnFromBoundary();
   UTI.move.textContent = fmtUnit(from, 'm', 1);
   UTI.move.classList.toggle('over', from < 0);
-  const style = (config && config.uturn && config.uturn.style) || 0;
+  // The turn style is the method's before the planner; a planner turn has none, whatever a profile still holds.
+  const style = document.body.classList.contains('fs-no-oldturn') ? 0 : (config && config.uturn && config.uturn.style) || 0;
   UTI.typePath.setAttribute('d', UTURN_GLYPH[style] || UTURN_GLYPH[0]);
 }

@@ -54,8 +54,7 @@ public class TurnRoundTwiceTests
         var pivot = new Vec3(-13.2, 0, 0);
         var input = At(path, pivot, stanley);
         Assert.That(new YouTurnGuidanceService().CalculateGuidance(input).PointA, Is.GreaterThan(170), "the nearest of the whole path");
-        input.NearestFrom = 0;
-        input.NearestTo = 40;
+        input.Progress = 0;
         var output = new YouTurnGuidanceService().CalculateGuidance(input);
         Assert.That(output.IsTurnComplete, Is.False);
         Assert.That(output.PointA, Is.LessThan(5));

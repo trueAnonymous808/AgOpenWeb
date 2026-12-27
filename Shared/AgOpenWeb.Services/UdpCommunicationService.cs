@@ -71,13 +71,18 @@ public class UdpCommunicationService : IUdpCommunicationService, IDisposable
 
     // Auto-discovery: broadcast on all interfaces until a module responds
     private List<IPEndPoint> _discoveryEndpoints = new();
-    private IPEndPoint? _lockedEndpoint;
+    // Once a module answers: where the module PGNs go (the locked endpoint first, then loopback,
+    // or loopback alone for a module that answers from loopback: the HAT's daemon, the
+    // simulator). One array, swapped whole, so the send path never sees half a change.
+    private IPEndPoint[]? _lockedTargets;
     private DateTime _lastModuleResponse = DateTime.MinValue;
     // Set by the network watcher (an address changed, or its heartbeat), so a link that
     // comes up after the app started (Ethernet to the AiO, Wi-Fi at boot) is broadcast to
     // on the next send (#385).
     private int _refreshRequested;
     private static readonly IPEndPoint _localhostEndpoint = new(IPAddress.Loopback, 8888);
+    // After _localhostEndpoint: static fields are made in the order they are written.
+    private static readonly IPEndPoint[] _loopbackOnly = { _localhostEndpoint };
     // AgIO's loopback port: AgOpenGPS sends PGNs to the loopback broadcast so every program
     // bound to 17777 gets a copy. Apple platforms accept a loopback broadcast but never
     // deliver it, so there it goes to 127.0.0.1 (one listener).
@@ -127,7 +132,8 @@ public class UdpCommunicationService : IUdpCommunicationService, IDisposable
     // link that loses or holds back datagrams shows here before anything goes silent. The
     // steer module, an IMU and the task controller send on a timer; the machine module's
     // PGN 237 is measured and reported only, its firmwares not being known to.
-    private readonly DataQuality.StreamQualityMonitor _steerStream = new("Steer module data (PGN 253)");
+    // A steer module sends one PGN 253 for each PGN 254 (AiO firmware, the HAT): judged against those sent.
+    private readonly DataQuality.StreamQualityMonitor _steerStream = new("Steer module data (PGN 253)", answers: true);
     private readonly DataQuality.StreamQualityMonitor _machineStream = new("Machine module data (PGN 237)", warns: false);
     private readonly DataQuality.StreamQualityMonitor _imuStream = new("IMU data (PGN 211)");
     private readonly DataQuality.StreamQualityMonitor _isobusStream = new("ISOBUS task controller data (PGN 240)");
@@ -229,7 +235,7 @@ public class UdpCommunicationService : IUdpCommunicationService, IDisposable
 
             // Discover broadcast endpoints on all network interfaces
             _discoveryEndpoints = GetBroadcastEndpoints();
-            _lockedEndpoint = null;
+            _lockedTargets = null;
 
             IsConnected = true;
 
@@ -288,7 +294,25 @@ public class UdpCommunicationService : IUdpCommunicationService, IDisposable
         else ProcessReceivedData(data, from);
     }
 
-    public void SendToModules(byte[] data)
+    /// <summary>Where a module packet goes: the found module's, or every interface's broadcast
+    /// (and loopback) while none is found, or when none has answered for
+    /// <see cref="ModuleTimeoutSeconds"/>. The hello goes to every interface whatever is found
+    /// (once a second): a module on the cable beside one on loopback is found too (#1088).</summary>
+    internal IReadOnlyList<IPEndPoint> ModuleTargets(bool hello)
+    {
+        if (_lockedTargets != null &&
+            (DateTime.UtcNow - _lastModuleResponse).TotalSeconds > ModuleTimeoutSeconds)
+            _lockedTargets = null;
+        if (hello) return _discoveryEndpoints;
+        return (IReadOnlyList<IPEndPoint>?)_lockedTargets ?? _discoveryEndpoints;
+    }
+
+    internal void RefreshDiscoveryForTest() => _discoveryEndpoints = GetBroadcastEndpoints();
+    internal void ModuleLastHeardForTest(DateTime utc) => _lastModuleResponse = utc;
+
+    public void SendToModules(byte[] data) => SendToModules(data, hello: false);
+
+    private void SendToModules(byte[] data, bool hello)
     {
         SentToModules?.Invoke(data);
         if (!IsConnected || _udpSocket == null) return;
@@ -302,25 +326,10 @@ public class UdpCommunicationService : IUdpCommunicationService, IDisposable
 
         RefreshDiscoveryIfDue();
 
-        // Check for module timeout -> go back to discovery
-        if (_lockedEndpoint != null &&
-            (DateTime.UtcNow - _lastModuleResponse).TotalSeconds > ModuleTimeoutSeconds)
-        {
-            _lockedEndpoint = null;
-        }
-
-        if (_lockedEndpoint != null)
-        {
-            // Connected: send to locked endpoint + localhost only
-            SendPacket(data, _lockedEndpoint);
-            SendPacket(data, _localhostEndpoint);
-        }
-        else
-        {
-            // Discovery: broadcast on all interfaces
-            foreach (var ep in _discoveryEndpoints)
-                SendPacket(data, ep);
-        }
+        var targets = ModuleTargets(hello);
+        for (int i = 0; i < targets.Count; i++)
+            SendPacket(data, targets[i]);
+        if (data.Length > 3 && data[3] == PgnNumbers.AUTOSTEER_DATA2) _steerStream.Asked();
 
         if (perf)
         {
@@ -402,7 +411,7 @@ public class UdpCommunicationService : IUdpCommunicationService, IDisposable
     {
         var socket = _udpSocket;
         if (!IsConnected || socket == null || data.Length == 0) return false;
-        var locked = _lockedEndpoint;
+        var locked = _lockedTargets is { } l && l != _loopbackOnly ? l[0] : null;
         var to = module != null ? new[] { module } : locked != null ? new[] { locked.Address } : _discoveryEndpoints.Select(e => e.Address).Distinct().ToArray();
         bool sent = false;
         foreach (var address in to)
@@ -421,7 +430,7 @@ public class UdpCommunicationService : IUdpCommunicationService, IDisposable
 
     public void SendHelloPacket()
     {
-        SendToModules(PgnBuilder.BuildHelloPacket());
+        SendToModules(PgnBuilder.BuildHelloPacket(), hello: true);
     }
 
     public bool IsModuleHelloOk(ModuleType moduleType)
@@ -820,8 +829,9 @@ public class UdpCommunicationService : IUdpCommunicationService, IDisposable
 
     public string? GetActiveModuleSubnet()
     {
-        var locked = _lockedEndpoint;
-        if (locked != null)
+        // Not a module on loopback: the corrections go to the subnet's broadcast (#1088).
+        var locked = _lockedTargets?[0];
+        if (locked != null && !IPAddress.IsLoopback(locked.Address))
         {
             var b = locked.Address.GetAddressBytes();
             return $"{b[0]}.{b[1]}.{b[2]}";
@@ -894,25 +904,39 @@ public class UdpCommunicationService : IUdpCommunicationService, IDisposable
     /// </summary>
     private void ResetDiscovery()
     {
-        _lockedEndpoint = null;
+        _lockedTargets = null;
         _discoveryEndpoints = GetBroadcastEndpoints();
     }
 
     /// <summary>
     /// Lock outgoing packets to the subnet of a responding module.
-    /// Assumes /24 subnet (most common for field hardware).
+    /// Assumes /24 subnet (most common for field hardware). A module that answers from
+    /// loopback (the HAT's daemon, the simulator) locks to loopback: until #1088 it left the
+    /// app in discovery, every PGN broadcast on every interface (the tablets' Wi-Fi too). A
+    /// module on a LAN after one on loopback moves the lock to its subnet; loopback keeps
+    /// every packet either way.
     /// </summary>
     private void LockToSubnet(IPAddress remoteIP)
     {
         _lastModuleResponse = DateTime.UtcNow;
 
-        if (_lockedEndpoint != null || IPAddress.IsLoopback(remoteIP))
+        if (IPAddress.IsLoopback(remoteIP))
+        {
+            if (_lockedTargets == null)
+            {
+                _lockedTargets = _loopbackOnly;
+                System.Diagnostics.Debug.WriteLine("Auto-discovery: locked to loopback");
+            }
+            return;
+        }
+        if (_lockedTargets != null && _lockedTargets != _loopbackOnly)
             return;
 
         var ipBytes = remoteIP.GetAddressBytes();
         ipBytes[3] = 255;
-        _lockedEndpoint = new IPEndPoint(new IPAddress(ipBytes), 8888);
-        System.Diagnostics.Debug.WriteLine($"Auto-discovery: locked to subnet {_lockedEndpoint}");
+        var locked = new IPEndPoint(new IPAddress(ipBytes), 8888);
+        _lockedTargets = new[] { locked, _localhostEndpoint };
+        System.Diagnostics.Debug.WriteLine($"Auto-discovery: locked to subnet {locked}");
     }
 
     /// <summary>

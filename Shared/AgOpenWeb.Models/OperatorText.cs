@@ -96,7 +96,7 @@ public sealed class OperatorText
                 var key = parts[j][..eq];
                 var value = parts[j][(eq + 1)..];
                 int colon = key.IndexOf(':');
-                if (colon >= 0) { value += " " + key[(colon + 1)..]; key = key[..colon]; }
+                if (colon >= 0) { string unit = key[(colon + 1)..]; value += " " + (unit == "kmh" ? "km/h" : unit); key = key[..colon]; }
                 text = text.Replace("{" + key + "}", value, StringComparison.Ordinal);
             }
             sentences[i] = text;
@@ -106,5 +106,5 @@ public sealed class OperatorText
 }
 
 /// <summary>A value in an <see cref="OperatorText"/>: its name in the template, its text (invariant), and its
-/// unit when it is a quantity the page converts (<c>m</c>).</summary>
+/// unit when it is a quantity the page converts (<c>m</c>, <c>kmh</c>: the page's <c>UNIT_DEFS</c>).</summary>
 public readonly record struct OperatorValue(string Name, string Text, string? Unit);

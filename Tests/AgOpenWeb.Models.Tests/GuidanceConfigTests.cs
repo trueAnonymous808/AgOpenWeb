@@ -26,18 +26,21 @@ public class GuidanceConfigTests
     [Test]
     public void The_distance_from_the_boundary_may_go_some_way_over_it_and_is_always_a_number()
     {
-        var g = new GuidanceConfig { UTurnDistanceFromBoundary = -3 };
+        var store = new ConfigurationStore();
+        var g = store.Guidance;
+        g.UTurnDistanceFromBoundary = -3;
         Assert.That((g.UTurnDistanceFromBoundary, g.UTurnInset, g.UTurnOverBoundary), Is.EqualTo((-3.0, 0.0, 3.0)));
-        g.UTurnDistanceFromBoundary = -300;
-        Assert.That(g.UTurnDistanceFromBoundary, Is.EqualTo(-GuidanceConfig.MostUTurnOverBoundary));
-
         g.UTurnDistanceFromBoundary = 4.5;
         Assert.That(g.UTurnDistanceFromBoundary, Is.EqualTo(4.5));
 
-        g.UTurnDistanceFromBoundary = double.NaN;
-        Assert.That(g.UTurnDistanceFromBoundary, Is.EqualTo(GuidanceConfig.DefaultUTurnDistanceFromBoundary));
-        g.UTurnDistanceFromBoundary = double.NegativeInfinity;
-        Assert.That(g.UTurnDistanceFromBoundary, Is.EqualTo(GuidanceConfig.DefaultUTurnDistanceFromBoundary));
+        using (var sent = SettingSource.Command(store, "test"))
+        {
+            g.UTurnDistanceFromBoundary = -GuidanceConfig.MostUTurnOverBoundary - 1;
+            g.UTurnDistanceFromBoundary = double.NaN;
+            g.UTurnDistanceFromBoundary = double.NegativeInfinity;
+            Assert.That(sent.Refused, Has.Count.EqualTo(3));
+        }
+        Assert.That(g.UTurnDistanceFromBoundary, Is.EqualTo(4.5), "the value before is kept");
     }
 
     [Test]

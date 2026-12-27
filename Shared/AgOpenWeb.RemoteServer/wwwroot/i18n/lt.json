@@ -2440,5 +2440,8 @@
   "{off} left of where it is set, give or take {within}": "{off} kairiau nei nustatyta, ±{within}",
   "Set the measured antenna offset": "Nustatyti išmatuotą antenos poslinkį",
   "The antenna seems to stand elsewhere than set. Measure it, or set the antenna offset to {offset}": "Panašu, kad antena yra kitur, nei nustatyta. Išmatuokite ją arba nustatykite antenos poslinkį {offset}",
-  "For a quick result drive a steady 5 km/h on level ground and swing left and right for 3 minutes, one swing in 5 seconds": "Greitam rezultatui važiuokite tolygiai 5 km/h lygia žeme ir 3 minutes vingiuokite į kairę ir dešinę, vienas svyravimas per 5 sekundes"
+  "For a quick result drive a steady 5 km/h on level ground and swing left and right for 3 minutes, one swing in 5 seconds": "Greitam rezultatui važiuokite tolygiai 5 km/h lygia žeme ir 3 minutes vingiuokite į kairę ir dešinę, vienas svyravimas per 5 sekundes",
+  "Faster (+0.5 kph)": "Greičiau (+0.5kmh)",
+  "Slower (−0.5 kph)": "Lėčiau (+0.5 kmh)",
+  "Direction reset. Drive forward above 1.5 kph.": "Krypties atstatymas. Važiuokite į priekį didesniu nei 1,5 km/h greičiu."
 }

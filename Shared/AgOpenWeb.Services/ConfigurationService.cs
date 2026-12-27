@@ -177,11 +177,12 @@ public class ConfigurationService(
         // CreateDefaultProfile path) populated it.
         toolProfileService.Load(toolName, Store);
 
-        // A vehicle file from before the hitch moved to the vehicle loads with no hitch (NaN); a
+        // A vehicle file from before the hitch moved to the vehicle loads with no hitch; a
         // format-2 tool loaded with it filled it in (HitchMigration). With no tool file to take it
         // from, the default.
-        if (double.IsNaN(Store.Vehicle.HitchLength)) Store.Vehicle.HitchLength = 1.8;
-        if (double.IsNaN(Store.Vehicle.ThreePointHitchLength)) Store.Vehicle.ThreePointHitchLength = Store.Vehicle.HitchLength;
+        if (Store.VehicleHitchMissing) Store.Vehicle.HitchLength = 1.8;
+        if (Store.VehicleThreePointHitchMissing) Store.Vehicle.ThreePointHitchLength = Store.Vehicle.HitchLength;
+        Store.VehicleHitchMissing = Store.VehicleThreePointHitchMissing = false;
 
         if (Models.Tool.RigGeometry.FillFrontHitch(Store.Vehicle, Store.Tool) && Store.ProfileMigrationNote == null)
             Store.ProfileMigrationNote = System.FormattableString.Invariant(
@@ -269,6 +270,7 @@ public class ConfigurationService(
     {
         if (!profileService.Rename(oldName, newName))
             return false;
+        MoveAutoSteerConfig(oldName, newName);
 
         if (string.Equals(Store.ActiveVehicleProfileName, oldName, StringComparison.OrdinalIgnoreCase))
         {
@@ -418,7 +420,7 @@ public class ConfigurationService(
         string? dataRoot = Path.GetDirectoryName(Path.GetFullPath(ProfilesDirectory));
         if (string.IsNullOrEmpty(dataRoot))
             return AgOpenGpsImport.None;
-        var result = AgOpenGpsProfileImport.Run(dataRoot, ProfilesDirectory, toolProfileService, SaveAutoSteerConfig);
+        var result = AgOpenGpsProfileImport.Run(dataRoot, ProfilesDirectory, toolProfileService, SaveAutoSteerConfig, Store);
         // A first start on AgOpenGPS's profiles: the tractor and implement AgOpenGPS saved last
         // are the pair in use, as they were there.
         if (result.Any && string.IsNullOrEmpty(settingsService.Settings.LastUsedVehicleProfile))
@@ -518,6 +520,7 @@ public class ConfigurationService(
     private void ApplyAppSettingsToStore(AppSettings settings)
     {
         var store = Store;
+        using var source = SettingSource.File(store, "The app's settings (appsettings.json)");
 
         // Display config (preferences only — window/camera/day-night/panel
         // STATE moved to PersistentAppState).
@@ -689,6 +692,33 @@ public class ConfigurationService(
     private string GetAutoSteerConfigPath(string profileName)
     {
         return Path.Combine(ProfilesDirectory, $"{profileName}.AutoSteer.json");
+    }
+
+    /// <summary>
+    /// A renamed vehicle takes its AutoSteer file with it. <see cref="IVehicleProfileService.Rename"/> moves only
+    /// <c>&lt;name&gt;.json</c>, so <c>&lt;old&gt;.AutoSteer.json</c> stayed behind and the renamed vehicle, when it
+    /// was next loaded (the next start, or picked again), found no AutoSteer file and took the defaults: the gains,
+    /// Minimum To Move, the WAS zero and counts per degree. A file already under the new name belongs to no profile
+    /// (the rename refuses a name in use; <see cref="DeleteVehicleProfile"/> leaves a deleted vehicle's AutoSteer
+    /// file behind), so the renamed vehicle's own file takes its place, and with none of its own the stray file is
+    /// removed: the renamed vehicle loads what it loaded before.
+    /// </summary>
+    private void MoveAutoSteerConfig(string oldName, string newName)
+    {
+        try
+        {
+            var from = GetAutoSteerConfigPath(oldName);
+            var to = GetAutoSteerConfigPath(newName);
+            if (string.Equals(from, to, StringComparison.Ordinal)) return;
+            if (File.Exists(from))
+                File.Move(from, to, overwrite: true);
+            else if (File.Exists(to))
+                File.Delete(to);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Failed to move AutoSteer config: {ex.Message}");
+        }
     }
 
     /// <summary>

@@ -56,6 +56,8 @@ public sealed class SimpleWebServer
     private const int MaxConcurrentConnections = 64;
     private static readonly TimeSpan IdleTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan BodyTimeout = TimeSpan.FromMinutes(2);
+    // How long a refused request's unread body is drained before the socket closes (CloseUnreadAsync).
+    private static readonly TimeSpan LingerTimeout = TimeSpan.FromSeconds(2);
     private readonly SemaphoreSlim _connGate = new(MaxConcurrentConnections, MaxConcurrentConnections);
 
     public int Port => _port;
@@ -139,15 +141,15 @@ public sealed class SimpleWebServer
                     bodyCts.CancelAfter(BodyTimeout);
                     var postResp = await ServePostAsync(stream, req, post.Handler, post.MaxBody, bodyCts.Token).ConfigureAwait(false);
                     var ok = await WriteResponseAsync(stream, postResp, keepAlive: postResp.Status < 400, ct).ConfigureAwait(false);
-                    if (ok && postResp.Status >= 400) await CloseReadAsync(client, stream, ct).ConfigureAwait(false);
-                    if (!ok || postResp.Status >= 400) return;
+                    if (!ok) return;
+                    if (postResp.Status >= 400) { await CloseUnreadAsync(client, stream).ConfigureAwait(false); return; }
                     continue;
                 }
 
                 if (req.Method != "GET")
                 {
-                    await WriteResponseAsync(stream, Response.MethodNotAllowed, keepAlive: false, ct).ConfigureAwait(false);
-                    await CloseReadAsync(client, stream, ct).ConfigureAwait(false);
+                    if (await WriteResponseAsync(stream, Response.MethodNotAllowed, keepAlive: false, ct).ConfigureAwait(false))
+                        await CloseUnreadAsync(client, stream).ConfigureAwait(false);
                     return;
                 }
 
@@ -170,25 +172,21 @@ public sealed class SimpleWebServer
     }
 
     /// <summary>
-    /// After a refusal: a socket closed with a body still unread is reset, and the browser then shows a lost connection
-    /// instead of the reason. What still comes is read and thrown away, for a moment and up to a limit.
+    /// Closes a connection whose request body was not read (a 413, a 405) so that the answer
+    /// arrives: closing a socket with unread data resets it, and on Windows the reset throws away
+    /// the answer before the client reads it. So: say we are done sending, then read and drop
+    /// what the client still sends, for a short while (a "lingering close").
     /// </summary>
-    private static async Task CloseReadAsync(TcpClient client, Stream stream, CancellationToken ct)
+    private static async Task CloseUnreadAsync(TcpClient client, NetworkStream stream)
     {
-        using var wait = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        wait.CancelAfter(TimeSpan.FromSeconds(2));
         try
         {
-            client.Client.Shutdown(SocketShutdown.Send);   // the answer is whole: the browser may close
-            var thrown = new byte[16 * 1024];
-            for (int left = 4 * 1024 * 1024; left > 0;)
-            {
-                int n = await stream.ReadAsync(thrown, wait.Token).ConfigureAwait(false);
-                if (n == 0) return;
-                left -= n;
-            }
+            client.Client.Shutdown(SocketShutdown.Send);
+            using var linger = new CancellationTokenSource(LingerTimeout);
+            var sink = new byte[16 * 1024];
+            while (await stream.ReadAsync(sink, linger.Token).ConfigureAwait(false) > 0) { }
         }
-        catch { /* gone, or still sending: closed as it is */ }
+        catch { /* the client went, or took too long: close anyway */ }
     }
 
     private async Task<Response> RouteAsync(Request req)

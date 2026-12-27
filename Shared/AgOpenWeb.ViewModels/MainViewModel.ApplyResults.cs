@@ -36,7 +36,7 @@ public partial class MainViewModel
         long perfAgcT0 = perfAgc ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
         long perfAgcA0 = perfAgc ? GC.GetAllocatedBytesForCurrentThread() : 0;
 
-        // Record for debug dump (ring buffer, last 60 seconds at 10Hz)
+        // Record for debug dump (ring buffer, the last 5 minutes)
         AgOpenWeb.Services.Logging.GpsDataRecorder.Instance.Record(result);
 
         // Work / steer switch → section buttons (#106)
@@ -283,6 +283,7 @@ public partial class MainViewModel
         if (result.YouTurn is { JustCompleted: true })
         {
             SyncGuidanceStateToPipeline();
+            _jobService.CountUTurn(); // the active job's U-turns (#1195)
         }
 
         // Headland proximity

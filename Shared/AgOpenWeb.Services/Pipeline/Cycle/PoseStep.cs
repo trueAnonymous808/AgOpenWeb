@@ -19,7 +19,8 @@ namespace AgOpenWeb.Services.Pipeline;
 /// again after a long jump with no field open) and the far-from-field warning, the fused heading,
 /// reversing, the filtered roll, the antenna, and the pivot moved by the drift. Its state is its
 /// own: the plane it made until the host loop commits it, the latch of the far warning, the plane
-/// the heading's stored fixes are in, the heading fusion, reversing and the roll.
+/// the heading's stored fixes are in, whether the last fix was the simulator's, the heading fusion,
+/// reversing and the roll.
 ///
 /// <para><b>Thread.</b> The GPS cycle's worker only. The host loop's "a field was opened" reaches
 /// it through the cycle's start (<see cref="FieldOpened"/>).</para>
@@ -130,6 +131,7 @@ internal sealed class PoseStep
     }
 
     private LocalPlane? _headingPlane; // plane the heading's stored fixes are in
+    private bool _lastFixSimulator;    // the last fix was the simulator's, not a receiver's
     private bool _isReverse;           // this cycle's reverse detection (#125)
     private double _sentenceHeading;   // heading field of this cycle's sentence, before fusion
     private double _lastHeadingRad;    // the fused heading of the fix before
@@ -298,6 +300,15 @@ internal sealed class PoseStep
         if (Math.Cos(_lastHeadingRad - _swayHeadingRad) < 0) _headingFusion.Reset();   // (faces the other way: the ways gone were taken off to the other side)
         _swayHeadingRad = _lastHeadingRad;
         double groundE = posEasting - Math.Cos(_lastHeadingRad) * sway, groundN = posNorthing + Math.Sin(_lastHeadingRad) * sway;
+
+        // Another position source than the last fix's (the simulator switched on or off): the
+        // heading the other source's antennas gave is not this one's to go on from.
+        bool fromSimulator = data.SentenceType == GpsSentenceType.Simulator;
+        if (fromSimulator != _lastFixSimulator)
+        {
+            _headingFusion.AnotherSource();
+            _lastFixSimulator = fromSimulator;
+        }
 
         // Stage 3 (Phase B C2): Heading fusion. Replaces the raw NMEA heading
         // with the dual-antenna-aware / fix-to-fix / IMU-blended value.

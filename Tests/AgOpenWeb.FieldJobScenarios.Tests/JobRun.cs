@@ -70,9 +70,11 @@ public sealed record JobSpec(
     /// <summary>U-turns switched on (AgOpenWeb refuses them on a closed track).</summary>
     public bool UTurns { get; init; } = true;
     /// <summary>AgOpenWeb's clock runs on the job's simulated time (<see cref="SimClock"/>), as
-    /// it must where AgOpenWeb times guidance itself (contour rebuilds its line every 2 s) and wherever it
-    /// judges how fast the tractor turns: on the wall clock that was six times too fast, and AutoSteer went off.</summary>
-    public bool SimulatedClock { get; init; } = true;
+    /// it must where AgOpenWeb times guidance itself (contour rebuilds its line every 2 s), and
+    /// wherever the U-turn planner is on the job's clock (<see cref="PlannerClock"/>, the default):
+    /// a search runs inside a fix there, and a deep one holds the harness for seconds of wall time,
+    /// which the app's GPS watchdog on the wall clock took for the GPS lost (#1077).</summary>
+    public bool SimulatedClock { get; init; } = PlannerClock.Simulated;
     /// <summary>On an AB line too: the implement measured against the pass it should be on
     /// (<c>OFF-ITS-PASS</c>), from when it first reaches it, or 30 s after a turn at the latest.</summary>
     public bool PassCheck { get; init; }
@@ -262,6 +264,10 @@ public sealed class JobRun : IAsyncDisposable
     /// <summary>AgOpenWeb's warning to take over "at the end of the field" (when it was said, its text,
     /// the pass): the operator drives the pass to its end first and takes over there.</summary>
     private (double At, string Text, int Pass)? _takeOverAtEnd;
+    // The implement has been in the cultivated area since that warning: the pass is being driven, so
+    // its end is where the implement leaves it. The warning can come as the turn onto the pass ends,
+    // the implement still swinging round in the headland with nothing ahead of it (field job J11).
+    private bool _workSinceTakeOverWarning;
     // After "no room on the next pass" (IsNoRoom): the implement left the cultivated area, then
     // came back into it on the same pass (a headland gap the pass crosses; field job J10).
     private bool _noRoomLeftWork, _noRoomCrossedGap;
@@ -281,10 +287,24 @@ public sealed class JobRun : IAsyncDisposable
     /// <summary>AgOpenWeb's "no room on the next pass at this end": the field goes on, but no turn
     /// can land on the next pass here; the operator drives this pass to its end and takes over.
     /// Said with the reason since 2026-11-16 ("No U-turn onto the next pass: ..."), before that as
-    /// "End of field reached - no room on the next pass at this end" (an older build, the update harness).</summary>
+    /// "End of field reached - no room on the next pass at this end" (an older build, the update harness).
+    /// Not when it goes on "The turn goes to a pass further on." (#1084): that turn is made, and the operator
+    /// drives on to it.</summary>
+    /// <summary>
+    /// The last pass driven to its end after "End of field reached". Once the implement has worked on it: done when it is
+    /// out of the cultivated area with none of it within 40 m ahead, or after 45 s out of it (a bite of headland crossed).
+    /// Before: the operator drives on while any cultivated ground lies ahead on the way through the field, however far
+    /// from the landing (#1145: a 42 m headland on a slanted end, J11); done 6 s after the landing with none.
+    /// </summary>
+    public static bool LastPassDone(bool inWorkSinceEnd, double outOfWorkS, bool workWithin40m, bool workAheadInField) =>
+        inWorkSinceEnd
+            ? outOfWorkS > 45 || !workWithin40m
+            : !workAheadInField && outOfWorkS > 6;
+
     public static bool IsNoRoom(string text) =>
-        text.Contains("No U-turn onto the next pass", StringComparison.Ordinal)
-        || text.Contains("no room on the next pass at this end", StringComparison.Ordinal);
+        (text.Contains("No U-turn onto the next pass", StringComparison.Ordinal)
+         || text.Contains("no room on the next pass at this end", StringComparison.Ordinal))
+        && !text.Contains("The turn goes to a pass further on", StringComparison.Ordinal);
 
     public static bool IsTurnWarning(string text) =>
         text.Contains("U-turn missed", StringComparison.Ordinal) || text.Contains("No U-turn can be made", StringComparison.Ordinal);
@@ -366,7 +386,23 @@ public sealed class JobRun : IAsyncDisposable
 
     public static string F(FormattableString s) => s.ToString(CultureInfo.InvariantCulture);
 
-    public Task SendAsync(string cmd, string arg = "") => Rig.SendAsync(cmd, arg);
+    public Task SendAsync(string cmd, string arg = "")
+    {
+        // A manual U-turn is searched when its button is tapped, on the planner's worker, in the clock's time: a
+        // tractor gives it 0.8 s before it is past where the turn leaves the pass. At the harness's pace that is
+        // 16 ms at 2 ms a fix, and the answer came too late ("the tractor passed where the turn would start before
+        // it was found - press again", T11 and T12, 2026-12-12; none refused at 100 ms a fix). The three seconds
+        // after the tap are driven in real time.
+        if (cmd.StartsWith("youturn.manual", StringComparison.Ordinal)) _realTimeUntilFix = Fix + 30;
+        return Rig.SendAsync(cmd, arg);
+    }
+
+    private int _realTimeUntilFix = -1;
+    private TurnRecord? _exitToMeasure;
+
+    /// <summary>The wait before the next fix: the harness's pace, or a fix's own 100 ms while a search made at the
+    /// operator's tap runs.</summary>
+    private int PaceNow => Fix < _realTimeUntilFix ? Math.Max(PaceMs, 100) : PaceMs;
 
     /// <summary>What the operator did, with the job's clock, in the timeline and the trace.</summary>
     public void Did(string what)
@@ -540,6 +576,8 @@ public sealed class JobRun : IAsyncDisposable
         // Before the app's recorder (3000 fixes) has gone round.
         if (++_fixesSent % 2000 == 0) Ev?.PullGpsLog();
         Steer.Wheels(Truth.Steer);
+        // The planner's time moves with the job's (PlannerClock).
+        Rig.PlannerNextFix();
         var (ae, an) = Truth.Antenna;
         var w = Wgs(ae, an);
         var sys = Spec.Sys;
@@ -590,6 +628,7 @@ public sealed class JobRun : IAsyncDisposable
         // The operator starts at the first pass along the edge that is worth driving: at least
         // 20 m of it inside the cultivated area.
         int kMin = (int)Math.Floor(uMin / Spacing) - 1, kMax = (int)Math.Ceiling(uMax / Spacing) + 1;
+        _passRange = (kMin, kMax);
         int k = kMin;
         for (int i = kMin; i <= kMax; i++)
         {
@@ -655,6 +694,8 @@ public sealed class JobRun : IAsyncDisposable
         }
         else
         {
+        // From here AgOpenWeb's time is the job's (a path job steps it above).
+        SimTime?.Step();
         var (pivot, hdg, k0) = StartPose();
         Truth.Place(pivot.E, pivot.N, hdg);
         S.Step(F($"tractor put at the start of pass {k0} ({pivot.E:0},{pivot.N:0}), 12 m before the boundary, heading {(hdg * 180 / Math.PI + 360) % 360:0}°"));
@@ -664,7 +705,7 @@ public sealed class JobRun : IAsyncDisposable
             EndedBy = F($"a run from pass {StartedAtPass} on (AGOPENWEB_SCENARIO_FROM_PASS), the passes before it not worked");
             Did(EndedBy);
         }
-        for (int i = 0; i < 30; i++) { SimTime?.AdvanceMs(100); Truth.Advance(FixSeconds, 0); SendFix(); await Task.Delay(PaceMs); }
+        for (int i = 0; i < 30; i++) { Truth.Advance(FixSeconds, 0); SimTime?.AdvanceMs(100); SendFix(); await Task.Delay(PaceMs); }
         await Rig.WaitForVmAsync();
         await SendAsync("autosteer.toggle");
         if (!await Rig.ReadAsync(() => Rig.Vm.IsAutoSteerEngaged)) { Harness("AutoSteer did not engage at the start: " + string.Join(" | ", Collect())); return false; }
@@ -685,6 +726,16 @@ public sealed class JobRun : IAsyncDisposable
         bool inWorkSinceEnd = false;
         int lastEventCheck = 0;
         var prevOpen = 0UL;
+        // After a move by hand the loop starts over on the new pass, as at the start of the job.
+        void ResetAfterHandMove()
+        {
+            TookOverAt = -1; _takeOverAtEnd = null; _noRoomLeftWork = _noRoomCrossedGap = _workSinceTakeOverWarning = false;
+            FieldDone = false; _endSaidAt = -1; leftWorkAt = -1; inWorkSinceEnd = false;
+            offSince = -1; wasExecuting = false; InTurn = false; turn = null; _exitToMeasure = null;
+            lastPassSeen = int.MinValue; Pass = int.MinValue; LegM = 0; afterTurnUntil = -1;
+            _settling = true; _passJoined = false; _passStartFix = Fix; _arrowChecked = false;
+            maxFixes = Math.Max(maxFixes, Fix + (int)(workArea / (Spec.T.Width * Spec.SpeedKmh / 3.6) / FixSeconds * 3) + 6000);
+        }
         while (Fix < maxFixes && !Stopped)
         {
             // A short run (AGOPENWEB_SCENARIO_TURNS / _MINUTES): to confirm a fix on the first
@@ -706,7 +757,8 @@ public sealed class JobRun : IAsyncDisposable
             Truth.Advance(FixSeconds, cmd);
             Module.TickNow(); Module.TickNow();   // the module's 50 ms loop, twice per 100 ms fix
             _pivotHistory[Fix % _pivotHistory.Length] = (Truth.E, Truth.N);
-            if (GpsOn) SendFix();
+            // With no fix the planner's worker goes on all the same (SendFix steps it otherwise).
+            if (GpsOn) SendFix(); else Rig.PlannerNextFix();
             bool onlineBefore = Module.IsOnline;
             int before239 = Module.Count(239);
             for (int t = 0; t < 10; t++) { SimTime?.AdvanceMs(10); Rig.TickLoop(1); SweepMapping(); }   // the 100 Hz section/steer loop, in simulated time
@@ -759,7 +811,7 @@ public sealed class JobRun : IAsyncDisposable
                         else
                             EarlyEnds.Add(F($"\"{nr.Text}\" at {nr.At:0} s on pass {nr.Pass}, then U-turn {TurnsStarted + 1} at {Seconds:0} s"));
                         _takeOverAtEnd = null;
-                        _noRoomLeftWork = _noRoomCrossedGap = false;
+                        _noRoomLeftWork = _noRoomCrossedGap = _workSinceTakeOverWarning = false;
                     }
                     turn = new TurnRecord { Index = ++TurnsStarted, PassBefore = lastPassSeen, StartSeconds = Seconds, Left = yt!.IsTurnLeft, HeadingAtStart = Truth.Heading, UAtStart = U((Truth.E, Truth.N)), TangentAtStart = Frame.TangentHeading((Truth.E, Truth.N)), TruthPassBefore = TruthPass() };
                     saidAtTurnStart = Math.Max(0, Said.Count - 6);
@@ -793,7 +845,7 @@ public sealed class JobRun : IAsyncDisposable
                 // Before the first turn the operator looks at the U-turn arrow: a turn toward the
                 // edge they started from lands on a pass with less than 20 m inside the field (the
                 // start pass was the first one worth driving), so they tap the arrow the other way.
-                if (TurnsStarted == 0 && !executing && yt?.TurnPath is { Count: > 1 } path && !_arrowChecked)
+                if ((TurnsStarted == 0 || _handArrowUp != null) && !executing && yt?.TurnPath is { Count: > 1 } path && !_arrowChecked)
                 {
                     _arrowChecked = true;
                     // Where the implement lands: the path ends at the tractor; an implement to one
@@ -804,7 +856,16 @@ public sealed class JobRun : IAsyncDisposable
                     var tcNow = Truth.ToolCentre;
                     double uEnd = U((end.Easting, end.Northing)) + Spec.T.Offset * rightU, uNow = U((tcNow.E, tcNow.N));
                     int target = (int)Math.Floor(uEnd / Spacing);
-                    if (uEnd < uNow - Spacing / 2)
+                    if (_handArrowUp is bool up)
+                    {
+                        // After a move by hand: the operator points the turn at the side with ground still to work.
+                        if (up ? uEnd < uNow - Spacing / 2 : uEnd > uNow + Spacing / 2)
+                        {
+                            Did(F($"after the move by hand the U-turn arrow pointed away from the ground still to work (pass {target}); the operator tapped it the other way"));
+                            await SendAsync("youturn.direction");
+                        }
+                    }
+                    else if (uEnd < uNow - Spacing / 2)
                     {
                         ArrowAtEdge = (target, InsideChordM(target));
                         Did(F($"the U-turn arrow pointed at the field's edge (pass {target}, {ArrowAtEdge.Value.ChordM:0} m of it inside the cultivated area); the operator tapped it the other way"));
@@ -823,8 +884,11 @@ public sealed class JobRun : IAsyncDisposable
                         turn.EndHeadingOffDeg = dh * 180 / Math.PI;
                         double uq = U((tce.E, tce.N)) / Spacing - 0.5;
                         turn.EndOffPassM = Math.Abs(uq - Math.Round(uq)) * Spacing;
-                        turn.EndU = U((tce.E, tce.N));
                         turn.Spacing = Spacing;
+                        // Where the implement is beside its pass is taken as it comes into the cultivated area
+                        // (below), not here: a turn that ends where it lands on the pass hands back with the
+                        // tractor still coming straight, and the implement behind it still swinging round.
+                        _exitToMeasure = turn;
                     }
                     InTurn = false;
                     afterTurnUntil = Fix + 200;
@@ -955,12 +1019,21 @@ public sealed class JobRun : IAsyncDisposable
                     // warning is AgOpenGPS behaviour too (leaving the field does not switch AutoSteer
                     // off, #494); RAN-OFF is for a run-off with no such warning. The ground left from
                     // there is the consequence (EndedEarly), reported once through the warning's own finding.
-                    if (TookOverAt < 0 && _takeOverAtEnd == null && !noRoomHere && e.Contains("take over manually", StringComparison.OrdinalIgnoreCase))
+                    // The planner tells an end with no turn twice: early, while the turn onto that pass is driven
+                    // ("No U-turn at the end of the next pass: ... Take over manually at the end of the next pass."),
+                    // and again on the pass ("... Take over manually at the end of this pass."). The first asks
+                    // nothing yet: the operator drives on. At the second the operator drives the pass to its end
+                    // and takes over there, as told.
+                    bool early = e.Contains("at the end of the next pass", StringComparison.OrdinalIgnoreCase);
+                    if (early && TookOverAt < 0)
+                        Did(F($"AgOpenWeb told early that the next pass has no U-turn at its end (\"{e}\"): the operator drives on"));
+                    if (TookOverAt < 0 && _takeOverAtEnd == null && !noRoomHere && !early && e.Contains("take over manually", StringComparison.OrdinalIgnoreCase))
                     {
-                        if (e.Contains("at the end of the field", StringComparison.OrdinalIgnoreCase))
+                        if (e.Contains("at the end of the field", StringComparison.OrdinalIgnoreCase)
+                            || e.Contains("at the end of this pass", StringComparison.OrdinalIgnoreCase))
                         {
                             _takeOverAtEnd = (Seconds, e, Pass);
-                            Did(F($"AgOpenWeb asked the operator to take over at the end of the field (\"{e}\"): the operator drives pass {Pass} to its end"));
+                            Did(F($"AgOpenWeb asked the operator to take over at the end of the pass (\"{e}\"): the operator drives pass {Pass} to its end"));
                         }
                         else TakeOver(e, Seconds, Pass, atEnd: false);
                     }
@@ -968,6 +1041,14 @@ public sealed class JobRun : IAsyncDisposable
             }
             var tc = ToolCentre();
             bool inWork = Ring.Inside((tc.E, tc.N), Work ?? Outer);
+            // The turn's exit: the implement beside the pass it then works, as it enters the cultivated area (or 15 s
+            // after the turn, on a pass that starts outside it).
+            if (_exitToMeasure is { } ended && (inWork || Seconds - ended.EndSeconds >= 15))
+            {
+                var tce = Truth.ToolCentre;
+                ended.EndU = U((tce.E, tce.N));
+                _exitToMeasure = null;
+            }
             if (_takeOverAtEnd is { } nrg && IsNoRoom(nrg.Text) && !InTurn)
             {
                 if (!inWork) _noRoomLeftWork = true;
@@ -975,25 +1056,44 @@ public sealed class JobRun : IAsyncDisposable
             }
             // The end of the field the warning asked for: the implement out of the cultivated area
             // with none of it ahead (as the end of the job is judged), or the tractor itself at the
-            // boundary, whichever comes first.
-            if (_takeOverAtEnd is { } w && TookOverAt < 0 && ((!inWork && !WorkAhead(tc, 40)) || OutsideBoundaryM().Pivot > 0.5))
+            // boundary, whichever comes first. The implement out of the cultivated area counts once it
+            // has been on the pass since the warning (or 15 s after it, a pass with no work on it).
+            if (_takeOverAtEnd != null && inWork) _workSinceTakeOverWarning = true;
+            // After a move by hand the tractor starts 12 m outside the boundary: the end of a pass is not reached before
+            // it has been in the field.
+            if (!_inFieldSinceMove && Ring.Inside((Truth.E, Truth.N), Outer)) _inFieldSinceMove = true;
+            if (_takeOverAtEnd is { } w && TookOverAt < 0 && _inFieldSinceMove
+                && ((!inWork && !WorkAhead(tc, 40) && (_workSinceTakeOverWarning || Seconds - w.At > 15)) || OutsideBoundaryM().Pivot > 0.5))
                 TakeOver(w.Text, w.At, w.Pass, atEnd: true);
             if (FieldDone)
             {
                 // The operator drives the last pass to its end: AgOpenWeb says it as the last turn ends,
                 // the implement still in the headland (a front boom with a tight turn, a drill behind its
                 // tank take a while to come back in), and the pass may cross a bit of headland (round a
-                // bite in the boundary) and go on. Done when the implement is out of the cultivated area
-                // with none of it ahead (40 m), or after 45 s out of it.
+                // bite in the boundary) and go on, or begin in the cultivated area far from the landing. When it
+                // is done: LastPassDone.
                 if (inWork) { inWorkSinceEnd = true; leftWorkAt = -1; }
                 else
                 {
                     if (leftWorkAt < 0) leftWorkAt = Seconds;
-                    if (Seconds - leftWorkAt > 45) break;
-                    if (!WorkAhead(tc, 40) && (inWorkSinceEnd || Seconds - leftWorkAt > 6)) break;
+                    bool near = WorkAhead(tc, 40);
+                    if (LastPassDone(inWorkSinceEnd, Seconds - leftWorkAt, near, near || (!inWorkSinceEnd && WorkAheadInField(tc))))
+                    {
+                        // AgOpenWeb reported the end of the field: ground still to work elsewhere is driven to by hand (#1077).
+                        if (!CarriesOn || !await MoveByHandAsync("AgOpenWeb reported the end of the field with passes still to work")) break;
+                        ResetAfterHandMove();
+                        continue;
+                    }
                 }
             }
-            if (TookOverAt >= 0) break;
+            if (TookOverAt >= 0)
+            {
+                // The field gets worked (#1077): the operator drives by hand to the nearest ground not worked, lines up
+                // and switches AutoSteer on again, as a person does. The job ends when no pass is left to work.
+                if (!CarriesOn || !await MoveByHandAsync(_tookOverWhy)) break;
+                ResetAfterHandMove();
+                continue;
+            }
             double far = OutsideBoundaryM().Worst;
             if (far > 25)
             {
@@ -1007,14 +1107,14 @@ public sealed class JobRun : IAsyncDisposable
             // evenly apart. Ten sent together, then a pause of ten, read a bend to AgOpenWeb's pose
             // estimator (heading change over the time between arrivals) as many times faster than it
             // is, and the implement was turned off the tractor's heading between fixes (#971).
-            await Task.Delay(PaceMs);
+            await Task.Delay(PaceNow);
         }
         CyclesAtEnd = Rig.CycleCount; FixesAtEnd = Fix;
         if (Fix >= maxFixes) Problems.Add(F($"stopped after {Seconds / 60:0} simulated minutes without AgOpenWeb reporting the end of the field"));
         S.Step(F($"drove {Seconds / 60:0.0} simulated minutes, {Turns.Count} U-turns, passes {_passEdges.Keys.DefaultIfEmpty(0).Min()}..{_passEdges.Keys.DefaultIfEmpty(0).Max()}; {(FieldDone ? (EndedBy.Length > 0 ? EndedBy : "AgOpenWeb reported the end of the field") : "the field was not reported done")}"));
         if (await Rig.ReadAsync(() => Rig.Vm.IsSectionMasterOn)) await SendAsync("section.master");
         if (await Rig.ReadAsync(() => Rig.Vm.IsAutoSteerEngaged)) await SendAsync("autosteer.toggle");
-        for (int i = 0; i < 10; i++) { Truth.Advance(FixSeconds, 0); SendFix(); await Task.Delay(PaceMs); }
+        for (int i = 0; i < 10; i++) { Truth.Advance(FixSeconds, 0); SimTime?.AdvanceMs(100); SendFix(); await Task.Delay(PaceMs); }
         foreach (var e in Collect()) Said.Add(F($"{Seconds:0.0} s: {e}"));
         return true;
     }
@@ -1029,6 +1129,8 @@ public sealed class JobRun : IAsyncDisposable
     private void TakeOver(string e, double warnedAt, int pass, bool atEnd)
     {
         TookOverAt = Seconds;
+        if (FirstTookOverAt < 0) FirstTookOverAt = Seconds;
+        _tookOverWhy = e;
         bool missed = e.Contains("U-turn missed", StringComparison.Ordinal) || e.Contains("No U-turn can be made", StringComparison.Ordinal);
         bool blocked = e.Contains("U-turn blocked", StringComparison.Ordinal);
         bool noRoom = IsNoRoom(e);
@@ -1039,7 +1141,180 @@ public sealed class JobRun : IAsyncDisposable
         EndedBy = atEnd && Seconds - warnedAt >= 1
             ? F($"the operator drove pass {pass} to its end and took over there at {Seconds:0} s, as AgOpenWeb's warning at {warnedAt:0} s asked: \"{e}\"")
             : F($"the operator took over at AgOpenWeb's warning at {warnedAt:0} s{(atEnd ? " (the pass was at its end)" : "")}: \"{e}\"");
-        EndedEarly = true;
+        // The operator carries on by hand (#1077): the job goes on, and how it ends is said at its end.
+        if (CarriesOn) EndedBy = "";
+        else EndedEarly = true;
+    }
+
+    // ---- Moves by hand (#1077) ----------------------------------------------------------------------------------------
+    // The field gets worked: where AgOpenWeb asks the operator to take over, or reports the end of the field with ground
+    // still to work, the operator drives by hand to the nearest ground not yet worked and switches AutoSteer on again, as
+    // the planner's corpus walks do (PipelineWalk). The report then says what was worked on AutoSteer, the moves by hand
+    // and the ground no one could work, in place of "the job ended early".
+
+    /// <summary>A move by hand: when, from which pass to which, why (what AgOpenWeb said), and the share of the cultivated
+    /// area sprayed before it.</summary>
+    public sealed record HandMove(double Seconds, int FromPass, int ToPass, string Why, double SprayedBefore);
+
+    /// <summary>The moves by hand, in order.</summary>
+    public readonly List<HandMove> HandMoves = new();
+
+    /// <summary>The first take-over, s; -1 none (<see cref="TookOverAt"/> is the one being handled).</summary>
+    public double FirstTookOverAt = -1;
+
+    /// <summary>Stretches gone to by hand and still not worked at the end: (pass, metres of line).</summary>
+    public readonly List<(int Pass, double M)> NoOneCouldWork = new();
+
+    /// <summary>The job stops at the first take-over, as before #1077 (AGOPENWEB_SCENARIO_STOP_AT_TAKEOVER=1).</summary>
+    public static readonly bool StopAtTakeOver = Environment.GetEnvironmentVariable("AGOPENWEB_SCENARIO_STOP_AT_TAKEOVER") == "1";
+
+    /// <summary>The operator carries on by hand: AB-line jobs the harness drives itself (a path operator or a job's own
+    /// operator decides for itself), not a run from a pass on.</summary>
+    public bool CarriesOn => !StopAtTakeOver && PathOp == null && Spec.OnFix == null && Frame is StraightFrame
+        && StartedAtPass == int.MinValue;
+
+    /// <summary>The least ground worth a move by hand: a stretch of a pass's line this long not sprayed.</summary>
+    public const double HandStretchM = 20;
+
+    private (int Min, int Max) _passRange;
+    private string _tookOverWhy = "";
+    private bool? _handArrowUp;
+    private bool _inFieldSinceMove = true;
+    private readonly List<(int Pass, double V)> _handVisited = new();
+
+    /// <summary>The stretches of pass lines (the implement's centre) in the cultivated area, outside the obstacles, not
+    /// sprayed for <see cref="HandStretchM"/> or more: (pass, from v, to v), v along A->B.</summary>
+    public List<(int Pass, double V0, double V1)> UnworkedStretches()
+    {
+        var res = new List<(int, double, double)>();
+        var work = Work ?? Outer;
+        for (int k = _passRange.Min; k <= _passRange.Max; k++)
+        {
+            double u = (k + 0.5) * Spacing;
+            var onLine = (A.E + Across.E * u, A.N + Across.N * u);
+            var ts = Ring.LineCrossings(onLine, Along, work);
+            ts.Sort();
+            for (int i = 0; i + 1 < ts.Count; i += 2)
+            {
+                double run0 = double.NaN;
+                for (double v = ts[i] + 0.5; v <= ts[i + 1]; v += 1)
+                {
+                    var p = (onLine.Item1 + Along.E * v, onLine.Item2 + Along.N * v);
+                    int c = Grid.Index(p.Item1, p.Item2);
+                    bool open = c >= 0 && Grid.Count[c] == 0 && !Inner.Any(o => !o.DriveThrough && Ring.Inside(p, o.Ring));
+                    if (open && double.IsNaN(run0)) run0 = v;
+                    bool last = v + 1 > ts[i + 1];
+                    if ((!open || last) && !double.IsNaN(run0))
+                    {
+                        double end = open ? v : v - 1;
+                        if (end - run0 >= HandStretchM) res.Add((k, run0, end));
+                        run0 = double.NaN;
+                    }
+                }
+            }
+        }
+        return res;
+    }
+
+    private bool Visited((int Pass, double V0, double V1) s) =>
+        _handVisited.Any(h => h.Pass == s.Pass && h.V >= s.V0 - 5 && h.V <= s.V1 + 5);
+
+    /// <summary>The cultivated area sprayed so far, m².</summary>
+    private double SprayedWork()
+    {
+        int n = 0;
+        for (int i = 0; i < Grid.Count.Length; i++)
+            if (Grid.Count[i] > 0 && (Grid.Zone[i] & TruthGrid.InWork) != 0 && (Grid.Zone[i] & TruthGrid.InObstacle) == 0) n++;
+        return n * TruthGrid.Cell * TruthGrid.Cell;
+    }
+
+    /// <summary>The operator drives by hand to the nearest end of the nearest stretch not worked (and not gone to by hand
+    /// before), lines up 12 m before it, points the U-turn arrow at the side with ground still to work and switches
+    /// AutoSteer and the sections on again. False when there is none left: the field is done.</summary>
+    private async Task<bool> MoveByHandAsync(string why)
+    {
+        var all = UnworkedStretches();
+        var left = all.Where(q => !Visited(q)).ToList();
+        if (left.Count == 0)
+        {
+            foreach (var q in all.Where(Visited)) NoOneCouldWork.Add((q.Pass, q.V1 - q.V0));
+            if (HandMoves.Count > 0 || all.Count > 0)
+            {
+                EndedBy = F($"the field is done: {HandMoves.Count} move(s) by hand, {(NoOneCouldWork.Count == 0 ? "no ground left that no one could work" : F($"{NoOneCouldWork.Count} stretch(es) gone to by hand and still not worked"))}");
+                FieldDone = true;
+                Did(EndedBy);
+            }
+            return false;
+        }
+        if (HandMoves.Count >= 40) { Harness(F($"40 moves by hand and still {left.Count} stretch(es) to work: the operator stopped")); return false; }
+
+        // The nearest end of a stretch, from the tractor; driven into the stretch from that end.
+        var here = (Truth.E, Truth.N);
+        (int Pass, double V0, double V1) best = default; int dir = 1; double bestD = double.MaxValue;
+        foreach (var q in left)
+            foreach (var (v, d) in new[] { (q.V0, 1), (q.V1, -1) })
+            {
+                var at = Frame.At((q.Pass + 0.5) * Spacing, v);
+                double dist = Math.Sqrt((at.E - here.E) * (at.E - here.E) + (at.N - here.N) * (at.N - here.N));
+                if (dist < bestD) { bestD = dist; best = q; dir = d; }
+            }
+        double entry = dir > 0 ? best.V0 : best.V1;
+        _handVisited.Add((best.Pass, entry));
+
+        int from = Pass;
+        HandMoves.Add(new HandMove(Seconds, from, best.Pass, why, SprayedWork()));
+        Did(F($"the operator takes over and drives by hand to pass {best.Pass} ({best.V1 - best.V0:0} m of it not worked, {bestD:0} m away): {why}"));
+
+        ExpectEngaged = false;
+        _inFieldSinceMove = false;
+        if (await Rig.ReadAsync(() => Rig.Vm.IsSectionMasterOn)) await SendAsync("section.master");
+        if (await Rig.ReadAsync(() => Rig.Vm.IsAutoSteerEngaged)) await SendAsync("autosteer.toggle");
+        // The sections off, the operator rolls on straight until the valves have shut (their off time), the spray
+        // measured as on any fix. Moved with a valve still open, the next fix's sweep joined the boom's old place to
+        // its new one and painted spray across the field (J6: 210 m² in obstacles, outside the boundary and the headland).
+        for (int i = 0; i < 50 && Module.SectionsSpraying != 0; i++)
+        {
+            Fix++; SimMs += 100;
+            Truth.Advance(FixSeconds, 0);
+            Module.TickNow(); Module.TickNow();
+            if (GpsOn) SendFix(); else Rig.PlannerNextFix();
+            for (int t = 0; t < 10; t++) { SimTime?.AdvanceMs(10); Rig.TickLoop(1); SweepMapping(); }
+            Valves.BeginFix(10, null);
+            if (Rig.LastCycle is { } lc) Sweep(lc, Module.SectionsOpen);
+            await Task.Delay(PaceNow);
+        }
+        if (Module.SectionsSpraying != 0) { Harness("the valves stayed open 5 s after the sections were switched off for a move by hand"); return false; }
+
+        // Lined up as at the start of the job: 12 m before the boundary where the stretch begins at the field's edge,
+        // else 12 m before the stretch, the tractor beside the implement's line by its offset.
+        double tractorU = (best.Pass + 0.5) * Spacing - Spec.T.Offset * dir;
+        var onLine = (A.E + Across.E * tractorU, A.N + Across.N * tractorU);
+        var work = Ring.LineCrossings(onLine, Along, Work ?? Outer);
+        var outer = Ring.LineCrossings(onLine, Along, Outer);
+        bool atEdge = work.Any(t => Math.Abs(t - entry) < 5);
+        double vPivot;
+        if (atEdge && dir > 0) { var ts = outer.Where(t => t <= entry + 0.01).ToList(); vPivot = (ts.Count > 0 ? ts.Max() : entry) - 12; }
+        else if (atEdge) { var ts = outer.Where(t => t >= entry - 0.01).ToList(); vPivot = (ts.Count > 0 ? ts.Min() : entry) + 12; }
+        else vPivot = entry - 12 * dir;
+        Truth.Place(A.E + Across.E * tractorU + Along.E * vPivot, A.N + Across.N * tractorU + Along.N * vPivot,
+            Math.Atan2(Along.E * dir, Along.N * dir));
+        // No sweep joins the old place to the new one: the truth's, the screen's and the mapping's.
+        Array.Clear(_prevEdge); Array.Clear(_prevAppEdge); Array.Clear(_prevMapEdge);
+        for (int i = 0; i < 30; i++) { Truth.Advance(FixSeconds, 0); SimTime?.AdvanceMs(100); SendFix(); await Task.Delay(PaceMs); }
+        await Rig.WaitForVmAsync();
+
+        // The next turn toward the side with ground still to work: the nearest pass with some.
+        var others = left.Where(q => q.Pass != best.Pass).ToList();
+        int up = others.Where(q => q.Pass > best.Pass).Select(q => q.Pass - best.Pass).DefaultIfEmpty(int.MaxValue).Min();
+        int down = others.Where(q => q.Pass < best.Pass).Select(q => best.Pass - q.Pass).DefaultIfEmpty(int.MaxValue).Min();
+        _handArrowUp = up <= down;
+
+        await SendAsync("autosteer.toggle");
+        if (!await Rig.ReadAsync(() => Rig.Vm.IsAutoSteerEngaged)) { Harness("AutoSteer did not engage after a move by hand: " + string.Join(" | ", Collect())); return false; }
+        await SendAsync("section.master");
+        if (!await Rig.ReadAsync(() => Rig.Vm.IsSectionMasterOn)) { Harness("the section master did not switch to Auto after a move by hand"); return false; }
+        ExpectEngaged = true;
+        return true;
     }
 
     /// <summary>Is the cultivated area straight ahead of the implement, within <paramref name="m"/> metres?</summary>
@@ -1048,6 +1323,19 @@ public sealed class JobRun : IAsyncDisposable
         double fe = Math.Sin(tc.Heading), fn = Math.Cos(tc.Heading);
         for (double d = 2; d <= m; d += 2)
             if (Ring.Inside((tc.E + fe * d, tc.N + fn * d), Work ?? Outer)) return true;
+        return false;
+    }
+
+    /// <summary>Cultivated ground anywhere ahead of the implement, straight on until the outer boundary.</summary>
+    private bool WorkAheadInField((double E, double N, double Heading) tc)
+    {
+        double fe = Math.Sin(tc.Heading), fn = Math.Cos(tc.Heading);
+        for (double d = 2; d <= 5000; d += 2)
+        {
+            var p = (tc.E + fe * d, tc.N + fn * d);
+            if (!Ring.Inside(p, Outer)) return false;
+            if (Ring.Inside(p, Work ?? Outer)) return true;
+        }
         return false;
     }
 

@@ -351,6 +351,17 @@ Port = 5123<br>
     </tbody>
 </table>
 
+In PGN 229, **Lspeed** and **Rspeed** are the speeds of the implement's left tip (the left edge of section 1) and right
+tip (the right edge of the last section), in tenths of a metre a second, as AgOpenGPS sends them (`tool.farLeftSpeed`,
+`farRightSpeed`): a rate controller or a planter drive reads them for turn compensation, as the outer tip goes faster
+than the tractor in a bend and the inner one slower. Each is the tip's way over 0.1 s on the control tick, at most 1.62
+times the tractor's speed, a tip standing, going backwards or slower than 0.1 m/s sent as 1 (0.1 m/s), and averaged
+with 0.3 of each new sample (`ToolTipSpeeds`); a tip moved across the implement (the section widths or the tool
+offset changed) or a gap over 1 s starts again from there, the first sample after it taken whole, and before the first
+sample (or with no pose or no sections) both are 0. Example: a 12 m boom round a 10 m bend at 8 km/h sends 35 (3.56 m/s) on
+the outside and 8 (0.89 m/s) on the inside, 22 and 22 on a straight line. Before #1094 both were the tractor's speed
+in km/h × 10.
+
 
 <br>
 <br>
@@ -1075,18 +1086,27 @@ Port = 5122<br>
 Spoken with [AOG-TaskController](https://github.com/AgOpenGPS-Official/AOG-TaskController)
 (standalone, or built into the AOW HAT daemon); its `docs/PROTOCOL.md` is the reference.
 The sections themselves reach it in PGN 229 (64 sections), which AgOpenWeb sends with every PGN 239
-whatever the section count; it does not read them from PGN 254 or 239.
+whatever the section count, only while a field is open, as AgOpenGPS with a job started; it does not
+read them from PGN 254 or 239. The task controller takes the first 229 for a field opened and switches
+section control on, so none goes with no field, and one with every section off goes when the field
+closes (#1164).
 
 | PGN Name | Src | PGN | Dec | Len | Byte 5 | Byte 6 | Byte 7.. | Last |
 |---|---|---|---|---|---|---|---|---|
 | Section heartbeat, from the task controller every 100 ms | 80 | F0 | 240 | 2 + ceil(n / 8) | bit 0: section control enabled; bits 1-3: implements connected | n = the implement's section count (0 = alive, no implement) | the implement's reported section states, section 1 in bit 0 of byte 7 | CRC |
 | Section control mode, to the task controller | 7F | F1 | 241 | 1 | 1 = automatic, 0 = manual | | | CRC |
 | Process data, to the task controller | 7F | F2 | 242 | 6 | DDI, low byte | DDI, high byte | the value, int32 little-endian (bytes 7-10) | CRC |
+| Field name, to the task controller | 7F | F3 | 243 | n (0-248) | the open field's name, UTF-8, n bytes; none when no field is open | | | CRC |
 
 AgOpenWeb shows the ISOBUS button while a heartbeat arrived in the last second. Tapping it
 sends PGN 241 with the opposite of the reported mode, repeated every 0.5 s until the
 heartbeat shows it (3 s at most), and once more when a restarted task controller comes
 back with the other setting.
+
+PGN 243 goes when a field opens (its name) and closes (empty), and when a task controller is heard
+after a second without a heartbeat (started after AgOpenWeb, or restarted), as AgOpenGPS
+(`CISOBUS.SendFieldName`); the task controller keeps its totals per field by it. A name over
+248 bytes is cut there, between two characters.
 
 PGN 242 carries what AgOpenGPS sends (`CISOBUS.cs`), one value a datagram, to the task
 controller's own address while it is heard:

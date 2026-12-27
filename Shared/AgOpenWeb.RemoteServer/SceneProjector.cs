@@ -60,6 +60,10 @@ public sealed class SceneProjector : System.IDisposable
     public System.Func<SystemDataDto?>? SystemDataProvider { get; set; }
     // How each stream from the modules arrives (System Data card, the status bar's rate).
     public System.Func<IReadOnlyList<DataStreamDto>?>? DataQualityProvider { get; set; }
+    // The control loop's delivered rate, the rate it asks for and its worst gap in the last
+    // second (Hz, Hz, ms) — the dev overlay's TICK readout and the bug report dump. 0 = not
+    // measured. Host-supplied; null when there is no timed loop (tests, a manual one).
+    public System.Func<(double Hz, double TargetHz, double WorstMs, bool Stalled)>? ControlLoopProvider { get; set; }
 
     /// <summary>Host-supplied projector for the generated tram lines (ITramLineService's
     /// ParallelTramLines — pipeline state, but the service isn't injected here). Set by the
@@ -476,6 +480,7 @@ public sealed class SceneProjector : System.IDisposable
         var cfg = _config.Connections;
         var sw = _smartWas.GetSnapshot();
         var gpsSource = GpsSourceProvider?.Invoke() ?? ("", false);
+        var (loopHz, loopTargetHz, loopWorstMs, loopStalled) = ControlLoopProvider?.Invoke() ?? (0, 0, 0, false);
         // With the data lost, the last fix is history: read "No Fix", not a stale "RTK Fixed".
         bool gpsLost = c.IsGpsLost;
         return new StatusDto(
@@ -549,7 +554,9 @@ public sealed class SceneProjector : System.IDisposable
             BuildNtripSession(cfg.NtripProfilePerField, c),
             DataQualityProvider?.Invoke(),
             gpsLost ? null : c.RtkLost,
-            c.IsReceiverLost);
+            c.IsReceiverLost,
+            // The control loop's delivered rate (dev overlay TICK, the dump).
+            loopHz, loopTargetHz, loopWorstMs, loopStalled);
     }
 
     // The NTRIP session for the Network IO card, read live for every status frame.
@@ -770,7 +777,13 @@ public sealed class SceneProjector : System.IDisposable
 
     // File / Application Menu read-frame. Version+git (assembly), languages, app directories,
     // hotkey bindings, recent in-memory logs, bug-report status.
-    private static readonly string[] _langCodes = FindLanguages();
+    // The languages with their own names, made once: this frame is made again at every line logged.
+    private static readonly List<AppLangDto> _languages = FindLanguages().Select(code =>
+    {
+        string name = code;
+        try { name = new System.Globalization.CultureInfo(code).NativeName + " (" + code + ")"; } catch { }
+        return new AppLangDto(code, name);
+    }).ToList();
 
     // English plus every wwwroot/i18n/<code>.json in the assembly (#143): a language
     // appears in the picker once its translation file exists.
@@ -788,23 +801,10 @@ public sealed class SceneProjector : System.IDisposable
 
     public AppInfoDto BuildAppInfo()
     {
-        // Version + git hash from AssemblyInformationalVersion ("26.x.y+<hash>").
-        string version = "", git = "";
-        var info = System.Reflection.Assembly.GetEntryAssembly()?
-            .GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>()?.InformationalVersion;
-        if (!string.IsNullOrEmpty(info))
-        {
-            var parts = info.Split('+', 2);
-            version = parts[0];
-            git = parts.Length > 1 ? parts[1] : "";
-        }
+        // Version + git hash from the head's AssemblyInformationalVersion ("26.x.y+<hash>"): AppBuild finds the
+        // head on Android too, which has no entry assembly.
+        var (version, git) = AppBuild.Read();
 
-        var langs = _langCodes.Select(code =>
-        {
-            string name = code;
-            try { name = new System.Globalization.CultureInfo(code).NativeName + " (" + code + ")"; } catch { }
-            return new AppLangDto(code, name);
-        }).ToList();
         var current = string.IsNullOrEmpty(_settings.Settings.Language) ? "en" : _settings.Settings.Language;
 
         var dirs = new System.Collections.Generic.List<AppDirDto>
@@ -828,7 +828,7 @@ public sealed class SceneProjector : System.IDisposable
                 (int)e.Level, e.Message))
             .ToList();
 
-        return new AppInfoDto(version, git, current, langs, dirs, hotkeys, logs, _state.BugReportStatus ?? "", _state.BugReportSendStatus ?? "");
+        return new AppInfoDto(version, git, current, _languages, dirs, hotkeys, logs, _state.BugReportStatus ?? "", _state.BugReportSendStatus ?? "");
     }
 
     private static AppDirDto DirInfo(string name, string path) =>

@@ -220,7 +220,7 @@ internal sealed class CoverageTileStore
             using (var stream = new FileStream(tmp, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
                 stream.Flush(flushToDisk: true);
         foreach (var (tmp, path) in _pending)
-            File.Move(tmp, path, overwrite: true);
+            AtomicJsonFile.MoveIntoPlace(tmp, path);
         foreach (string? folder in _pending.Select(p => Path.GetDirectoryName(p.Path)).Distinct())
             Storage.DiskFolder.Flush(folder);
         _pending.Clear();

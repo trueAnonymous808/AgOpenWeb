@@ -55,6 +55,7 @@ public class WasCalibrationStepViewModel : WizardStepViewModel
     }
 
     private int _wasOffset;
+    [SettingOf(typeof(AutoSteerConfig), nameof(AutoSteerConfig.WasOffset))]
     public int WasOffset
     {
         get => _wasOffset;
