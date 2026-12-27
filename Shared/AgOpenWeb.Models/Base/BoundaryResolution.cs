@@ -29,8 +29,10 @@ namespace AgOpenWeb.Models.Base;
 /// </summary>
 public static class BoundaryResolution
 {
-    /// <summary>Default Douglas-Peucker deviation tolerance (meters).</summary>
-    public const double DefaultToleranceMeters = 0.1;
+    /// <summary>Default Douglas-Peucker deviation tolerance (meters). Under what "Off outside boundary" lets a
+    /// section's end be over the boundary (0.05 m): where the thinned boundary cut 0.10 m off a bend, the outermost
+    /// section stayed shut along it, on a lap driven with the boom's end on the boundary.</summary>
+    public const double DefaultToleranceMeters = 0.03;
 
     /// <summary>
     /// Default max gap (meters) before a straight run is re-densified. Generous so
