@@ -2193,6 +2193,7 @@
   "U-turn already in progress": "U-käännös on jo käynnissä",
   "U-turn blocked: implement would swing into a hard boundary — take over manually.": "U-käännös estetty: työkone heilahtaisi kiinteään esteeseen — ota ohjaus käsin.",
   "U-turn button": "U-käännöspainike",
+  "U-turn cancelled: the tractor is too far from where it starts": "U-käännös peruutettu: traktori on liian kaukana käännöksen alkukohdasta",
   "U-turn cancelled: reversed out of the turn": "U-käännös peruutettu: peruutit pois käännöksestä",
   "U-turn compensation": "U-käännöksen kompensointi",
   "U-turn direction not changed: no pass on that side inside the field": "U-käännöksen suuntaa ei muutettu: sillä puolella ei ole ajokertaa pellolla",

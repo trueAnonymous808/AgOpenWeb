@@ -2190,6 +2190,7 @@
   "U-turn already in progress": "Demi-tour déjà en cours",
   "U-turn blocked: implement would swing into a hard boundary — take over manually.": "Demi-tour bloqué : l’outil heurterait une bordure infranchissable : reprenez la main.",
   "U-turn button": "Bouton demi-tour",
+  "U-turn cancelled: the tractor is too far from where it starts": "Demi-tour annulé : le tracteur est trop loin du début du virage",
   "U-turn cancelled: reversed out of the turn": "Demi-tour annulé : marche arrière hors du virage",
   "U-turn compensation": "Compensation de demi-tour",
   "U-turn direction not changed: no pass on that side inside the field": "Sens du demi-tour inchangé : aucun passage de ce côté dans le champ",

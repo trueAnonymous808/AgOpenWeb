@@ -2216,6 +2216,7 @@
   "U-turn already in progress": "Otočka už probíhá",
   "U-turn blocked: implement would swing into a hard boundary — take over manually.": "Otočka zablokována: nářadí by narazilo do pevné hranice — převezměte řízení ručně.",
   "U-turn button": "Tlačítko otočky",
+  "U-turn cancelled: the tractor is too far from where it starts": "Otočka zrušena: traktor je příliš daleko od jejího začátku",
   "U-turn cancelled: reversed out of the turn": "Otočka zrušena: vycouvali jste z ní",
   "U-turn compensation": "Kompenzace otočky",
   "U-turn direction not changed: no pass on that side inside the field": "Směr otočky nezměněn: na té straně není v poli žádný průjezd",

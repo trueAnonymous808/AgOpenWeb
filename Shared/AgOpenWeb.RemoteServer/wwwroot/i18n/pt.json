@@ -2289,6 +2289,7 @@
   "U-turn already in progress": "Volta em U já em andamento",
   "U-turn blocked: implement would swing into a hard boundary — take over manually.": "Volta em U bloqueada: o implemento bateria num limite rígido — assuma manualmente.",
   "U-turn button": "Botão de volta em U",
+  "U-turn cancelled: the tractor is too far from where it starts": "Volta em U cancelada: o trator está longe demais do início da volta",
   "U-turn cancelled: reversed out of the turn": "Volta em U cancelada: saiu de ré da volta",
   "U-turn compensation": "Compensação da volta em U",
   "U-turn direction not changed: no pass on that side inside the field": "Sentido da volta em U não alterado: sem passada desse lado dentro do campo",

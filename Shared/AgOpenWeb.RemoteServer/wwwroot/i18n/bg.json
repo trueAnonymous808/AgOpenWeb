@@ -2189,6 +2189,7 @@
   "U-turn already in progress": "U-завоят вече се изпълнява",
   "U-turn blocked: implement would swing into a hard boundary — take over manually.": "U-завоят е блокиран: инвентарът би се ударил в твърда граница — поемете управлението.",
   "U-turn button": "Бутон за U-завой",
+  "U-turn cancelled: the tractor is too far from where it starts": "U-завоят е отменен: тракторът е твърде далеч от началото му",
   "U-turn cancelled: reversed out of the turn": "U-завоят е отменен: излязохте от него на заден ход",
   "U-turn compensation": "Компенсация на U-завоя",
   "U-turn direction not changed: no pass on that side inside the field": "Посоката на U-завоя не е сменена: няма проход в полето от тази страна",

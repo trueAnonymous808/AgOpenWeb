@@ -2179,6 +2179,7 @@
   "U-turn already in progress": "Vending pågår allerede",
   "U-turn blocked: implement would swing into a hard boundary — take over manually.": "Vending blokkert: redskapet ville svinge inn i en fast grense — ta over manuelt.",
   "U-turn button": "Vendeknapp",
+  "U-turn cancelled: the tractor is too far from where it starts": "Vending avbrutt: traktoren er for langt fra der vendingen starter",
   "U-turn cancelled: reversed out of the turn": "Vending avbrutt: rygget ut av vendingen",
   "U-Turn Compensation": "Vendekompensasjon",
   "U-turn compensation": "Vendekompensasjon",

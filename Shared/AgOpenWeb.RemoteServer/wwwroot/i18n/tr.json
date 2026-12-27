@@ -2190,6 +2190,7 @@
   "U-turn already in progress": "U dönüşü zaten sürüyor",
   "U-turn blocked: implement would swing into a hard boundary — take over manually.": "U dönüşü engellendi: ekipman sert bir sınıra çarpardı — kontrolü elle devralın.",
   "U-turn button": "U dönüşü düğmesi",
+  "U-turn cancelled: the tractor is too far from where it starts": "U dönüşü iptal: traktör dönüşün başladığı yerden çok uzakta",
   "U-turn cancelled: reversed out of the turn": "U dönüşü iptal: dönüşten geri gidildi",
   "U-turn compensation": "U dönüşü telafisi",
   "U-turn direction not changed: no pass on that side inside the field": "U dönüşü yönü değiştirilmedi: o tarafta tarla içinde geçiş yok",

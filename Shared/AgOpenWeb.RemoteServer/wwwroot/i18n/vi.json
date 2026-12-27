@@ -2190,6 +2190,7 @@
   "U-turn already in progress": "Đang quay đầu rồi",
   "U-turn blocked: implement would swing into a hard boundary — take over manually.": "Đã chặn quay đầu: nông cụ sẽ văng vào ranh giới cứng — hãy tự cầm lái.",
   "U-turn button": "Nút quay đầu",
+  "U-turn cancelled: the tractor is too far from where it starts": "Đã hủy quay đầu: máy kéo ở quá xa chỗ bắt đầu quay",
   "U-turn cancelled: reversed out of the turn": "Đã hủy quay đầu: đã lùi ra khỏi vòng quay",
   "U-turn compensation": "Bù quay đầu",
   "U-turn direction not changed: no pass on that side inside the field": "Chưa đổi hướng quay đầu: phía đó không có lượt nào trong ruộng",

@@ -2191,6 +2191,7 @@
   "U-turn already in progress": "Giro en U ya en curso",
   "U-turn blocked: implement would swing into a hard boundary — take over manually.": "Giro en U bloqueado: el implemento chocaría contra un lindero rígido; toma el control.",
   "U-turn button": "Botón de giro en U",
+  "U-turn cancelled: the tractor is too far from where it starts": "Giro en U cancelado: el tractor está demasiado lejos de su inicio",
   "U-turn cancelled: reversed out of the turn": "Giro en U cancelado: saliste marcha atrás",
   "U-turn compensation": "Compensación de giro en U",
   "U-turn direction not changed: no pass on that side inside the field": "Sentido del giro en U sin cambiar: no hay pasada a ese lado dentro de la parcela",

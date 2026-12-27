@@ -2179,6 +2179,7 @@
   "U-turn already in progress": "U-pööre juba käib",
   "U-turn blocked: implement would swing into a hard boundary — take over manually.": "U-pööre blokeeritud: haakeriist pendeldaks vastu kõva piiri — võta juhtimine käsitsi üle.",
   "U-turn button": "U-pöörde nupp",
+  "U-turn cancelled: the tractor is too far from where it starts": "U-pööre tühistatud: traktor on pöörde alguskohast liiga kaugel",
   "U-turn cancelled: reversed out of the turn": "U-pööre tühistatud: tagurdati pöördest välja",
   "U-Turn Compensation": "U-pöörde kompens.",
   "U-turn compensation": "U-pöörde kompensatsioon",

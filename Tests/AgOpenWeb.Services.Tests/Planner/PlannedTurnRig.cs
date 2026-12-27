@@ -315,6 +315,13 @@ public sealed class PlannedTurnRig : IDisposable
         _e = p.Easting; _n = p.Northing; _h = p.Heading;
     }
 
+    /// <summary>The tractor at another place, or facing another way, with AutoSteer left on.</summary>
+    public void Displace(double metresRight, double turned = 0)
+    {
+        _e += Math.Cos(_h) * metresRight; _n -= Math.Sin(_h) * metresRight;
+        _h += turned;
+    }
+
     private void Note(GpsCycleResult r)
     {
         if (r.YouTurnNotice is not { Length: > 0 } note) return;

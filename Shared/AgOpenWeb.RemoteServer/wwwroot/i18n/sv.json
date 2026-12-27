@@ -2189,6 +2189,7 @@
   "U-turn already in progress": "En U-sväng pågår redan",
   "U-turn blocked: implement would swing into a hard boundary — take over manually.": "U-svängen blockerad: redskapet skulle svänga in i en hård gräns – ta över manuellt.",
   "U-turn button": "U-svängsknapp",
+  "U-turn cancelled: the tractor is too far from where it starts": "U-svängen avbruten: traktorn är för långt från svängens start",
   "U-turn cancelled: reversed out of the turn": "U-svängen avbruten: du backade ur svängen",
   "U-turn compensation": "U-svängskompensering",
   "U-turn direction not changed: no pass on that side inside the field": "U-svängens riktning ändrades inte: inget drag på den sidan inne i fältet",

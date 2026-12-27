@@ -2189,6 +2189,7 @@
   "U-turn already in progress": "掉头已在进行中",
   "U-turn blocked: implement would swing into a hard boundary — take over manually.": "掉头已阻止：农具会撞上硬边界 — 请手动接管。",
   "U-turn button": "掉头按钮",
+  "U-turn cancelled: the tractor is too far from where it starts": "掉头已取消：拖拉机离掉头起点太远",
   "U-turn cancelled: reversed out of the turn": "掉头已取消：倒车退出了掉头",
   "U-turn compensation": "掉头补偿",
   "U-turn direction not changed: no pass on that side inside the field": "掉头方向未改：该侧田块内没有行",

@@ -2286,6 +2286,7 @@
   "U-turn already in progress": "U-pagrieziens jau notiek",
   "U-turn blocked: implement would swing into a hard boundary — take over manually.": "U-pagrieziens bloķēts: agregāts ietriektos cietā robežā — pārņemiet vadību.",
   "U-turn button": "U-pagrieziena poga",
+  "U-turn cancelled: the tractor is too far from where it starts": "U-pagrieziens atcelts: traktors ir pārāk tālu no tā sākuma",
   "U-turn cancelled: reversed out of the turn": "U-pagrieziens atcelts: izbraukts no tā atpakaļgaitā",
   "U-turn compensation": "U-pagrieziena kompensācija",
   "U-turn direction not changed: no pass on that side inside the field": "U-pagrieziena virziens nav mainīts: tajā pusē laukā nav gājiena",

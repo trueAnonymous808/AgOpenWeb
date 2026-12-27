@@ -1787,6 +1787,7 @@
   "Turn sensor counts": "Kormány elfordulás számlálója",
   "Type a name for the track": "Adj nevet a vonalnak",
   "U-turn blocked: implement would swing into a hard boundary — take over manually.": "A forduló letiltva: a munkagép szilárd határnak csapódna — vedd át a kormányt.",
+  "U-turn cancelled: the tractor is too far from where it starts": "A forduló megszakadt: a traktor túl messze van a kezdetétől",
   "U-turn cancelled: reversed out of the turn": "A forduló megszakadt: kitolattál belőle",
   "U-turn direction not changed: no pass on that side inside the field": "A forduló iránya nem változott: azon az oldalon nincs sor a táblában",
   "U-turn extension": "Forduló hosszabbítása",

@@ -2310,6 +2310,7 @@
   "U-turn already in progress": "U-Turn läuft bereits",
   "U-turn blocked: implement would swing into a hard boundary — take over manually.": "U-Turn blockiert: Das Gerät würde in eine feste Grenze schwenken — manuell übernehmen.",
   "U-turn button": "U-Turn-Taste",
+  "U-turn cancelled: the tractor is too far from where it starts": "U-Turn abgebrochen: Der Traktor ist zu weit vom Wendebeginn entfernt",
   "U-turn cancelled: reversed out of the turn": "U-Turn abgebrochen: rückwärts aus der Wende gefahren",
   "U-turn compensation": "U-Turn Kompensation",
   "U-turn direction not changed: no pass on that side inside the field": "U-Turn Richtung nicht geändert: auf der Seite keine Spur im Feld",

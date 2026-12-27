@@ -2190,6 +2190,7 @@
   "U-turn already in progress": "Uターンは既に実行中です",
   "U-turn blocked: implement would swing into a hard boundary — take over manually.": "Uターン中止：作業機が固い境界に当たります — 手動で操作してください。",
   "U-turn button": "Uターンボタン",
+  "U-turn cancelled: the tractor is too far from where it starts": "Uターン取消：トラクターが旋回の開始位置から離れすぎています",
   "U-turn cancelled: reversed out of the turn": "Uターン取消：後進で旋回から抜けました",
   "U-turn compensation": "Uターン補正",
   "U-turn direction not changed: no pass on that side inside the field": "Uターン方向は変更されません：そちら側のフィールド内にパスがありません",

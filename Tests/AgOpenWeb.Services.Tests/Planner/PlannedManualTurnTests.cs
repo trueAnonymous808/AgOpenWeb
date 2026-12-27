@@ -177,6 +177,34 @@ public class PlannedManualTurnTests
         Assert.That(rig.Turns[0].To, Is.EqualTo(pass + Across(left, Along.WithTrack)));
     }
 
+    /// <summary>
+    /// The button pressed while the tractor is still far beside its pass (coming back to it after a move by hand): the
+    /// turn starts on the pass, too far to be followed, and is given up on its first fix. Given up it counted as driven
+    /// to its end: the guidance moved to the pass beside, taken as driven back the other way, the next turn was planned
+    /// at the end behind the tractor, and it drove out of the field at the end ahead (simulated field work, 82023).
+    /// </summary>
+    [Test]
+    public void A_manual_turn_asked_too_far_from_the_pass_is_given_up_and_the_tractor_stays_on_its_pass([Values(-7.5, 7.5)] double metresRight)
+    {
+        using var rig = new PlannedTurnRig(Case(Olival));
+        var (pass, s, left) = MidField(rig.Planner!);
+        rig.PutOn(pass, s - 10, Along.WithTrack);
+        for (int i = 0; i < 20; i++) rig.Fix();
+        rig.Displace(metresRight);
+        rig.Manual(left);
+        for (int i = 0; i < 4; i++) rig.Fix();
+
+        Assert.That(rig.Last!.YouTurn?.IsExecuting, Is.False, "a turn that far away is not driven");
+        Assert.That(rig.Last.Guidance?.HowManyPathsAway, Is.EqualTo(pass), "nor counted as driven");
+        Assert.That(rig.Last.Guidance?.IsHeadingSameWay, Is.True, "the pass is driven the way it was");
+        Assert.That(rig.Notices.Select(n => n.Text), Has.Some.Contains("too far"), "the operator is told");
+        Assert.That(rig.AutoSteerOn, Is.True);
+
+        Assert.That(rig.DriveUntil(r => r.YouTurn?.IsExecuting == true || !rig.AutoSteerOn, 6000), Is.True, "turned at the end ahead");
+        Assert.That(rig.AutoSteerOn, Is.True);
+        Assert.That(rig.FenceDistance, Is.GreaterThan(0), "inside the field");
+    }
+
     [Test]
     public void With_no_field_the_manual_turn_is_the_present_one()
     {

@@ -2204,6 +2204,7 @@
   "U-turn already in progress": "Разворот уже выполняется",
   "U-turn blocked: implement would swing into a hard boundary — take over manually.": "Разворот заблокирован: орудие задело бы жёсткую границу — возьмите управление вручную.",
   "U-turn button": "Кнопка разворота",
+  "U-turn cancelled: the tractor is too far from where it starts": "Разворот отменён: трактор слишком далеко от его начала",
   "U-turn cancelled: reversed out of the turn": "Разворот отменён: вы выехали из него задним ходом",
   "U-turn compensation": "Компенсация разворота",
   "U-turn direction not changed: no pass on that side inside the field": "Направление разворота не изменено: с той стороны нет прохода внутри поля",

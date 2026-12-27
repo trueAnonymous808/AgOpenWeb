@@ -190,6 +190,9 @@ internal sealed class PlannedDrive
         public bool Driven;
         /// <summary>How far along the path the tractor has come: the index of its nearest point.</summary>
         public int Progress;
+        /// <summary>The tractor has been on the path since the turn began: a manual turn begins wherever the button is
+        /// pressed, up to several metres beside the pass its path leaves from.</summary>
+        public bool Joined;
         public bool ApproachAlarmed;
         /// <summary>The operator has been told the end it leads to has no turn (<see cref="TellAhead"/>).</summary>
         public bool NextTold;
@@ -237,6 +240,10 @@ internal sealed class PlannedDrive
     // tractor is on that stretch and aligned with it (the follower cuts the turn's last bend, and the tractor is
     // still coming round when the turn completes).
     private (NextStretch Onto, double At)? _landed;
+    // Where the tractor was seen to drive the pass landed on the other way than the turn's, metres along the pass.
+    private double? _landedAgainstFrom;
+    // Driven this far the other way, the tractor is not coming round any more.
+    private const double AgainstLandingMeters = 3.0;
     // A turn driven to its end and not yet told to the stretches worked (the guidance completed it).
     private (StretchId From, Along Way, double LeftAt, NextStretch Onto)? _drove;
     // The end of a pass a turn left unworked, not yet told (#1113): told on the first fix with nothing else to tell.
@@ -323,9 +330,14 @@ internal sealed class PlannedDrive
     {
         var effects = new YouTurnEffects();
         if (_turn is not { Driven: true } driven) return effects;
-        if (guidance.IsReverse)
+        // Given up before the tractor was ever on it (the button pressed far beside the pass): it did not happen
+        // either. Taken as driven, the guidance moved to the next pass, driven back the other way, the turn after it
+        // was planned at the end behind the tractor, and it drove out of the field at the end ahead.
+        bool neverJoined = !driven.Joined;
+        if (guidance.IsReverse || neverJoined)
         {
-            _logger.LogDebug("[YouTurn] Left the turn path in reverse - turn cancelled, staying on path {Cur}", guidance.HowManyPathsAway);
+            _logger.LogDebug("[YouTurn] {Why} - turn cancelled, staying on path {Cur}",
+                neverJoined ? "Too far from the turn path to join it" : "Left the turn path in reverse", guidance.HowManyPathsAway);
             _turn = null;
             DropEarly();
             if (_end is { Outcome: EndOutcome.Turn }) _end = null;
@@ -334,7 +346,8 @@ internal sealed class PlannedDrive
             effects.SyncTurnPathToMap = true;
             effects.SyncNextTrackToMap = true;
             effects.IsInYouTurnMapFlag = false;
-            effects.StatusMessage = "U-turn cancelled: reversed out of the turn";
+            if (neverJoined) TellManual(effects, OperatorText.Say("U-turn cancelled: the tractor is too far from where it starts"));
+            else effects.StatusMessage = "U-turn cancelled: reversed out of the turn";
         }
         else
         {
@@ -496,8 +509,23 @@ internal sealed class PlannedDrive
             bool onIt = here is { Kind: PlaceKind.OnStretch, Stretch: { } at } && at == on.Onto.Stretch;
             bool beyond = here != null && view.Planner is { } table && StretchIn(table, on.Onto.Stretch) is { } stretch
                 && (here.S - stretch.Exit(on.Onto.Way)) * (int)on.Onto.Way > 0;
-            if ((along && onIt) || beyond || view.Planner == null) _landed = null;
-            if (beyond || view.Planner == null) landed = null;
+            // A turn given up half way can leave the tractor facing the way it came, and it goes on that way: its end
+            // is the one ahead of it, not the one the turn led to.
+            bool against = with ? Math.Abs(headingDiff) > Math.PI - AlignmentTolerance : Math.Abs(headingDiff) < AlignmentTolerance;
+            if (!against || here == null || guidance.IsReverse) _landedAgainstFrom = null;
+            else _landedAgainstFrom ??= here.S;
+            bool turnedBack = _landedAgainstFrom is { } s && (s - here!.S) * (int)on.Onto.Way > AgainstLandingMeters;
+            if ((along && onIt) || beyond || turnedBack || view.Planner == null) _landed = null;
+            if (beyond || turnedBack || view.Planner == null) landed = null;
+            if (turnedBack)
+            {
+                _landedAgainstFrom = null;
+                guidance.IsHeadingSameWay = !with;
+                // The end the turn led to, asked or planned already, is not the one ahead.
+                DropPlanned(turn);
+                effects.SyncTurnPathToMap = true;
+                effects.SyncNextTrackToMap = true;
+            }
         }
         else if (!Turning) guidance.IsHeadingSameWay = Math.Abs(headingDiff) < Math.PI / 2;
 
@@ -1153,7 +1181,7 @@ internal sealed class PlannedDrive
         if (!YouTurnStateMachine.IsPastStart(path, position)) _checkSpeed(path, position, toStart, effects);
         if (YouTurnStateMachine.IsOnPath(path, position, headingRadians))
         {
-            planned.Driven = true;
+            planned.Driven = planned.Joined = true;
             turn.HeldDirectionLeft = null;
             turn.NextUTurnDirectionLeftOverride = null;
             Status(effects, "YouTurn triggered!");
@@ -1244,6 +1272,7 @@ internal sealed class PlannedDrive
             if (d < bestD) { bestD = d; best = i; }
         }
         driven.Progress = best;
+        if (bestD < OnPathLateralMeters * OnPathLateralMeters) driven.Joined = true;
         double remaining = 0;
         for (int i = best; i < path.Count - 1; i++)
         {
@@ -1288,6 +1317,7 @@ internal sealed class PlannedDrive
         // The way the new pass is driven is the turn's.
         guidance.IsHeadingSameWay = driven.Onto.Way == Along.WithTrack;
         _landed = (driven.Onto, driven.LandsAt);
+        _landedAgainstFrom = null;
         if (driven.From is { } from) _drove = (from.Stretch, from.Way, driven.LeavesAt, driven.Onto);
         _turn = null;
         _end = null;

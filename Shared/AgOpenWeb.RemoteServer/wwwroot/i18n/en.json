@@ -2302,6 +2302,7 @@
   "U-turn blocked: implement would swing into a hard boundary — take over manually.": "U-turn blocked: implement would swing into a hard boundary — take over manually.",
   "U-turn button": "U-turn button",
   "U-turn cancelled: reversed out of the turn": "U-turn cancelled: reversed out of the turn",
+  "U-turn cancelled: the tractor is too far from where it starts": "U-turn cancelled: the tractor is too far from where it starts",
   "U-Turn Compensation": "U-Turn Compensation",
   "U-turn compensation": "U-turn compensation",
   "U-turn direction not changed: no pass on that side inside the field": "U-turn direction not changed: no pass on that side inside the field",

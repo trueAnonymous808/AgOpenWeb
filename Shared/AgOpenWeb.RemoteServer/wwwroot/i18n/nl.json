@@ -2319,6 +2319,7 @@
   "U-turn already in progress": "U-bocht al bezig",
   "U-turn blocked: implement would swing into a hard boundary — take over manually.": "U-bocht geblokkeerd: werktuig zou tegen een harde grens zwaaien — neem handmatig over.",
   "U-turn button": "U-bochtknop",
+  "U-turn cancelled: the tractor is too far from where it starts": "U-bocht geannuleerd: de trekker is te ver van het begin van de bocht",
   "U-turn cancelled: reversed out of the turn": "U-bocht geannuleerd: achteruit uit de bocht gereden",
   "U-turn compensation": "Compensatie U-bocht",
   "U-turn direction not changed: no pass on that side inside the field": "Richting U-bocht niet gewijzigd: geen werkgang aan die kant binnen het veld",

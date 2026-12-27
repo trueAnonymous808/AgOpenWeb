@@ -50,6 +50,26 @@ public class PlannedDriveStateTests
     }
 
     /// <summary>
+    /// A turn completed with the tractor facing the way it came (given up half way and driven back): the way of the new
+    /// pass was held to the turn's until the tractor was aligned with it, which never came, and the turn stayed planned at
+    /// the end behind the tractor while it drove out of the field at the other.
+    /// </summary>
+    [Test]
+    public void Driving_the_new_pass_the_other_way_than_the_turn_led_plans_the_end_ahead()
+    {
+        using var rig = new PlannedTurnRig(Case("Olival|AB 159 deg|6m-r6|soft|normal"));
+        var start = rig.Planner!.Stretches(-6)[^1];
+        rig.PutOn(-6, start.Entry(Along.WithTrack) + 5, Along.WithTrack);
+        Assert.That(rig.DriveUntil(r => r.YouTurn?.IsExecuting == true, 4000), Is.True, "the turn is driven");
+        Assert.That(rig.DriveUntil(_ => Drive(rig).Landed != null, 4000), Is.True, "the turn completes");
+        var way = Drive(rig).Landed!.Value.Way;
+        rig.Displace(0, Math.PI);
+        bool with = way == Along.WithTrack;
+        Assert.That(rig.DriveUntil(_ => Drive(rig).Landed == null, 60), Is.True, "the turn's way is let go");
+        Assert.That(rig.Last!.Guidance?.IsHeadingSameWay, Is.EqualTo(!with), "the way it is driven is the tractor's");
+    }
+
+    /// <summary>
     /// The end a turn leads to is asked as the turn completes, from the landing (wiring plan, section 2). The path went
     /// on 10 m along the new pass and the turn completed 4 m before that ended, so the end was asked 6 to 7 m past
     /// the landing: on a stretch little longer than the landing room, after the tractor had passed where the turn

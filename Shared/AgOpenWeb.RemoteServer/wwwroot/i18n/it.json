@@ -2188,6 +2188,7 @@
   "U-turn already in progress": "Svolta già in corso",
   "U-turn blocked: implement would swing into a hard boundary — take over manually.": "Svolta bloccata: l'attrezzo urterebbe un confine rigido: prendi il comando manualmente.",
   "U-turn button": "Pulsante svolta",
+  "U-turn cancelled: the tractor is too far from where it starts": "Svolta annullata: il trattore è troppo lontano dal suo inizio",
   "U-turn cancelled: reversed out of the turn": "Svolta annullata: uscito in retromarcia",
   "U-turn compensation": "Compensazione svolta",
   "U-turn direction not changed: no pass on that side inside the field": "Verso di svolta non cambiato: nessuna passata da quel lato nel campo",

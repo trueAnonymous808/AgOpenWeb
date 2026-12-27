@@ -2190,6 +2190,7 @@
   "U-turn already in progress": "U-okretanje je već u toku",
   "U-turn blocked: implement would swing into a hard boundary — take over manually.": "U-okretanje blokirano: priključak bi udario u čvrstu granicu — preuzmite ručno.",
   "U-turn button": "Taster U-okretanja",
+  "U-turn cancelled: the tractor is too far from where it starts": "U-okretanje otkazano: traktor je predaleko od početka okretanja",
   "U-turn cancelled: reversed out of the turn": "U-okretanje otkazano: izašli ste iz njega unazad",
   "U-turn compensation": "Kompenzacija U-okretanja",
   "U-turn direction not changed: no pass on that side inside the field": "Smer U-okretanja nije promenjen: sa te strane nema prohoda na parceli",

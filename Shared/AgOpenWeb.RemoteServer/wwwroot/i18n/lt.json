@@ -2294,6 +2294,7 @@
   "U-turn already in progress": "Apsisukimas jau vyksta",
   "U-turn blocked: implement would swing into a hard boundary — take over manually.": "Apsisukimas užblokuotas: padargas atsitrenktų į kietą ribą — perimkite valdymą rankiniu būdu.",
   "U-turn button": "Apsisukimo mygtukas",
+  "U-turn cancelled: the tractor is too far from where it starts": "Apsisukimas atšauktas: traktorius per toli nuo jo pradžios",
   "U-turn cancelled: reversed out of the turn": "Apsisukimas atšauktas: iš posūkio išvažiuota atbulomis",
   "U-turn compensation": "Apsisukimo kompensavimas",
   "U-turn direction not changed: no pass on that side inside the field": "Apsisukimo kryptis nepakeista: toje pusėje lauke nėra važiavimo",
