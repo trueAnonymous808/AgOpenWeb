@@ -43,13 +43,24 @@ public class RtkGuardTests
     }
 
     [Test]
-    public void Corrections_every_ten_seconds_are_no_loss_and_older_ones_are()
+    public void A_minute_without_corrections_is_no_loss_while_the_receiver_holds_its_fix_and_longer_is()
     {
         var guard = new RtkGuard();
         guard.Update(0, 4, 1);
         Assert.That(guard.Update(1, 4, 11.5), Is.False);
-        Assert.That(guard.Update(2, 4, 16), Is.True);
+        Assert.That(guard.Update(2, 4, 38), Is.False);
+        Assert.That(guard.Update(3, 4, 61), Is.True);
         Assert.That(guard.Shown(false, 0), Is.EqualTo(new AgOpenWeb.Models.State.RtkLost(4, 0, true, false, 0)));
+    }
+
+    [Test]
+    public void A_receiver_that_gives_its_fix_up_without_corrections_is_a_loss_at_once()
+    {
+        var guard = new RtkGuard();
+        guard.Update(0, 4, 1);
+        guard.Update(1, 4, 30);
+        Assert.That(guard.Update(2, 5, 31), Is.True);
+        Assert.That(guard.Shown(false, 0)!.LinkDown, Is.True);
     }
 
     [TestCase(1.0, false), TestCase(9.0, true)]

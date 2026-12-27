@@ -41,6 +41,29 @@ public class SensorGuardTests
     public void A_module_without_a_sensor_is_left_alone() =>
         Assert.That(Seen(_ => 0, t => 12 * Math.Sin(t), t => 12 * Math.Sin(t), moved: false), Is.NaN);
 
+    // a hand on the box with the IMU: it gives way in 0.1 or 0.3 s and comes back, or not
+    [TestCase(1.0, 0.1, 0.9)]
+    [TestCase(1.0, 0.3, 99)]
+    [TestCase(1.5, 0.1, 0.9)]
+    [TestCase(3.0, 0.1, 99)]
+    public void A_box_that_gives_way_is_no_fault_of_the_wheels(double v, double takes, double lasts)
+    {
+        var guard = new SensorGuard();
+        guard.Seen(-3);
+        guard.Seen(3);
+        bool seen = false;
+        for (double t = 0; t < 10; t += 0.1)
+        {
+            double box = 1.5 * D * Math.Clamp((t - 4) / takes, 0, 1) * (t > 4 + lasts ? 0 : 1);
+            seen |= guard.Step(t, 1 + 0.5 * Math.Sin(t), 1, box, v, 3.3);
+        }
+        Assert.That(seen, Is.False);
+    }
+
+    [Test]
+    public void A_slow_tractor_whose_sensor_stands_still_goes_no_further_than_two_metres_with_it() =>
+        Assert.That(Seen(_ => 0.5, t => t < 2 ? 0.5 : -4, t => t < 2 ? 0 : Math.Min(25, 12 * (t - 2)), 1), Is.InRange(2.3, 4.2));
+
     [Test]
     public void The_wheels_at_their_stop_are_no_fault() => Assert.That(Seen(_ => 27, _ => 38, _ => 27), Is.NaN);
 

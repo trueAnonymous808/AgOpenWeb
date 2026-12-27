@@ -91,18 +91,27 @@ internal sealed class AutoSteerRules
     /// with the alarm; again after 3 s without the danger. AutoSteer stays on, as in AgOpenGPS (switching it off would let the
     /// tractor drive straight out). With the wheels all but at their stop it is said from 25 cm off: a contour's or a route's
     /// corner tighter than the tractor turns (a metre off, it was over the fence already); only 1.5 s ahead then, it straightens out after. Close to the line the end of the pass is the U-turn's to tell, and one being driven checks itself.
+    /// Along a contour or a route (<paramref name="way"/>: its line) the tractor is driven along it ahead of time, as fast as its
+    /// wheels turn: told at the stop only, in a corner at 14 km/h, it was 7 to 12 m out of the field before anybody could take over.
     /// </summary>
-    public string? LeavingField(Boundary? boundary, SteerSample s, double wheelbaseM)
+    public string? LeavingField(Boundary? boundary, SteerSample s, double wheelbaseM, IReadOnlyList<Vec3>? line = null, double rateDegS = 15)
     {
         bool atStop = Math.Min(Math.Abs(s.WheelsDeg), Math.Abs(s.SentDeg)) > AtStop * Math.Abs(_configStore.Vehicle.MaxSteerAngle);
         double off = Math.Abs(s.OffLineM), v = s.SpeedKmh / 3.6;
+        if (s.T - _aheadT is < 0 or >= AheadEveryS)
+        {
+            _aheadT = s.T;
+            _runsWide = line is { Count: > 4 } && s.Engaged && !s.InUTurn && !s.Reverse && !s.FreeDrive && s.SpeedKmh > 1 && !double.IsNaN(off)
+                && boundary?.OuterBoundary is { IsValid: true } && !Outside(boundary, s.Easting, s.Northing)
+                && RunsWide(boundary, line, s, wheelbaseM, _configStore.Vehicle.MaxSteerAngle, rateDegS);
+        }
         double way = off > OffLineM ? Math.Max(LeavingLeastM, LeavingS * v) : Math.Max(LeavingAtStopLeastM, LeavingAtStopS * v);
         bool leaving = s.Engaged && !s.InUTurn && !s.Reverse && !s.FreeDrive && s.SpeedKmh > 1
             && off > (atStop ? OffLineAtStopM : OffLineM)
             && boundary?.OuterBoundary is { IsValid: true }
             && !Outside(boundary, s.Easting, s.Northing)
             && RunsOut(boundary, s, s.WheelsDeg, wheelbaseM, way) && RunsOut(boundary, s, s.SentDeg, wheelbaseM, way);
-        if (!leaving)
+        if (!leaving && !_runsWide)
         {
             if (_leavingTold && s.T - _leavingClearT > LeavingClearS) _leavingTold = false;
             return null;
@@ -142,6 +151,40 @@ internal sealed class AutoSteerRules
         if (!boundary.OuterBoundary!.IsPointInside(easting, northing)) return true;
         foreach (var inner in boundary.InnerBoundaries)
             if (!inner.IsDriveThrough && inner.IsPointInside(easting, northing)) return true;
+        return false;
+    }
+
+    private const double AheadEveryS = 0.3, AheadS = 5, AheadStepS = 0.1, OutM = 1;
+    private double _aheadT = double.NegativeInfinity;
+    private bool _runsWide;
+
+    // Driven along the line for the next seconds, the wheels no faster and no further than they go: more than a metre's way outside?
+    private static bool RunsWide(Boundary boundary, IReadOnlyList<Vec3> line, SteerSample s, double wheelbaseM, double maxDeg, double rateDegS)
+    {
+        const double R = Math.PI / 180;
+        double Sq(int i, double e, double n) => (line[i].Easting - e) * (line[i].Easting - e) + (line[i].Northing - n) * (line[i].Northing - n);
+        double e = s.Easting, n = s.Northing, h = s.HeadingRad, wheels = double.IsNaN(s.WheelsDeg) ? 0 : s.WheelsDeg, v = s.SpeedKmh / 3.6;
+        int at = 0;
+        for (int i = 1; i < line.Count; i++) if (Sq(i, e, n) < Sq(at, e, n)) at = i;
+        int j = Math.Min(at + 1, line.Count - 1), k = Math.Max(at - 1, 0);
+        int step = (line[j].Easting - line[k].Easting) * Math.Sin(h) + (line[j].Northing - line[k].Northing) * Math.Cos(h) < 0 ? -1 : 1;
+        double ahead = Math.Max(3, 1.2 * v), outside = 0;
+        for (double t = 0; t < AheadS; t += AheadStepS)
+        {
+            while (at + step >= 0 && at + step < line.Count && Sq(at + step, e, n) <= Sq(at, e, n)) at += step;
+            int goal = at;
+            double to = 0;
+            for (; to < ahead && goal + step >= 0 && goal + step < line.Count; goal += step) to += Math.Sqrt(Sq(goal, line[goal + step].Easting, line[goal + step].Northing));
+            if (to < ahead / 2) return false;   // the end of the line is told apart
+            double away = Math.Sqrt(Sq(goal, e, n));
+            double side = Math.Atan2(line[goal].Easting - e, line[goal].Northing - n) - h;
+            double want = Math.Atan(2 * wheelbaseM * Math.Sin(side) / Math.Max(1, away)) / R;
+            wheels = Math.Clamp(wheels + Math.Clamp(want - wheels, -rateDegS * AheadStepS, rateDegS * AheadStepS), -maxDeg, maxDeg);
+            h += v * Math.Tan(wheels * R) / Math.Max(1, wheelbaseM) * AheadStepS;
+            e += v * Math.Sin(h) * AheadStepS;
+            n += v * Math.Cos(h) * AheadStepS;
+            if (Outside(boundary, e, n)) { outside += v * AheadStepS; if (outside > OutM) return true; }
+        }
         return false;
     }
 

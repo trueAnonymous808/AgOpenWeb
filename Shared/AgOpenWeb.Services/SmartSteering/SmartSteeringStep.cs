@@ -162,6 +162,9 @@ internal sealed class SmartSteeringStep
     // (the simulator's wheels do not lag)
     private double WheelLagS => _simulator ? 0 : CurveMemory.LagS(_gearKept.AnswerPerS);
 
+    /// <summary>How fast the wheels turn, as far as it is known (degrees a second).</summary>
+    public double RateDegS => PlanRateDegS(double.NaN);
+
     private double PlanRateDegS(double sideDegS)
     {
         if (_simulator) return DefaultRateDegS;

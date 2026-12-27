@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using AgOpenWeb.Models;
+using AgOpenWeb.Models.Base;
 using AgOpenWeb.Models.Configuration;
 using AgOpenWeb.Models.State;
 using AgOpenWeb.Services.Interfaces;
@@ -97,6 +98,38 @@ public class LeavingFieldTests
             Assert.That(_rules.LeavingField(field, At(98, off: 0.35, wheels: max, sent: max), 2.5), Is.Not.Null);
         });
     }
+
+    // north along the field's edge or the middle of it, then a corner to the left, straight or as round as given
+    private static List<Vec3> Corner(double east, double cornerN, double radius)
+    {
+        var line = new List<Vec3>();
+        for (double n = cornerN - 60; n < cornerN - radius; n++) line.Add(new Vec3(east, n, 0));
+        for (double a = 0; a < Math.PI / 2; a += 1 / Math.Max(1, radius)) line.Add(new Vec3(east - radius + radius * Math.Cos(a), cornerN - radius + radius * Math.Sin(a), -a));
+        for (double e = east - radius; e > east - 60; e--) line.Add(new Vec3(e, cornerN, -Math.PI / 2));
+        return line;
+    }
+
+    [TestCase(0.5, 14, true, TestName = "A sharp corner of the lap 3 m from the fence at 14 km/h: said before it is reached")]
+    [TestCase(0.5, 5, true, TestName = "The same corner slowly: its circle of 5.8 m does not fit in either")]
+    [TestCase(7, 5, false, TestName = "Slowly round a corner a metre wider than its circle: the tractor comes round")]
+    [TestCase(14, 14, false, TestName = "A round corner at 14 km/h: the tractor comes round")]
+    public void AlongAContourTheCornerAheadIsDrivenAheadOfTime(double radius, double kmh, bool told)
+    {
+        var store = new ConfigurationStore();
+        store.Vehicle.MaxSteerAngle = 25;
+        _rules = new AutoSteerRules(store, _audio);
+        var field = Field();
+        var line = Corner(50, 97, radius);
+        double saidAt = double.NaN;
+        for (double n = 50; n < 97 - radius && double.IsNaN(saidAt); n += kmh / 36)
+            if (_rules.LeavingField(field, At(n, off: 0) with { Easting = 50, SpeedKmh = kmh }, 2.7, line, 15) != null) saidAt = n;
+        Assert.That(double.IsNaN(saidAt), Is.EqualTo(!told));
+        if (told) Assert.That((100 - saidAt) / (kmh / 3.6), Is.GreaterThan(3), "seconds to the fence, left to take over");
+    }
+
+    [Test]
+    public void WithoutALineOfItsOwnNothingIsDrivenAhead() =>
+        Assert.That(_rules.LeavingField(Field(), At(92, off: 0) with { SpeedKmh = 14 }, 2.7, null, 15), Is.Null, "a pass: its end is the U-turn's");
 
     [Test]
     public void AnObstacleTooButNotOneDrivenThrough()

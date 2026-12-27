@@ -65,9 +65,11 @@ public class GpsFixQualityValidatorTests
     }
 
     // (measured on a UM982: corrections 8-12 s old hold the RTK fix as well as new ones)
-    [Test]
-    public void By_default_corrections_of_twelve_seconds_are_accepted() =>
-        Assert.That(GpsFixQualityValidator.IsAcceptable(4, 0.8, 12, out _, new ConfigurationStore()), Is.True);
+    [TestCase(12, true)]
+    [TestCase(AgOpenWeb.Services.SmartSteering.RtkGuard.OldCorrectionS, true)]
+    [TestCase(AgOpenWeb.Services.SmartSteering.RtkGuard.OldCorrectionS + 1, false)]
+    public void By_default_corrections_are_accepted_as_long_as_the_RTK_guard_relies_on_them(double age, bool ok) =>
+        Assert.That(GpsFixQualityValidator.IsAcceptable(4, 0.8, age, out _, new ConfigurationStore()), Is.EqualTo(ok));
 
     [Test]
     public void Rejects_differential_age_above_maximum()

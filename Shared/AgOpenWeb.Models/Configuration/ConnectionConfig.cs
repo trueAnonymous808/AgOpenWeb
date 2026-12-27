@@ -243,7 +243,7 @@ public class ConnectionConfig : ObservableObject
         set => SetProperty(ref _rtkOffAfterS, double.IsFinite(value) ? System.Math.Clamp(value, 0, 120) : DefaultRtkOffAfterS);
     }
 
-    private double _maxDifferentialAge = 15.0;   // as long as an RTK fix is relied on (RtkGuard.OldCorrectionS)
+    private double _maxDifferentialAge = 60.0;   // as long as an RTK fix is relied on (RtkGuard.OldCorrectionS)
     public double MaxDifferentialAge
     {
         get => _maxDifferentialAge;
