@@ -1,63 +1,31 @@
 name: Bug report
-description: Report a bug (any language welcome). Attach a Bug Report Dump and you're done.
+description: Report a bug (any language welcome)
 labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
-        **The quick way doesn't need this form:** in the latest [Beta build](https://github.com/AgOpenGPS-Official/AgOpenWeb/releases/tag/beta), right after the problem happens, open main menu → **Bug Report Dump**, type a title and what happened, press **Create Bug Report**, then **Send Report**. The issue is opened for you.
+        **Versions after 26.12.28.2 fill this in for you:** main menu → **Bug Report Dump**, type a title and what happened, then **Report on GitHub**, or point a phone's camera at the code beside it.
 
-        **To report here instead:** make the dump the same way, press **Download**, and drag the downloaded `bugreport_….zip` into the box below.
+        Write in any language; it will be translated. Please keep log text, error messages and menu names as they appear on the screen.
 
-        Reports without a dump are not accepted.
-
-        Write in any language. You don't need to use English: the maintainers translate every report. Please keep log text, error messages and menu names exactly as they appear. Don't translate them.
-  - type: textarea
-    id: dump
-    attributes:
-      label: Bug Report Dump
-      description: Drag the `bugreport_….zip` into this box. If it is larger than 25 MB, upload it somewhere (Google Drive, Dropbox, OneDrive, WeTransfer) and paste the link.
-    validations:
-      required: true
+        This page is public: anybody can read it. The zip file that **Create Bug Report** makes holds your fields and positions, so attach it only if you don't mind that.
   - type: textarea
     id: description
     attributes:
       label: What happened
-      description: Optional with a dump if you described it in the app.
-  - type: markdown
+      description: What were you doing, what happened, and what did you expect? Pictures and videos of the screen help a lot.
+    validations:
+      required: true
+  - type: textarea
+    id: details
     attributes:
-      value: |
-        ---
-        **Optional: the dump already has these**
-  - type: dropdown
-    id: platform
-    attributes:
-      label: Platform
-      options:
-        - Windows
-        - macOS
-        - Linux (desktop window)
-        - Linux (headless)
-        - Android
-        - iOS / iPadOS
-  - type: input
-    id: version
-    attributes:
-      label: Beta build
-      description: The version and commit from main menu → About, or the date in the beta's title.
+      label: Program and machine
+      description: The version (main menu → About), what it runs on, and the machine. The program fills this in.
+    validations:
+      required: true
   - type: textarea
     id: steps
     attributes:
-      label: Steps to reproduce
-      value: |
-        1.
-        2.
-        3.
-  - type: textarea
-    id: expected
-    attributes:
-      label: What you expected to happen
-  - type: textarea
-    id: extra
-    attributes:
-      label: Screenshots or anything else
+      label: How to make it happen again
+      description: If you know.
