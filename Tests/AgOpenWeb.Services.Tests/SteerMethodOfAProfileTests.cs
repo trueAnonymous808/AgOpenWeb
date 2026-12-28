@@ -43,6 +43,47 @@ public class SteerMethodOfAProfileTests
         Assert.That(store.SmartSteering.Method, Is.EqualTo(SteerMethod.Auto));
     }
 
+    /// <summary>A new vehicle's figures are the program's guess: it tunes itself from the first pass on. The rest stays off.</summary>
+    [Test]
+    public void A_new_vehicle_tunes_itself_and_keeps_it()
+    {
+        var service = new Vehicles(_dir);
+        var was = new ConfigurationStore();
+        was.SmartSteering.FieldLearning = true;
+        service.CreateDefaultProfile("New", was);
+        var store = new ConfigurationStore();
+        Assert.That(service.Load("New", store), Is.True);
+        Assert.That(store.SmartSteering.AutoTune, Is.True);
+        Assert.That(store.SmartSteering.TuneBaseline, Is.Empty, "taken at the first fix, from what the vehicle then has");
+        Assert.That(store.SmartSteering.FieldLearning, Is.False);
+    }
+
+    [Test]
+    public void A_vehicle_of_before_keeps_its_tuning_switch([Values] bool on)
+    {
+        var service = new Vehicles(_dir);
+        var was = new ConfigurationStore();
+        was.SmartSteering.AutoTune = on;
+        service.Save("Old", was);
+        var store = new ConfigurationStore();
+        store.SmartSteering.AutoTune = !on;   // (another vehicle was in use)
+        service.Load("Old", store);
+        Assert.That(store.SmartSteering.AutoTune, Is.EqualTo(on));
+    }
+
+    /// <summary>An AgOpenGPS vehicle was set up by somebody: its values are left alone, whatever vehicle was in use before.</summary>
+    [Test]
+    public void An_AgOpenGPS_vehicle_does_not_take_over_the_switches_of_the_vehicle_in_use()
+    {
+        var store = new ConfigurationStore();
+        store.SmartSteering.AutoTune = store.SmartSteering.FieldLearning = true;
+        store.SmartSteering.TuneBaseline = "of the other vehicle";
+        AgOpenWeb.Services.Profile.AgOpenGpsSettings.ApplyToStore(new Dictionary<string, string>(), "Imported", "Imported.xml", store);
+        Assert.That(store.SmartSteering.AutoTune, Is.False);
+        Assert.That(store.SmartSteering.FieldLearning, Is.False);
+        Assert.That(store.SmartSteering.TuneBaseline, Is.Empty);
+    }
+
     [Test]
     public void A_vehicle_of_before_keeps_its_method([Values] SteerMethod method)
     {
