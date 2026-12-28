@@ -205,6 +205,20 @@ public class ControlLossGraceTests
         });
     }
 
+    [Test]
+    public void Work_stopped_from_the_tractor_during_the_grace_ends_it_at_once()
+    {
+        AutoSteerOn();
+        _grace.Ended(Disconnected, involuntary: true, nowMs: 0);
+        _grace.Check(1000);
+        Assume.That(_grace.Pending, Is.True, "AutoSteer is on: the grace goes on");
+
+        _vm.ToggleAutoSteerCommand!.Execute("steer switch off"); // the operator, on the tractor
+        _grace.Check(1250);
+
+        Assert.That(_grace.Pending, Is.False, "the seat was kept for the lost screen for the rest of the 10 s, with nothing on, and no other screen could take control");
+    }
+
     private static IConfigurationService Config()
     {
         var c = Substitute.For<IConfigurationService>();
