@@ -217,6 +217,9 @@ public sealed class WebBackend
         sp.GetService<AgOpenWeb.Services.Logging.DriveRecorder>()?.Dispose();
         sp.GetRequiredService<IAutoSteerService>().Stop();
         sp.GetRequiredService<IBatteryService>().Stop();
+        // The settings and field saves still queued, written before the process goes (#1245).
+        sp.GetService<ISettingsService>()?.FlushWrites(TimeSpan.FromSeconds(5));
+        sp.GetService<IFieldService>()?.FlushWrites(TimeSpan.FromSeconds(5));
     }
 
     /// <summary>Wire cross-referencing services after the container is built: the

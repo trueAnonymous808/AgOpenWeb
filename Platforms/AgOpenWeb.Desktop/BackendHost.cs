@@ -93,6 +93,7 @@ internal sealed class BackendHost
         var configService = sp.GetRequiredService<IConfigurationService>();
         var persistentState = sp.GetRequiredService<IPersistentStateService>();
         var unfinished = sp.GetRequiredService<AgOpenWeb.ViewModels.UnfinishedWork>();
+        var settingsService = sp.GetRequiredService<ISettingsService>();
         var virtualTerminal = sp.GetService<IVirtualTerminalService>() as IDisposable;
 
         // Persist config + state and stop the embedded server during ApplicationStopping,
@@ -119,6 +120,7 @@ internal sealed class BackendHost
             Step("nothing left open", unfinished.EndedAsUsual);
             Step("save config", configService.SaveAppSettings);
             Step("save state", () => persistentState.Save());
+            Step("settings written", () => settingsService.FlushWrites(TimeSpan.FromSeconds(5))); // saved off the host loop (#1245)
             Step("web server stop", () => remoteServer.StopAsync().GetAwaiter().GetResult());
             Console.WriteLine("[backend] stopped.");
         });
