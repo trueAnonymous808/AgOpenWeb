@@ -191,6 +191,9 @@ public class DomainCharacterizationTests
 
     private void Note(string what)
     {
+        // Some field files are written off the host loop (FieldFileWriter, #1245): what a step wrote is
+        // on disk once its queued writes are done, not when the step returns.
+        Assert.That(_fields.FlushWrites(TimeSpan.FromSeconds(10)), Is.True, "the field's queued writes finished");
         var now = VmStateReader.Read(_vm);
         string files = Files();
         _record.Add("== " + what);
