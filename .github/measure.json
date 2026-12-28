@@ -3,37 +3,27 @@
   "windows-latest"
  ],
  "procs": 4,
- "shards": 9,
+ "shards": 4,
  "builds": {
   "new": ""
  },
  "runs": [
   {
-   "tag": "nba",
+   "tag": "nca",
    "build": "new",
-   "seed": 155000,
-   "count": 36,
-   "env": "SEASON_REAL=1 SEASON_SAMEDAY=1 SEASON_GROUND=Good,Rough SEASON_ALL=1 SEASON_ROLLZERO=turned SEASON_S=1800 SEASON_METHOD=Auto SEASON_TUNE=1 SEASON_FIELD=0 SEASON_LEVEL=roughly"
-  },
-  {
-   "tag": "nbb",
-   "build": "new",
-   "seed": 155000,
-   "count": 36,
-   "env": "SEASON_REAL=1 SEASON_SAMEDAY=1 SEASON_GROUND=Good,Rough SEASON_ALL=1 SEASON_ROLLZERO=turned SEASON_S=1800 SEASON_METHOD=Auto SEASON_TUNE=1 SEASON_FIELD=0 SEASON_LEVEL=roughly SEASON_COARSE=1"
+   "seed": 156200,
+   "count": 16,
+   "env": "SEASON_REAL=1 SEASON_SAMEDAY=1 SEASON_GROUND=Good,Rough SEASON_ALL=1 SEASON_ROLLZERO=turned SEASON_S=1800 SEASON_METHOD=Auto SEASON_TUNE=1 SEASON_FIELD=1 SEASON_LEVEL=roughly"
   }
  ],
  "jobs": [
   {
-   "tag": "pjb",
+   "tag": "pjc",
    "build": "new",
    "shards": [
-    "J17 T11",
-    "J16 J13 T4 T10",
-    "J20 C11 J14",
-    "T1 T2 T3 T5",
-    "T6 T7 T8 J2",
-    "T9 T12 J3 J18"
+    "T11",
+    "T10 T12 T9",
+    "J17 C11"
    ]
   }
  ],

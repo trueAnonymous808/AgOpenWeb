@@ -3,9 +3,8 @@
 An add-on reaches the operator in AgOpenWeb through a **card** beside the map. There are two
 kinds, and an add-on uses one or the other:
 
-> **Both kinds of card are switched off for now**, while the work is on the foundation and
-> navigation. To work on an add-on, start AgOpenWeb with `AGOPENWEB_FEATURES=vt,webcards` in its
-> environment.
+> **VT cards are on, web cards are switched off for now.** To work on an add-on with a web card, start
+> AgOpenWeb with `AGOPENWEB_FEATURES=webcards` in its environment.
 
 | | **VT card** | **Web card** |
 |---|---|---|

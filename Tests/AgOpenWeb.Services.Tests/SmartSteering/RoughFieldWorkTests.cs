@@ -164,12 +164,14 @@ public partial class RoughFieldWorkTests
         var audio = Substitute.For<IAudioService>();
         var intents = new PipelineIntents();
         var offset = new PolygonOffsetService();
-        using var planner = new TurnPlannerService(NullLogger<TurnPlannerService>.Instance, inline: true);
+        var failed = new List<Finding>();
+        ProgramLog<T> Log<T>() => new(typeof(T) == typeof(GpsPipelineService) ? trace : null, () => seenAt, text => failed.Add(new Finding(seed, seenAt, "the program failed", text)));
+        using var planner = new TurnPlannerService(Log<TurnPlannerService>(), inline: true);
         var pipeline = new GpsPipelineService(gps, tool, new TrackGuidanceService(), sections, coverage, steer, new YouTurnGuidanceService(),
-            new YouTurnStateMachine(new YouTurnCreationService(NullLogger<YouTurnCreationService>.Instance, offset, cfg),
-                new YouTurnPathingService(NullLogger<YouTurnPathingService>.Instance, cfg), NullLogger<YouTurnStateMachine>.Instance, cfg),
+            new YouTurnStateMachine(new YouTurnCreationService(Log<YouTurnCreationService>(), offset, cfg),
+                new YouTurnPathingService(Log<YouTurnPathingService>(), cfg), Log<YouTurnStateMachine>(), cfg),
             audio, intents, new GpsHeadingFusionService(cfg),
-            trace == null ? NullLogger<GpsPipelineService>.Instance : new TurnsSaid(trace, () => seenAt), cfg, new PositionEstimator(),
+            Log<GpsPipelineService>(), cfg, new PositionEstimator(),
             rnd.Next(2) >= 0 && Environment.GetEnvironmentVariable("SEASON_OLDTURN") != "1" ? planner : null);
         pipeline.SetLocalPlane(plane);
         pipeline.SynchronousMode = true;
@@ -615,7 +617,21 @@ public partial class RoughFieldWorkTests
         pipeline.Stop();
         gps.Stop();
         season?.End(boundary, headLine is { Count: > 2 } && job == Job.Lines ? headLine : null);
+        // (caught and logged by the program, which goes on: without this nobody would hear of it)
+        rep.Findings.AddRange(failed);
+        _failed.AddRange(failed);
         return rep;
+    }
+
+    private readonly List<Finding> _failed = new();
+
+    /// <summary>However well it drove: nothing in the program may have failed.</summary>
+    [TearDown]
+    public void Nothing_in_the_program_failed()
+    {
+        var failed = _failed.Select(f => FormattableString.Invariant($"{f.Seed}, {f.T:F1} s: {f.Detail}")).ToList();
+        _failed.Clear();
+        Assert.That(failed, Is.Empty);
     }
 
     /// <summary>Whether the line bends tighter than the radius within 15 m of here.</summary>

@@ -160,6 +160,7 @@ const AgIo = (() => {
       $('ai-silent').hidden = !s.busSilent;
     },
   };
+  $('ai-vt').addEventListener('pointerdown', e => { e.stopPropagation(); lnCloseAll(); Vt.open(); });
   $('ai-start').addEventListener('pointerdown', e => { e.stopPropagation(); act('iso.start'); });
   $('ai-stop').addEventListener('pointerdown', e => { e.stopPropagation(); act('iso.stop'); });
   $('ai-update').addEventListener('pointerdown', e => { e.stopPropagation(); if (iso.last && !$('ai-update').disabled) iso.update(iso.last); });

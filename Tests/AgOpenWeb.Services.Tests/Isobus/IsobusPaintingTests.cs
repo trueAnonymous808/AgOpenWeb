@@ -83,7 +83,8 @@ public class IsobusPaintingTests
     public void Gone_nothing_is_painted_until_it_is_back(bool alive, string says)
     {
         Run(5, All, All);
-        var d = Run(1.5, 0, All, count: 0, alive: alive);
+        Run(0.1, 0, All, count: 0, alive: alive);
+        var d = Run(alive ? 0.4 : 5, 0, All, count: 0, alive: alive);
         Assert.That((d.Hold, d.Sections), Is.EqualTo((true, (ImplementSections?)null)));
         Assert.That(_told.Single(), Does.Contain(says));
         Assert.That(_alarms, Is.EqualTo(1));
@@ -98,10 +99,46 @@ public class IsobusPaintingTests
     }
 
     [Test]
+    public void The_implement_works_on_for_six_seconds_after_the_task_controllers_last_word_and_is_painted_so()
+    {
+        Run(5, 0x0F, All, automatic: false);
+        // seen alive for up to a second after its last word: five more
+        var d = Run(0.1, 0, All, alive: false);
+        Assert.That(_told.Single(), Does.Contain("ISOBUS task controller not answering"), "told at once");
+        Assert.That((d.Hold, d.Sections), Is.EqualTo((false, new ImplementSections(All, 0x0F))), "as it was reported last");
+        d = Run(4.7, 0, 0, alive: false);
+        Assert.That((d.Hold, d.Sections), Is.EqualTo((false, new ImplementSections(All, 0x0F))), "no command reaches it");
+        d = Run(0.3, 0, All, alive: false);
+        Assert.That((d.Hold, d.Sections), Is.EqualTo((true, (ImplementSections?)null)), "it has stopped by itself");
+        Assert.That(_told, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public void The_sections_off_while_it_works_on_it_is_painted_to_its_end_and_nothing_is_held()
+    {
+        Run(5, All, All);
+        Run(1, 0, All, alive: false);
+        Assert.That(Run(1, 0, 0, alive: false, inUse: false).Sections, Is.EqualTo(new ImplementSections(All, All)));
+        Assert.That(Run(2, 0, All, alive: false).Hold, Is.False);
+        Assert.That(Run(5, 0, All, alive: false), Is.EqualTo(default(IsobusPainting.Decision)), "without it, the program's own");
+        Assert.That(_told, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public void Back_within_the_six_seconds_it_is_told_and_painted_on()
+    {
+        Run(5, All, All);
+        Run(2, 0, All, alive: false);
+        var d = Run(0.1, All, All);
+        Assert.That((d.Hold, d.Sections), Is.EqualTo((false, (ImplementSections?)null)));
+        Assert.That(_told[^1], Does.Contain("The ISOBUS implement is back"));
+    }
+
+    [Test]
     public void Gone_the_operator_switches_all_sections_off_and_goes_on_without_it()
     {
         Run(5, All, All);
-        Run(3, 0, All, alive: false);
+        Assert.That(Run(6, 0, All, alive: false).Hold, Is.True);
         Assert.That(Run(0.1, 0, 0, alive: false, inUse: false).Hold, Is.False);
         Assert.That(Run(60, 0, All, alive: false).Hold, Is.False, "another implement, without ISOBUS");
         Assert.That(_told, Has.Count.EqualTo(1));

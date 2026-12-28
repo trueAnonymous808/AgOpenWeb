@@ -50,6 +50,7 @@
 #agiocfg .ac-prog { flex: 1; min-width: 0; height: 40px; margin: 0; }
 #agiocfg #ac-stop { flex: none; width: 140px; }
 
+#agioiso #ai-vt { flex: none; width: auto; padding-inline: 14px; }
 :is(#ai-use, #am-mon, .au-both):not([hidden]) { display: flex; min-height: 0; }
 #agioiso > #ai-use, #agiocom > #am-mon { flex-direction: column; }
 #agioiso > #ai-use, #agiocom > #am-mon, #agioudp > .au-both { flex: 0 1 auto; }

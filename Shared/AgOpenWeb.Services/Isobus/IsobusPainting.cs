@@ -18,10 +18,14 @@ namespace AgOpenWeb.Services.Isobus;
 /// <item><b>Manual</b>: every section as the implement reports it.</item>
 /// <item><b>Automatic</b>: the program's own sections, whose painting has the valves' delays in it, but for one whose report
 /// has been another than what was commanded for <see cref="Lag"/>: that one as reported, until the two agree again.</item>
-/// <item><b>Gone</b> (its cable or the CAN adapter pulled, the task controller stopped): nobody knows what it does, and one that
-/// keeps to ISO 11783-10 stops by itself when it hears no task controller for 6 s. Nothing is painted, as with a lost machine module
-/// (<see cref="ISectionControlService.HoldPainting"/>), until it is back or the operator has had all sections off, to go on
-/// without it.</item>
+/// <item><b>Gone</b> (its cable or the CAN adapter pulled): the task controller drops it once it has heard nothing of it for 6 s,
+/// and one that keeps to ISO 11783-10 has stopped by itself by then, as it has heard no task controller for as long. Nothing is
+/// painted, as with a lost machine module (<see cref="ISectionControlService.HoldPainting"/>), until it is back or the operator
+/// has had all sections off, to go on without it.</item>
+/// <item><b>The task controller silent</b> (stopped, or its computer): the implement works on with what it was told last, for those
+/// 6 s. So long it is painted as it was reported last, whatever the buttons say, for no command reaches it; then as above. Held at
+/// once, 166 m² that had been sprayed were not on the map, to be sprayed twice. An implement that shuts at once is painted some
+/// seconds too long: the standard decides which of the two it is to be.</item>
 /// <item>Another number of sections than the program has: its states say nothing about the program's sections, which paint as
 /// they are (the operator is told of the difference elsewhere).</item>
 /// </list>
@@ -31,8 +35,10 @@ public sealed class IsobusPainting
 {
     /// <summary>How long a report may be behind the command: the way there and back is some 0.3 s, a valve needs a while.</summary>
     public static readonly TimeSpan Lag = TimeSpan.FromSeconds(1);
-    /// <summary>Without an implement for so long, it is gone.</summary>
-    public static readonly TimeSpan GoneAfter = TimeSpan.FromSeconds(1);
+    /// <summary>The task controller answering and without an implement for so long, it is gone (each further second painted 31 m²).</summary>
+    public static readonly TimeSpan GoneAfter = TimeSpan.FromSeconds(0.3);
+    /// <summary>How long an implement works on without a word of the task controller (ISO 11783-10).</summary>
+    public static readonly TimeSpan WorksOn = TimeSpan.FromSeconds(6);
     /// <summary>A section the implement keeps shut for so long is told.</summary>
     public static readonly TimeSpan TellAfter = TimeSpan.FromSeconds(3);
 
@@ -44,7 +50,9 @@ public sealed class IsobusPainting
 
     private readonly DateTime?[] _differs = new DateTime?[64];   // since when a section's report is not what was commanded
     private DateTime? _seen;        // when an implement was there last; null: none was, or the operator goes on without it
-    private bool _gone, _held;
+    private bool _gone, _held;      // told so; nothing is painted
+    private bool _silent, _released;   // since then: the task controller did not answer; the operator had all sections off
+    private ImplementSections? _last;  // as reported last; null: another number of sections than the program's
     private ulong _told;
 
     /// <param name="commanded">The program's sections as they go to the task controller, section 1 in bit 0.</param>
@@ -53,9 +61,10 @@ public sealed class IsobusPainting
     {
         if (!status.IsAlive || status.SectionCount == 0) return Without(status, inUse, now);
 
-        bool back = _gone && _held, first = _seen == null || _gone;
+        bool back = _gone, first = _seen == null || _gone;
         _seen = now;
-        _gone = _held = false;
+        _gone = _held = _silent = _released = false;
+        _last = null;
         string? tell = back ? OperatorText.Say("The ISOBUS implement is back: the map paints again").Wire : null;
         if (status.SectionCount != sections || sections > 64)
         {
@@ -63,6 +72,8 @@ public sealed class IsobusPainting
             return new Decision(null, false, tell, false);
         }
 
+        ulong all = sections == 64 ? ulong.MaxValue : (1UL << sections) - 1;
+        _last = new ImplementSections(all, status.ReportedSections & all);
         ulong follow = 0, shut = 0;
         for (int i = 0; i < sections; i++)
         {
@@ -95,22 +106,27 @@ public sealed class IsobusPainting
         if (_seen is not { } seen) return default;
         Array.Clear(_differs);
         _told = 0;
-        if (!inUse)
+        _silent |= !status.IsAlive;
+        _released |= !inUse;
+        // (seen last up to the timeout after the task controller's last word)
+        bool over = _held || now - seen >= (_silent ? WorksOn - IsobusTaskControllerService.AliveTimeout : GoneAfter);
+        if (_released && (over || !_silent))
         {
             // All sections off: nothing to paint, and from here on the operator works without it.
             _seen = null;
-            _gone = _held = false;
+            _gone = _held = _silent = _released = false;
             return default;
         }
+        _held = over;
         string? tell = null;
-        if (!_gone && (!status.IsAlive || now - seen >= GoneAfter))
+        if (!_gone && !_released && (_silent || over))
         {
-            _gone = _held = true;
+            _gone = true;
             tell = status.IsAlive
                 ? OperatorText.Say("The ISOBUS implement is gone: the map stops painting until it is back, or until you switch the sections off and on").Wire
                 : OperatorText.Say("ISOBUS task controller not answering: the map stops painting until it answers again, or until you switch the sections off and on").Wire;
         }
-        return new Decision(null, _held, tell, tell != null);
+        return new Decision(_silent && !_held ? _last : null, _held, tell, tell != null);
     }
 
     private static string Numbers(ulong bits)

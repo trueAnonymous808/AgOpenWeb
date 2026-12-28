@@ -1112,10 +1112,13 @@ public sealed class JobRun : IAsyncDisposable
                 continue;
             }
             double far = OutsideBoundaryM().Worst;
+            if (far <= 0) _saidInField = Said.Count;
             if (far > 25)
             {
                 // The run-off is the finding (RAN-OFF); the ground left from here is its consequence.
-                Problems.Add(F($"{Seconds:0.0} s: the tractor ran {far:0} m out of the field on pass {Pass} with no warning from AgOpenWeb to take over"));
+                string warned = Said.Skip(_saidInField).FirstOrDefault(e => e.Contains("has left the field", StringComparison.Ordinal)) is { } told
+                    ? "though AgOpenWeb had said at " + told[..told.IndexOf(" s:", StringComparison.Ordinal)] + " s to take over" : "with no warning from AgOpenWeb to take over";
+                Problems.Add(F($"{Seconds:0.0} s: the tractor ran {far:0} m out of the field on pass {Pass} {warned}"));
                 EndedBy = F($"the tractor ran {far:0} m out of the field at {Seconds:0} s and the job stopped");
                 EndedEarly = true;
                 break;
@@ -1195,6 +1198,7 @@ public sealed class JobRun : IAsyncDisposable
 
     private (int Min, int Max) _passRange;
     private string _tookOverWhy = "";
+    private int _saidInField;   // how much AgOpenWeb had said when the tractor was last in the field
     private bool? _handArrowUp;
     private bool _inFieldSinceMove = true;
     private readonly List<(int Pass, double V)> _handVisited = new();
@@ -1344,7 +1348,7 @@ public sealed class JobRun : IAsyncDisposable
     }
 
     /// <summary>Cultivated ground anywhere ahead of the implement, straight on until the outer boundary.</summary>
-    private bool WorkAheadInField((double E, double N, double Heading) tc)
+    public bool WorkAheadInField((double E, double N, double Heading) tc)
     {
         double fe = Math.Sin(tc.Heading), fn = Math.Cos(tc.Heading);
         for (double d = 2; d <= 5000; d += 2)

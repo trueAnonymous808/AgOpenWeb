@@ -471,6 +471,9 @@ public static class Jobs
     /// <summary>AutoSteer dropping out on its own, and the tractor running off the field.</summary>
     private static void JudgeAutoSteer(Scenario sc, JobRun r, JobAreas a, Action<Severity, string, string> flag)
     {
+        // Caught and logged, and the work went on: whatever came of it, it is a fault of its own.
+        var failed = r.Said.Where(s => s.Contains(" s: Error: ", StringComparison.Ordinal) || s.Contains(" s: Exception: ", StringComparison.Ordinal)).ToList();
+        if (failed.Count > 0) flag(Severity.Bug, "PROGRAM-ERROR", F($"{failed.Count} error(s) in the program during the job: {failed[0]}"));
         var offs = r.Said.Where(s => s.Contains("AutoSteer off", StringComparison.Ordinal)).ToList();
         // At the end of a played route AutoSteer goes off by design, with the reason (P7): the
         // last off, on a route AgOpenWeb then said was complete. One anywhere else is a drop.
