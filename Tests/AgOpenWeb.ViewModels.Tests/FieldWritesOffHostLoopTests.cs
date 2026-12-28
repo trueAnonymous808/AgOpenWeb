@@ -8,6 +8,7 @@ using AgOpenWeb.Models.Base;
 using AgOpenWeb.Models.Track;
 using AgOpenWeb.Services;
 using AgOpenWeb.Services.GeoJson;
+using AgOpenWeb.Services.Storage;
 using AgOpenWeb.Services.Threading;
 
 namespace AgOpenWeb.ViewModels.Tests;
@@ -15,8 +16,9 @@ namespace AgOpenWeb.ViewModels.Tests;
 /// <summary>
 /// The field files written while driving are written off the host loop (#1245). On an SD card a write
 /// can take seconds while the card erases; written on the loop, it stopped the page's frames (past
-/// 2.5 s the page dropped its link) and held its commands, AutoSteer off included. Here the active
-/// track's file is a named pipe, so its write lasts until the test reads it: the loop must go on.
+/// 2.5 s the page dropped its link) and held its commands, AutoSteer off included. Here the file the
+/// active track is written to (beside its own, then renamed over it: <see cref="AtomicFile"/>) is a
+/// named pipe, so its write lasts until the test reads it: the loop must go on.
 /// </summary>
 [TestFixture]
 [NonParallelizable] // ConfigurationStore.Instance
@@ -39,7 +41,7 @@ public class FieldWritesOffHostLoopTests
     [Test]
     public async Task The_host_loop_runs_while_the_active_track_is_saved()
     {
-        string file = Path.Combine(_dir, "ActiveTrack.txt");
+        string file = Path.Combine(_dir, "ActiveTrack.txt") + AtomicJsonFile.TempSuffix;
         using (var made = Process.Start(new ProcessStartInfo("mkfifo") { ArgumentList = { file } })!) made.WaitForExit();
 
         using var loop = new HostLoopDispatcher();
@@ -65,9 +67,13 @@ public class FieldWritesOffHostLoopTests
         loop.Post(() => vm.SelectTrackAt(0));
         bool loopRan = loop.InvokeAsync(() => { }).Wait(TimeSpan.FromSeconds(2));
 
-        string written;
-        using (var reader = new StreamReader(new FileStream(file, FileMode.Open, FileAccess.Read)))
-            written = await reader.ReadToEndAsync(); // the write ends here, whatever the result above
+        // The write ends here, whatever the result above. Opening the pipe waits for its writer: if none
+        // comes the test fails, instead of holding the whole suite for ever.
+        string written = await Task.Run(() =>
+        {
+            using var reader = new StreamReader(new FileStream(file, FileMode.Open, FileAccess.Read));
+            return reader.ReadToEnd();
+        }).WaitAsync(TimeSpan.FromSeconds(30));
 
         Assert.Multiple(() =>
         {
