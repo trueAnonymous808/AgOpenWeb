@@ -9,23 +9,44 @@
  },
  "runs": [
   {
-   "tag": "n8d",
+   "tag": "n9a",
    "build": "new",
-   "seed": 133000,
+   "seed": 140000,
+   "count": 36,
+   "env": "SEASON_REAL=1 SEASON_SAMEDAY=1 SEASON_GROUND=Good,Rough SEASON_ALL=1 SEASON_ROLLZERO=turned SEASON_S=1800 SEASON_METHOD=Auto SEASON_TUNE=1 SEASON_FIELD=0 SEASON_LEVEL=roughly"
+  },
+  {
+   "tag": "n9b",
+   "build": "new",
+   "seed": 141000,
+   "count": 36,
+   "env": "SEASON_REAL=1 SEASON_SAMEDAY=1 SEASON_GROUND=Good,Rough SEASON_ALL=1 SEASON_ROLLZERO=turned SEASON_S=1800 SEASON_METHOD=Auto SEASON_TUNE=1 SEASON_FIELD=0 SEASON_LEVEL=precise"
+  },
+  {
+   "tag": "n9c",
+   "build": "new",
+   "seed": 142000,
+   "count": 36,
+   "env": "SEASON_REAL=1 SEASON_SAMEDAY=1 SEASON_GROUND=Good,Rough SEASON_ALL=1 SEASON_ROLLZERO=turned SEASON_S=1800 SEASON_METHOD=Auto SEASON_TUNE=1 SEASON_FIELD=0 SEASON_LEVEL=badly"
+  },
+  {
+   "tag": "n9d",
+   "build": "new",
+   "seed": 143000,
    "count": 72,
    "env": "SEASON_REAL=1 SEASON_SAMEDAY=1 SEASON_GROUND=Good,Rough SEASON_ALL=1 SEASON_ROLLZERO=turned SEASON_S=1800 SEASON_METHOD=Auto SEASON_TUNE=1 SEASON_FIELD=1 SEASON_LEVEL=roughly"
   },
   {
-   "tag": "n8f",
+   "tag": "n9e",
    "build": "new",
-   "seed": 135000,
-   "count": 72,
-   "env": "SEASON_REAL=1 SEASON_SAMEDAY=1 SEASON_GROUND=Good,Rough SEASON_ALL=1 SEASON_ROLLZERO=turned SEASON_S=1800 SEASON_METHOD=Auto SEASON_TUNE=1 SEASON_FIELD=1 SEASON_LEVEL=precise"
+   "seed": 144000,
+   "count": 36,
+   "env": "SEASON_REAL=1 SEASON_SAMEDAY=1 SEASON_GROUND=Good,Rough SEASON_ALL=1 SEASON_ROLLZERO=turned SEASON_S=1800 SEASON_METHOD=Auto SEASON_TUNE=1 SEASON_FIELD=0 SEASON_LEVEL=roughly SEASON_JOB=Contour"
   }
  ],
  "jobs": [
   {
-   "tag": "pj8",
+   "tag": "pj9",
    "build": "new",
    "shards": [
     "J6",

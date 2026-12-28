@@ -275,6 +275,27 @@ public class SteerRunawayDetectorTests
         Assert.That(d.HadSteeredWell, Is.True);
     }
 
+    /// <summary>
+    /// A steering that has shown it turns the wheels the right way: a bump that knocks them 2° away while the set point goes
+    /// the other way, and the motor brings them back. It switched AutoSteer off about once in fifty hours of rough ground.
+    /// The same from a steering that has shown nothing yet may be a motor the wrong way round.
+    /// </summary>
+    [Test]
+    public void ABumpAfterGoodSteering_IsNoRunaway([Values] bool steeredWell, [Values(1, -1)] int side)
+    {
+        var d = new SteerRunawayDetector();
+        double t = steeredWell ? SteerWell(d, 0, SteerRunawayDetector.SteeredWellS + 1) : 0;
+        for (int i = 0; i < 20; i++) Assert.That(d.Add(t + i * 0.05, 0, 0, 40), Is.False);
+        t += 1;
+        bool found = false;
+        for (int i = 0; i <= 20; i++)
+        {
+            double s = i * 0.05, wheels = s <= 0.2 ? -11 * s : Math.Min(5, -2.2 + 15 * (s - 0.2));
+            found |= d.Add(t + s, side * wheels, side * Math.Min(5, 30 * s), 60);
+        }
+        Assert.That(found, Is.EqualTo(!steeredWell));
+    }
+
     [Test]
     public void ARunawayBeforeTheWheelsFollowedTheSetPointForLong_IsNotToldAsPushed()
     {

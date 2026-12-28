@@ -43,6 +43,11 @@ namespace AgOpenWeb.Services.AutoSteer;
 /// message, and the GPS log has no wheel angle.
 /// </para>
 /// <para>
+/// So after steering well it takes twice the movement, over twice the time: a bump knocks the wheels
+/// 2° away and the motor brings them back, and AutoSteer is not to go off for that, while a sensor
+/// that came loose goes on and on.
+/// </para>
+/// <para>
 /// Steering well is two things, both counted only while the motor drives. Time near the set
 /// point: <see cref="SteeredWellS"/> in all, only the time between two readings both within
 /// <see cref="WellErrorDeg"/> of it. And gaps closed: near a set point that never moves the
@@ -237,15 +242,16 @@ public sealed class SteerRunawayDetector
         // From then on nothing asked for this movement any more; never asked for: from the first reading on.
         double asked = side > 0 ? _askedRightS : _askedLeftS;
         double from = double.IsNaN(asked) ? double.NegativeInfinity : asked + AnswerS;
+        int times = HasSteeredWell ? 2 : 1;   // (pushed, not driven: the class comment)
         for (int k = 1; k < _count; k++)
         {
             int i = (_head - k + Capacity) % Capacity;
             double dt = tS - _t[i];
-            if (dt < 0 || dt > WindowS || _t[i] < from) break;
+            if (dt < 0 || dt > times * WindowS || _t[i] < from) break;
             double e = _actual[i] - _setPoint[i];
             double away = (actualDeg - _actual[i]) * side;
             double grew = Math.Abs(err) - Math.Abs(e);
-            if (away >= AwayDeg && grew >= AwayDeg)
+            if (away >= times * AwayDeg && grew >= times * AwayDeg)
             {
                 LastActualDeg = actualDeg; LastSetPointDeg = setPointDeg;
                 LastTrace = Trace(tS);
