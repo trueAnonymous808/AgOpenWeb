@@ -182,6 +182,8 @@ public sealed class EmulatedTaskController : IDisposable
 
     public int Count(byte pgn) { lock (_lock) return Received.TryGetValue(pgn, out var n) ? n : 0; }
 
+    /// <summary>What was asked with PGN 241 since the given clock time.</summary>
+    public bool[] ModesAskedSince(long ms) { lock (_lock) return ModeRequests.Where(r => r.Ms >= ms).Select(r => r.Enabled).ToArray(); }
     /// <summary>Count of PGN 241 since the given clock time.</summary>
     public int ModeRequestsSince(long ms) { lock (_lock) return ModeRequests.Count(r => r.Ms >= ms); }
 

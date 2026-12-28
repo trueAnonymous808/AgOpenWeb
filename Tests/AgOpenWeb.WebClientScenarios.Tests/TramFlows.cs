@@ -292,7 +292,7 @@ public static class TramFlows
             var s0 = (await HostSystemAsync(op))!;
             string before = hostValue(s0);
             if (!await SetAsync(op, box, value, what)) return;
-            await Task.Delay(500);
+            await op.Screen.WaitForAsync($"document.querySelector('{box}').value !== '{value}'", 2000);   // (a refused one is written over)
             var told = await op.ToldAsync();
             var host = op.HostSaid();
             var s1 = (await HostSystemAsync(op))!;
@@ -349,7 +349,8 @@ public static class TramFlows
         // Careless: 0 passes on a boundary system means one lap (#112).
         await op.ToldAsync(); op.HostSaid();
         if (!await SetAsync(op, "#fb-tram-passes", "0", "Passes")) return;
-        await Task.Delay(500);   // the editor writes the value in use back after 700 ms (tramSetTyped), as in CarelessAsync
+        // The editor writes the value in use back 0.7 s after the typing (tramSetTyped), later on a busy computer.
+        await op.Screen.WaitForAsync("document.getElementById('fb-tram-passes').value !== '0'", 3000);
         var s1 = (await HostSystemAsync(op))!;
         string box = await op.PageAsync<string>("() => document.getElementById('fb-tram-passes').value");
         if (s1.PassCount >= 1) op.S.Ok($"0 passes on a boundary system: {s1.PassCount} lap(s) kept (#112)");

@@ -452,6 +452,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
         set
         {
             _synchronousMode = value;
+            _guidance.Smart.CoarseSearch = value ? false : null;   // (a test's drive does not depend on how busy its computer is)
             if (value && !SpinWait.SpinUntil(() => Volatile.Read(ref _processing) == 0, TimeSpan.FromSeconds(10)))
                 throw new InvalidOperationException("Synchronous mode: the GPS cycle running in the background did not finish in 10 s.");
         }

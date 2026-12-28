@@ -382,6 +382,8 @@ public static class ControlLostScenarios
         await Task.Delay(Math.Max(0, 6000 - (int)(ModuleListener.NowMs - t0)));
         op.Wifi.Mode = LinkMode.Up;
         await Task.Delay(2500);
+        // On a busy computer the new link alone can take the 2.5 s: the seat is the tablet's as long as the grace runs.
+        await op.WaitForAsync("iHoldControl", (int)Math.Max(1, GraceMs - (ModuleListener.NowMs - t0)));
         vt = await op.ViewAsync(); vp = await phone.ViewAsync();
         s.Step($"link back: tablet {vt}, second tablet {vp}");
         if (vt.HoldsControl && vp.HoldsControl) s.Problem(Severity.Safety, "TWO-OPERATORS", "after the link came back both screens hold control");

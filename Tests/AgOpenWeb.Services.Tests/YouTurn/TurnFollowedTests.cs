@@ -99,7 +99,7 @@ public class TurnFollowedTests
             if (motor.Known && !simulator)
                 store.SmartSteering.Learnt = new SteerLearnt(GearDelayS: motor.DelayS + 0.5 / motor.AnswerPerS, GearRightDegS: motor.RateDegS, GearLeftDegS: motor.RateDegS,
                     GearAnswerPerS: motor.AnswerPerS, MotorDelayS: motor.DelayS, MotorAnswerPerS: motor.AnswerPerS);
-            var step = new SmartSteeringStep(store, steer, NullLogger.Instance);
+            var step = new SmartSteeringStep(store, steer, NullLogger.Instance) { CoarseSearch = false };
             var (path, turnM) = Path(shape);
             double e = 0, n = -3 * v, h = 0, along = 0, worst = 0, after = 0, moved = 0, last = 0;
             int at = 0;
@@ -259,6 +259,34 @@ public class TurnFollowedTests
         Assert.That(Math.Abs(eased[0].Heading - Math.Asin(-eased[0].Northing / curve)) / Deg, Is.LessThan(1.5), "the way the pass goes there");
         var straight = new TurnEasing().Eased(turn, 2.8, 3.3, slow);
         Assert.That(Off(straight[0], curve), Is.GreaterThan(0.1), "(taken for straight: beside it)");
+    }
+
+    /// <summary>
+    /// The way it is eased over ends on a point of the pass, but for the rounding: the stretch left over had no length, the
+    /// turn's first place was no number, the GPS cycle failed, and the turn before was driven once more (job J17, 2026-12-28).
+    /// </summary>
+    [Test]
+    public void Whatever_the_way_of_the_pass_it_has_a_place_everywhere([Values(0.3, 1.7, 2.5, 3.3)] double speedMs, [Values(4, 9, 25)] double wheelsDegS)
+    {
+        var easing = new TurnEasing();
+        var wrong = new List<string>();
+        for (int deg = 0; deg < 360; deg++)
+        {
+            double h = deg * Deg, sin = Math.Sin(h), cos = Math.Cos(h);
+            Vec3 Turned(double e, double n) => new(217 + e * cos + n * sin, -139 - e * sin + n * cos, 0);
+            var planned = Path(Shape.HalfRound).Path;
+            var turn = planned.Select(p => Turned(p.Easting, p.Northing)).ToList();
+            var ends = new TurnEnds(Enumerable.Range(1, 50).Select(i => Turned(planned[0].Easting, planned[0].Northing - i * TurnEnds.ApartM)).ToList(),
+                Enumerable.Range(1, 50).Select(i => Turned(planned[^1].Easting, planned[^1].Northing - i * TurnEnds.ApartM)).ToList());
+            try
+            {
+                var eased = easing.Eased(turn, 2.8, speedMs, wheelsDegS, ends);
+                if (eased.Any(p => !double.IsFinite(p.Easting + p.Northing + p.Heading))) wrong.Add(deg + " no number");
+                else if (Math.Sqrt(Math.Pow(eased[0].Easting - turn[0].Easting, 2) + Math.Pow(eased[0].Northing - turn[0].Northing, 2)) > 6) wrong.Add(deg + " another turn");
+            }
+            catch (Exception ex) { wrong.Add(deg + " " + ex.GetType().Name); }
+        }
+        Assert.That(wrong, Is.Empty, wrong.Count + " of 360");
     }
 
     private static double Length(List<Vec3> path, int to)

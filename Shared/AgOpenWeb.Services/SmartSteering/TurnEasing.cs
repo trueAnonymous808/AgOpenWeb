@@ -70,13 +70,13 @@ public sealed class TurnEasing
         double wayOut = Math.Max(way, Math.Min(RoomAtEnd * way, Math.Min(MostRadiiAtEnd / _tightest, MostOfLastArc * _lastArcM)));
         if (way == 0) { _wayM = 0; return turn; }
         if (same && _wayM > 0 && Math.Abs(way - _wayM) < 0.25 && Math.Abs(wayOut - _wayOutM) < 0.25) return _eased;
-        _wayM = way;
-        _wayOutM = wayOut;
+        _wayM = 0;   // (nothing is worked out until it is done: the turn before is never returned for this one)
         int steps = Math.Max(1, (int)Math.Ceiling(_lengthM / StepM));
         Mean(turn, ends, way, wayOut, steps, _once);
         // Once over the way between the planner's points as well: they are joined by chords, and a mean that holds now four of
         // their corners, now five, bends more and less in turn, with the wheels after it
         Mean(_once, default, PointsApartM, PointsApartM, steps, _eased);
+        (_wayM, _wayOutM) = (way, wayOut);
         return _eased;
     }
 
@@ -178,7 +178,8 @@ public sealed class TurnEasing
             double other = PathAhead.Wrap(Heading(end + 2 * way, end + way) - Heading(end + 3 * way, end + 2 * way));
             if (Math.Abs(last - other) < Math.Abs(last) / 4) heading += last / 2;
         }
-        into.Add(new Vec2(at.Easting + Math.Sin(heading) * byM, at.Northing + Math.Cos(heading) * byM));
+        // (nothing left over but the rounding, when the way ends on a point of the pass: a stretch without a length has no places)
+        if (byM > 1e-6 || into.Count == 0) into.Add(new Vec2(at.Easting + Math.Sin(heading) * byM, at.Northing + Math.Cos(heading) * byM));
     }
 
     private double Heading(int from, int to) => Math.Atan2(_points[to].Easting - _points[from].Easting, _points[to].Northing - _points[from].Northing);
@@ -187,7 +188,7 @@ public sealed class TurnEasing
     private (double E, double N) Upto(double at, ref int i)
     {
         while (i + 2 < _along.Count && _along[i + 1] < at) i++;
-        double gone = at - _along[i], f = gone / (_along[i + 1] - _along[i]);
+        double gone = at - _along[i], len = _along[i + 1] - _along[i], f = len > 0 ? gone / len : 0;
         Vec2 a = _points[i], b = _points[i + 1];
         return (_sumE[i] + gone * (a.Easting + f / 2 * (b.Easting - a.Easting)), _sumN[i] + gone * (a.Northing + f / 2 * (b.Northing - a.Northing)));
     }

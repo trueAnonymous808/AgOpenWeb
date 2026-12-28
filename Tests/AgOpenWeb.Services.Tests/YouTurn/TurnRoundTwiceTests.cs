@@ -72,7 +72,7 @@ public class TurnRoundTwiceTests
             var steer = Substitute.For<IAutoSteerService>();
             steer.LastSteerDataUtc.Returns(_ => DateTime.UtcNow);
             steer.LastSteerData.Returns(_ => new SteerModuleData(wheels, 0, 0, false, false, false, false, 0));
-            var step = new SmartSteeringStep(new ConfigurationStore(), steer, NullLogger.Instance);
+            var step = new SmartSteeringStep(new ConfigurationStore(), steer, NullLogger.Instance) { CoarseSearch = false };
             var path = Path();
             double first = double.NaN;
             for (int i = 0; i < 6; i++)
@@ -104,7 +104,7 @@ public class TurnRoundTwiceTests
             var steer = Substitute.For<IAutoSteerService>();
             steer.LastSteerDataUtc.Returns(_ => DateTime.UtcNow);
             steer.LastSteerData.Returns(_ => new SteerModuleData(wheels, 0, 0, false, false, false, false, 0));
-            var step = new SmartSteeringStep(new ConfigurationStore(), steer, NullLogger.Instance);
+            var step = new SmartSteeringStep(new ConfigurationStore(), steer, NullLogger.Instance) { CoarseSearch = false };
             // up, half round to the right on 10 m, and 40 m back down
             var path = new List<Vec3>();
             for (double d = 0; d < 5; d += 0.5) path.Add(new Vec3(0, d, 0));
