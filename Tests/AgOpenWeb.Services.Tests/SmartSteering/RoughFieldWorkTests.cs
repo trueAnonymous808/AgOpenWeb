@@ -296,7 +296,7 @@ public partial class RoughFieldWorkTests
         double warnedT = -99, offWas = 0, offT = -99;
         int flips = 0; double lastExtreme = 0, extremeT = 0;
         var asked = new Queue<double>();
-        for (int i = 0; i < (int)Math.Round(m.Dead / 0.01); i++) asked.Enqueue(0);
+        for (int i = 0; i < (int)Math.Round(m.Dead / 0.01); i++) asked.Enqueue(double.NaN);
         void Find(double t, string what, string detail)
         {
             if (rep.Findings.Any(f => f.What == what && t - f.T < 40)) return;
@@ -457,8 +457,10 @@ public partial class RoughFieldWorkTests
             double e0 = e, n0 = n;
             for (int i = 0; i < 10; i++)
             {
-                asked.Enqueue(target);
+                // the angle and that it steers come in one message: what was asked for while it did not is not driven to afterwards
+                asked.Enqueue(engaged && !letGo ? target : double.NaN);
                 double now = asked.Dequeue();
+                if (double.IsNaN(now)) now = reading + seenBy;
                 double limit = 0;
                 if (engaged && letGo) { }
                 else if (engaged)
