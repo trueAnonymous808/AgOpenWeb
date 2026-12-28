@@ -135,14 +135,14 @@ function ntripAdvice(s) {
   if (!s.ntripEnabled || !ns || (ns.state !== NT_WAITING && ns.state !== NT_GAVE_UP)) return '';
   const again = ns.state === NT_WAITING ? ' ' + tr('Trying again in {n} s.', { n: Math.round(ns.retrySeconds) }) : '';
   switch (ns.lastError) {
-    case 3: return tr('Check the user name and password.') + ' ' + tr('Some casters also answer like this when the mount point is wrong.') + again;
-    case 4: return tr('Check the mount point. Capitals matter.') + again;
-    case 5: return tr('The service is busy, starting up, or this login is already in use.') + again;
-    case 2: return tr('Check the address and the internet connection.') + again;
-    case 1: return tr('There is no network connection.') + again;
-    case 6: return tr('Some services need the position: check that the GPS has one.') + again;
-    case 7: return tr('The connection dropped.') + again;
-    default: return tr('Check the address, port and mount point.') + again;
+    case 3: return I18n.text(tr('Check the user name and password.')) + ' ' + I18n.text(tr('Some casters also answer like this when the mount point is wrong.')) + again;
+    case 4: return I18n.text(tr('Check the mount point. Capitals matter.')) + again;
+    case 5: return I18n.text(tr('The service is busy, starting up, or this login is already in use.')) + again;
+    case 2: return I18n.text(tr('Check the address and the internet connection.')) + again;
+    case 1: return I18n.text(tr('There is no network connection.')) + again;
+    case 6: return I18n.text(tr('Some services need the position: check that the GPS has one.')) + again;
+    case 7: return I18n.text(tr('The connection dropped.')) + again;
+    default: return I18n.text(tr('Check the address, port and mount point.')) + again;
   }
 }
 // What works and what does not, in the order a connection is made.
@@ -220,7 +220,7 @@ document.getElementById('nio-svc-switch').addEventListener('pointerdown', e => {
   if (!iHoldControl || !ns) return;
   const toMain = ns.usingFallback;
   showConfirm(toMain ? tr('Switch to the main service') : tr('Switch to the fallback service'),
-    tr('GPS may lose RTK and the position may shift a little.') + ' ' + (toMain ? tr('Switch to the main service?') : tr('Switch to the fallback service?')),
+    I18n.text(tr('GPS may lose RTK and the position may shift a little.')) + ' ' + (toMain ? I18n.text(tr('Switch to the main service?')) : I18n.text(tr('Switch to the fallback service?'))),
     () => {
       // The service may have changed while the question was open (an automatic switch): then there is nothing left to do.
       const now = statusBar && statusBar.ntripSession;
@@ -473,7 +473,7 @@ document.getElementById('nt-use').addEventListener('pointerdown', e => {
   if (ntripProfileInUse(p)) return;
   const go = () => transport.send('ntrip.use|' + p.id);
   const ns = s.ntripSession;
-  if (ns && ns.state !== 0) showConfirm(tr('Use this profile'), tr('GPS may lose RTK and the position may shift a little.') + ' ' + tr('Connect with {name}?', { name: p.name }), go);
+  if (ns && ns.state !== 0) showConfirm(tr('Use this profile'), I18n.text(tr('GPS may lose RTK and the position may shift a little.')) + ' ' + tr('Connect with {name}?', { name: p.name }), go);
   else go();
 });
 function selectedNtProfile() { return (ntripProfiles && ntripProfiles.profiles.find(p => p.id === ntSelId)) || null; }
@@ -491,7 +491,7 @@ function renderNtripList() {
       + '<div class="nt-caster"></div><div class="nt-def">' + (p.isDefault ? '★' : '') + '</div>';
     row.querySelector('.nt-name').textContent = p.name;
     const inUse = ntripProfileInUse(p);
-    row.querySelector('.nt-mount').textContent = p.mountPoint + (inUse ? ' · ' + tr('in use') : '');
+    row.querySelector('.nt-mount').textContent = p.mountPoint + (inUse ? ' · ' + I18n.text(tr('in use')) : '');
     if (inUse) row.querySelector('.nt-name').style.color = '#22c55e';
     // With a fallback the column names both services; without one it is just the caster.
     const caster = row.querySelector('.nt-caster');
@@ -606,7 +606,7 @@ function renderNtripMounts() {
   const count = items.length > MAX_ROWS ? tr('{n} mount points, showing {m}. Search to narrow it down.', { n: items.length, m: MAX_ROWS })
     : tr('{n} mount points', { n: items.length });
   document.getElementById('ntm-status').textContent = loading ? tr('Loading...')
-    : partial ? count + ' ' + tr('Only part of the list arrived.')
+    : partial ? count + ' ' + I18n.text(tr('Only part of the list arrived.'))
     : ntripMounts.status.startsWith('error:') ? hostText(ntripMounts.status.slice(6))   // the caster's own reason
     : count;
   const list = document.getElementById('ntm-list');
@@ -618,7 +618,7 @@ function renderNtripMounts() {
     row.innerHTML = '<span class="ntm-top"><span class="ntm-mount" translate="no"></span><span class="ntm-km" translate="no"></span></span><span class="ntm-sub"></span>';
     row.querySelector('.ntm-mount').textContent = m.mount;
     row.querySelector('.ntm-km').textContent = km;
-    row.querySelector('.ntm-sub').textContent = [m.name, m.format, m.systems, m.country, m.needsPosition ? tr('needs your position') : ''].filter(Boolean).join(' · ');
+    row.querySelector('.ntm-sub').textContent = [m.name, m.format, m.systems, m.country, m.needsPosition ? I18n.text(tr('needs your position')) : ''].filter(Boolean).join(' · ');
     row.addEventListener('pointerdown', e => {
       e.stopPropagation();
       document.getElementById(_ntmFor === 'fallback' ? 'nte-fb-mount' : 'nte-mount').value = m.mount;

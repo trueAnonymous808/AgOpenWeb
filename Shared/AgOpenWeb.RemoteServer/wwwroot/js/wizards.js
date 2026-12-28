@@ -51,8 +51,8 @@ function wzShowGone() {
   asSetText('wz-validation', '');
   const el = (cls, text) => { const d = document.createElement('div'); d.className = cls; d.textContent = text; return d; };
   wzContent.replaceChildren(el('wz-h1', tr('The steer wizard was closed')),
-    el('wz-desc', tr('The program closed the steer wizard: the screen in control stopped answering it for a moment (another window in front of it, the tablet asleep, the link lost).') +
-      (w && w.testActive ? ' ' + tr('The test that was running was stopped.') : '')),
+    el('wz-desc', I18n.text(tr('The program closed the steer wizard: the screen in control stopped answering it for a moment (another window in front of it, the tablet asleep, the link lost).')) +
+      (w && w.testActive ? ' ' + I18n.text(tr('The test that was running was stopped.')) : '')),
     el('wz-desc', tr('What the finished steps set is saved. Close this and open the wizard again to go on.')));
 }
 document.getElementById('wz-cancel').addEventListener('pointerdown', e => { e.stopPropagation(); wzClose(true); });
