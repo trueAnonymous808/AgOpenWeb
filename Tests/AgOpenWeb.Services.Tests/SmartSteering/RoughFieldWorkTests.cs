@@ -626,7 +626,7 @@ public partial class RoughFieldWorkTests
             else
             {
                 if (engaged && t - quietSince > 10 && Math.Abs(v) > 0.3) Find(t, "AutoSteer on and no guidance", r.StatusMessage ?? "");
-                trace?.AppendLine(FormattableString.Invariant($"{t:F1} e {e:F2} n {n:F2} h {Deg(hd):F1} seen {r.Heading:F1} v {v * 3.6:F1} by hand {handWheel:F1} engaged {engaged} rev {r.IsReverse} in {inside:F0} {r.YouTurnNotice}"));
+                trace?.AppendLine(FormattableString.Invariant($"{t:F1} e {e:F2} n {n:F2} h {Deg(hd):F1} seen {r.Heading:F1} v {v * 3.6:F1} by hand {handWheel:F1} shown {g?.HowManyPathsAway} engaged {engaged} rev {r.IsReverse} in {inside:F0} {r.YouTurnNotice}"));
             }
             lastHeading = h;
         }

@@ -10,6 +10,7 @@ using AgOpenWeb.Models.Base;
 using AgOpenWeb.Models.Configuration;
 using AgOpenWeb.Models.Guidance;
 using AgOpenWeb.Models.State;
+using AgOpenWeb.Models.Timing;
 using AgOpenWeb.Services;
 using AgOpenWeb.Services.AutoSteer;
 using AgOpenWeb.Services.Coverage;
@@ -153,6 +154,50 @@ public class ClosedPassSeamPipelineTests
             IsValid = true,
         });
         return _results[^1];
+    }
+
+    // Driven by hand round a three-cornered field, 0.8 m outside the lap 6 m in (4 m passes), with another lap shown at first: the
+    // lap the tractor is on is shown, in the corners too, so that AutoSteer switched on there takes that one. The point ahead that
+    // picks the pass is nearer the next side there and picked another lap: the tractor swung out to it, a width away.
+    // Steered off it on a straight side, the next one in is shown.
+    [Test]
+    public void The_lap_shown_is_the_one_driven_through_the_corners()
+    {
+        var config = ConfigurationStore.Instance;
+        config.Tool.Width = 4;
+        config.Tool.SetSectionWidth(0, 400);
+        config.AutoSteer.NextGuidanceTime = 1.5;
+        var fence = new List<Vec3> { new(-80, -80, 0), new(-80, 80, 0), new(80, -80, 0) };
+        _pipeline.SetBoundary(new Boundary
+        {
+            OuterBoundary = new BoundaryPolygon { Points = fence.Select(p => new BoundaryPoint(p.Easting, p.Northing, 0)).ToList() },
+        });
+        var points = CurveProcessing.DensifyLoop(fence);
+        _pipeline.SetActiveTrack(new Models.Track.Track
+        {
+            Name = "Boundary Curve", Points = points, Type = Models.Track.TrackType.Curve, IsClosed = true,
+        }, passNumber: 0, nudgeOffset: 0);
+        var lap = CurveProcessing.ResampleUniform(CurveProcessing.CurvePass(points, 6, closed: true, config.PassCornerRadius).Points, 0.25);
+        var clock = new TestClock();
+        Clock.Set(clock);
+        try
+        {
+            int Shown(double e, double n, double h) { clock.AdvanceMs(100); return Cycle(e, n, h).Guidance!.HowManyPathsAway; }
+            var other = new List<string>();
+            for (int i = 0; i + 1 < lap.Count; i++)
+            {
+                double way = Math.Atan2(lap[i + 1].Easting - lap[i].Easting, lap[i + 1].Northing - lap[i].Northing);
+                int pass = Shown(lap[i].Easting - 0.8 * Math.Cos(way), lap[i].Northing + 0.8 * Math.Sin(way), way);
+                if (pass != 1) other.Add($"{pass} at ({lap[i].Easting:F0},{lap[i].Northing:F0})");
+            }
+            Assert.That(other, Is.Empty, $"{other.Count} of {lap.Count} fixes on another lap");
+
+            double h = 35 * Math.PI / 180, e = -74;
+            int last = 1;
+            for (int i = 0; i < 20; i++, e += 0.25 * Math.Sin(h)) last = Shown(e, -20 + 0.25 * i * Math.Cos(h), h);
+            Assert.That(last, Is.EqualTo(2), "steered off it, the next lap in");
+        }
+        finally { Clock.Reset(); }
     }
 
     // A square field: the lap goes into its corners as far as the tractor can be steered round them, not only as far as its

@@ -335,6 +335,7 @@ autosteer.maxSteerAngle
   app      GuidanceStep.CalculateTrackGuidance  (via VehicleConfig.MinTurningRadius > ConfigurationStore.PassCornerRadius)
   app      GuidanceStep.CalculateYouTurnGuidance
   app      GuidanceStep.GuideLines  (via VehicleConfig.MinTurningRadius > ConfigurationStore.PassCornerRadius)
+  app      GuidanceStep.NearestLine  (via VehicleConfig.MinTurningRadius > ConfigurationStore.PassCornerRadius)
   app      GuidanceStep.Run
   app      GuidanceStep.Run  (via VehicleConfig.MinTurningRadius > ConfigurationStore.PassCornerRadius)
   app      GuidanceStep.ToolPass  (via VehicleConfig.MinTurningRadius > ConfigurationStore.PassCornerRadius)
@@ -2077,6 +2078,7 @@ tool.type
   writes   ToolConfig.IsToolFrontFixed, ToolConfig.IsToolRearFixed, ToolConfig.IsToolTBT, ToolConfig.IsToolTrailing
   app      GuidanceStep.CalculateTrackGuidance  (via ConfigurationStore.PassCornerRadius)
   app      GuidanceStep.GuideLines  (via ConfigurationStore.PassCornerRadius)
+  app      GuidanceStep.NearestLine  (via ConfigurationStore.PassCornerRadius)
   app      GuidanceStep.Run  (via ConfigurationStore.PassCornerRadius)
   app      GuidanceStep.ToolPass  (via ConfigurationStore.PassCornerRadius)
   app      GuidanceStep.UpdateDisplayTrack  (via ConfigurationStore.PassCornerRadius)
@@ -2256,6 +2258,7 @@ uturn.radius
   app      GuidanceStep.CalculateTrackGuidance  (via ConfigurationStore.PassCornerRadius)
   app      GuidanceStep.CalculateYouTurnGuidance
   app      GuidanceStep.GuideLines  (via ConfigurationStore.PassCornerRadius)
+  app      GuidanceStep.NearestLine  (via ConfigurationStore.PassCornerRadius)
   app      GuidanceStep.Run  (via ConfigurationStore.PassCornerRadius)
   app      GuidanceStep.ToolPass  (via ConfigurationStore.PassCornerRadius)
   app      GuidanceStep.UpdateDisplayTrack  (via ConfigurationStore.PassCornerRadius)
@@ -2529,6 +2532,7 @@ vehicle.wheelbase
   app      GuidanceStep.CalculateTrackGuidance  (via VehicleConfig.MinTurningRadius > ConfigurationStore.PassCornerRadius)
   app      GuidanceStep.CalculateYouTurnGuidance
   app      GuidanceStep.GuideLines  (via VehicleConfig.MinTurningRadius > ConfigurationStore.PassCornerRadius)
+  app      GuidanceStep.NearestLine  (via VehicleConfig.MinTurningRadius > ConfigurationStore.PassCornerRadius)
   app      GuidanceStep.Run
   app      GuidanceStep.Run  (via VehicleConfig.MinTurningRadius > ConfigurationStore.PassCornerRadius)
   app      GuidanceStep.ToolPass  (via VehicleConfig.MinTurningRadius > ConfigurationStore.PassCornerRadius)
