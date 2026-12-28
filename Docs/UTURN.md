@@ -10,6 +10,13 @@ Every rule of the U-turn system, with its reasons and its AgOpenGPS references. 
 > page hides them, and a planner turn reads neither.
 
 
+**How a turn is driven** (the model steering, whichever method planned the turn):
+- The path is arcs and straights; `TurnEasing` makes it one the wheels can follow. Every place becomes the mean of the path over the way driven while the wheels turn from one to the other (speed × change ÷ the gear's rate, a metre at least, the turn's radius at most). It has the same arcs, lies a few centimetres inside them, and begins on the pass before the turn does. Towards its end the way grows to 2.5 times as much, so that the wheels are straight again when the tractor is on the pass.
+- The plan starts from the angle the path itself asks for (`MpcSteering.Follow`) and looks for two angles on top of it. Two angles alone cannot be an arc, a straight and an arc: the tractor weaved in the turn, 35 cm beside it at 9 km/h in the simulator, and swung over the pass it came onto.
+- Beyond both ends the path goes on along the passes themselves (`PlannedDrive.Ends`), which may be curves: taken for straight there, a turn between curved passes began 35 cm beside the pass.
+- A planner turn is complete 4.5 m after its landing (`PlannedDrive.LeadOut` less `CompletionArc`): the wheels are straight by then.
+
+
 U-turns are planned by `YouTurnStateMachine` (automatic turns at the turn line, and manual
 turns from the on-screen buttons) with paths built by `YouTurnCreationService`:
 - **The turn line, not the headland**, as AgOpenGPS (`CYouTurn` uses only `turnLine`, `CTurn.BuildTurnLines`): the fence moved in by the U-turn distance from boundary. The automatic turn's trigger, zones and landing checks read it (`GpsPipelineService`: `turnLine`, the turn area of the out-of-bounds test too), with a headland or without, on or off. The headland is for the sections, the hydraulic lift and the drawing, and for the "Headland too narrow" warning (`TickContext.WorkHeadlandLine`). A pass inside the headland band turns like any other (#694: a boundary curve's outer passes).

@@ -346,8 +346,20 @@ namespace AgOpenWeb.Services.SmartSteering
             public double[] Pending;           // the angles already sent and still on their way (one per step)
         }
 
+        /// <summary>
+        /// In a U-turn: the angle the path itself asks for at every step of the plan (degrees); the two angles searched come on top
+        /// of it. Without it two angles had to be an arc, a straight and an arc: the wheels were let go 5 m before the arc's end.
+        /// Null: the two angles alone.
+        /// </summary>
+        public double[] Follow;
+        private double followed;   // what the last answer had on top of it
+        private bool followedBefore;
+
         // the path as segments, worked out once per solve
         private double[] segE, segN, segDe, segDn, segLen, segHead;
+        // in a U-turn the path's heading goes over evenly from stretch to stretch: with one heading for each the angle asked for
+        // went to and fro by 3 degrees, as the tractor was at the front or at the back of one
+        private double[] bendHead, bendRate;
         private int segCount;
 
         /// <summary>The angle to ask for now (degrees, + right).</summary>
@@ -367,6 +379,24 @@ namespace AgOpenWeb.Services.SmartSteering
             hi = Math.Min(maxRight, centre + reach);
             if (hi - lo < 0.02) { lo = Math.Max(-maxLeft, centre - 0.01); hi = Math.Min(maxRight, centre + 0.01); }
             double f = Math.Min(1, (hi - lo) / 70);   // 1 at the whole range of +-35 degrees
+            double follow = 0;
+            (askLo, askHi) = (lo, hi);
+            // (the last answer was an angle on top of the path's own, or was not: no start for this one)
+            bool begins = Follow != null && !followedBefore;
+            if (Follow != null != followedBefore) warm1 = double.NaN;
+            followedBefore = Follow != null;
+            if (Follow != null)
+            {
+                follow = Follow[Math.Min(Follow.Length - 1, st.Pending?.Length ?? 0)];
+                double most = 0, least = 0;
+                foreach (double a in Follow) { most = Math.Max(most, a); least = Math.Min(least, a); }
+                lo -= most;
+                hi -= least;
+                if (double.IsNaN(warm1)) followed = st.LastDeg - follow;
+                // The path's own angle taken up: from the last angle on. Looked for over the whole range, the first answer was 15
+                // degrees somewhere else for one fix, as good a beginning as any to a plan of 5 s
+                if (begins) (warm1, warm2, sinceFull) = (followed, 0, 0);
+            }
 
             double best1 = Math.Max(lo, Math.Min(hi, 0)), best2 = best1, bestCost = double.MaxValue;
 
@@ -393,7 +423,8 @@ namespace AgOpenWeb.Services.SmartSteering
             Refine(st, Quick ? QuickSteps : FineSteps, f, ref best1, ref best2, ref bestCost);
             warm1 = best1;
             warm2 = best2;
-            return Math.Max(lo, Math.Min(hi, best1));
+            followed = best1;
+            return Math.Max(askLo, Math.Min(askHi, best1 + follow));
         }
 
         /// <summary>The sideways acceleration the angles are kept within (m/s²): a tractor's tyres on the field and the road.</summary>
@@ -407,7 +438,7 @@ namespace AgOpenWeb.Services.SmartSteering
         }
 
         // the range this solve searches (within the steering's limits and the sideways grip)
-        private double lo, hi;
+        private double lo, hi, askLo, askHi;
 
         private void Search(State st, double from1, double to1, double step1, double from2, double to2, double step2,
             ref double best1, ref double best2, ref double bestCost)
@@ -466,7 +497,8 @@ namespace AgOpenWeb.Services.SmartSteering
             double rateRight = st.RateRightDegS > 0 ? Math.Max(1, st.RateRightDegS) * dt : rate;
             double rateLeft = st.RateLeftDegS > 0 ? Math.Max(1, st.RateLeftDegS) * dt : rate;
             double close = st.AnswerPerS > 0 ? 1 - Math.Exp(-st.AnswerPerS * dt) : 1;   // the share of the way still to go covered in a step
-            double cost = WeightMove * ((u1 - st.LastDeg) * (u1 - st.LastDeg) + (u2 - u1) * (u2 - u1));
+            double last = Follow != null ? followed : st.LastDeg;
+            double cost = WeightMove * ((u1 - last) * (u1 - last) + (u2 - u1) * (u2 - u1));
             int seg = Nearest(x, y);
             // the heading's sine and cosine turned on step by step (the same as working them out each step, a fraction of
             // the cost); the turn a step only worked out again when the wheels' angle changed - mostly they hold it
@@ -476,6 +508,7 @@ namespace AgOpenWeb.Services.SmartSteering
             for (int k = 0; k < steps; k++)
             {
                 double target = k < pending ? st.Pending[k] : ((k - pending) * dt < FirstMoveS ? u1 : u2);
+                if (Follow != null && k >= pending) target = Math.Max(askLo, Math.Min(askHi, target + Follow[Math.Min(k, Follow.Length - 1)]));
                 double move = (target - d) * close;
                 d += move > rateRight ? rateRight : move < -rateLeft ? -rateLeft : move;
                 if (d != turnD)
@@ -495,7 +528,7 @@ namespace AgOpenWeb.Services.SmartSteering
                 // off the path: the segment beside the point (onwards only), its side distance and heading
                 while (seg < segCount - 1 && Along(seg, x, y) > segLen[seg]) seg++;
                 double side = ((x - segE[seg]) * segDn[seg] - (y - segN[seg]) * segDe[seg]) / segLen[seg];
-                double psi = PathAhead.Wrap(h - segHead[seg]);
+                double psi = PathAhead.Wrap(h - (Follow == null ? segHead[seg] : bendHead[seg] + bendRate[seg] * Along(seg, x, y)));
                 cost += (side * side + WeightHeading * psi * psi) * dt;
                 if (k == lookBackAt && side * psi < 0)
                 {
@@ -534,7 +567,7 @@ namespace AgOpenWeb.Services.SmartSteering
             {
                 int cap = Math.Max(16, n);
                 segE = new double[cap]; segN = new double[cap]; segDe = new double[cap]; segDn = new double[cap];
-                segLen = new double[cap]; segHead = new double[cap];
+                segLen = new double[cap]; segHead = new double[cap]; bendHead = new double[cap]; bendRate = new double[cap];
             }
             segCount = 0;
             for (int i = 0; i + 1 < n; i++)
@@ -550,6 +583,23 @@ namespace AgOpenWeb.Services.SmartSteering
                 segHead[segCount] = Math.Atan2(de, dn);
                 segCount++;
             }
+            if (Follow != null) PrepareBends();
+        }
+
+        private void PrepareBends()
+        {
+            // at a stretch's end the heading is half way to the next one's. The first stretch is only a piece of one, from beside
+            // the tractor on: nothing is taken from it, it bends as the next one does
+            for (int i = 0; i < segCount; i++)
+            {
+                double to = i + 1 < segCount ? PathAhead.Wrap(segHead[i + 1] - segHead[i]) / 2 : 0;
+                double from = i > 1 ? PathAhead.Wrap(segHead[i] - segHead[i - 1]) / 2 : i == 1 ? to : 0;
+                bendHead[i] = segHead[i] - from;
+                bendRate[i] = (from + to) / segLen[i];
+            }
+            if (segCount < 3) return;
+            bendRate[0] = bendRate[1];
+            bendHead[0] = bendHead[1] - bendRate[0] * segLen[0];
         }
     }
 

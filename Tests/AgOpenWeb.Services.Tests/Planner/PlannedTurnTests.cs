@@ -89,6 +89,8 @@ public class PlannedTurnTests
                 $"pass {t.From} to {t.To}: the path ends one way, the guidance drives the pass another");
         Assert.That(rig.Turns.Where(t => t.NoticeAtCompletion is { } said && !said.StartsWith("No U-turn onto the next pass:", StringComparison.Ordinal) && !t.NoTurnAheadAtCompletion)
             .Select(t => $"pass {t.From} to {t.To}: {t.NoticeAtCompletion}"), Is.Empty, "nothing said of the pass just left as a turn completes");
+        foreach (var t in rig.Turns)
+            Assert.That(t.EndsBesidePassesM, Is.LessThan(0.05), $"pass {t.From} to {t.To}: the way on beyond the turn is the pass's own");
     }
 
     /// <summary>

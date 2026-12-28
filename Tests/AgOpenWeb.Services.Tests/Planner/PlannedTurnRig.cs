@@ -41,6 +41,8 @@ public sealed record DrivenTurn(int From, int To, double PathEndHeading)
     public bool EndAnsweredAtCompletion { get; init; }
     /// <summary>Whether, in the fix the turn completed, the planner had answered that the end it led to has no turn.</summary>
     public bool NoTurnAheadAtCompletion { get; init; }
+    /// <summary>How far (m) the ways on beyond the turn's two ends lie beside the pass left and the pass landed on, at the most.</summary>
+    public double EndsBesidePassesM { get; init; }
 }
 
 /// <summary>
@@ -74,6 +76,11 @@ public sealed class PlannedTurnRig : IDisposable
     private bool _executing, _reversing;
     private IReadOnlyList<Vec3>? _drivenPath;
     private int _fromPass, _sinceCompleted = -1;
+    private AgOpenWeb.Services.YouTurn.TurnEnds _ends;
+
+    // how far these points lie beside a pass, at the most (a pass is a line every half a metre: its corners cut off by a centimetre)
+    private double BesidePass(IReadOnlyList<Vec3>? points, int pass) =>
+        points is not { Count: > 0 } ? double.NaN : points.Max(p => Math.Abs(_judge.Line(pass, Along.WithTrack).Project(p.Easting, p.Northing).Off));
 
     public CorpusCase Case { get; }
     /// <summary>The planner the app made for the field, once made (the first fix).</summary>
@@ -254,15 +261,19 @@ public sealed class PlannedTurnRig : IDisposable
         Note(r);
         var yt = r.YouTurn;
         bool nowExecuting = yt?.IsExecuting == true;
-        if (nowExecuting && !_executing && yt!.TurnPath is { Count: > 2 } path) { _drivenPath = path.ToList(); _fromPass = r.Guidance?.HowManyPathsAway ?? 0; }
-        if (_executing && !nowExecuting && _drivenPath != null && _pipeline.IsAutoSteerEngaged)
+        // Landed on a stretch so short that the next turn begins on the same fix: another turn, without a fix between them.
+        bool another = nowExecuting && _executing && _drivenPath != null && yt!.TurnPath is { Count: > 2 } next
+            && (next.Count != _drivenPath.Count || !next[0].Equals(_drivenPath[0]));
+        if (_executing && (!nowExecuting || another) && _drivenPath != null && _pipeline.IsAutoSteerEngaged)
         {
             var a = _drivenPath[^2]; var b = _drivenPath[^1];
             Turns.Add(new DrivenTurn(_fromPass, r.Guidance?.HowManyPathsAway ?? _fromPass, Math.Atan2(b.Easting - a.Easting, b.Northing - a.Northing))
-                { NoticeAtCompletion = r.YouTurnNotice, EndAnsweredAtCompletion = _pipeline.PlannerDrive?.End is { } end && end != EndOutcome.Asking, NoTurnAheadAtCompletion = _pipeline.PlannerDrive?.End == EndOutcome.NoTurn });
+                { NoticeAtCompletion = r.YouTurnNotice, EndAnsweredAtCompletion = _pipeline.PlannerDrive?.End is { } end && end != EndOutcome.Asking, NoTurnAheadAtCompletion = _pipeline.PlannerDrive?.End == EndOutcome.NoTurn,
+                    EndsBesidePassesM = Math.Max(BesidePass(_ends.Before, _fromPass), BesidePass(_ends.After, r.Guidance?.HowManyPathsAway ?? _fromPass)) });
             _drivenPath = null;
-            _sinceCompleted = 0;
+            _sinceCompleted = another ? -1 : 0;
         }
+        if (nowExecuting && (!_executing || another) && yt!.TurnPath is { Count: > 2 } path) { _drivenPath = path.ToList(); _fromPass = r.Guidance?.HowManyPathsAway ?? 0; _ends = _pipeline.PlannerDrive?.Ends ?? default; }
         _executing = nowExecuting;
         // Read the way the new pass is driven a few fixes after the turn completed.
         if (_sinceCompleted >= 0 && ++_sinceCompleted == 5 && r.Guidance is { } g && Turns.Count > 0)

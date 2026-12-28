@@ -795,6 +795,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
         // ── Step 11: the guidance (GuidanceStep): the line shown, the steering, free drive ──
         bool engagedBeforeGuidance = autoSteerEngaged;
         _guidance.Smart.TurnAhead = youTurnEnabled && !isYouTurnTriggered && !isInYouTurn ? youTurnPath : null;
+        _guidance.Smart.TurnEnds = _uTurnStep.Drive?.Ends ?? default;
         _guidance.Run(pos, track, hasTrack, noPassOffset, driftedEasting, driftedNorthing, headingRad,
             _poseStep.IsReverse, _poseStep.Roll, _cycleCounter,
             ref passNumber, nudgeOffset,
