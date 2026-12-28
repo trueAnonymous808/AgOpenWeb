@@ -130,7 +130,7 @@ body.look-aog .aog-pic { display: flex; flex-direction: column; align-items: cen
 .look-aog #toolcfg :is(#tc-sectionwidths, #tc-zoneends) input { width: 100%; height: 40px; font-size: 18px; }
 .look-aog .tc-cell span { text-align: center; color: var(--text) !important; font-weight: 700 !important; font-size: 13px !important; }
 .look-aog #tc-totalwidth { font-size: 18px; text-align: center; color: var(--text); }
-.look-aog #toolcfg .cfg-seg-full .cfg-typebtn { height: 46px; font-size: 15px; }
+.look-aog #toolcfg .cfg-seg-full .cfg-typebtn { min-height: 46px; font-size: 15px; }
 .look-aog #tcs-switches:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: column; grid-template-rows: auto 1fr; gap: 16px 30px; align-content: start; }
 .look-aog #tcs-switches > .cfg-grid { margin: 0 !important; justify-content: center; }
 .look-aog #toolcfg #tcs-switches .aog-pic { width: 150px; }

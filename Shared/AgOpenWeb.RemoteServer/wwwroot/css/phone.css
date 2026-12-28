@@ -51,7 +51,8 @@
   #sb-modbtn { font-size: 0 !important; }
   .sb-speed-wrap { min-width: 52px; }
   #sb-fix, #sb-roletext { font-size: 13px; }
-  #sb-roletext { white-space: normal; text-align: left; line-height: 1.1; max-width: 84px; }
+  #rn-readonly { display: none; } /* the bar above says it already */
+  #sb-roletext { white-space: normal; text-align: left; line-height: 1.1; max-width: 72px; hyphens: auto; overflow-wrap: anywhere; }
   body:is(.look-aog, *) #rightnav { top: var(--bar-bottom); bottom: calc(68px + var(--sab)); max-height: none; padding-bottom: 2px; }
   body.look-aog #bottomstack { right: var(--sar); }
   body:is(.look-aog, *) #bottomnav { max-width: calc(100 * var(--vw)); }

@@ -56,7 +56,7 @@
 /* Screen & Alerts toggle grid (3-up). */
 .sa-panel { width: 480px; }
 .sa-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 4px; }
-.sa-tgl, .sa-act, .sa-opt { height: 40px; border: 1px solid var(--border); border-radius: 6px;
+.sa-tgl, .sa-act, .sa-opt { min-height: 40px; border: 1px solid var(--border); border-radius: 6px;
   background: rgba(var(--ov),0.06); color: var(--text-2); cursor: pointer;
   font: 600 12px system-ui, sans-serif; text-align: left; padding: 0 8px;
   display: flex; align-items: center; gap: 6px; }
@@ -352,7 +352,7 @@ input.as-valbox { width: 80px; box-sizing: content-box; }
 /* ===== Field Operations ===== */
 .fo-panel { width: 360px; }
 .fo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.fo-btn { height: 44px; border: 1px solid var(--border); border-radius: 6px; background: rgba(var(--ov),0.06);
+.fo-btn { min-height: 44px; border: 1px solid var(--border); border-radius: 6px; background: rgba(var(--ov),0.06);
   color: var(--text-2); cursor: pointer; font: 600 13px system-ui, sans-serif; text-align: left;
   padding: 0 10px; display: flex; align-items: center; gap: 8px; }
 .fo-btn:hover { background: rgba(var(--ov),0.14); }
@@ -676,6 +676,8 @@ input.as-valbox { width: 80px; box-sizing: content-box; }
 .machine-look { margin-top: 18px; }
 .ml-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; margin-top: 8px; }
 .ml-tiles .vc-typecard { min-width: 0; padding: 6px !important; font-size: 13px !important; justify-content: space-between; }
+/* One long word (Навозоразбрасыватель) is parted rather than running out of its tile. */
+.ml-tiles .vc-typecard > span { max-width: 100%; hyphens: auto; overflow-wrap: anywhere; }
 .ml-tiles canvas { width: 100%; height: auto; }
 .look-aog .ml-tiles .vc-typecard.active { background: var(--on) !important; border-color: var(--on-line); color: var(--on-text) !important; }
 

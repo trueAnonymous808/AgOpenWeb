@@ -23,7 +23,7 @@
 .rn-btn.steer-ready { background: #1c4a7a; border-color: #3a8bd6; color: #fff; } /* armed: saturated on both themes */
 .rn-btn.steer-on { background: #1f8f3f; border-color: #39FF6A; color: #fff; }
 .rn-btn.disabled { opacity: 0.4; }
-#rn-readonly { color: #ff7a3d; font: 600 10px ui-monospace, monospace; text-align: center; min-height: 12px; }
+#rn-readonly { color: #ff7a3d; font: 600 10px system-ui, sans-serif; text-align: center; min-height: 12px; overflow-wrap: anywhere; }
 /* Dimmed when this client doesn't hold control — the buttons are inert. */
 #rightnav.locked .rn-btn { opacity: 0.5; cursor: default; }
 /* Lower-right cluster: roll gauge + camera/mode pad. Clock separate. */
