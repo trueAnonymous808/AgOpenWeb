@@ -644,10 +644,11 @@ public class SectionControlService : ISectionControlService
     }
 
     // Whether there is ground to work between the section and its look-on point: looked for from there back, where it was
-    // seen last, in steps of a cell of the coverage.
+    // seen last, in steps of a cell of the coverage (wider ones far ahead: a hundred times a second for every section).
     private bool UnworkedBefore(Vec2 center, double heading, double halfWidth, double lookOnDist, double threshold)
     {
-        for (double d = lookOnDist; d >= 0; d -= 0.1)
+        double step = Math.Max(0.1, lookOnDist / 40);
+        for (double d = lookOnDist; d >= 0; d -= step)
             if (_coverageMapService.GetSegmentCoverage(center, heading, halfWidth, d).CoveragePercent < threshold) return true;
         return false;
     }
