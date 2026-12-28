@@ -108,6 +108,12 @@ jobs:
           AGOPENWEB_SCENARIO_ONLY: ${{ matrix.groups }}
         run: dotnet test Tests/AgOpenWeb.WebClientScenarios.Tests/ --no-build --filter "FullyQualifiedName~WebClientScenarioTests" --verbosity normal
 
+      # The map that rests while the machine stands, and a finger that scrolls and presses nothing: tests of
+      # their own, not scenarios; on one of the machines.
+      - name: Run the page's own tests
+        if: always() && steps.fresh.outputs.run == 'true' && matrix.groups == 'F'
+        run: dotnet test Tests/AgOpenWeb.WebClientScenarios.Tests/ --no-build --filter "FullyQualifiedName~StandingMapTests|FullyQualifiedName~TouchScrollTests" --logger "console;verbosity=detailed"
+
       - name: Report to the summary
         if: always() && steps.fresh.outputs.run == 'true'
         run: |
