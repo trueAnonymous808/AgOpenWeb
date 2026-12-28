@@ -6,7 +6,7 @@ using System;
 
 namespace AgOpenWeb.Models;
 
-/// <summary>Features built but switched off for now. The bits go to every browser in the Hello frame.</summary>
+/// <summary>Features that can be switched off as a whole. The bits go to every browser in the Hello frame.</summary>
 [Flags]
 public enum SwitchedFeature : byte
 {
@@ -25,7 +25,8 @@ public enum SwitchedFeature : byte
 }
 
 /// <summary>
-/// Which of the features switched off for now (the work is on the foundation and navigation first) this host runs.
+/// Which of these features this host runs. The virtual terminal is on: the implement's own screen belongs to working with it.
+/// Web cards and AgShare are switched off for now.
 /// A hidden feature is off: its controls are gone from every browser, the host does not start its
 /// service (no VT stack, no gateway browsing) and refuses its commands. The settings a tester made
 /// for it are kept. <c>AGOPENWEB_FEATURES</c> turns them back on for development: a comma list of
@@ -34,8 +35,8 @@ public enum SwitchedFeature : byte
 /// </summary>
 public static class FeatureSwitches
 {
-    /// <summary>What a build runs by default: none of them.</summary>
-    public const SwitchedFeature Default = SwitchedFeature.None;
+    /// <summary>What a build runs by default.</summary>
+    public const SwitchedFeature Default = SwitchedFeature.VirtualTerminal;
 
     public const string EnvironmentVariable = "AGOPENWEB_FEATURES";
 

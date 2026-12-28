@@ -1,6 +1,6 @@
 # VT cards and web cards: how they work
 
-The inside of the two card kinds and the card pane, for work on AgOpenWeb itself. For add-on developers: [ADD_ON_CARDS.md](ADD_ON_CARDS.md). Both are switched off for now (`FeatureSwitches`).
+The inside of the two card kinds and the card pane, for work on AgOpenWeb itself. For add-on developers: [ADD_ON_CARDS.md](ADD_ON_CARDS.md). VT cards are on, web cards switched off for now (`FeatureSwitches`).
 
 ## ISOBUS virtual terminal (VT card)
 The VT cards show ISOBUS implements' own screens. `Shared/AgOpenWeb.VirtualTerminal`
@@ -21,6 +21,10 @@ release's. To work on SharpIsoTerm itself, build against a checkout instead:
 (an absolute path; its native libraries built with its `native/build.sh`). The service
 is disposed with the backend: on Android and iOS the process outlives it, and the library allows
 one stack per process.
+
+The side bar's VT button shows once there is something to connect to (a connection set up, or a gateway
+announcing itself). Until then the way in is Network IO › ISOBUS › Virtual Terminal, which opens the card
+with its connection editor: a USB adapter on this device doesn't announce itself.
 
 ## Web cards and the card pane
 **Web cards** show an add-on's own web page (the HAT's pages, a rate controller's) in a card, picked

@@ -3,11 +3,21 @@
 /* Virtual terminal card: the ISOBUS implement's own screen (data or alarm mask) with its
    soft key column, painted from the terminal's draw list by /vtpaint.js. Floating and
    draggable like the chart cards; shown only when the host has a terminal. */
-.vt-card { top: calc(var(--bar-bottom) + 24px); width: auto; --vt: 400px; }
+/* Each a little below and right of the one before (--i), so every header can be reached. --vt is the size chosen for
+   the mask, --vs what the screen leaves room for: on a phone the whole card shows, with its buttons. */
+.vt-card { --i: 0; --gap: 24px; --in: 80px; --vt: 400px; width: auto; max-width: none;
+  top: calc(var(--bar-bottom) + var(--gap) + var(--i) * 36px); left: calc(var(--in) + var(--i) * 36px + var(--sal));
+  --vs: max(120px, min(var(--vt), calc(100 * var(--vh) - var(--bar-bottom) - var(--gap) - var(--sab) - 60px),
+    calc((100 * var(--vw) - var(--sal) - var(--rb, 72px) - var(--in) - 26px) * 0.75))); }
+.vt-card.in-pane { --vs: var(--vt); } /* fitted by the pane */
+@media (max-width: 560px), (max-height: 480px) { .vt-card { --gap: 4px; --in: 4px; } }
 .vt-card .vt-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .vt-dot { width: 10px; height: 10px; border-radius: 50%; background: #888; flex: none; }
 .vt-dot.ok { background: #2ecc71; } .vt-dot.wait { background: #f1c40f; } .vt-dot.bad { background: #e74c3c; }
-.vt-hbtn { background: none; border: 0; color: var(--text-dim); font-size: 14px; cursor: pointer; padding: 0 4px; }
+.vt-hbtn { background: none; border: 0; color: var(--text-dim); font-size: 20px; line-height: 1; cursor: pointer; padding: 0;
+  width: 44px; height: 36px; }
+.vt-card .chart-hdr > span:last-child { display: flex; align-items: center; flex: none; }
+.vt-card .chart-x { width: 44px; height: 36px; font-size: 18px; }
 .vt-hbtn:hover { color: var(--text); }
 .vt-ws { max-width: 180px; height: 22px; font-size: 12px; background: var(--bg-sunken); color: var(--text-2);
   border: 1px solid var(--border); border-radius: 4px; }
@@ -128,16 +138,19 @@
 .web-edit button { height: 30px; padding: 0 12px; border: 1px solid var(--border); border-radius: 6px;
   background: rgba(var(--ov),0.08); color: var(--text-2); cursor: pointer; }
 .web-edit .web-sub { color: var(--text-muted); font-size: 12px; }
-.vt-mask { display: block; width: var(--vt); height: var(--vt); background: #000; touch-action: none; }
+.vt-mask { display: block; width: var(--vs); height: var(--vs); background: #000; touch-action: none; }
 .vt-keys { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(6, auto); grid-auto-flow: column;
-  gap: 4px; align-content: start; width: calc(var(--vt) / 3 - 4px); }
+  gap: 4px; align-content: start; width: calc(var(--vs) / 3 - 4px); }
 .vt-keys canvas { display: block; width: 100%; aspect-ratio: 1; touch-action: none; border-radius: 3px; }
 .vt-keys button { grid-column: 1 / -1; grid-row: 7; height: 28px; border: 1px solid var(--border); border-radius: 4px;
   background: rgba(var(--ov),0.06); color: var(--text-2); cursor: pointer; }
 .vt-msg { position: absolute; inset: 4px; display: flex; flex-direction: column; align-items: center;
-  justify-content: center; gap: 10px; color: var(--text-2); font-size: 14px; text-align: center; padding: 16px;
-  background: var(--panel); }
-.vt-msg input { width: 220px; height: 34px; font-size: 15px; padding: 0 8px; background: var(--bg-sunken);
+  justify-content: safe center; gap: 10px; color: var(--text-2); font-size: 14px; text-align: center; padding: 8px 16px;
+  background: var(--panel); overflow-y: auto; }
+.vt-msg > * { flex: none; }
+.vt-msg .vt-ws { height: 40px; min-width: 64px; max-width: 280px; padding: 0 8px; font-size: 15px; }
+.vt-msg .vt-row { align-items: center; max-width: 100%; }
+.vt-msg input { box-sizing: border-box; width: 240px; max-width: 100%; height: 40px; font-size: 15px; padding: 0 8px; background: var(--bg-sunken);
   color: var(--text); border: 1px solid var(--border); border-radius: 6px; }
 .vt-msg .vt-sub { color: var(--text-muted); font-size: 12px; }
 .vt-row { display: flex; gap: 8px; justify-content: center; }

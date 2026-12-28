@@ -241,8 +241,9 @@ function vtHit(items, x, y) {
 // terminal flattens its implement's object pool into draw lists (screen, soft keys, input
 // editors) that the VT painter above paints; its card shows them and sends the operator's
 // touches back (vt.* commands naming the terminal, which need control). The host repeats a held
-// key and ends it if control goes. Hidden unless the host has terminals (its first link message
-// says so, with how many).
+// key and ends it if control goes. The nav button shows once there is something to connect to (a
+// connection set up, or a gateway found on the network); until then the way in is AgIO's ISOBUS
+// window (Vt.open), so nobody without ISOBUS has a button that does nothing.
 const Vt = (() => {
   const navBtn = document.getElementById('ln-vt'), tpl = document.getElementById('vt-card-tpl');
   const SIZES = [320, 400, 480, 600];
@@ -271,7 +272,9 @@ const Vt = (() => {
         for (const term of terms) term.reset();
       }
       link = m;
-      navBtn.style.display = '';
+      const some = m.state !== 'off' || (m.gateways || []).length > 0;
+      navBtn.style.display = some ? '' : 'none';
+      document.body.classList.toggle('vt-idle', !some); // and no choice of where the cards go (css/base.css)
       setCount(m.state === 'off' ? 1 : Math.max(1, Math.min(4, m.count || 1)));
       if (m.state !== 'off') openAdded = false;
       render();
@@ -314,9 +317,7 @@ const Vt = (() => {
   function makeTerminal(index) {
     const card = tpl.content.firstElementChild.cloneNode(true);
     card.id = 'vt-card-' + index;
-    // Each card a little below and right of the one before, so every header can be reached.
-    card.style.top = 'calc(' + (70 + index * 36) + 'px + var(--sat))';
-    card.style.left = 'calc(' + (80 + index * 36) + 'px + var(--sal))';
+    card.style.setProperty('--i', index); // its place (css/cards.css)
     tpl.parentNode.insertBefore(card, tpl); // beside the chart cards
     wireCardDrag(card);
     const q = sel => card.querySelector(sel);
@@ -724,5 +725,5 @@ const Vt = (() => {
     return term;
   }
 
-  return { message, image, render };
+  return { message, image, render, open: () => { for (const term of terms) term.setOpen(true); } };
 })();

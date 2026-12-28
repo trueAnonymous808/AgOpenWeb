@@ -94,9 +94,9 @@ html.home-app { min-height: calc(100% + env(safe-area-inset-top, 0px)); }
 
 /* Features switched off (FeatureSwitches on the host): the body starts with every fs-no-*
    class, and the Hello frame clears those the host runs (onHello in js/core.js). */
-.fs-no-vt #ln-vt, .fs-no-vt .vt-card,
+.fs-no-vt #ln-vt, .fs-no-vt .vt-card, .fs-no-vt .fs-vt,
 .fs-no-webcards #ln-web, .fs-no-webcards .web-card,
-.fs-no-vt.fs-no-webcards .fs-cardpane,
+.fs-no-vt.fs-no-webcards .fs-cardpane, .vt-idle.fs-no-webcards .fs-cardpane,
 .fs-no-agshare .fs-agshare,
 .fs-no-planner .fs-planner,
 .fs-no-oldturn .fs-oldturn { display: none !important; }

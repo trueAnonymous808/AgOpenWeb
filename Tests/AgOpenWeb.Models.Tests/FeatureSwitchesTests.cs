@@ -7,14 +7,14 @@ using AgOpenWeb.Models;
 namespace AgOpenWeb.Models.Tests;
 
 /// <summary>
-/// The VT cards, web cards and AgShare are built but switched off for now (the foundation and
-/// navigation first), and a feature switched off takes no commands.
+/// The virtual terminal is on; web cards and AgShare are built but switched off for now, and a feature
+/// switched off takes no commands.
 /// </summary>
 public class FeatureSwitchesTests
 {
     [Test]
-    public void Vt_web_cards_and_agshare_are_off_by_default()
-        => Assert.That(FeatureSwitches.Default, Is.EqualTo(SwitchedFeature.None));
+    public void The_terminal_is_on_and_web_cards_and_agshare_are_off_by_default()
+        => Assert.That(FeatureSwitches.Default, Is.EqualTo(SwitchedFeature.VirtualTerminal));
 
     /// <summary>The search planner makes the U-turns unless the method before it is turned on by name; <c>all</c>
     /// (the hidden features) does not turn the old method on.</summary>
