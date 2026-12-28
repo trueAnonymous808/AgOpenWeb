@@ -13,6 +13,9 @@
 #tg-preview { color: var(--text); }
 #rollturn .rc-row { font-size: 16px; }
 #rollturn [hidden] { display: none; }
+.rt-beside { display: flex; gap: 6px; }
+.rt-beside .cfg-act { margin: 0; min-width: 48px; min-height: 44px; font-variant-numeric: tabular-nums; }
+#rt-on { min-width: 76px; white-space: nowrap; }
 @media (max-height: 640px) { #rt-pic { max-height: 84px; } }
 #rollturn .rc-ro { font-weight: 600; color: var(--text); }
 .tg-foot { display: flex; gap: 8px; margin-top: 12px; }

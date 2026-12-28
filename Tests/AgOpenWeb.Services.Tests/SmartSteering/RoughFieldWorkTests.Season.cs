@@ -360,9 +360,9 @@ public partial class RoughFieldWorkTests
             if (Environment.GetEnvironmentVariable("SEASON_ROLLZERO") is "turned" or "frame" && Environment.GetEnvironmentVariable("SEASON_LEVEL") is null or "" or "precise"
                 && Environment.GetEnvironmentVariable("SEASON_TURNED") != "0") cfg.Ahrs.RollZeroTurned = cfg.Ahrs.RollZero;
             // The antenna's place beside the middle taken from the same turning round: half of how far apart the two places come out. What the
-            // tractor always leans is in it, with 1.5 cm of the wheels beside the marks and of the fix. (+ : right, as the lean)
-            if (Environment.GetEnvironmentVariable("SEASON_OFFSET") == "turned")
-                cfg.Vehicle.AntennaOffset = Math.Round(((Machine)machine).AntennaHeight * Math.Sin((Wear?.LeanDeg ?? 0) * D) + (Of(_seed, 97).NextDouble() - 0.5) * 0.015, 2);
+            // tractor always leans is in it, with 1.5 cm of the wheels beside the marks and of the fix; or so many (SEASON_OFFSET=4). (+ : right, as the lean)
+            if (Environment.GetEnvironmentVariable("SEASON_OFFSET") is { Length: > 0 } measured)
+                cfg.Vehicle.AntennaOffset = Math.Round(((Machine)machine).AntennaHeight * Math.Sin((Wear?.LeanDeg ?? 0) * D) + (Of(_seed, 97).NextDouble() - 0.5) * (double.TryParse(measured, out double cm) ? cm / 100 : 0.015), 2);
             if (Environment.GetEnvironmentVariable("SEASON_DRIVE") is { Length: > 0 } drive)
             {
                 // (the command's way to the module and back takes about this long; the drive has its own lateness)

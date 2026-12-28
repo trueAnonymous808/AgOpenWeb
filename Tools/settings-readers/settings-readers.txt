@@ -1773,7 +1773,7 @@ tool.offset
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
   routing  RemoteServerWiring.ApplyConfigSet
-  js       offset: field-builder.js, tracks.js, vt.js; shown in index.html
+  js       offset: field-builder.js, roll-turn.js, tracks.js, vt.js; shown in index.html
   save     AgOpenGpsSettings, ConfigurationService, ProfileJsonServiceV1, ToolProfileJsonService, ToolProfileService
 
 tool.offsetSide
@@ -1795,7 +1795,7 @@ tool.offsetSide
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
   routing  RemoteServerWiring.ApplyConfigSet
-  js       offset: field-builder.js, tracks.js, vt.js; shown in index.html
+  js       offset: field-builder.js, roll-turn.js, tracks.js, vt.js; shown in index.html
   save     AgOpenGpsSettings, ConfigurationService, ProfileJsonServiceV1, ToolProfileJsonService, ToolProfileService
 
 tool.overlap
@@ -2324,7 +2324,7 @@ vehicle.antennaOffset
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
   routing  RemoteServerWiring.ApplyConfigSet
-  js       antennaOffset: track-gap.js, wizards.js; shown in cfg-controls.js, index.html
+  js       antennaOffset: roll-turn.js, track-gap.js, wizards.js; shown in cfg-controls.js, index.html
   save     ConfigurationService, ProfileJsonServiceV1, VehicleProfileJsonService
 
 vehicle.antennaOffsetFound
@@ -2341,7 +2341,7 @@ vehicle.antennaOffsetFound
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
   routing  RemoteServerWiring.ApplyConfigSet
-  js       antennaOffset: track-gap.js, wizards.js; shown in cfg-controls.js, index.html
+  js       antennaOffset: roll-turn.js, track-gap.js, wizards.js; shown in cfg-controls.js, index.html
   save     ConfigurationService, ProfileJsonServiceV1, VehicleProfileJsonService
 
 vehicle.antennaPivot
@@ -2359,7 +2359,7 @@ vehicle.antennaPivot
   page     SceneProjector.BuildConfig -> AntennaPivot
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
-  js       antennaPivot: wizards.js; shown in index.html
+  js       antennaPivot: roll-turn.js, wizards.js; shown in index.html
   save     ConfigurationService, ProfileJsonServiceV1, VehicleProfileJsonService
 
 vehicle.antennaSide
@@ -2376,7 +2376,7 @@ vehicle.antennaSide
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
   routing  RemoteServerWiring.ApplyConfigSet
-  js       antennaOffset: track-gap.js, wizards.js; shown in cfg-controls.js, index.html
+  js       antennaOffset: roll-turn.js, track-gap.js, wizards.js; shown in cfg-controls.js, index.html
   save     ConfigurationService, ProfileJsonServiceV1, VehicleProfileJsonService
 
 vehicle.frontHitchLength
@@ -2488,7 +2488,7 @@ vehicle.type
   page     SceneProjector.BuildConfig -> Type
   page     SceneProjector.ConfigFingerprint
   routing  RemoteServerWiring.ApplyConfigSet
-  js       type: ab-draw.js, field-builder.js, fields.js, frame.js, machines.js, map-draw.js, network.js, osk.js, stick.js, touch-press.js, tracks.js, vt.js, wizards.js; shown in cfg-controls.js, config-panels.js, index.html, settings-panels.js
+  js       type: ab-draw.js, field-builder.js, fields.js, frame.js, machines.js, map-draw.js, network.js, osk.js, roll-turn.js, stick.js, touch-press.js, tracks.js, vt.js, wizards.js; shown in cfg-controls.js, config-panels.js, index.html, settings-panels.js
   save     AgOpenGpsSettings, ConfigurationService, ProfileJsonServiceV1, VehicleProfileJsonService
 
 vehicle.wheelbase

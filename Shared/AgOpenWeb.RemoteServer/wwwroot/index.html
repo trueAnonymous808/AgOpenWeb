@@ -553,6 +553,7 @@
                 <button class="cfg-act" data-key="vehicle.antennaSide" data-val="center">Center</button>
                 <button class="cfg-act" data-key="vehicle.antennaSide" data-val="right">Right</button>
               </div>
+              <button id="vc-antturn" class="cfg-act cfg-actwide" title="The tractor stands twice on the same spot, the second time turned half round: the antenna's place and the roll zero come out of it">Measure by turning round</button>
             </div>
           </div>
         </div>
@@ -1685,6 +1686,13 @@
       <div class="rc-row"><span>Beside the first spot</span><span id="rt-across" class="rc-ro">—</span></div>
       <div class="rc-row"><span>Before or behind it</span><span id="rt-along" class="rc-ro">—</span></div>
       <div class="sa-hint" id="rt-nofix">No RTK fix: the spot cannot be checked here, go by the marks.</div>
+      <div class="sa-hint" id="rt-offspot" hidden>Seen beside the first spot: with the wheels on the marks it is the antenna's place that is set wrong. Go by the marks.</div>
+    </div>
+    <div class="rc-rows" id="rt-place" hidden>
+      <div class="sa-hint">Measure how far the wheels stand beside their marks, left or right as you sit now: the antenna's place is then set too. Exactly on them: press the middle button.</div>
+      <div class="rc-row"><span>Wheels beside the marks</span><span class="rt-beside"><button class="cfg-act" id="rt-left" title="Left">◄</button><button class="cfg-act" id="rt-on">—</button><button class="cfg-act" id="rt-right" title="Right">►</button></span></div>
+      <div class="rc-row"><span>Antenna offset</span><span id="rt-offset" class="rc-ro">—</span></div>
+      <div class="rc-row"><span>Antenna pivot</span><span id="rt-pivot" class="rc-ro">—</span></div>
     </div>
     <div id="rt-live"></div>
     <div class="tg-foot"><button class="cfg-act" id="rt-again">Start again</button><button class="cfg-act fj-primary" id="rt-next">Measure</button></div>
