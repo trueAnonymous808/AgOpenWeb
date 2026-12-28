@@ -22,6 +22,7 @@ window.RemoteTransport = {
    *           onControlState?:(state:object)=>void,
    *           onSound?:(effectId:number)=>void,
    *           onFrame?:()=>void,
+   *           onNotSent?:(cmd:string)=>void,
    *           onHandled?:(ms:number, isTick:boolean)=>void,
    *           onStatus?:(state:string)=>void }} handlers
    */
@@ -59,7 +60,7 @@ window.RemoteTransport = {
       } catch (e) { return pageId; }
     })();
     const notes = [];
-    let links = 0, watchAt = Date.now(), frozenAt = 0;
+    let links = 0, watchAt = Date.now(), frozenAt = 0, spared = false;
     function note(what) {
       notes.push({ at: Date.now(), what });
       if (notes.length > 30) notes.shift();
@@ -679,6 +680,11 @@ window.RemoteTransport = {
       if (late > (document.hidden ? 65000 : 5000))
         note(`its timers stopped for ${secs(late)} (${document.hidden ? 'hidden' : 'shown'}): the system paused the page`);
       if (stopped || !ws) return;
+      // The page itself stood still (a weak tablet while its operator types): what the host sent meanwhile waits
+      // behind this timer, so its silence is judged the next time. Given up at once, the link was sound, and what
+      // the operator had just typed went nowhere.
+      spared = late > 1000 && !spared;
+      if (spared) return;
       const quiet = now - lastFrameAt;
       if (ws.readyState === WebSocket.OPEN ? quiet > (sawTick ? QUIET_MS : CONNECT_MS)
           : ws.readyState === WebSocket.CONNECTING && quiet > CONNECT_MS)
@@ -695,7 +701,10 @@ window.RemoteTransport = {
       start() { stopped = false; connect(); },
       stop() { stopped = true; if (ws) ws.close(); },
       // Client→host command: a short text frame carrying a command id.
-      send(cmd) { if (ws && ws.readyState === WebSocket.OPEN) ws.send(cmd); },
+      send(cmd) {
+        if (ws && ws.readyState === WebSocket.OPEN) ws.send(cmd);
+        else handlers.onNotSent && handlers.onNotSent(cmd);
+      },
     };
   },
 };

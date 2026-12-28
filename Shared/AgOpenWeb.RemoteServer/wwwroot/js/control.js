@@ -71,6 +71,17 @@ function sendPresence() {
   transport.send('control.presence');
 }
 setInterval(sendPresence, 500);
+// A press or a key is the operator being there, and it comes through when nothing else does: on a weak tablet the
+// timers and the host's frames wait while a name is typed, the deadman tripped, and the name went to a host that no
+// longer took this screen's word.
+let pressedAt = 0;
+for (const type of ['pointerdown', 'pointerup', 'keydown'])
+  addEventListener(type, () => { pressedAt = Date.now(); sendPresence(); }, true);
+// What the operator just asked for, with no link to send it on, is said, not dropped.
+function sayNotSent(cmd) {
+  if (/^(control|diag|view)\./.test(cmd) || Date.now() - pressedAt > 1500) return;
+  showToast(tr('Not sent: {reason}', { reason: tr('No connection to AgOpenWeb', {}) }));
+}
 // A tap on a screen that only watches: the host gives it control when the page that has it is
 // in the background (a forgotten tab, a minimized window). From a screen in view it stays there.
 addEventListener('pointerdown', () => {
