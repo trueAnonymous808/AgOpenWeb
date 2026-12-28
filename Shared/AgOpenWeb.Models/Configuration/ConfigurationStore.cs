@@ -208,7 +208,7 @@ public class ConfigurationStore : SettingsObject
     }
 
     // How much wider than the tightest circle the wheels can take: some lock is left to steer with in the bend.
-    private const double CornerLock = 1.3;
+    private const double CornerLock = 1.7;
 
     /// <summary>
     /// The tightest bend a curve's pass keeps (m). What the tractor can be steered round, so that a lap leaves as little of a
