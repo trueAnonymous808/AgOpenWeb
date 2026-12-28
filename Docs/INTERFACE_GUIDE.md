@@ -270,7 +270,12 @@ the motor, and **Send + Save** to write the settings to the steering module.
   uphill by as much as the implement slides down: measure that once on a slope you know. Off by
   default.
 
-More switches on the **Smart steering** tab, all off by default; off, the steering is as without them:
+The **Smart steering** tab starts with **Automatic tuning**, on for a new vehicle: while you work with AutoSteer it
+measures the tractor and sets the steering itself, a small step at a time, the zeros of the steer angle sensor and the
+IMU included; a change that steers worse is undone. **Restore starting values** puts back what was there before it. A
+vehicle from before, or one brought from AgOpenGPS, keeps its own values until you switch it on.
+
+More switches there, all off by default; off, the steering is as without them:
 
 - **Calm on rough ground** — for a moment after a jolt the roll compensation could not take out, the
   wheels turn only slowly instead of chasing the jump.

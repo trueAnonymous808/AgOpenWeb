@@ -7,25 +7,13 @@
  "builds": {
   "new": ""
  },
- "runs": [],
- "jobs": [
+ "runs": [
   {
-   "tag": "pj5",
+   "tag": "za1",
    "build": "new",
-   "shards": [
-    "J6",
-    "J3 T7 C11 C1",
-    "J10 J18 C14 C12",
-    "J15 J8 C5 C9 J12",
-    "J17 C15 T4 T10 J1",
-    "J14 J20 C6 T9 P2",
-    "J11 J4 T12 P1 J13",
-    "J19 T1 T2 T6 J7",
-    "J5 T11 C13 T3 C10",
-    "C7 P4 T5 T8 C3",
-    "J9 P5 C4 C2 P6 P7",
-    "P3 J2 J16 C8 C16"
-   ]
+   "seed": 120000,
+   "count": 72,
+   "env": "SEASON_REAL=1 SEASON_SAMEDAY=1 SEASON_GROUND=Good,Rough SEASON_ALL=1 SEASON_ROLLZERO=turned SEASON_S=3600 SEASON_FIELD=0 SEASON_METHOD=Auto SEASON_LEVEL=roughly SEASON_TUNE=1"
   }
  ]
 }

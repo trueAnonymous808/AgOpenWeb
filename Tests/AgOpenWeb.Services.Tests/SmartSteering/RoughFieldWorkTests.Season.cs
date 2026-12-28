@@ -352,9 +352,22 @@ public partial class RoughFieldWorkTests
             cfg.Vehicle.FrontHitchLength = _toolAhead = ahead;
         }
 
+        private Machine? _machine;
+        private double _zeroSaid = double.NegativeInfinity;
+        /// <summary>Every two minutes the roll zero in use and the one that would be right then (the box may have been pushed), and what the tuner did when.</summary>
+        public readonly StringBuilder Zeros = new();
+
+        private void SayZero(double t)
+        {
+            if (t < _zeroSaid + 120) return;
+            _zeroSaid = t;
+            Zeros.Append(FormattableString.Invariant($" {t:F0}:{_cfg.Ahrs.RollZero:F2}/{_machine!.RollZero + (Wear?.LeanDeg ?? 0) + (Cab?.BoxRoll ?? 0):F2}"));
+        }
+
         public void Settings(ConfigurationStore cfg, object machine, double width)
         {
             _cfg = cfg;
+            _machine = (Machine)machine;
             LeansAntennaM = ((Machine)machine).AntennaHeight * Math.Sin((Wear?.LeanDeg ?? 0) * D);
             // (measured by turning round, and the program knows it; SEASON_TURNED=0: the same zero, set some other way)
             if (Environment.GetEnvironmentVariable("SEASON_ROLLZERO") is "turned" or "frame" && Environment.GetEnvironmentVariable("SEASON_LEVEL") is null or "" or "precise"
@@ -425,6 +438,7 @@ public partial class RoughFieldWorkTests
             _tool = tool;
             if (r.Steer is not { } s) return;
             Tuner?.Feed(s);
+            SayZero(s.T);
             Each?.Invoke(s);
             if (Recording != null && s.SpeedKmh >= AgOpenWeb.Services.Logging.DriveRecorder.MovingKmh) Recording.Append(AgOpenWeb.Services.Logging.DriveRecorder.Line(r, s, _cfg, r.Altitude)).Append('\n');
         }
@@ -837,6 +851,7 @@ public partial class RoughFieldWorkTests
                             text.Append(FormattableString.Invariant($"# implement {s} {ground} {(bend ? "bends" : "straight")} trailed {(r.Setup.Contains("trailed") ? 1 : 0)} slide {season.SlideCmPerDeg:F2} n {beside.Count} mean {beside.Average(o => o.Off) * 100:F2} p95 {Season.P95(beside.Select(o => o.Off)) * 100:F2} lean {beside.Average(o => Math.Abs(o.Lean)):F2} within5 {beside.Count(o => Math.Abs(o.Off) <= 0.05)}\n"));
                     foreach (var way in season.Landed.Where(w => w.Count > 0 && w[^1].Gone > 24))
                         text.Append(FormattableString.Invariant($"# landed {s} {ground} at {way[0].Off * 100:F0} most {way.Max(p => Math.Abs(p.Off)) * 100:F0} tool at {way[0].Tool * 100:F0} most {way.Max(p => Math.Abs(p.Tool)) * 100:F0} mean20 {way.Where(p => p.Gone <= 20).Average(p => Math.Abs(p.Tool)) * 100:F1} entry {(way.Any(p => p.In) ? Math.Abs(way.First(p => p.In).Tool) * 100 : -1):F0} from {(way.Any(p => p.In) ? way.First(p => p.In).Gone : -1):F1} tr {(season.Trailed ? 1 : 0)} settled {way.Where(p => Math.Abs(p.Tool) > 0.1).Select(p => p.Gone).DefaultIfEmpty(0).Max():F1}\n"));
+                    text.Append($"# zero {s} {ground}{season.Zeros}\n");
                     foreach (var f in r.Findings) text.Append($"! {s} {ground} {f.T:F0} s {f.What}: {f.Detail}\n");
                 }
                 catch (Exception ex) { text.Append($"{s};{ground};THROWS {ex}\n"); }
