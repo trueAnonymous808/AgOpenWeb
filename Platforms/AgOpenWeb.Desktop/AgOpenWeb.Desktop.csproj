@@ -80,7 +80,7 @@
   </ItemGroup>
 
   <!-- AOG-TaskController, the ISOBUS task controller of the computer published for, into taskcontroller/
-       beside the program (TaskControllerFiles). A program of its own, GPL-3.0: ThirdParty/AOG-TaskController. -->
+       beside the program (TaskControllerFiles). A program of its own with its own licence: ThirdParty/AOG-TaskController. -->
   <PropertyGroup>
     <TaskControllerDir>$(MSBuildThisFileDirectory)../../ThirdParty/AOG-TaskController/</TaskControllerDir>
     <TaskControllerFor Condition="$(RuntimeIdentifier.StartsWith('win-'))">win-x64</TaskControllerFor>
