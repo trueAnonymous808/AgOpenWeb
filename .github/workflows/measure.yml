@@ -71,7 +71,7 @@ jobs:
               ["perf", S, D, N(".Performance.")],
               ["rs", "RemoteServer", D, ""], ["mo", "Models", D, ""], ["vm", "ViewModels", D, ""]];
             console.log("fit=" + (p.fit ? p.builds[p.fit] || process.env.GITHUB_SHA : ""));
-            console.log("units=" + JSON.stringify((p.units || []).flatMap(b => parts.map(([part, project, config, filter]) => ({ ref: p.builds[b], part, project, config, filter })))));
+            console.log("units=" + JSON.stringify((p.units || []).flatMap(b => (p.unitsOs || ["windows-latest"]).flatMap(os => parts.map(([part, project, config, filter]) => ({ ref: p.builds[b], os, part, project, config, filter }))))));
           ' >> "$GITHUB_OUTPUT"
 
   build:
@@ -182,8 +182,8 @@ jobs:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.units) }}
-    name: units ${{ matrix.part }}
-    runs-on: windows-latest
+    name: units ${{ matrix.part }} ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
@@ -204,7 +204,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: units-${{ matrix.part }}
+          name: units-${{ matrix.part }}-${{ matrix.os }}
           path: out/
           retention-days: 7
 

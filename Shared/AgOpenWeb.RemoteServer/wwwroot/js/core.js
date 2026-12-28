@@ -7,6 +7,22 @@
 // The client takes plain Scene + Tick objects from the transport interface and knows
 // nothing of the wire format (see transport.js).
 
+// Input waits for the page. A handler registered while the scripts load reaches into files that may not
+// have loaded yet (map-input.js's gestures use tracks.js's edit state): a press or a key in that window
+// threw (`editDragIdx is not defined`, the web client harness under load). Until frame.js, the last script,
+// says the page is loaded, these listeners, first of all on the window and in the capture phase, stop
+// every press and key before any other handler sees it.
+let pageLoaded = false;
+const INPUT_EVENTS = ['pointerdown', 'pointerup', 'pointermove', 'pointercancel', 'mousedown', 'mouseup', 'click',
+  'dblclick', 'contextmenu', 'touchstart', 'touchmove', 'touchend', 'wheel', 'keydown', 'keyup'];
+for (const type of INPUT_EVENTS) {
+  addEventListener(type, e => {
+    if (pageLoaded) return;
+    e.stopImmediatePropagation();
+    if (e.cancelable) e.preventDefault();
+  }, { capture: true, passive: false });
+}
+
 const ckcv = document.getElementById('ck'); // CanvasKit (Skia) — the sole renderer
 
 // Logical (CSS-pixel) canvas size. The backing store is scaled by the device
@@ -299,13 +315,16 @@ let mapRotation = 0;          // radians the map is rotated (−heading in Headi
 let viewTurn = 0;             // radians the view is turned to the right by hand, on top of the mode's own rotation (js/hud-tools.js)
 const TURN_STEP = 15 * Math.PI / 180;
 let _cosRR = 1, _sinRR = 0;   // cos/sin of the screen rotation (−mapRotation), per frame
+// The camera's easings are per step of a 30th of a second (a frame at the map's normal rate), however long
+// a frame takes (js/projection.js).
+const EASE_STEP_MS = 1000 / 30, EASE_MOST_STEPS = 30;
 const AUTO_PAN_SAFE = 0.65, AUTO_PAN_SMOOTH = 0.15;
 // Map-rotation easing (HeadingUp). ADAPTIVE: heavily damp SMALL heading errors so the
 // whole heading-up map doesn't wobble with autosteer line-holding dither, but stay
 // responsive for LARGE errors (real headland turns). alpha ramps MIN→MAX as the heading
 // error grows to ROT_SMOOTH_FULL rad. (A single fixed value either wobbles on the line or
 // lags the turns.)
-const ROT_SMOOTH_MIN = 0.035; // ~0.5 s settle — kills line-holding dither (~0.2-0.3°)
+const ROT_SMOOTH_MIN = 0.035; // ~1 s settle — kills line-holding dither (~0.2-0.3°)
 const ROT_SMOOTH_MAX = 0.35;  // crisp on real turns (≈ the old fixed 0.3)
 const ROT_SMOOTH_FULL = 0.12; // rad (~7°) error at which we're fully responsive
 function isFollowMode() { return cameraMode !== 2; }
