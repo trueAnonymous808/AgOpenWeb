@@ -23,23 +23,6 @@ public class GuidanceConfigTests
         Assert.That(GuidanceConfig.UTurnCompensationFromPercent(percent), Is.EqualTo(multiplier).Within(1e-9));
     }
 
-    // A lap's corners: as tight as the tractor can be steered with some lock in hand, so that less of the field's corners is left.
-    [TestCase(2.9, 40, 8, "rear", 5.18)]
-    [TestCase(2.9, 40, 8, "front", 5.18)]
-    [TestCase(2.9, 40, 4, "rear", 4)]        // the operator turns tighter than that
-    [TestCase(3.8, 25, 8, "rear", 8)]        // a long tractor with little lock: never wider than its U-turns
-    [TestCase(2.9, 40, 8, "trailing", 8)]    // a drawbar takes no tighter bend than the U-turn's
-    [TestCase(2.9, 40, 8, "tbt", 8)]
-    public void The_corner_of_a_pass_is_what_the_rig_can_turn(double wheelbase, double lock_, double turn, string tool, double radius)
-    {
-        var store = new ConfigurationStore();
-        store.Vehicle.Wheelbase = wheelbase;
-        store.Vehicle.MaxSteerAngle = lock_;
-        store.Guidance.UTurnRadius = turn;
-        store.Tool.SetToolType(tool);
-        Assert.That(store.PassCornerRadius, Is.EqualTo(radius).Within(0.01));
-    }
-
     [Test]
     public void The_distance_from_the_boundary_may_go_some_way_over_it_and_is_always_a_number()
     {

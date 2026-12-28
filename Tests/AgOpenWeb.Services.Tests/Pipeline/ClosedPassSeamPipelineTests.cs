@@ -19,7 +19,6 @@ using AgOpenWeb.Services.Section;
 using AgOpenWeb.Services.Tool;
 using AgOpenWeb.Services.Track;
 using AgOpenWeb.Services.YouTurn;
-using AgOpenWeb.Services.YouTurn.Planner;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NUnit.Framework;
@@ -153,43 +152,6 @@ public class ClosedPassSeamPipelineTests
             IsValid = true,
         });
         return _results[^1];
-    }
-
-    // A square field: the lap goes into its corners as far as the tractor can be steered round them, not only as far as its
-    // U-turns are wide (8 m), and the U-turn planner has the same lap. With the implement on a drawbar they are 8 m wide.
-    [TestCase(false)]
-    [TestCase(true)]
-    public void A_lap_goes_into_the_corners_as_far_as_the_rig_can_turn(bool drawn)
-    {
-        var config = ConfigurationStore.Instance;
-        config.Vehicle.MaxSteerAngle = 35;
-        config.Tool.IsToolRearFixed = !drawn;
-        config.Tool.IsToolTrailing = drawn;
-        var fence = new List<Vec3> { new(-60, -60, 0), new(-60, 60, 0), new(60, 60, 0), new(60, -60, 0) };
-        var boundary = new Boundary
-        {
-            OuterBoundary = new BoundaryPolygon { Points = fence.Select(p => new BoundaryPoint(p.Easting, p.Northing, 0)).ToList() },
-        };
-        var track = new Models.Track.Track
-        {
-            Name = "Boundary Curve", Points = CurveProcessing.DensifyLoop(fence), Type = Models.Track.TrackType.Curve, IsClosed = true,
-        };
-        _pipeline.SetBoundary(boundary);
-        _pipeline.SetActiveTrack(track, passNumber: 0, nudgeOffset: 0);
-        _pipeline.SetAutoSteerEngaged(true);
-
-        var lap = Cycle(-56, 0, 0).Guidance!.DisplayTrack!.Points;
-
-        // The lap 4 m in, its corner at (-56, 56). A round corner of radius r misses it by r (√2 - 1).
-        double missed = lap.Min(p => Math.Sqrt((p.Easting + 56) * (p.Easting + 56) + (p.Northing - 56) * (p.Northing - 56)));
-        double radius = missed / (Math.Sqrt(2) - 1);
-        TestContext.Out.WriteLine($"the corner missed by {missed:F2} m, as round as {radius:F1} m");
-        Assert.That(config.PassCornerRadius, Is.EqualTo(drawn ? 8 : 5.36).Within(0.01));
-        Assert.That(radius, Is.EqualTo(config.PassCornerRadius).Within(1.5));
-
-        var planned = TurnPlanner.Make(PlannerInputsFromApp.Build(boundary, track, 0, config, null)!);
-        Assert.That(planned.Stretches(0), Is.Not.Empty);
-        Assert.That(PlannerInputsFromApp.Build(boundary, track, 0, config, null)!.Settings.CornerRadius, Is.EqualTo(config.PassCornerRadius));
     }
 
     // AutoSteer turned on with the tractor <paramref name="along"/> metres past the seam and

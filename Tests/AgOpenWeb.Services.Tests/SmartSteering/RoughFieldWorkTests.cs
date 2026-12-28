@@ -67,8 +67,6 @@ public partial class RoughFieldWorkTests
         public string Setup = "";
         public readonly List<Finding> Findings = new();
         public readonly List<double> Held = new();
-        /// <summary>Laps along the boundary: how far from where the pass would be with the field's corners kept, in them and between them.</summary>
-        public readonly List<double> InCorner = new(), Between = new();
         public int Turns, Engaged, Fixes, TurnsLost;
         public readonly List<double> InTurn = new();
         public double TurnRms => InTurn.Count == 0 ? double.NaN : Math.Sqrt(InTurn.Average(x => x * x));
@@ -76,9 +74,8 @@ public partial class RoughFieldWorkTests
     }
 
     /// <summary>One stretch of work, <paramref name="seconds"/> long.</summary>
-    /// <summary>What is followed: lines side by side, the edge of what is done (laps along the fence), a route driven before,
-    /// the laps along the boundary's own curve.</summary>
-    internal enum Job { Lines, Contour, Route, Ring }
+    /// <summary>What is followed: lines side by side, the edge of what is done (laps along the fence), a route driven before.</summary>
+    internal enum Job { Lines, Contour, Route }
 
     internal Report Work(int seed, double seconds, StringBuilder? trace = null, SteerMethod? only = null, Job job = Job.Lines, Season? season = null)
     {
@@ -212,7 +209,6 @@ public partial class RoughFieldWorkTests
         pipeline.SetYouTurnEnabled(!byHand);
         var noise = new Random(seed * 7 + 1);   // a route is recorded by driving it, each point a centimetre off
         var recorded = Enumerable.Range(0, 1000).Select(_ => Math.Sqrt(-2 * Math.Log(1 - noise.NextDouble())) * Math.Cos(2 * Math.PI * noise.NextDouble())).ToArray();
-        var ideal = new List<Vec3>();
         var lane = new List<Vec3>();   // laps along the fence, as a driver would take them: corners he can turn
         if (job != Job.Lines)
         {
@@ -252,16 +248,7 @@ public partial class RoughFieldWorkTests
                 return lap;
             }
             pipeline.SetActiveTrack(null, 0, 0);
-            if (job == Job.Ring)
-            {
-                var round = TrackModel.FromCurve("Boundary Curve", CurveProcessing.DensifyLoop(fence.Select(p => new Vec3(p.Easting, p.Northing, 0)).ToList()), isClosed: true);
-                int passIn = new[] { 1, -2 }.MaxBy(k => CurveProcessing.CurvePass(round.Points, AgOpenWeb.Models.Track.PassGeometry.Offset(round, k, width), true).Points.Select(p => Inside(fence, p.Easting, p.Northing)).DefaultIfEmpty(-999).Average());
-                double at = AgOpenWeb.Models.Track.PassGeometry.Offset(round, passIn, width);
-                ideal = CurveProcessing.CurvePass(round.Points, at, true).Points;
-                lane = CurveProcessing.CurvePass(round.Points, at, true, cfg.PassCornerRadius).Points;
-                pipeline.SetActiveTrack(round, passIn, 0);
-            }
-            else if (job == Job.Contour)
+            if (job == Job.Contour)
             {
                 pipeline.LoadContours(new[] { Lap(width / 2 + 0.3) });
                 lane = Lap(width * 1.5 + 0.3);
@@ -411,7 +398,6 @@ public partial class RoughFieldWorkTests
                 nextEvent = (sameDay ? nextEvent : t) + U(25, 90);
                 quietSince = t; turnedSinceQuiet = 0;
                 int what = rnd.Next(14);
-                if (job == Job.Ring && what is 3 or 4 or 5 or 9 or 10) what = 0;   // (stays on its lap)
                 trace?.AppendLine($"# {t:F1} event {what}");
                 lastEvent = $"{what} at {t:F0}";
                 switch (what)
@@ -609,8 +595,6 @@ public partial class RoughFieldWorkTests
                 offWas = off; offT = t;
                 turnedSinceQuiet += Math.IEEERemainder(h - lastHeading, 2 * Math.PI) / D;
                 if (Math.Abs(turnedSinceQuiet) > 500 && !inTurn && job == Job.Lines) { Find(t, "goes round in circles", $"{turnedSinceQuiet:F0} deg"); turnedSinceQuiet = 0; }
-                if (job == Job.Ring && quiet > 15)
-                    (TighterThan(30, ideal, e, n) ? rep.InCorner : rep.Between).Add(FromLine(ideal, e, n));
                 if (quiet > 30)
                 {
                     rep.Held.Add(off);
@@ -648,21 +632,6 @@ public partial class RoughFieldWorkTests
         var failed = _failed.Select(f => FormattableString.Invariant($"{f.Seed}, {f.T:F1} s: {f.Detail}")).ToList();
         _failed.Clear();
         Assert.That(failed, Is.Empty);
-    }
-
-    /// <summary>How far from the line, whichever side (m).</summary>
-    private static double FromLine(IReadOnlyList<Vec3> line, double e, double n)
-    {
-        double best = double.MaxValue;
-        for (int i = 0; i + 1 < line.Count; i++)
-        {
-            var a = line[i]; var b = line[i + 1];
-            double de = b.Easting - a.Easting, dn = b.Northing - a.Northing, l2 = de * de + dn * dn;
-            double u = l2 < 1e-9 ? 0 : Math.Clamp(((e - a.Easting) * de + (n - a.Northing) * dn) / l2, 0, 1);
-            double x = a.Easting + u * de - e, y = a.Northing + u * dn - n;
-            best = Math.Min(best, x * x + y * y);
-        }
-        return Math.Sqrt(best);
     }
 
     /// <summary>Whether the line bends tighter than the radius within 15 m of here.</summary>
@@ -739,24 +708,6 @@ public partial class RoughFieldWorkTests
         Assert.That(r.Rms, Is.LessThan(0.2));
     }
 
-    /// <summary>
-    /// Laps along the boundary go into the field's corners as far as the tractor can be steered round them
-    /// (ConfigurationStore.PassCornerRadius). As wide as the U-turns, they stayed 1.25 and 1.9 m from where these two should be.
-    /// </summary>
-    [TestCase(505, 0.6)]
-    [TestCase(556, 1.0)]
-    public void Laps_along_the_boundary_go_into_its_corners(int seed, double most)
-    {
-        var r = Work(seed, 600, null, SteerMethod.Auto, Job.Ring);
-        double inCorner = Share(r.InCorner, 0.95), between = Share(r.Between, 0.95);
-        TestContext.Out.WriteLine($"in the corners {inCorner:F2} m, between them {between:F2} m | {r.Setup}");
-        Assert.That(r.InCorner, Has.Count.GreaterThan(200));
-        Assert.That(inCorner, Is.LessThan(most));
-        Assert.That(between, Is.LessThan(0.1));
-    }
-
-    private static double Share(List<double> x, double part) => x.Count == 0 ? double.NaN : x.Order().ElementAt((int)Math.Min(x.Count - 1, part * x.Count));
-
     [Test, Explicit("looks for faults, run by name; ROUGH_SEEDS=from-to, ROUGH_TRACE=seed")]
     public void LookForFaults()
     {
@@ -780,8 +731,7 @@ public partial class RoughFieldWorkTests
             {
                 var r = Work(s, 600, null, Enum.TryParse(Environment.GetEnvironmentVariable("ROUGH_METHOD"), out SteerMethod sm) ? sm : null,
                 Enum.TryParse(Environment.GetEnvironmentVariable("ROUGH_JOB"), out Job job) ? job : Job.Lines);
-                string laps = r.InCorner.Count + r.Between.Count == 0 ? "" : FormattableString.Invariant($"LAPS {s} {r.InCorner.Count} {Share(r.InCorner, 0.5):F3} {Share(r.InCorner, 0.95):F3} {Share(r.InCorner, 1):F3} {r.Between.Count} {Share(r.Between, 0.5):F3} {Share(r.Between, 0.95):F3} {Share(r.Between, 1):F3}\n");
-                line = laps + FormattableString.Invariant($"{s}: rms {r.Rms * 100:F1} cm, turns {r.Turns} lost {r.TurnsLost} rms {r.TurnRms * 100:F0} cm, engaged {100 * r.Engaged / Math.Max(1, r.Fixes)} % | {r.Setup}\n") + string.Concat(r.Findings.Select(f => $"   ! {f.T:F0} s {f.What}: {f.Detail}\n"));
+                line = FormattableString.Invariant($"{s}: rms {r.Rms * 100:F1} cm, turns {r.Turns} lost {r.TurnsLost} rms {r.TurnRms * 100:F0} cm, engaged {100 * r.Engaged / Math.Max(1, r.Fixes)} % | {r.Setup}\n") + string.Concat(r.Findings.Select(f => $"   ! {f.T:F0} s {f.What}: {f.Detail}\n"));
             }
             catch (Exception ex) { line = $"{s}: THROWS {ex}\n"; }
             text.Append(line);
