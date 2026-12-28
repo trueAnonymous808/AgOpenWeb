@@ -1,0 +1,112 @@
+name: Steering measurements
+
+# Random simulated machines at work, shared out over GitHub's machines. Runs only on the branch "measure", by what
+# .github/measure.json there asks for; the numbers are kept as an artifact. Nothing is published.
+#   builds:  name -> commit ("" = this one)
+#   runs:    tag, build, seed (the first machine), count, env (as on the command line)
+#   shards:  machines used for one run; each works with as many processes side by side as "procs" says
+on:
+  push:
+    branches: [measure]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: measure
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      builds: ${{ steps.plan.outputs.builds }}
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: plan
+        run: |
+          node -e '
+            const p = JSON.parse(require("fs").readFileSync(".github/measure.json", "utf8")), shards = [];
+            const builds = Object.entries(p.builds).flatMap(([name, ref]) => p.os.map(os => ({ name, ref, os })));
+            for (const r of p.runs) for (const os of p.os) {
+              const n = Math.min(r.shards || p.shards, Math.ceil(r.count / p.procs));
+              for (let i = 0; i < n; i++) {
+                const from = Math.floor(i * r.count / n), to = Math.floor((i + 1) * r.count / n);
+                shards.push({ os, tag: r.tag, build: r.build, first: r.seed + from, count: to - from, procs: p.procs, env: r.env || "" });
+              }
+            }
+            console.log("builds=" + JSON.stringify(builds));
+            console.log("shards=" + JSON.stringify(shards));
+          ' >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: plan
+    strategy:
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.builds) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.ref || github.sha }}
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: dotnet build Tests/AgOpenWeb.Services.Tests -c Release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: built-${{ matrix.name }}-${{ matrix.os }}
+          path: Tests/AgOpenWeb.Services.Tests/bin/Release/net10.0/
+          retention-days: 1
+          if-no-files-found: error
+
+  measure:
+    needs: [plan, build]
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.shards) }}
+    name: ${{ matrix.tag }} ${{ matrix.first }}+${{ matrix.count }} ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: global.json
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/download-artifact@v5
+        with:
+          name: built-${{ matrix.build }}-${{ matrix.os }}
+          path: built
+      - name: Drive
+        run: |
+          mkdir -p out; export SEASON_DIR="$PWD/out"; cd built
+          for x in ${{ matrix.env }}; do export "$x"; done
+          s=$(date +%s); n=${{ matrix.count }}; p=${{ matrix.procs }}; pids=""
+          for i in $(seq 0 $((p - 1))); do
+            a=$(( ${{ matrix.first }} + i * n / p )); b=$(( ${{ matrix.first }} + (i + 1) * n / p - 1 ))
+            [ $b -ge $a ] || continue
+            SEASON=$a-$b dotnet vstest AgOpenWeb.Services.Tests.dll --TestCaseFilter:"Name=MeasureSeason" > "$SEASON_DIR/log_$a.txt" 2>&1 & pids="$pids $!"
+          done
+          bad=0; for k in $pids; do wait $k || bad=1; done
+          echo "$n machines in $(( $(date +%s) - s )) s, $p side by side"; ls -la "$SEASON_DIR"
+          [ $bad = 0 ] || { tail -n 30 "$SEASON_DIR"/log_*.txt; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: season-${{ matrix.tag }}-${{ matrix.os }}-${{ matrix.first }}
+          path: out/season-*.txt
+          retention-days: 7

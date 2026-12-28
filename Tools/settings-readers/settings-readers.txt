@@ -1220,12 +1220,13 @@ machine.user4
   save     AgOpenGpsSettings, ToolProfileJsonService, ToolProfileService
 
 roll.isRollInvert
-  writes   AhrsConfig.IsRollInvert, AhrsConfig.RollZeroTurned
+  writes   AhrsConfig.IsRollInvert, AhrsConfig.RollZeroLearnt, AhrsConfig.RollZeroTurned
   app      MainViewModel.SteeringGeometry
   app      NmeaParserServiceFast.ApplyAhrsRollCalibration
   app      RollCalibrationStepViewModel.OnEntering
   app      SteerAutoTuner.Learn
   app      SteerAutoTuner.SeenNow
+  app      SteerAutoTuner.TryApply
   page     SceneProjector.BuildConfig -> IsRollInvert
   page     SceneProjector.ConfigFingerprint
   routing  RemoteServerWiring.ApplyConfigSet

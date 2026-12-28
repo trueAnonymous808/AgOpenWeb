@@ -58,15 +58,17 @@ public class VehicleProfileAhrsTests
         var src = new ConfigurationStore();
         src.Ahrs.RollZero = 0.6;            // (the automatic tuning moved it since)
         src.Ahrs.RollZeroTurned = 0.35;
+        src.Ahrs.RollZeroLearnt = 0.6;
         VehicleProfileJsonService.Save(_dir, "Turned", src);
         VehicleProfileJsonService.Save(_dir, "Typed", new ConfigurationStore());
 
         var dst = new ConfigurationStore();
         Assert.That(VehicleProfileJsonService.Load(_dir, "Turned", dst), Is.True);
-        Assert.That((dst.Ahrs.RollZero, dst.Ahrs.RollZeroTurned), Is.EqualTo((0.6, (double?)0.35)));
+        Assert.That((dst.Ahrs.RollZero, dst.Ahrs.RollZeroTurned, dst.Ahrs.RollZeroLearnt), Is.EqualTo((0.6, (double?)0.35, (double?)0.6)));
         // the next vehicle does not take it over
         Assert.That(VehicleProfileJsonService.Load(_dir, "Typed", dst), Is.True);
         Assert.That(dst.Ahrs.RollZeroTurned, Is.Null);
+        Assert.That(dst.Ahrs.RollZeroLearnt, Is.Null);
     }
 
     [Test]

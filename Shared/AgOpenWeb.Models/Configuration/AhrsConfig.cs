@@ -31,6 +31,17 @@ public class AhrsConfig : SettingsObject
         set => SetProperty(ref _rollZeroTurned, value is >= -30 and <= 30 ? value : null);
     }
 
+    private double? _rollZeroLearnt;
+    /// <summary>
+    /// The roll zero the automatic tuning was sure of after a day's work. It counts only while <see cref="RollZero"/> still is the
+    /// same: whoever sets another one makes it void.
+    /// </summary>
+    public double? RollZeroLearnt
+    {
+        get => _rollZeroLearnt;
+        set => SetProperty(ref _rollZeroLearnt, value is >= -30 and <= 30 ? value : null);
+    }
+
     private double _rollFilter;
     public double RollFilter
     {

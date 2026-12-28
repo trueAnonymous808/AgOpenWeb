@@ -1,0 +1,55 @@
+{
+ "os": [
+  "windows-latest"
+ ],
+ "procs": 4,
+ "shards": 18,
+ "builds": {
+  "old": "e9bc33997821feb9f34649510c3239f1e9d6dbfb",
+  "new": ""
+ },
+ "runs": [
+  {
+   "tag": "ga0",
+   "build": "new",
+   "seed": 120000,
+   "count": 72,
+   "env": "SEASON_REAL=1 SEASON_SAMEDAY=1 SEASON_GROUND=Good,Rough SEASON_ALL=1 SEASON_ROLLZERO=turned SEASON_S=3600 SEASON_FIELD=0 SEASON_METHOD=Auto SEASON_LEVEL=roughly SEASON_TUNE=0"
+  },
+  {
+   "tag": "ga1",
+   "build": "new",
+   "seed": 120000,
+   "count": 72,
+   "env": "SEASON_REAL=1 SEASON_SAMEDAY=1 SEASON_GROUND=Good,Rough SEASON_ALL=1 SEASON_ROLLZERO=turned SEASON_S=3600 SEASON_FIELD=0 SEASON_METHOD=Auto SEASON_LEVEL=roughly SEASON_TUNE=1"
+  },
+  {
+   "tag": "gb0",
+   "build": "old",
+   "seed": 121000,
+   "count": 72,
+   "env": "SEASON_REAL=1 SEASON_SAMEDAY=1 SEASON_GROUND=Good,Rough SEASON_ALL=1 SEASON_ROLLZERO=turned SEASON_S=3600 SEASON_FIELD=0 SEASON_METHOD=Auto SEASON_LEVEL=badly SEASON_TUNE=1"
+  },
+  {
+   "tag": "gb1",
+   "build": "new",
+   "seed": 121000,
+   "count": 72,
+   "env": "SEASON_REAL=1 SEASON_SAMEDAY=1 SEASON_GROUND=Good,Rough SEASON_ALL=1 SEASON_ROLLZERO=turned SEASON_S=3600 SEASON_FIELD=0 SEASON_METHOD=Auto SEASON_LEVEL=badly SEASON_TUNE=1"
+  },
+  {
+   "tag": "gc0",
+   "build": "old",
+   "seed": 122000,
+   "count": 72,
+   "env": "SEASON_REAL=1 SEASON_SAMEDAY=1 SEASON_GROUND=Good,Rough SEASON_ALL=1 SEASON_ROLLZERO=turned SEASON_S=3600 SEASON_FIELD=0 SEASON_METHOD=Auto SEASON_LEVEL=precise SEASON_TUNE=1"
+  },
+  {
+   "tag": "gc1",
+   "build": "new",
+   "seed": 122000,
+   "count": 72,
+   "env": "SEASON_REAL=1 SEASON_SAMEDAY=1 SEASON_GROUND=Good,Rough SEASON_ALL=1 SEASON_ROLLZERO=turned SEASON_S=3600 SEASON_FIELD=0 SEASON_METHOD=Auto SEASON_LEVEL=precise SEASON_TUNE=1"
+  }
+ ]
+}

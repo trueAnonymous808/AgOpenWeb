@@ -426,7 +426,7 @@ public partial class RoughFieldWorkTests
             if (r.Steer is not { } s) return;
             Tuner?.Feed(s);
             Each?.Invoke(s);
-            if (Recording != null && s.SpeedKmh >= AgOpenWeb.Services.Logging.DriveRecorder.MovingKmh) Recording.Append(AgOpenWeb.Services.Logging.DriveRecorder.Line(r, s, _cfg)).Append('\n');
+            if (Recording != null && s.SpeedKmh >= AgOpenWeb.Services.Logging.DriveRecorder.MovingKmh) Recording.Append(AgOpenWeb.Services.Logging.DriveRecorder.Line(r, s, _cfg, r.Altitude)).Append('\n');
         }
         /// <summary>The job as the program records a real one (SEASON_RECORD=1): the same sums then measure both.</summary>
         public StringBuilder? Recording;
