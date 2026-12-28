@@ -236,7 +236,7 @@
   "Disconnected": "Odpojeno",
   "Discussions / Forum": "Diskuze / Fórum",
   "Done": "Hotovo",
-  "Done {area} Left {pct}% Rate {rate}": "Hotovo {area} Zbývá {pct}% Dávka {rate}",
+  "Done {area} Left {pct}% Rate {rate}": "Hotovo {area}, zbývá {pct}%, {rate}",
   "Download All": "Stáhnout vše",
   "Download Selected": "Stáhnout vybrané",
   "Drag the track points, then Save": "Přetáhněte body trati, poté Uložit",

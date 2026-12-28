@@ -731,7 +731,7 @@
   "Documentation": "Documentación",
   "does not cover this place": "no cubre este lugar",
   "Done": "Hecho",
-  "Done {area} Left {pct}% Rate {rate}": "Hecho {area} Falta {pct}% Ritmo {rate}",
+  "Done {area} Left {pct}% Rate {rate}": "Hecho {area}, falta {pct}%, {rate}",
   "Done: the Teensy starts the new firmware": "Hecho: el Teensy arranca el firmware nuevo",
   "Down one step": "Bajar un paso",
   "Download": "Descargar",

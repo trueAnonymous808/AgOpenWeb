@@ -617,7 +617,7 @@
   "Documentation": "Dokumentacija",
   "does not cover this place": "ne pokriva ovo mjesto",
   "Done": "Gotovo",
-  "Done {area} Left {pct}% Rate {rate}": "Gotovo {area} Preost. {pct}% Učinak {rate}",
+  "Done {area} Left {pct}% Rate {rate}": "Gotovo {area}, ostalo {pct}%, {rate}",
   "Done: the Teensy starts the new firmware": "Gotovo: Teensy pokreće novi firmware",
   "Down one step": "Korak dolje",
   "Download": "Preuzmi",

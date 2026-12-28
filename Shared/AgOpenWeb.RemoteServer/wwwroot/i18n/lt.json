@@ -258,7 +258,7 @@
   "Dist": "Atst.",
   "Distance from boundary": "Atstumas nuo ribos",
   "Done": "Atlikta",
-  "Done {area} Left {pct}% Rate {rate}": "Atlikta {area} liko {pct}% sparta {rate}",
+  "Done {area} Left {pct}% Rate {rate}": "Atlikta {area}, liko {pct}%, {rate}",
   "Download": "Parsiųsti",
   "Download All": "Parsiųsti viską",
   "Download Selected": "Parsiųsti pažymėtus",

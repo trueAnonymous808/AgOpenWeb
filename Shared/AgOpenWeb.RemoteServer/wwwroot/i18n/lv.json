@@ -337,7 +337,7 @@
   "Dist": "Attāl.",
   "Distance from boundary": "Attālums no robežas",
   "Done": "Pabeigts",
-  "Done {area} Left {pct}% Rate {rate}": "Pabeigts {area} Atlicis {pct}% Ražīgums {rate}",
+  "Done {area} Left {pct}% Rate {rate}": "Padarīts {area}, atlicis {pct}%, {rate}",
   "Download": "Lejupielādēt",
   "Download All": "Lejupielādēt visu",
   "Download Selected": "Lejupielādēt izvēlēto",

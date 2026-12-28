@@ -686,7 +686,7 @@
   "Documentation": "Документация",
   "does not cover this place": "не покрывает это место",
   "Done": "Готово",
-  "Done {area} Left {pct}% Rate {rate}": "Сделано {area}, осталось {pct}%, {rate}",
+  "Done {area} Left {pct}% Rate {rate}": "Сделано {area}, ещё {pct}%, {rate}",
   "Done: the Teensy starts the new firmware": "Готово: Teensy запускает новую прошивку",
   "Down one step": "На шаг вниз",
   "Download": "Скачать",

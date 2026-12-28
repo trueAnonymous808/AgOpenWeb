@@ -380,7 +380,7 @@
   "Diagnostic Charts": "Diagnose Diagramme",
   "Dist": "Dist",
   "Discussions / Forum": "Diskussion / Forum",
-  "Done {area} Left {pct}% Rate {rate}": "Bearbeitet {area} Verbleibend {pct}% Rate {rate}",
+  "Done {area} Left {pct}% Rate {rate}": "Fertig {area}, Rest {pct}%, {rate}",
   "Download": "Herunterladen",
   "Download All": "Alles Herunterladen",
   "Draw boundary on satellite imagery": "Zeichne Feldgrenze auf Satellitenbild",

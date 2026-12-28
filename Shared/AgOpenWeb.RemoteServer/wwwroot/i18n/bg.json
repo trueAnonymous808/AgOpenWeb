@@ -613,7 +613,7 @@
   "Documentation": "Документация",
   "does not cover this place": "не покрива това място",
   "Done": "Готово",
-  "Done {area} Left {pct}% Rate {rate}": "Готово {area} Остава {pct}% Темп {rate}",
+  "Done {area} Left {pct}% Rate {rate}": "Готово {area}, остава {pct}%, {rate}",
   "Done: the Teensy starts the new firmware": "Готово: Teensy стартира новия фърмуер",
   "Down one step": "Една стъпка надолу",
   "Download": "Свали",

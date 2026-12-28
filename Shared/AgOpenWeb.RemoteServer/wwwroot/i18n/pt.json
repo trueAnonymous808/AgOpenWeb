@@ -252,7 +252,7 @@
   "Disconnected": "Desconectado",
   "Discussions / Forum": "Discussões/ fórum",
   "Done": "Concluído",
-  "Done {area} Left {pct}% Rate {rate}": "Concluído {area} Faltando{pct}% Taxa{rate}",
+  "Done {area} Left {pct}% Rate {rate}": "Feito {area}, falta {pct}%, {rate}",
   "Download All": "Baixar todos",
   "Download Selected": "Baixar selecionados",
   "Drag the track points, then Save": "Arrastar os pontos e depois salvar",

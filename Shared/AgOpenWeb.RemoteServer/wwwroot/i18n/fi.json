@@ -147,7 +147,7 @@
   "Disconnected": "Yhteys katkennut",
   "Discussions / Forum": "Keskustelu foorumi",
   "Done": "Valmis",
-  "Done {area} Left {pct}% Rate {rate}": "Valmis {area} Jäljellä {pct} % Nopeus {rate}",
+  "Done {area} Left {pct}% Rate {rate}": "Valmis {area}, jäljellä {pct} %, {rate}",
   "Download All": "Lataa kaikki",
   "Download Selected": "Lataa valitut",
   "Draw boundary on satellite imagery": "Piirrä raja satelliittikuvasta",

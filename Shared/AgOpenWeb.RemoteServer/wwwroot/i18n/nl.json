@@ -491,7 +491,7 @@
   "Dist": "Afst",
   "Distance from boundary": "Afstand van grens",
   "Done": "Klaar",
-  "Done {area} Left {pct}% Rate {rate}": "Klaar {area} Rest {pct}% Tempo {rate}",
+  "Done {area} Left {pct}% Rate {rate}": "Klaar {area}, rest {pct}%, {rate}",
   "Download": "Download",
   "Download All": "Download Alles",
   "Download Selected": "Download Geselecteerde",

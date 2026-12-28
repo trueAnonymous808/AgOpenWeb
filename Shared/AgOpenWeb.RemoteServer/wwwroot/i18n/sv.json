@@ -617,7 +617,7 @@
   "Documentation": "Dokumentation",
   "does not cover this place": "täcker inte denna plats",
   "Done": "Klar",
-  "Done {area} Left {pct}% Rate {rate}": "Klart {area}, kvar {pct}%, kapacitet {rate}",
+  "Done {area} Left {pct}% Rate {rate}": "Klart {area}, kvar {pct}%, {rate}",
   "Done: the Teensy starts the new firmware": "Klart: Teensy startar den nya firmwaren",
   "Down one step": "Ett steg ner",
   "Download": "Hämta",
