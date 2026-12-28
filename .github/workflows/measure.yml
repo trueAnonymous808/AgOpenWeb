@@ -69,7 +69,7 @@ jobs:
               ["walk", S, R, N("PlannerWalkTests")],
               ["plan", S, R, all(N(".Planner."), X("PlannerWalkTests"), X("SmartSteering"), X(".Performance."), X("Turn"))],
               ["perf", S, D, N(".Performance.")],
-              ["rs", "RemoteServer", D, ""], ["mo", "Models", D, ""], ["vm", "ViewModels", D, ""]];
+              ["rs", "RemoteServer", D, ""], ["vt", "VirtualTerminal", D, ""], ["mo", "Models", D, ""], ["vm", "ViewModels", D, ""]];
             console.log("fit=" + (p.fit ? p.builds[p.fit] || process.env.GITHUB_SHA : ""));
             console.log("units=" + JSON.stringify((p.units || []).flatMap(b => (p.unitsOs || ["windows-latest"]).flatMap(os => parts.map(([part, project, config, filter]) => ({ ref: p.builds[b], os, part, project, config, filter }))))));
           ' >> "$GITHUB_OUTPUT"
@@ -192,7 +192,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
-      - run: dotnet build Tests/AgOpenWeb.${{ matrix.project }}.Tests -c ${{ matrix.config }}
+      - run: dotnet build Tests/AgOpenWeb.${{ matrix.project }}.Tests -c ${{ matrix.config }} ${{ matrix.project == 'VirtualTerminal' && '-p:DesktopOnly=true' || '' }}
       - name: Test
         env:
           FILTER: ${{ matrix.filter }}

@@ -16,11 +16,18 @@ card sends `vt.*` commands naming its terminal. Every head has it (iOS: device b
 comes as its NuGet package from its GitHub release, pinned by version and SHA-256 in
 `Shared/AgOpenWeb.VirtualTerminal/AgOpenWeb.VirtualTerminal.csproj` and fetched by the build into
 `nuget-local/` (a package source in `nuget.config`); to take a new SharpIsoTerm, change both to its
-release's. To work on SharpIsoTerm itself, build against a checkout instead:
+release's. Its libraries write an input field's scale with two decimals (0.025 as 0.03: the implement would
+get a wrong number), so the build puts that right in them and uses the package as version 0.1.4.1
+(`WriteScalesInFull` in the same file, `Tests/AgOpenWeb.VirtualTerminal.Tests`); macOS's is signed and stays,
+and the card takes no numbers there. To work on SharpIsoTerm itself, build against a checkout instead:
 `dotnet build Platforms/AgOpenWeb.Desktop/AgOpenWeb.Desktop.csproj -p:SharpIsoTermDir=$HOME/Code/SharpIsoTerm`
 (an absolute path; its native libraries built with its `native/build.sh`). The service
 is disposed with the backend: on Android and iOS the process outlives it, and the library allows
 one stack per process.
+
+Every press of a key gets its end (`TerminalKeys`): it is ended too when it leaves the screen, before another
+implement is shown, when control goes, and once more when the link broke just after. An alarm whose page has
+no key is answered with the terminal's own ACK: the card's red bar has an OK for it (`vt.ack`).
 
 The side bar's VT button shows once there is something to connect to (a connection set up, or a gateway
 announcing itself). Until then the way in is Network IO › ISOBUS › Virtual Terminal, which opens the card

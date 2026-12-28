@@ -20,7 +20,7 @@ namespace AgOpenWeb.VirtualTerminal;
 /// picked by name (AppSettings.VtGatewayName) is followed to a new address. Pools the
 /// implements ask to keep are stored under VtPools in the data folder, by NAME and version
 /// label, one store for all the terminals. The stack and the link each run their own thread
-/// (the library's); this adds the held repeat of a key that is down.
+/// (the library's); the operator's keys go through <see cref="TerminalKeys"/>.
 /// </summary>
 public sealed class VirtualTerminalService : IVirtualTerminalService, IDisposable
 {
@@ -32,7 +32,7 @@ public sealed class VirtualTerminalService : IVirtualTerminalService, IDisposabl
     private VirtualTerminalStack? _stack;
     private AowLink? _link;
     private SlcanLink? _adapter;
-    private KeyRepeater? _keys;
+    private TerminalKeys? _keys;
     private int _session, _count = 1;
     private bool _disposed;
     private string _gateway = "", _adapterPort = "", _state = "off", _why = "", _gatewayName = "", _bus = "";
@@ -159,10 +159,18 @@ public sealed class VirtualTerminalService : IVirtualTerminalService, IDisposabl
     public void SetNumber(int terminal, ushort objectId, uint value) => Call(terminal, vt => vt.SetNumberAsync(objectId, value), Entered);
     public void SetString(int terminal, ushort objectId, string text) => Call(terminal, vt => vt.SetStringAsync(objectId, text), Entered);
     public void Escape(int terminal) => Call(terminal, vt => vt.EscapeAsync());
-    public void Activate(int terminal, ulong name) => Call(terminal, vt => vt.ActivateAsync(name));
+    public void Acknowledge(int terminal) => Keys()?.Acknowledge(terminal);
+
+    public void Activate(int terminal, ulong name)
+    {
+        // A key goes to the implement that is shown: one still down belongs to the one shown until now.
+        Keys()?.AbortAll(terminal);
+        Call(terminal, vt => vt.ActivateAsync(name));
+    }
+
     public void AbortKeys() => Keys()?.AbortAll();
 
-    private KeyRepeater? Keys() { lock (_gate) return _keys; }
+    private TerminalKeys? Keys() { lock (_gate) return _keys; }
 
     private void Entered(InputResult r)
     {
@@ -192,7 +200,7 @@ public sealed class VirtualTerminalService : IVirtualTerminalService, IDisposabl
             VirtualTerminalStack? oldStack;
             AowLink? oldLink;
             SlcanLink? oldAdapter;
-            KeyRepeater? oldKeys;
+            TerminalKeys? oldKeys;
             lock (_gate)
             {
                 oldStack = _stack; oldLink = _link; oldAdapter = _adapter; oldKeys = _keys;
@@ -248,7 +256,10 @@ public sealed class VirtualTerminalService : IVirtualTerminalService, IDisposabl
         foreach (var vt in stack.Terminals)
         {
             int index = vt.Index;
-            vt.Message += json => Message?.Invoke(index, json);
+            // macOS's library is signed and still rounds an input field's scale to two decimals (see the project
+            // file): without one the page takes no number, rather than send the implement a wrong one.
+            vt.Message += json => Message?.Invoke(index, OperatingSystem.IsMacOS() && json.StartsWith("{\"type\":\"edit\"", StringComparison.Ordinal)
+                ? json.Replace("\"scale\":", "\"rounded\":", StringComparison.Ordinal) : json);
             vt.Image += img => Image?.Invoke(img.Id, img.Width, img.Height, img.Rgba);
         }
         stack.HandlerFailed += e => _log?.LogWarning(e, "VT handler failed");
@@ -266,13 +277,16 @@ public sealed class VirtualTerminalService : IVirtualTerminalService, IDisposabl
             // most) fall behind a long burst on a full bus, and a frame lost aborts the upload.
             var stack = NewStack(link.Send, count, packetsPerCts: 16);
             stack.Attach(link);
+            var keys = new TerminalKeys(stack, link.Send, t => Observe(t));
             link.HandlerFailed += e => _log?.LogWarning(e, "VT adapter handler failed");
+            link.Connected += _ => keys.OnLinkUp();
+            link.Disconnected += (_, _) => keys.OnLinkDown();
             link.Connected += info => SetLink("connected", "", info);
             link.Disconnected += (why, text) => SetLink("connecting", text.Length > 0 ? $"{why}: {text}" : why.ToString(), null);
             link.OpenFailed += why => SetLink("connecting", why, null);
             stack.Start();
             link.Start();
-            lock (_gate) { _stack = stack; _adapter = link; _keys = new KeyRepeater(stack, Observe); }
+            lock (_gate) { _stack = stack; _adapter = link; _keys = keys; }
         }
         catch (Exception e)
         {
@@ -298,7 +312,10 @@ public sealed class VirtualTerminalService : IVirtualTerminalService, IDisposabl
             var link = new AowLink(host, port, name: "AgOpenWeb on " + DeviceName());
             var stack = NewStack(link.Send, count);
             stack.Attach(link);
+            var keys = new TerminalKeys(stack, link.Send, t => Observe(t));
             link.HandlerFailed += e => _log?.LogWarning(e, "VT link handler failed");
+            link.Connected += _ => keys.OnLinkUp();
+            link.Disconnected += (_, _) => keys.OnLinkDown();
             link.Connected += info => SetLink("connected", "", info.Name);
             // Down, or a try that never came up (refused while another terminal has the gateway: said
             // by its name, "in use by AgOpenWeb on ..."). Tries repeat every 250 ms on a gateway that
@@ -318,7 +335,7 @@ public sealed class VirtualTerminalService : IVirtualTerminalService, IDisposabl
 
             stack.Start();
             link.Start();
-            lock (_gate) { _stack = stack; _link = link; _keys = new KeyRepeater(stack, Observe); }
+            lock (_gate) { _stack = stack; _link = link; _keys = keys; }
         }
         catch (Exception e)
         {
@@ -379,61 +396,6 @@ public sealed class VirtualTerminalService : IVirtualTerminalService, IDisposabl
                 _state, _why, _gatewayName, double.IsNaN(_rtt) ? null : Math.Round(_rtt, 1), _bus), LinkJsonContext.Default.LinkMessage);
         }
         Message?.Invoke(-1, json);
-    }
-
-    /// <summary>A key's press, a held about every 200 ms while it is down (ISO 11783-6), and its
-    /// release or abort. From SharpIsoTerm's integration guide.</summary>
-    private sealed class KeyRepeater(VirtualTerminalStack stack, Action<Task<bool>, Action<bool>?> observe)
-    {
-        private sealed class Down { public Timer? Timer; }
-        private readonly Dictionary<(int Terminal, bool Button, ushort Id), Down> _down = new();
-
-        private void Send((int Terminal, bool Button, ushort Id) key, KeyState state)
-        {
-            if (key.Terminal < 0 || key.Terminal >= stack.Terminals.Count) return;
-            var vt = stack.Terminals[key.Terminal];
-            observe(key.Button ? vt.ButtonAsync(key.Id, state) : vt.SoftKeyAsync(key.Id, state), null);
-        }
-
-        public void Press(int terminal, bool button, ushort id)
-        {
-            var key = (terminal, button, id);
-            lock (_down)
-            {
-                if (_down.ContainsKey(key)) return;
-                var d = new Down();
-                _down[key] = d;
-                Send(key, KeyState.Pressed);
-                d.Timer = new Timer(_ =>
-                {
-                    lock (_down)
-                        if (_down.TryGetValue(key, out var now) && now == d) Send(key, KeyState.Held);
-                }, null, 200, 200);
-            }
-        }
-
-        public void Release(int terminal, bool button, ushort id, bool aborted)
-        {
-            lock (_down)
-            {
-                if (!_down.Remove((terminal, button, id), out var d)) return;
-                d.Timer?.Dispose();
-                Send((terminal, button, id), aborted ? KeyState.Aborted : KeyState.Released);
-            }
-        }
-
-        public void AbortAll()
-        {
-            lock (_down)
-            {
-                foreach (var (key, d) in _down)
-                {
-                    d.Timer?.Dispose();
-                    Send(key, KeyState.Aborted);
-                }
-                _down.Clear();
-            }
-        }
     }
 }
 

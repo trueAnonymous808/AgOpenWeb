@@ -51,7 +51,8 @@ public interface IVirtualTerminalService
     void SetCount(int count);
 
     /// <summary>A soft key (<paramref name="button"/> false) or a button on the terminal's mask.
-    /// A press is repeated as held while it is down, and must end in a release or an abort.</summary>
+    /// A press is repeated as held while it is down, and must end in a release or an abort;
+    /// one that leaves the screen meanwhile is ended here.</summary>
     void Key(int terminal, bool button, ushort objectId, VtKeyAction action);
 
     /// <summary>Opens an input field: an <c>edit</c> message follows.</summary>
@@ -67,6 +68,9 @@ public interface IVirtualTerminalService
 
     /// <summary>Shows this implement (its 64-bit NAME) on the terminal it is connected to.</summary>
     void Activate(int terminal, ulong name);
+
+    /// <summary>Acknowledges the alarm the terminal shows, for one without a key of its own.</summary>
+    void Acknowledge(int terminal);
 
     /// <summary>Ends every key still down as aborted (control changed hands or was dropped).</summary>
     void AbortKeys();

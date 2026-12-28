@@ -9,23 +9,25 @@
  },
  "runs": [
   {
-   "tag": "ncb",
+   "tag": "ncc",
    "build": "new",
-   "seed": 156300,
+   "seed": 156310,
    "count": 4,
    "env": "SEASON_REAL=1 SEASON_SAMEDAY=1 SEASON_GROUND=Good,Rough SEASON_ALL=1 SEASON_ROLLZERO=turned SEASON_S=1800 SEASON_METHOD=Auto SEASON_TUNE=1 SEASON_FIELD=1 SEASON_LEVEL=roughly"
   }
  ],
  "jobs": [
   {
-   "tag": "pjd",
+   "tag": "pje",
    "build": "new",
    "shards": [
-    "C1"
+    "T11"
    ]
   }
  ],
- "units": [],
+ "units": [
+  "new"
+ ],
  "unitsOs": [
   "windows-latest",
   "ubuntu-latest"
