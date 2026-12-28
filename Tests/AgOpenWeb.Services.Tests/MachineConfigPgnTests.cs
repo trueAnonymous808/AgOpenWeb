@@ -239,6 +239,23 @@ public class MachineConfigPgnTests
     }
 
     [Test]
+    public async Task AModuleStartedBeforeItsHost_StillHearsIt()
+    {
+        // Its hellos go to a port nobody listens on yet: Windows answers with an error in its receiving, and it went deaf for good.
+        int modulePort = GetEphemeralPort(), hostPort = GetEphemeralPort();
+        using var machine = new VirtualMachineModule(listenPort: modulePort, hostPort: hostPort);
+        machine.Start();
+        await Task.Delay(1300);
+
+        using var host = new UdpClient(hostPort);
+        var pgn = PgnBuilder.BuildMachinePinsPgn(new MachineConfig());
+        host.Send(pgn, pgn.Length, new IPEndPoint(IPAddress.Loopback, modulePort));
+        for (int i = 0; i < 100 && machine.ReceivedPinConfigCount == 0; i++) await Task.Delay(50);
+
+        Assert.That(machine.ReceivedPinConfigCount, Is.EqualTo(1));
+    }
+
+    [Test]
     public async Task MachinePinConfig_SentAndReceivedOverUdp()
     {
         int modulePort = GetEphemeralPort();
