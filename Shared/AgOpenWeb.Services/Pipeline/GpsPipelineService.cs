@@ -903,6 +903,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
             HeadingRad = headingRad,
             GpsHeadingRad = _poseStep.GpsHeadingRad,
             RollDeg = data.ImuValid ? _poseStep.Roll : double.NaN,
+            PitchDeg = data.ImuValid ? data.ImuPitch : double.NaN,
             OffLineM = crossTrackError,
             SentDeg = smart.SentBeforeDeg,
             WheelsDeg = smart.WheelsReadingDeg,

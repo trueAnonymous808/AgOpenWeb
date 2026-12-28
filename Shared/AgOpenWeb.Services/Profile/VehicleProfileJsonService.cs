@@ -157,6 +157,7 @@ public static class VehicleProfileJsonService
         {
             RollZero = store.Ahrs.RollZero,
             RollZeroTurned = store.Ahrs.RollZeroTurned,
+            RollZeroLearnt = store.Ahrs.RollZeroLearnt,
             RollFilter = store.Ahrs.RollFilter,
             IsRollInvert = store.Ahrs.IsRollInvert,
         },
@@ -237,6 +238,7 @@ public static class VehicleProfileJsonService
         var da = new AhrsConfig();
         store.Ahrs.RollZero = ahrs?.RollZero ?? da.RollZero;
         store.Ahrs.RollZeroTurned = ahrs?.RollZeroTurned;
+        store.Ahrs.RollZeroLearnt = ahrs?.RollZeroLearnt;
         store.Ahrs.RollFilter = ahrs?.RollFilter ?? da.RollFilter;
         store.Ahrs.IsRollInvert = ahrs?.IsRollInvert ?? da.IsRollInvert;
 
@@ -452,6 +454,7 @@ public static class VehicleProfileJsonService
     {
         public double? RollZero { get; set; }
         public double? RollZeroTurned { get; set; }
+        public double? RollZeroLearnt { get; set; }
         public double? RollFilter { get; set; }
         public bool? IsRollInvert { get; set; }
     }

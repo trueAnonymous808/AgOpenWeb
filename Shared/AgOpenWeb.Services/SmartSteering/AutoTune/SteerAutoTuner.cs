@@ -257,12 +257,14 @@ public sealed class SteerAutoTuner
         {
             // another field: its own ground, and its own metres
             _plane = s.Plane;
-            _roll.Reset();
+            _roll.OtherField();
             _rollZeroGoal = double.NaN;
         }
         _roll.TurnedZero = _store.Ahrs.RollZeroTurned;
+        _roll.LearntZero = _store.Ahrs.RollZeroLearnt;
         _roll.ZeroIs(_store.Ahrs.RollZero);
         _roll.AddSample(s.Easting, s.Northing, s.HeadingRad, s.RollDeg, straight && Math.Abs(s.OffLineM) < 0.1);
+        _roll.AddWay(s.T, s.Easting, s.Northing, s.SpeedKmh / 3.6, s.RollDeg, s.GoodData && !s.Reverse);
         bool fused = !double.IsNaN(s.GpsHeadingRad);
         _fusion.AddSample(fused ? s.GpsHeadingRad : 0, fused ? s.HeadingRad : 0, fused && straight && s.SpeedKmh > 5);
 
@@ -465,6 +467,11 @@ public sealed class SteerAutoTuner
 
         // (a roll zero that jumps while AutoSteer is on moves the line under the tractor: then it goes over bit by bit, StepRollZero)
         var rollV = _roll.Recommend(now.RollZero, out double rollZero);
+        if (_roll.Sure && double.IsNaN(_rollZeroGoal) && _store.Ahrs.RollZeroLearnt != now.RollZero)
+        {
+            _store.Ahrs.RollZeroLearnt = now.RollZero;   // tomorrow it starts from here
+            _save();
+        }
         if (Allowed(Tuned.RollZero, rollV == TuneVerdict.RollZeroOff, SteerAutoGuard.RollZeroOk(b, rollZero), F(b.RollZero, 2) + "°", F(rollZero, 2) + "°"))
         {
             var text = TuneTexts.Change(Tuned.RollZero, F(now.RollZero, 2) + "°", F(rollZero, 2) + "°").Then(TuneTexts.Why(rollV));

@@ -10,7 +10,7 @@ namespace AgOpenWeb.Services.SmartSteering.AutoTune
 {
     /// <summary>
     /// Roll sensor zero from passes driven both ways over the same ground: the slope's roll changes sign with the
-    /// direction, an error of the zero does not. Every 10 m of a pass are taken with the nearest 10 m driven the other way:
+    /// direction, an error of the zero does not. Every 10 m of a pass are taken with what was driven the other way beside them:
     /// half the sum of their rolls is the zero error. A zero 1° off puts a 3 m high antenna 5 cm to the side - gaps and
     /// overlaps between passes the GPS itself cannot see.
     /// On the Dec 2026 recordings it matters little how far apart the two passes are, up to 25 m (0.5° of scatter beside
@@ -19,16 +19,20 @@ namespace AgOpenWeb.Services.SmartSteering.AutoTune
     /// the zero somebody set: that one is right, or it is off by what a zero set by eye or a box pushed over is. The zero goes to
     /// what is likeliest, and back again when the next kilometres say otherwise. A zero measured by turning round on one spot is
     /// trusted more (<see cref="TurnedZero"/>).
+    /// Every U-turn says what it thinks of the zero as well (<see cref="RollZeroOfTurns"/>): what is measured is the mean of
+    /// both, each by how sure it is. On the recordings a zero set 0.65° or 1.5° wrong is 0.25° off after 8 km by the passes
+    /// alone, 0.15° with the turns. The next day it starts from there (<see cref="LearntZero"/>) and trusts it as one measured.
     /// </summary>
     public class RollZeroTune
     {
-        public const double PieceM = 10, SampleEveryM = 1, ApartM = 25;
+        public const double PieceM = 10, SampleEveryM = 1, ApartM = 25, NearM = 10;
         public const int MaxPieces = 20000;
         public const int Block = 20;
-        public const int MinPairs = 40;
+        public const int MinPairs = 40, FewPairs = 10, MinTurns = 4;   // enough to speak of the zero: so many pairs or turns; from so few pairs on they count beside turns
+        public const double SureDeg = 0.15;                             // a zero known this well is kept for the next day
         public const double MinStepDeg = 0.2;
         public const double RightDeg = 0.1, WrongDeg = 0.65;            // how far a right zero is off, and a wrong one
-        public const double WrongShare = 0.4, TurnedWrongShare = 0.1;   // how many zeros are wrong: of those set anyhow, and of those measured by turning round
+        public const double WrongShare = 0.4, TurnedWrongShare = 0.1;   // how many zeros are wrong: of those set anyhow, and of those measured by turning round or learnt before
         private const int KeepPairs = 300;                              // the last ones judged by: a box that was pushed over must not be outvoted by the hours before
 
         // ten metres of a pass: its middle, the way driven, the mean roll
@@ -38,9 +42,11 @@ namespace AgOpenWeb.Services.SmartSteering.AutoTune
         private readonly Dictionary<long, List<int>> near = new Dictionary<long, List<int>>();   // which pieces lie in a square of ApartM
         private readonly List<double> pairs = new List<double>();                                 // the zero errors, as they came
         private double zeroNow = double.NaN;
+        private bool learnt;                                                                       // that zero is one learnt before
         private double setZero = double.NaN, goal = double.NaN;                                    // the zero as somebody set it, and where this one sent it since
         private double startE = double.NaN, startN, lastE, lastN, sumE, sumN, sumRoll, sinceSample, along;
         private int samples;
+        private readonly RollZeroOfTurns turns = new RollZeroOfTurns();
         private readonly object sync = new object();
 
         /// <summary>How far so many pairs in a row stray from the whole day's, in the scatter of one pair: as on the recordings.</summary>
@@ -49,9 +55,21 @@ namespace AgOpenWeb.Services.SmartSteering.AutoTune
         /// <summary>The roll zero that was measured by turning round on one spot (degrees); null: none was, or another was set since.</summary>
         public double? TurnedZero { get; set; }
 
+        /// <summary>The roll zero this was sure of when the program last ran; null: it never was.</summary>
+        public double? LearntZero { get; set; }
+
+        /// <summary>The last <see cref="Recommend"/> was sure of the zero in use.</summary>
+        public bool Sure { get; private set; }
+
         public void Reset()
         {
-            lock (sync) { pieces.Clear(); near.Clear(); pairs.Clear(); zeroNow = setZero = goal = double.NaN; startE = double.NaN; }
+            lock (sync) { pieces.Clear(); near.Clear(); pairs.Clear(); turns.Reset(); zeroNow = setZero = goal = double.NaN; startE = double.NaN; learnt = Sure = false; }
+        }
+
+        /// <summary>Another field: other places, but the same sensor. What the passes and the turns said of its zero stays.</summary>
+        public void OtherField()
+        {
+            lock (sync) { pieces.Clear(); near.Clear(); turns.Break(); startE = double.NaN; }
         }
 
         /// <summary>
@@ -65,13 +83,25 @@ namespace AgOpenWeb.Services.SmartSteering.AutoTune
                 if (rollZero == zeroNow) return;
                 double moved = double.IsNaN(zeroNow) ? 0 : rollZero - zeroNow;
                 bool onItsWay = moved * (goal - zeroNow) > 0 && Math.Abs(moved) <= Math.Abs(goal - zeroNow) + 1e-6;   // (it goes there bit by bit)
-                if (!onItsWay) { setZero = rollZero; goal = double.NaN; }
+                if (!onItsWay)
+                {
+                    learnt = double.IsNaN(zeroNow) && LearntZero is double before && Math.Abs(before - rollZero) < 0.005;
+                    setZero = rollZero;
+                    goal = double.NaN;
+                }
                 zeroNow = rollZero;
                 if (moved == 0) return;
                 for (int i = 0; i < pieces.Count; i++) { Piece p = pieces[i]; p.Roll -= moved; pieces[i] = p; }
                 for (int i = 0; i < pairs.Count; i++) pairs[i] -= moved;
                 sumRoll -= moved * samples;
+                turns.ZeroMoved(moved);
             }
+        }
+
+        /// <summary>Every fix, AutoSteer or not: the U-turns are looked for in them.</summary>
+        public void AddWay(double t, double east, double north, double speedMs, double rollDeg, bool forward)
+        {
+            lock (sync) turns.AddSample(t, east, north, speedMs, rollDeg, forward);
         }
 
         /// <summary>One fix while autosteer holds a line; heading in radians, roll in degrees (zero already taken off).</summary>
@@ -109,11 +139,11 @@ namespace AgOpenWeb.Services.SmartSteering.AutoTune
             samples = 0;
         }
 
-        // with the nearest piece driven the other way beside it: one more opinion
+        // with the pieces driven the other way beside it, the nearer the more: one more opinion
         private void Add(Piece p)
         {
-            int x = (int)Math.Floor(p.E / ApartM), y = (int)Math.Floor(p.N / ApartM), best = -1;
-            double least = ApartM;
+            int x = (int)Math.Floor(p.E / ApartM), y = (int)Math.Floor(p.N / ApartM);
+            double weights = 0, rolls = 0;
             for (int i = x - 1; i <= x + 1; i++)
                 for (int j = y - 1; j <= y + 1; j++)
                 {
@@ -124,14 +154,15 @@ namespace AgOpenWeb.Services.SmartSteering.AutoTune
                         if (p.SinH * q.SinH + p.CosH * q.CosH > -0.94) continue;   // within 20 degrees of straight against it
                         double de = q.E - p.E, dn = q.N - p.N;
                         double apart = Math.Abs(de * p.CosH - dn * p.SinH);
-                        if (Math.Abs(de * p.SinH + dn * p.CosH) > PieceM / 2 || apart > least) continue;
-                        least = apart;
-                        best = k;
+                        if (Math.Abs(de * p.SinH + dn * p.CosH) > PieceM / 2 || apart > ApartM) continue;
+                        double weight = 1 / (1 + apart * apart / (NearM * NearM));
+                        weights += weight;
+                        rolls += weight * q.Roll;
                     }
                 }
-            if (best >= 0)
+            if (weights > 0)
             {
-                pairs.Add((p.Roll + pieces[best].Roll) / 2);
+                pairs.Add((p.Roll + rolls / weights) / 2);
                 if (pairs.Count > KeepPairs) pairs.RemoveAt(0);
             }
             if (!near.TryGetValue(Key(x, y), out List<int> mine)) near[Key(x, y)] = mine = new List<int>();
@@ -198,12 +229,28 @@ namespace AgOpenWeb.Services.SmartSteering.AutoTune
             lock (sync)
             {
                 int n = pairs.Count;
-                if (n < MinPairs) return TuneVerdict.Collecting;
-                double error = 0;
-                foreach (double e in pairs) error += e / n;
-                double from = TurnedZero ?? (double.IsNaN(setZero) ? rollZero : setZero);
-                double to = Math.Round(from + Likeliest((double.IsNaN(zeroNow) ? rollZero : zeroNow) + error - from, Unsure(error), TurnedZero.HasValue ? TurnedWrongShare : WrongShare), 2);
-                if (Math.Abs(to - rollZero) < MinStepDeg) return TuneVerdict.Good;
+                Sure = false;
+                if (n < MinPairs && turns.Turns < MinTurns) return TuneVerdict.Collecting;
+                double error = 0, unsure = double.PositiveInfinity;
+                if (n >= FewPairs)
+                {
+                    foreach (double e in pairs) error += e / n;
+                    unsure = Unsure(error);
+                }
+                if (turns.Estimate(out double byTurns, out double turnsUnsure))
+                {
+                    double p = 1 / (unsure * unsure), q = 1 / (turnsUnsure * turnsUnsure);
+                    error = (error * p + byTurns * q) / (p + q);
+                    unsure = 1 / Math.Sqrt(p + q);
+                }
+                bool known = learnt || TurnedZero.HasValue;
+                double from = learnt ? setZero : TurnedZero ?? (double.IsNaN(setZero) ? rollZero : setZero);
+                double to = Math.Round(from + Likeliest((double.IsNaN(zeroNow) ? rollZero : zeroNow) + error - from, unsure, known ? TurnedWrongShare : WrongShare), 2);
+                if (Math.Abs(to - rollZero) < MinStepDeg)
+                {
+                    Sure = unsure <= SureDeg;
+                    return TuneVerdict.Good;
+                }
                 newRollZero = goal = to;
                 return TuneVerdict.RollZeroOff;
             }
