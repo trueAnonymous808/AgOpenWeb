@@ -28,8 +28,8 @@ internal sealed class OffsetPassCache
     private (Vec3 Center, double Radius)? _pivot;
     private double _minTurnRadius;
 
-    /// <param name="minTurnRadius">No bend of a curve's pass is tighter than this (the U-turn radius,
-    /// what the rig can turn); 0 leaves the passes as offset.</param>
+    /// <param name="minTurnRadius">No bend of a curve's pass is tighter than this (what the rig can be
+    /// steered round: ConfigurationStore.PassCornerRadius); 0 leaves the passes as offset.</param>
     public (List<Vec3> Points, double PercentRemoved, bool StartKept, bool EndKept, bool StartIsEnd, bool EndIsEnd) Get(Models.Track.Track track, double distAway, double minTurnRadius = 0)
     {
         lock (_lock)

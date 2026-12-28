@@ -309,7 +309,7 @@ internal sealed class GuidanceStep
             else
             {
                 // A pass the offset removed altogether has no points: nothing is drawn (#694).
-                var pass = _offsetPasses.Get(track, distAway, _configStore.Guidance.UTurnRadius);
+                var pass = _offsetPasses.Get(track, distAway, _configStore.PassCornerRadius);
                 var offsetPoints = extendDisp ? CurveProcessing.ExtendPass(pass) : new List<Vec3>(pass.Points);
                 displayTrack = new Models.Track.Track
                 {
@@ -741,7 +741,7 @@ internal sealed class GuidanceStep
         }
         else
         {
-            var cached = _offsetPasses.Get(track, distAway, _configStore.Guidance.UTurnRadius);
+            var cached = _offsetPasses.Get(track, distAway, _configStore.PassCornerRadius);
             double percentRemoved = cached.PercentRemoved;
             var offsetPoints = extendCurve ? CurveProcessing.ExtendPass(cached) : new List<Vec3>(cached.Points);
 
@@ -900,7 +900,7 @@ internal sealed class GuidanceStep
     /// </summary>
     private IReadOnlyList<Vec3> ToolPass(Models.Track.Track track, int pass, double widthMinusOverlap, double nudge, bool extend)
     {
-        double radius = _configStore.Guidance.UTurnRadius;
+        double radius = _configStore.PassCornerRadius;
         var key = (track, track.Points, pass, widthMinusOverlap, nudge, extend, radius);
         if (_toolPass != null && _toolPassKey.Equals(key)) return _toolPass;
         double dist = Models.Track.PassGeometry.Offset(track, pass, widthMinusOverlap, nudge);
@@ -961,7 +961,7 @@ internal sealed class GuidanceStep
                     lines.Add(new List<Vec3> { new(a.Easting + de, a.Northing + dn, a.Heading), new(b.Easting + de, b.Northing + dn, b.Heading) });
                     continue;
                 }
-                var made = Math.Abs(dist) < 0.01 ? CurveProcessing.ReferencePass(track.Points, track.IsClosed) : _offsetPasses.Get(track, dist, _configStore.Guidance.UTurnRadius);
+                var made = Math.Abs(dist) < 0.01 ? CurveProcessing.ReferencePass(track.Points, track.IsClosed) : _offsetPasses.Get(track, dist, _configStore.PassCornerRadius);
                 if (made.Points.Count < 2) continue; // no pass there (#694)
                 lines.Add(extend ? CurveProcessing.ExtendPass(made) : made.Points);
             }
@@ -972,6 +972,47 @@ internal sealed class GuidanceStep
     private const double PassPickIntervalSeconds = 0.66;
     private Models.Track.Track? _passPickTrack;
     private long _lastPassPick;
+
+    /// <summary>The pass of a curve whose line is nearest a point: <paramref name="pass"/>, told by the point's distance from the
+    /// reference line, or one further on. A lap is rounded in a field's corners and lies further in there than its number says: 1 m
+    /// from its lap, before a corner, a tractor was given the lap outside it, 8 m away.</summary>
+    private int NearestLine(Models.Track.Track track, int pass, double width, double nudgeOffset, double toolShift, double easting, double northing)
+    {
+        double Off(int p)
+        {
+            double away = Models.Track.PassGeometry.Offset(track, p, width, nudgeOffset, toolShift);
+            var line = Math.Abs(away) < 0.01 ? track.Points : _offsetPasses.Get(track, away, _configStore.PassCornerRadius).Points;
+            return DistanceToPass(line, track.IsClosed, easting, northing);
+        }
+        double best = Off(pass);
+        if (best == double.MaxValue) return pass; // no pass there (#694)
+        int way = Off(pass + 1) < best ? 1 : Off(pass - 1) < best ? -1 : 0;
+        for (int k = 0; way != 0 && k < 20; k++)
+        {
+            double d = Off(pass + way);
+            if (d >= best) break;
+            best = d;
+            pass += way;
+        }
+        return pass;
+    }
+
+    /// <summary>How far a point is from a curve's pass, an open one going on straight past its ends.</summary>
+    private static double DistanceToPass(List<Vec3> line, bool closed, double easting, double northing)
+    {
+        double best = double.MaxValue;
+        for (int i = 0; i + 1 < line.Count; i++)
+        {
+            double de = line[i + 1].Easting - line[i].Easting, dn = line[i + 1].Northing - line[i].Northing, l2 = de * de + dn * dn;
+            if (l2 < 1e-6) continue;
+            double u = ((easting - line[i].Easting) * de + (northing - line[i].Northing) * dn) / l2;
+            if (closed || i > 0) u = Math.Max(0, u);
+            if (closed || i + 2 < line.Count) u = Math.Min(1, u);
+            double x = line[i].Easting + u * de - easting, y = line[i].Northing + u * dn - northing;
+            best = Math.Min(best, x * x + y * y);
+        }
+        return best == double.MaxValue ? best : Math.Sqrt(best);
+    }
 
     private (int nearestPass, Models.Track.Track? displayTrack, double xte, bool onReference) UpdateDisplayTrack(
         Position pos, Models.Track.Track track, int passNumber, double nudgeOffset,
@@ -1001,6 +1042,8 @@ internal sealed class GuidanceStep
         long now = Clock.Current.GetTimestamp();
         if (!ReferenceEquals(track, _passPickTrack) || Clock.Current.ElapsedSeconds(_lastPassPick, now) >= PassPickIntervalSeconds)
         {
+            if (track.Points.Count > 2)
+                nearestPass = NearestLine(track, nearestPass, widthMinusOverlap, nudgeOffset, toolShift, sampleEasting, sampleNorthing);
             _passPickTrack = track;
             _lastPassPick = now;
         }
@@ -1011,7 +1054,7 @@ internal sealed class GuidanceStep
         // the guidelines and the line shown while guiding, whether AutoSteer is engaged or not (#492).
         bool extend = track.Points.Count > 2 && !track.IsClosed;
         bool onReference = Math.Abs(distAway) < 0.01;
-        double turnRadius = _configStore.Guidance.UTurnRadius;
+        double turnRadius = _configStore.PassCornerRadius;
 
         Models.Track.Track resultTrack;
         if (onReference && !extend)
@@ -1054,8 +1097,10 @@ internal sealed class GuidanceStep
         }
 
         // Update XTE display — actual pivot distance to the selected pass line.
-        double pivotPerp = CalculatePerpendicularDistance(track, pivotEasting, pivotNorthing);
-        double xte = pivotPerp - distAway;
+        // (a curve's to the line shown, which is rounded where the reference has a corner)
+        double xte = resultTrack.Points.Count > 2
+            ? CalculatePerpendicularDistance(resultTrack, pivotEasting, pivotNorthing)
+            : CalculatePerpendicularDistance(track, pivotEasting, pivotNorthing) - distAway;
         if (!_guidanceWorking.IsHeadingSameWay) xte = -xte; // set for this cycle before any line (#172, #446)
 
         _autoSteerService.UpdateGuidanceResults(0, xte);

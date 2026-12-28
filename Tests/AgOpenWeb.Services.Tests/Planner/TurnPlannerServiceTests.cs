@@ -77,6 +77,8 @@ public class TurnPlannerServiceTests
         foreach (var c in cases)
         {
             var app = FromApp(c);
+            // (the corpus has its curves' own corners as wide as its turns)
+            app = app with { Settings = app.Settings with { CornerRadius = null } };
             var corpus = c.Inputs;
             Assert.That(app.Rig, Is.EqualTo(corpus.Rig), c.Id);
             Assert.That(app.Settings, Is.EqualTo(corpus.Settings), c.Id);
