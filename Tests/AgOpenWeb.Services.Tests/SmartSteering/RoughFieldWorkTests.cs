@@ -462,6 +462,13 @@ public partial class RoughFieldWorkTests
                 double now = asked.Dequeue();
                 if (double.IsNaN(now)) now = reading + seenBy;
                 double limit = 0;
+                if (!engaged || letGo)
+                {
+                    // The motor comes to rest while it is not steering: kept as it was, it began the next time with the rest of its last
+                    // movement, away from where it was asked to go (29 runaways in 72 hours that no tractor makes).
+                    ground?.Motor(0, gain, m.RateLeft * power, m.Rate * power);
+                    season?.Drive?.Move(t, 0, power, false);
+                }
                 if (engaged && letGo) { }
                 else if (engaged)
                 {
@@ -565,7 +572,7 @@ public partial class RoughFieldWorkTests
                 var pass = r.Guidance?.CrossTrackError ?? 0;
                 faults.Step(t, engaged, inTurn, t - quietSince, pass - ((r.Easting - e) * Math.Cos(h) - (r.Northing - n) * Math.Sin(h)), r.Guidance?.SteerAngle ?? 0, r.DisengageReason);
             }
-            sent = 0;
+            sent = engaged ? 0 : reading;   // (AutoSteerService.Engage: the wheels stay where they are until the first guidance)
             if (engaged && g is { HasGuidance: true })
             {
                 rep.Engaged++;

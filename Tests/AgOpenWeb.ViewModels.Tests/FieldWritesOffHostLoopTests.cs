@@ -67,13 +67,13 @@ public class FieldWritesOffHostLoopTests
         loop.Post(() => vm.SelectTrackAt(0));
         bool loopRan = loop.InvokeAsync(() => { }).Wait(TimeSpan.FromSeconds(2));
 
-        // The write ends here, whatever the result above. Opening the pipe waits for its writer: if none
-        // comes the test fails, instead of holding the whole suite for ever.
-        string written = await Task.Run(() =>
-        {
-            using var reader = new StreamReader(new FileStream(file, FileMode.Open, FileAccess.Read));
-            return reader.ReadToEnd();
-        }).WaitAsync(TimeSpan.FromSeconds(30));
+        // The write ends here, whatever the result above. Read by cat: the writer holds the file for itself
+        // (FileShare.None), which another FileStream here would respect. Opening the pipe waits for its writer: if
+        // none comes the test fails, instead of holding the whole suite for ever.
+        using var cat = Process.Start(new ProcessStartInfo("cat") { ArgumentList = { file }, RedirectStandardOutput = true })!;
+        string written;
+        try { written = await cat.StandardOutput.ReadToEndAsync().WaitAsync(TimeSpan.FromSeconds(30)); }
+        finally { if (!cat.HasExited) cat.Kill(); }
 
         Assert.Multiple(() =>
         {
