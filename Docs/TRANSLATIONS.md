@@ -93,6 +93,10 @@ A translation that doesn't fit has to be shortened (a shorter word or an abbrevi
   the baseline or the CI workflow; for other changes it is skipped, which counts as passed.
 - **The baseline** lists translations approved before the limits existed. When the
   translator shortens one, CI warns that it fits now: take it out of the file.
+- **Nothing unreadable** (`--overflow`, the same job): every screen is shown wholly in each
+  language, at 1280×800, 1024×600 and a phone's 390×780. A text that is cut off, runs over its
+  button or its window, or lies on another fails the job. This has no baseline: a label that
+  only takes a second line passes, and one that can't be read is mended in the CSS or shortened.
 
 Help text and other sentences (more than one line, or longer than 40 characters) have no
 limit; their boxes grow. Neither does text the check can't reach (toasts, list rows,
@@ -104,6 +108,7 @@ To measure or push by hand (the app running headless, as for any check in the ru
 Tools/i18n-limits.py            # rewrites Tools/i18n-limits.json
 Tools/i18n-limits.py --push     # max-length flags on Weblate (needs a Weblate token)
 Tools/i18n-limits.py --check    # the CI check, locally
+Tools/i18n-limits.py --overflow # the CI check that every text can be read
 ```
 
 ## Messages from the host
