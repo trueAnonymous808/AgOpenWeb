@@ -212,6 +212,8 @@ public static class PassEnds
         double tractorAt = onToolLine ? -offset : 0;
         double right = Math.Max(toolAt + tool, tractorAt + wheels);
         double left = Math.Max(tool - toolAt, wheels - tractorAt);
+        // A reversible plough is on one side going and on the other coming back: as far as the further, on both.
+        if (config.Tool.IsReversible) left = right = Math.Max(left, right);
         return new RigReach(Math.Max(0, left), Math.Max(0, right));
     }
 

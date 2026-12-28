@@ -27,15 +27,20 @@ public sealed class SteerModuleStub : IDisposable
     /// faster than the clock. A module that said 0 while the tractor drove a circle taught AgOpenWeb that its sensor is
     /// a degree out, and every lap ran 10 cm beside its line.
     /// </summary>
-    public void Wheels(double deg)
+    public bool Wheels(double deg)
     {
         _wheelsCentideg = (int)Math.Round(Math.Clamp(deg, -90, 90) * 100);
+        Volatile.Write(ref _toldAt, Environment.TickCount64);
         Send();
+        return On;
     }
+
+    private long _toldAt = -1000;
 
     public SteerModuleStub()
     {
-        _timer = new Timer(_ => Send(), null, 100, 100);
+        // By itself only while no job tells it the wheels.
+        _timer = new Timer(_ => { if (Environment.TickCount64 - Volatile.Read(ref _toldAt) > 90) Send(); }, null, 100, 100);
     }
 
     private void Send()

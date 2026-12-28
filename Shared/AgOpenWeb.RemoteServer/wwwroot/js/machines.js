@@ -903,5 +903,5 @@ const Machines = (() => {
   toolFootprintSk = canvas => { if (shown()) flat[3](canvas, renderPose()); else ScreenView.drawn('tool', canvas, () => flat[1](canvas)); };
   vehicleSk = (canvas, p) => { if (!shown() || !tried(canvas, () => machine(canvas, p))) ScreenView.drawn('solid', canvas, () => flat[2](canvas, p)); };
   implementKind = kind;
-  return { choose };
+  return { choose, get implement() { return looks[1]; } };
 })();

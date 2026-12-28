@@ -457,6 +457,7 @@ public static class WireCodec
         w.Write((byte)(t.KeepOnLine ? 1 : 0));
         w.Write(t.SlopeSlide);         // f64
         WriteStr(w, t.Look);
+        w.Write((byte)(t.IsReversible ? 1 : 0));
         // U-Turn tab.
         var u = c.Uturn;
         w.Write(u.Style);              // i32

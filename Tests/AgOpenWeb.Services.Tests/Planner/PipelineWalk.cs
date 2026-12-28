@@ -8,6 +8,7 @@ using AgOpenWeb.Models.Configuration;
 using AgOpenWeb.Models.GPS;
 using AgOpenWeb.Models.Guidance;
 using AgOpenWeb.Models.State;
+using AgOpenWeb.Models.Timing;
 using AgOpenWeb.Services.AutoSteer;
 using AgOpenWeb.Services.Coverage;
 using AgOpenWeb.Services.Geometry;
@@ -214,6 +215,7 @@ public sealed class PipelineWalk
     private GpsCycleResult Cycle(double e, double n, double h, bool standing = false)
     {
         _planner?.NextFix();
+        (Clock.Current as TestClock)?.AdvanceMs(Dt * 1000);
         _tool.Update(new Vec3(e, n, h), h);
         var w = _plane.ConvertGeoCoordToWgs84(new GeoCoord(n, e));
         double deg = h * 180 / Math.PI; if (deg < 0) deg += 360;

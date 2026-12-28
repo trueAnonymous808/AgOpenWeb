@@ -22,6 +22,7 @@ public class FieldService : IFieldService
 {
     private readonly FieldPlaneFileService _fieldPlaneService;
     private readonly BoundaryFileService _boundaryService;
+    private readonly Fields.FieldFileWriter _writer = new();
 
     public event EventHandler<Field?>? ActiveFieldChanged;
     public Field? ActiveField { get; private set; }
@@ -35,6 +36,10 @@ public class FieldService : IFieldService
     /// <summary>
     /// Get list of available field names in the Fields directory
     /// </summary>
+    public void WriteInBackground(string? key, Action write) => _writer.Write(key, write);
+
+    public bool FlushWrites(TimeSpan timeout) => _writer.Flush(timeout);
+
     public List<string> GetAvailableFields(string fieldsRootDirectory)
     {
         if (!Directory.Exists(fieldsRootDirectory))

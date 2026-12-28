@@ -8,7 +8,7 @@ namespace AgOpenWeb.FieldJobScenarios.Tests;
 /// The careless operator during a U-turn (<see cref="TurnInterventions"/>): settings changed, skip
 /// rows, the arrow, a nudge, reversing, AutoSteer off and on, and U-turns by hand. Long, so
 /// [Category("Scenario")]. Switches: AGOPENWEB_SCENARIO_ONLY=T1,T11 picks jobs;
-/// AGOPENWEB_SCENARIO_REPORT=path.md; AGOPENWEB_SCENARIO_PACE=ms per fix (8).
+/// AGOPENWEB_SCENARIO_REPORT=path.md; AGOPENWEB_SCENARIO_PACE=ms waited after a fix (0).
 /// </summary>
 [TestFixture]
 [Category("Scenario")]

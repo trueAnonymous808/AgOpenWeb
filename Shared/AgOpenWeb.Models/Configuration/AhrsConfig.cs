@@ -20,6 +20,17 @@ public class AhrsConfig : SettingsObject
         set => Set(ref _rollZero, value);
     }
 
+    private double? _rollZeroTurned;
+    /// <summary>
+    /// The roll zero as it was measured by turning round on one spot, null when it never was or another was set since.
+    /// Nobody sets it by itself: the automatic tuning trusts such a zero more, also after it moved <see cref="RollZero"/>.
+    /// </summary>
+    public double? RollZeroTurned
+    {
+        get => _rollZeroTurned;
+        set => SetProperty(ref _rollZeroTurned, value is >= -30 and <= 30 ? value : null);
+    }
+
     private double _rollFilter;
     public double RollFilter
     {

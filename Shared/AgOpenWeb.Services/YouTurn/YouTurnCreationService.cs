@@ -951,13 +951,14 @@ namespace AgOpenWeb.Services.YouTurn
         private static double NextPassDistAway(YouTurnCreationInput input)
         {
             double widthMinusOverlap = input.ToolWidth - input.ToolOverlap;
-            double toolShift = input.IsHeadingSameWay ? input.ToolOffset : -input.ToolOffset;
+            double toolShift = input.IsHeadingSameWay || input.ToolTurnsOver ? input.ToolOffset : -input.ToolOffset;
+            double nextShift = input.ToolTurnsOver ? toolShift : -toolShift;
             int side = (input.IsTurnLeft ^ input.IsHeadingSameWay) ? 1 : -1;
             int passes = input.TurnOffset != 0 && widthMinusOverlap > 0
-                ? Math.Max(1, (int)Math.Round((input.TurnOffset - 2 * toolShift * side) / widthMinusOverlap))
+                ? Math.Max(1, (int)Math.Round((input.TurnOffset - (toolShift - nextShift) * side) / widthMinusOverlap))
                 : input.RowSkipsWidth + 1;
             int passDelta = side * passes;
-            return widthMinusOverlap * (input.HowManyPathsAway + passDelta) + input.PassEdgeOffset + input.NudgeDistance + toolShift;
+            return widthMinusOverlap * (input.HowManyPathsAway + passDelta) + input.PassEdgeOffset + input.NudgeDistance - nextShift;
         }
 
         private bool CreateKStyleTurnCurve(YouTurnCreationInput input, double turnOffset)

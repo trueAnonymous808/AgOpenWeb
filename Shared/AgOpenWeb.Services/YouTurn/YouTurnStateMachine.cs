@@ -843,6 +843,7 @@ public sealed partial class YouTurnStateMachine
             ForgetDirectionChoice(turn);
             effects.StatusMessage = $"Manual {(turnLeft ? "left" : "right")} U-turn started";
             effects.TellOperator = false;
+            CheckTurnSpeed(path, ctx.CurrentPosition, 0, effects);   // (it begins here: told now or never)
         }
         else
         {
@@ -1348,10 +1349,11 @@ public sealed partial class YouTurnStateMachine
     {
         var config = _configStore;
         double widthMinusOverlap = config.ActualToolWidth - config.Tool.Overlap;
-        // The next pass is driven the other way: the tool shift changes sign (#446).
-        double toolShift = Models.Track.PassGeometry.ToolShift(config.Tool.Offset, guidance.IsHeadingSameWay);
+        // The next pass is driven the other way: the tool shift changes sign (#446), a reversible plough's does not.
+        double toolShift = Models.Track.PassGeometry.ToolShift(config.Tool, guidance.IsHeadingSameWay),
+            nextShift = Models.Track.PassGeometry.ToolShift(config.Tool, !guidance.IsHeadingSameWay);
         // With the nudge, as the exit leg and the line steered after the turn (#591).
-        double nextDistAway = Models.Track.PassGeometry.Offset(track, nextPath, widthMinusOverlap, guidance.NudgeOffset, -toolShift);
+        double nextDistAway = Models.Track.PassGeometry.Offset(track, nextPath, widthMinusOverlap, guidance.NudgeOffset, nextShift);
         int pathDiff = nextPath - guidance.HowManyPathsAway;
 
         // The planned path dictates pathDiff (snake / alternative), not the regular skip logic.
@@ -1360,7 +1362,7 @@ public sealed partial class YouTurnStateMachine
         turn.IsTurnLeft = positiveOffset ^ guidance.IsHeadingSameWay;
         turn.WasHeadingSameWayAtTurnStart = guidance.IsHeadingSameWay;
         // Signed in the turn direction, as in YouTurnPathingService.
-        turn.NextTrackTurnOffset = (pathDiff * widthMinusOverlap + 2 * toolShift) * (positiveOffset ? 1 : -1);
+        turn.NextTrackTurnOffset = (pathDiff * widthMinusOverlap + toolShift - nextShift) * (positiveOffset ? 1 : -1);
 
         var refA = track.Points[0];
         var refB = track.Points[track.Points.Count - 1];

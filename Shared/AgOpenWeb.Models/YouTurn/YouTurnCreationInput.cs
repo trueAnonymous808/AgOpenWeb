@@ -95,6 +95,9 @@ namespace AgOpenWeb.Models.YouTurn
         public double ToolWidth { get; set; }
         public double ToolOverlap { get; set; }
         public double ToolOffset { get; set; }
+
+        /// <summary>A reversible plough: <see cref="ToolOffset"/> is to the same side of the field both ways, + = right of A to B.</summary>
+        public bool ToolTurnsOver { get; set; }
         public double TurnRadius { get; set; }
 
         // Turn parameters

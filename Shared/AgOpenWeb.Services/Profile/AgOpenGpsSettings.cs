@@ -369,6 +369,7 @@ public static class AgOpenGpsSettings
             ? GetDouble(settings, "setGpsGuard_OffAfterS", dc.RtkOffAfterS) : 0;
 
         store.Ahrs.RollZero = GetDouble(settings, "setIMU_rollZero", 0.0);
+        store.Ahrs.RollZeroTurned = null;
         store.Ahrs.RollFilter = GetDouble(settings, "setIMU_rollFilter", 0.0);
         store.Ahrs.IsRollInvert = GetBool(settings, "setIMU_invertRoll", false);
     }

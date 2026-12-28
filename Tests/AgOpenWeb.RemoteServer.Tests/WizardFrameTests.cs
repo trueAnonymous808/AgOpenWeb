@@ -44,7 +44,7 @@ public class WizardFrameTests
         string js = File.ReadAllText(Path.Combine(Js(), "alerts.js"));
         int from = js.IndexOf("let toastMsg = ", StringComparison.Ordinal), to = js.IndexOf("// ---- Alert sounds", StringComparison.Ordinal);
         string output = Node($$"""
-            let toastTimer = null, later = null, tap = null;
+            let toastTimer = null, later = null, tap = null; const addEventListener = () => {};
             const set = new Set(), el = { textContent: '', classList: { add: c => set.add(c), remove: c => set.delete(c), toggle: (c, on) => on ? set.add(c) : set.delete(c) }, addEventListener: (_, f) => { tap = f; } };
             const document = { getElementById: () => el }, setTimeout = f => { later = f; return 1; }, clearTimeout = () => { later = null; };
             {{js[from..to]}}
@@ -84,9 +84,11 @@ public class WizardFrameTests
     [TestCase(true, "open,sent")]
     public void The_wizard_opens_only_on_the_screen_in_control(bool control, string expected)
     {
-        string open = File.ReadLines(Path.Combine(Js(), "wizards.js")).Single(l => l.StartsWith("function openSteerWizard("));
+        string js = File.ReadAllText(Path.Combine(Js(), "wizards.js")).Replace("\r\n", "\n");
+        int from = js.IndexOf("function openSteerWizard(", StringComparison.Ordinal);
+        string open = js[from..js.IndexOf("\n// Close on", from, StringComparison.Ordinal)];
         string output = Node($$"""
-            let _wzKey, wizard, opened = 'shut', told = '';
+            let _wzKey, wizard, opened = 'shut', told = '', lastTick = null;
             const iHoldControl = {{(control ? "true" : "false")}}, tr = s => s, showToast = () => { told = 'said'; }, wzGoneReset = () => {};
             const transport = { send() { told = 'sent'; } }, wzOverlay = { classList: { add() { opened = 'open'; } } };
             {{open}}

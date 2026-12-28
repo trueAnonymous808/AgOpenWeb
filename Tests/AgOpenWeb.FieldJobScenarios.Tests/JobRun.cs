@@ -133,7 +133,10 @@ public sealed class TurnRecord
     public double HeadingAtStart, UAtStart, TangentAtStart;
     /// <summary>Seconds into the turn when the tractor was back on a pass line, facing the other
     /// way, inside the cultivated area (the turn done on the ground); -1 if never seen.</summary>
-    public double BackOnPassSeconds = -1;
+    // On a pass's line and heading along it, inside the work: when first, pass by pass. A turn onto a pass that ends far back
+    // runs past others on its way (Olival, pass 4 to 3: their ends are 87 m apart), and is not on its own there.
+    public readonly Dictionary<int, double> OnPassAt = new();
+    public double BackOnPassSeconds => OnPassAt.TryGetValue(TruthPassAfter, out double at) ? at : -1;
     /// <summary>The pass the real implement was on when the turn began, and 15 s after it ended
     /// (AB lines; int.MinValue = not known).</summary>
     public int TruthPassBefore = int.MinValue, TruthPassAfter = int.MinValue;
@@ -159,8 +162,9 @@ public sealed class TurnRecord
 public sealed class JobRun : IAsyncDisposable
 {
     public const double FixSeconds = 0.1;
-    /// <summary>Real ms per simulated fix (0.1 s): 8 = about 12x real time.</summary>
-    public static int PaceMs = int.TryParse(Environment.GetEnvironmentVariable("AGOPENWEB_SCENARIO_PACE"), out var p) ? p : 8;
+    /// <summary>Real ms waited after a simulated fix (0.1 s) on top of its work. 0: the next fix as soon as AgOpenWeb is
+    /// done with this one, 50 to 80x real time (a wait of 8 ms was 16 on Windows, and three quarters of a job's time).</summary>
+    public static int PaceMs = int.TryParse(Environment.GetEnvironmentVariable("AGOPENWEB_SCENARIO_PACE"), out var p) ? p : 0;
     public static readonly bool Verbose = Environment.GetEnvironmentVariable("AGOPENWEB_SCENARIO_VERBOSE") != "0";
 
     public JobSpec Spec { get; }
@@ -221,6 +225,8 @@ public sealed class JobRun : IAsyncDisposable
     public byte[]? MeasureMarks { get; private set; }
     private readonly (double E, double N)?[] _prevMapEdge = new (double E, double N)?[65];
     private ISectionControlService? _scs; private IToolPositionService? _tps;
+    /// <summary>The implement's offset right of the tractor as AgOpenWeb has it now (it turns a reversible plough over itself).</summary>
+    private double AppOffset => Spec.T.Reversible && _scs?.ToolTurnedOver == true ? -Spec.T.Offset : Spec.T.Offset;
 
     public List<(double E, double N)> Outer = new();
     public List<(double E, double N)>? Work;   // the headland line
@@ -404,6 +410,15 @@ public sealed class JobRun : IAsyncDisposable
     /// operator's tap runs.</summary>
     private int PaceNow => Fix < _realTimeUntilFix ? Math.Max(PaceMs, 100) : PaceMs;
 
+    /// <summary>The next fix when AgOpenWeb is done with this one: the app's timers a fix further, and what the fix
+    /// and they put on the host loop has run. At a pace above 0 that long after it as well.</summary>
+    private async Task PaceAsync(int ms)
+    {
+        if (SimTime != null) Rig.AdvanceTimers(FixSeconds * 1000);
+        await Rig.CaughtUpAsync();
+        if (ms > 0) await Task.Delay(ms);
+    }
+
     /// <summary>What the operator did, with the job's clock, in the timeline and the trace.</summary>
     public void Did(string what)
     {
@@ -567,7 +582,7 @@ public sealed class JobRun : IAsyncDisposable
             Module.TickNow(); Module.TickNow();
             SendFix();
             for (int t = 0; t < 10; t++) { SimTime?.AdvanceMs(10); Rig.TickLoop(1); }
-            await Task.Delay(PaceMs);
+            await PaceAsync(PaceMs);
         }
     }
 
@@ -575,7 +590,9 @@ public sealed class JobRun : IAsyncDisposable
     {
         // Before the app's recorder (3000 fixes) has gone round.
         if (++_fixesSent % 2000 == 0) Ev?.PullGpsLog();
-        Steer.Wheels(Truth.Steer);
+        // The wheels as they are at this fix: taken in before it, not when the network's thread happens to run.
+        int heard = Rig.WheelsHeard;
+        if (Steer.Wheels(Truth.Steer)) WaitFor(() => Rig.WheelsHeard - heard, 1);
         // The planner's time moves with the job's (PlannerClock).
         Rig.PlannerNextFix();
         var (ae, an) = Truth.Antenna;
@@ -640,8 +657,8 @@ public sealed class JobRun : IAsyncDisposable
         // on the left, against A->B for one on the right. The tractor's own line must run in the
         // cultivated area too. A job that starts on the edge pass on purpose (EdgePass) goes along
         // A->B with whatever the tractor's line does.
-        int dir = Spec.T.Offset > 0 && !Spec.EdgePass ? -1 : 1;
-        double TractorU(int i) => (i + 0.5) * Spacing - Spec.T.Offset * dir;
+        int dir = Spec.T.Offset > 0 && !Spec.T.Reversible && !Spec.EdgePass ? -1 : 1;
+        double TractorU(int i) => (i + 0.5) * Spacing - Spec.T.FieldSide(dir);
         for (k = kMin; k <= kMax && (InsideChordM(k) < 20 || (!Spec.EdgePass && Spec.T.Offset != 0 && InsideChordAtU(TractorU(k)) < 20)); k++) { }
         // A run from a pass on (AGOPENWEB_SCENARIO_FROM_PASS): the tractor starts on that pass,
         // driven the way the whole job would drive it (the passes alternate), the passes before it
@@ -705,7 +722,7 @@ public sealed class JobRun : IAsyncDisposable
             EndedBy = F($"a run from pass {StartedAtPass} on (AGOPENWEB_SCENARIO_FROM_PASS), the passes before it not worked");
             Did(EndedBy);
         }
-        for (int i = 0; i < 30; i++) { Truth.Advance(FixSeconds, 0); SimTime?.AdvanceMs(100); SendFix(); await Task.Delay(PaceMs); }
+        for (int i = 0; i < 30; i++) { Truth.Advance(FixSeconds, 0); SimTime?.AdvanceMs(100); SendFix(); await PaceAsync(PaceMs); }
         await Rig.WaitForVmAsync();
         await SendAsync("autosteer.toggle");
         if (!await Rig.ReadAsync(() => Rig.Vm.IsAutoSteerEngaged)) { Harness("AutoSteer did not engage at the start: " + string.Join(" | ", Collect())); return false; }
@@ -833,13 +850,13 @@ public sealed class JobRun : IAsyncDisposable
                     turn.MaxPivotOutsideM = Math.Max(turn.MaxPivotOutsideM, pivotOut);
                     turn.MinSpeedKmh = Math.Min(turn.MinSpeedKmh, Truth.SpeedKmh);
                     turn.MaxHitchDeg = Math.Max(turn.MaxHitchDeg, Math.Abs(Truth.HitchAngleDeg));
-                    if (turn.BackOnPassSeconds < 0)
+                    if (TruthPass() is var on && !turn.OnPassAt.ContainsKey(on))
                     {
                         double dh = Math.Abs(Math.IEEERemainder((Truth.Heading - Frame.TangentHeading((Truth.E, Truth.N))) - (turn.HeadingAtStart - turn.TangentAtStart) - Math.PI, 2 * Math.PI));
                         double du = Math.Abs(U((Truth.E, Truth.N)) - turn.UAtStart);
                         double onPass = Math.Abs(du / Spacing - Math.Round(du / Spacing)) * Spacing;
                         if (dh < 5 * Math.PI / 180 && du > Spacing / 2 && onPass < 0.3 && Work != null && Ring.Inside((Truth.E, Truth.N), Work))
-                            turn.BackOnPassSeconds = Seconds - turn.StartSeconds;
+                            turn.OnPassAt[on] = Seconds - turn.StartSeconds;
                     }
                 }
                 // Before the first turn the operator looks at the U-turn arrow: a turn toward the
@@ -854,7 +871,7 @@ public sealed class JobRun : IAsyncDisposable
                     double he = Math.Atan2(end.Easting - pre.Easting, end.Northing - pre.Northing);
                     double rightU = Math.Cos(he) * Across.E - Math.Sin(he) * Across.N;
                     var tcNow = Truth.ToolCentre;
-                    double uEnd = U((end.Easting, end.Northing)) + Spec.T.Offset * rightU, uNow = U((tcNow.E, tcNow.N));
+                    double uEnd = U((end.Easting, end.Northing)) + (Spec.T.Reversible ? Spec.T.Offset : Spec.T.Offset * rightU), uNow = U((tcNow.E, tcNow.N));
                     int target = (int)Math.Floor(uEnd / Spacing);
                     if (_handArrowUp is bool up)
                     {
@@ -946,7 +963,7 @@ public sealed class JobRun : IAsyncDisposable
                     var tcc = Truth.ToolCentre;
                     // AgOpenWeb's tool position is the implement's reference point; its sections
                     // sit Offset to the right of it (SectionControlService), as the real one's.
-                    double off = Spec.T.Offset, th = c.ToolHeadingRadians;
+                    double off = AppOffset, th = c.ToolHeadingRadians;
                     double de = c.ToolEasting + Math.Cos(th) * off - tcc.E, dn = c.ToolNorthing - Math.Sin(th) * off - tcc.N;
                     double along = de * Math.Sin(tcc.Heading) + dn * Math.Cos(tcc.Heading);
                     double across = de * Math.Cos(tcc.Heading) - dn * Math.Sin(tcc.Heading);
@@ -1107,14 +1124,14 @@ public sealed class JobRun : IAsyncDisposable
             // evenly apart. Ten sent together, then a pause of ten, read a bend to AgOpenWeb's pose
             // estimator (heading change over the time between arrivals) as many times faster than it
             // is, and the implement was turned off the tractor's heading between fixes (#971).
-            await Task.Delay(PaceNow);
+            await PaceAsync(PaceNow);
         }
         CyclesAtEnd = Rig.CycleCount; FixesAtEnd = Fix;
         if (Fix >= maxFixes) Problems.Add(F($"stopped after {Seconds / 60:0} simulated minutes without AgOpenWeb reporting the end of the field"));
         S.Step(F($"drove {Seconds / 60:0.0} simulated minutes, {Turns.Count} U-turns, passes {_passEdges.Keys.DefaultIfEmpty(0).Min()}..{_passEdges.Keys.DefaultIfEmpty(0).Max()}; {(FieldDone ? (EndedBy.Length > 0 ? EndedBy : "AgOpenWeb reported the end of the field") : "the field was not reported done")}"));
         if (await Rig.ReadAsync(() => Rig.Vm.IsSectionMasterOn)) await SendAsync("section.master");
         if (await Rig.ReadAsync(() => Rig.Vm.IsAutoSteerEngaged)) await SendAsync("autosteer.toggle");
-        for (int i = 0; i < 10; i++) { Truth.Advance(FixSeconds, 0); SimTime?.AdvanceMs(100); SendFix(); await Task.Delay(PaceMs); }
+        for (int i = 0; i < 10; i++) { Truth.Advance(FixSeconds, 0); SimTime?.AdvanceMs(100); SendFix(); await PaceAsync(PaceMs); }
         foreach (var e in Collect()) Said.Add(F($"{Seconds:0.0} s: {e}"));
         return true;
     }
@@ -1281,13 +1298,13 @@ public sealed class JobRun : IAsyncDisposable
             for (int t = 0; t < 10; t++) { SimTime?.AdvanceMs(10); Rig.TickLoop(1); SweepMapping(); }
             Valves.BeginFix(10, null);
             if (Rig.LastCycle is { } lc) Sweep(lc, Module.SectionsOpen);
-            await Task.Delay(PaceNow);
+            await PaceAsync(PaceNow);
         }
         if (Module.SectionsSpraying != 0) { Harness("the valves stayed open 5 s after the sections were switched off for a move by hand"); return false; }
 
         // Lined up as at the start of the job: 12 m before the boundary where the stretch begins at the field's edge,
         // else 12 m before the stretch, the tractor beside the implement's line by its offset.
-        double tractorU = (best.Pass + 0.5) * Spacing - Spec.T.Offset * dir;
+        double tractorU = (best.Pass + 0.5) * Spacing - Spec.T.FieldSide(dir);
         var onLine = (A.E + Across.E * tractorU, A.N + Across.N * tractorU);
         var work = Ring.LineCrossings(onLine, Along, Work ?? Outer);
         var outer = Ring.LineCrossings(onLine, Along, Outer);
@@ -1300,7 +1317,7 @@ public sealed class JobRun : IAsyncDisposable
             Math.Atan2(Along.E * dir, Along.N * dir));
         // No sweep joins the old place to the new one: the truth's, the screen's and the mapping's.
         Array.Clear(_prevEdge); Array.Clear(_prevAppEdge); Array.Clear(_prevMapEdge);
-        for (int i = 0; i < 30; i++) { Truth.Advance(FixSeconds, 0); SimTime?.AdvanceMs(100); SendFix(); await Task.Delay(PaceMs); }
+        for (int i = 0; i < 30; i++) { Truth.Advance(FixSeconds, 0); SimTime?.AdvanceMs(100); SendFix(); await PaceAsync(PaceMs); }
         await Rig.WaitForVmAsync();
 
         // The next turn toward the side with ground still to work: the nearest pass with some.
@@ -1362,13 +1379,15 @@ public sealed class JobRun : IAsyncDisposable
 
     /// <summary>Wait up to 5 ms of wall time for the module to have <paramref name="sent"/> more
     /// PGN 239 frames than <paramref name="before"/>; the number it got.</summary>
-    private int WaitForFrames(int before, int sent)
+    private int WaitForFrames(int before, int sent) => WaitFor(() => Module.Count(239) - before, sent);
+
+    private static int WaitFor(Func<int> count, int sent)
     {
         long until = System.Diagnostics.Stopwatch.GetTimestamp() + System.Diagnostics.Stopwatch.Frequency / 200;
         var spin = new SpinWait();
         int got;
-        while ((got = Module.Count(239) - before) < sent && System.Diagnostics.Stopwatch.GetTimestamp() < until)
-            spin.SpinOnce();
+        while ((got = count()) < sent && System.Diagnostics.Stopwatch.GetTimestamp() < until)
+            spin.SpinOnce(sleep1Threshold: -1);   // a Sleep(1) is up to 16 ms on Windows
         return got;
     }
 
@@ -1443,7 +1462,7 @@ public sealed class JobRun : IAsyncDisposable
         {
             double are = Math.Cos(c.ToolHeadingRadians), arn = -Math.Sin(c.ToolHeadingRadians);
             var acur = new (double E, double N)[n + 1];
-            for (int s = 0; s <= n; s++) { double o = Spec.T.Edge(s) + Spec.T.Offset; acur[s] = (c.ToolEasting + are * o, c.ToolNorthing + arn * o); }
+            for (int s = 0; s <= n; s++) { double o = Spec.T.Edge(s) + AppOffset; acur[s] = (c.ToolEasting + are * o, c.ToolNorthing + arn * o); }
             ScreenGrid.BeginFix();
             for (int s = 0; s < n && s < 64; s++)
                 if (s < ss.Length && ss[s] && _prevAppEdge[s] is { } q0 && _prevAppEdge[s + 1] is { } q1)
@@ -1739,11 +1758,7 @@ public sealed class JobRun : IAsyncDisposable
                     a.InHeadland += cell;
                     // A section is in the headland only with both ends in it (AgOpenGPS), so where
                     // a pass meets the line at an angle up to a section's width goes past the line.
-                    // A reversible plough works FieldOffset right of A->B from where AgOpenWeb shows
-                    // it (J19): its spray is judged where AgOpenWeb's plough was, which AgOpenWeb
-                    // closed, so the offset counts on the side it points to only.
-                    var shown = (c.E - Spec.T.FieldOffset * Across.E, c.N - Spec.T.FieldOffset * Across.N);
-                    if (Work != null && !Ring.Inside(shown, Work) && Ring.DistToRing(shown, Work) > headlandAllowance + TruthGrid.Cell) { a.InHeadlandPastSection += cell; marks[i] |= Marks.HeadlandPast; }
+                    if (Work != null && Ring.DistToRing(c, Work) > headlandAllowance + TruthGrid.Cell) { a.InHeadlandPastSection += cell; marks[i] |= Marks.HeadlandPast; }
                 }
                 if (!app && !g.Near(i, j => Coverage.IsPointCovered(g.Centre(j).E, g.Centre(j).N), 2)) { a.SprayedNotAppPainted += cell; marks[i] |= Marks.SprayedNotMap; }
             }

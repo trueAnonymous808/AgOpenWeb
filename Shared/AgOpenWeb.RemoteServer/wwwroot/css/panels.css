@@ -617,6 +617,7 @@ input.as-valbox { width: 80px; box-sizing: content-box; }
 .cfg-subtabs { font-size: 12px; flex-wrap: wrap; }
 .cfg-subtabs .cfg-tab { padding: 5px 9px; }
 .cfg-note { color: #f0a868; font: 500 12px system-ui, sans-serif; margin-top: 8px; }
+.tc-plough { margin-bottom: 12px; }
 .tc-dyngrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; min-width: 0; }
 .tc-dyngrid .tc-cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .tc-dyngrid .tc-cell span { color: var(--text-muted); font: 500 11px system-ui, sans-serif; }

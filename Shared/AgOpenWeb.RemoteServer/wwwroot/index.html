@@ -553,6 +553,7 @@
                 <button class="cfg-act" data-key="vehicle.antennaSide" data-val="center">Center</button>
                 <button class="cfg-act" data-key="vehicle.antennaSide" data-val="right">Right</button>
               </div>
+              <button id="vc-antturn" class="cfg-act cfg-actwide" title="The tractor stands twice on the same spot, the second time turned half round: the antenna's place and the roll zero come out of it">Measure by turning round</button>
             </div>
           </div>
         </div>
@@ -661,6 +662,8 @@
         </div>
       </div>
       <div id="tcs-offset" class="cfg-body" data-strip="tc-sub" hidden>
+        <div class="tc-plough" data-show="turnsover"><div class="cfg-grid"><label>Reversible plough</label><button class="cfg-tgl" data-key="tool.isReversible">Off</button></div>
+          <div class="cfg-note" data-show="reversible">Enter the offset as it is driving from A to B. The plough turns over at each end and the offset changes side by itself.</div></div>
         <div class="vc-diagrow"><img src="/icons/ToolOffsetPositiveRight.png" class="vc-diag" alt=""><div class="vc-fieldcol">
           <label>Tool offset (<span class="u" data-unit="m"></span>)</label><input class="cfg-num" data-unit="m" data-key="tool.offset" type="number" step="0.01">
           <label>Direction</label><div class="ln-seg"><button class="cfg-act" data-key="tool.offsetSide" data-val="left">Left</button><button class="cfg-act" data-key="tool.offsetSide" data-val="zero">Zero</button><button class="cfg-act" data-key="tool.offsetSide" data-val="right">Right</button></div>
@@ -1192,6 +1195,7 @@
         <button id="ai-start" class="cfg-act ac-go">Start</button><button id="ai-stop" class="cfg-act">Stop</button>
       </div>
       <div class="nio-ntriprow"><span class="nio-dot" id="ai-dot"></span><span class="nio-mod" id="ai-state"></span></div>
+      <div class="nio-note" id="ai-silent" hidden>Nobody answers on the CAN bus. Look whether the cable is plugged in, the implement has power, and CAN-H and CAN-L are not swapped.</div>
       <div class="nio-ntriprow" id="ai-verrow"><span id="ai-version"></span><button id="ai-update" class="cfg-act" hidden>Update</button></div>
       <div class="sa-hint">Left running, it starts again with the program.</div>
       <div id="ai-log" class="agio-log tall" translate="no"></div>
@@ -1682,6 +1686,13 @@
       <div class="rc-row"><span>Beside the first spot</span><span id="rt-across" class="rc-ro">—</span></div>
       <div class="rc-row"><span>Before or behind it</span><span id="rt-along" class="rc-ro">—</span></div>
       <div class="sa-hint" id="rt-nofix">No RTK fix: the spot cannot be checked here, go by the marks.</div>
+      <div class="sa-hint" id="rt-offspot" hidden>Seen beside the first spot: with the wheels on the marks it is the antenna's place that is set wrong. Go by the marks.</div>
+    </div>
+    <div class="rc-rows" id="rt-place" hidden>
+      <div class="sa-hint">Measure how far the wheels stand beside their marks, left or right as you sit now: the antenna's place is then set too. Exactly on them: press the middle button.</div>
+      <div class="rc-row"><span>Wheels beside the marks</span><span class="rt-beside"><button class="cfg-act" id="rt-left" title="Left">◄</button><button class="cfg-act" id="rt-on">—</button><button class="cfg-act" id="rt-right" title="Right">►</button></span></div>
+      <div class="rc-row"><span>Antenna offset</span><span id="rt-offset" class="rc-ro">—</span></div>
+      <div class="rc-row"><span>Antenna pivot</span><span id="rt-pivot" class="rc-ro">—</span></div>
     </div>
     <div id="rt-live"></div>
     <div class="tg-foot"><button class="cfg-act" id="rt-again">Start again</button><button class="cfg-act fj-primary" id="rt-next">Measure</button></div>

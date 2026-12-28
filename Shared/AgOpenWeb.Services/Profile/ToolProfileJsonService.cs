@@ -146,6 +146,7 @@ public static class ToolProfileJsonService
                 IsSectionHalfIn = store.Tool.IsSectionHalfIn,
                 Look = store.Tool.Look,
                 KeepOnLine = store.Tool.KeepOnLine,
+                IsReversible = store.Tool.IsReversible,
                 SlopeSlideCmPerDeg = store.Tool.SlopeSlideCmPerDeg,
                 IsHeadlandSectionControl = store.Tool.IsHeadlandSectionControl,
                 LookAheadOn = store.Tool.LookAheadOnSetting,
@@ -245,6 +246,7 @@ public static class ToolProfileJsonService
         store.Tool.IsSectionHalfIn = dto.Tool?.IsSectionHalfIn ?? false;
         store.Tool.Look = dto.Tool?.Look ?? "";
         store.Tool.KeepOnLine = dto.Tool?.KeepOnLine ?? false;
+        store.Tool.IsReversible = dto.Tool?.IsReversible ?? false;
         store.Tool.SlopeSlideCmPerDeg = dto.Tool?.SlopeSlideCmPerDeg ?? 0;
         store.Tool.IsHeadlandSectionControl = dto.Tool?.IsHeadlandSectionControl ?? true;
         store.Tool.DefaultSectionWidth = dto.Tool?.DefaultSectionWidth ?? 100.0;
@@ -376,6 +378,7 @@ public static class ToolProfileJsonService
         public bool IsSectionHalfIn { get; set; }
         public string? Look { get; set; }
         public bool KeepOnLine { get; set; }
+        public bool IsReversible { get; set; }
         public double SlopeSlideCmPerDeg { get; set; }
         public bool IsHeadlandSectionControl { get; set; }
         public double LookAheadOn { get; set; }

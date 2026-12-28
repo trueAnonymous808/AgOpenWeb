@@ -256,6 +256,7 @@ public class VehicleProfileService : IVehicleProfileService
         store.Tool.IsSectionHalfIn = false;
         store.Tool.Look = "";
         store.Tool.KeepOnLine = false;
+        store.Tool.IsReversible = false;
         store.Tool.SlopeSlideCmPerDeg = 0;
         store.Tool.IsHeadlandSectionControl = true;
 
@@ -266,6 +267,7 @@ public class VehicleProfileService : IVehicleProfileService
         store.SectionPositions = sectionPositions;
 
         store.Ahrs.RollZero = 0.0;
+        store.Ahrs.RollZeroTurned = null;
         store.Ahrs.RollFilter = 0.0;
         store.Ahrs.IsRollInvert = false;
 

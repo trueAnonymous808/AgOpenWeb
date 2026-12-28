@@ -8,7 +8,7 @@ namespace AgOpenWeb.FieldJobScenarios.Tests;
 /// Whole jobs on real field shapes with AutoSteer, automatic U-turns and automatic sections.
 /// Long (each job is a field driven at about 12x real time), so [Category("Scenario")]. Switches:
 /// AGOPENWEB_SCENARIO_ONLY=J1,J3 picks jobs; AGOPENWEB_SCENARIO_OPERATOR=careful|careless;
-/// AGOPENWEB_SCENARIO_REPORT=path.md; AGOPENWEB_SCENARIO_PACE=ms per fix (8).
+/// AGOPENWEB_SCENARIO_REPORT=path.md; AGOPENWEB_SCENARIO_PACE=ms waited after a fix (0).
 /// </summary>
 [TestFixture]
 [Category("Scenario")]

@@ -63,6 +63,10 @@ public interface ISectionControlService
     /// </summary>
     bool IsReversing { get; set; }
 
+    /// <summary>A reversible plough is turned over now: its offset is to the tractor's other side (set each GPS cycle by the
+    /// pipeline, <see cref="AgOpenWeb.Models.Tool.PloughSide"/>).</summary>
+    bool ToolTurnedOver { get; set; }
+
     /// <summary>
     /// True while the machine module that works the valves has stopped answering (set by the
     /// module check). The sections keep their state and their bits still go out, so the
@@ -183,6 +187,10 @@ public class SectionControlState
     /// <summary>Timer counter for turning off</summary>
     public int SectionOffTimer { get; set; }
 
+    /// <summary>Counted from when the section was shut at once for being over the boundary: until the closing time is over
+    /// its valve is still on the way.</summary>
+    public int ClosingTimer { get; set; }
+
     /// <summary>Whether mapping (coverage recording) is active for this section</summary>
     public bool IsMappingOn { get; set; }
 
@@ -248,6 +256,7 @@ public class SectionControlState
         SectionOffRequest = false;
         SectionOnTimer = 0;
         SectionOffTimer = 0;
+        ClosingTimer = 0;
         IsMappingOn = false;
         MappingOnTimer = 0;
         MappingOffTimer = 0;

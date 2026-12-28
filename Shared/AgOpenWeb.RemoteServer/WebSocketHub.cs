@@ -438,6 +438,9 @@ public sealed class WebSocketHub
                 _authority.StepBack(conn, "the screen that moved it only watches now");
                 _authority.Release(conn);
                 return;
+            case "control.screen": // the page's tab, first on every link: the seat kept for it is its own (#1221)
+                if (_authority.SetScreen(conn, arg)) Log?.Invoke($"[Browser] {NameOf(conn)} took control back: the seat was kept for its screen");
+                return;
             case "control.release": _authority.Release(conn); return;
             case "control.presence": _authority.Refresh(conn); return;
             // Link-latency probe: reply on this connection (queued here, on the

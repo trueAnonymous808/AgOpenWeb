@@ -306,7 +306,7 @@ public sealed class SceneProjector : System.IDisposable
         double width = _config.ActualToolWidth;
         if (ReferenceEquals(_turnTool.Turn, turn) && _turnTool.Rig == rig && _turnTool.Width == width) return _turnTool.Shown;
         static List<Vec2Dto> Points(IReadOnlyList<AgOpenWeb.Models.Base.Vec3> line) => line.Select(p => new Vec2Dto(p.Easting, p.Northing)).ToList();
-        var preview = AgOpenWeb.Services.YouTurn.TurnPreview.Of(turn.ToArray(), _config, _state.Field.CurrentBoundary);
+        var preview = AgOpenWeb.Services.YouTurn.TurnPreview.Of(turn.ToArray(), _config, _state.Field.CurrentBoundary, !_state.Guidance.IsHeadingSameWay);
         _turnTool = (turn, rig, width, preview == null ? null : new TurnToolDto(Points(preview.Left), Points(preview.Right), preview.LeavesField));
         return _turnTool.Shown;
     }
@@ -912,7 +912,7 @@ public sealed class SceneProjector : System.IDisposable
                 t.Zones, zones, t.IsMultiColoredSections, colors, (int)t.SingleCoverageColor,
                 t.IsSectionOffWhenOut, t.IsHeadlandSectionControl, t.MinCoverage, t.SlowSpeedCutoff,
                 t.CoverageMargin, t.IsWorkSwitchEnabled, t.IsWorkSwitchActiveLow, t.IsWorkSwitchManualSections,
-                t.IsSteerSwitchEnabled, t.IsSteerSwitchManualSections, _config.ActualToolWidth, t.IsSectionHalfIn, t.KeepOnLine, t.SlopeSlideCmPerDeg, t.Look),
+                t.IsSteerSwitchEnabled, t.IsSteerSwitchManualSections, _config.ActualToolWidth, t.IsSectionHalfIn, t.KeepOnLine, t.SlopeSlideCmPerDeg, t.Look, t.IsReversible),
             new UturnConfigDto(g.UTurnStyle, g.UTurnExtension, g.UTurnSmoothing, g.UTurnRadius, g.UTurnDistanceFromBoundary, g.MaxTurnLength, g.UTurnToolInside, g.UTurnPreview),
             // Line = the field's actual start pass (tram settings live with the field), 1-based.
             new TramConfigDto(g.TramPasses, g.TramDisplay, _config.Tram.StartPass + 1, _config.Tram.TramWidth,
@@ -1028,7 +1028,7 @@ public sealed class SceneProjector : System.IDisposable
         h = h * 31 + (int)AgOpenWeb.Models.Tool.RigGeometry.Mount(t) + 1;
         h = h * 31 + t.HitchType + t.Zones * 31 + _config.NumSections * 7
               + (t.IsSectionsNotZones ? 1 : 0) + (t.IsMultiColoredSections ? 2 : 0)
-              + (t.IsSectionHalfIn ? 1 << 20 : 0) + (t.KeepOnLine ? 1 << 21 : 0) + t.SlopeSlideCmPerDeg.GetHashCode() + (t.IsSectionOffWhenOut ? 4 : 0) + (t.IsHeadlandSectionControl ? 8 : 0) + t.MinCoverage
+              + (t.IsSectionHalfIn ? 1 << 20 : 0) + (t.KeepOnLine ? 1 << 21 : 0) + (t.IsReversible ? 1 << 22 : 0) + t.SlopeSlideCmPerDeg.GetHashCode() + (t.IsSectionOffWhenOut ? 4 : 0) + (t.IsHeadlandSectionControl ? 8 : 0) + t.MinCoverage
               + (t.IsWorkSwitchEnabled ? 16 : 0) + (t.IsWorkSwitchActiveLow ? 32 : 0) + (t.IsWorkSwitchManualSections ? 64 : 0)
               + (t.IsSteerSwitchEnabled ? 128 : 0) + (t.IsSteerSwitchManualSections ? 256 : 0);
         foreach (var d in new[] { t.WorkingPointFromHitch, t.TrailingHitchLength, t.TankTrailingHitchLength, t.Length,

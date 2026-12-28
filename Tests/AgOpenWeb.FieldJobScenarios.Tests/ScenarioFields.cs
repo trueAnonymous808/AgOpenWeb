@@ -103,26 +103,36 @@ public sealed class ScenarioField
 /// <summary>Small WGS84 helpers (equirectangular, plenty for fields of a few hundred metres).</summary>
 public static class Geo
 {
-    private const double R = 6371000.0;
+    // Metres to a degree at a latitude, on the ellipsoid the receivers and AgOpenWeb's local plane use. On a ball a
+    // circle of 150 m was 0.18 m short to the north and 0.39 m wide to the east, and a lap run along its edge was
+    // over the boundary on two sides of the field.
+    private static double PerLat(double lat)
+    {
+        double a = lat * Math.PI / 180;
+        return 111132.92 - 559.82 * Math.Cos(2 * a) + 1.175 * Math.Cos(4 * a) - 0.0023 * Math.Cos(6 * a);
+    }
+
+    private static double PerLon(double lat)
+    {
+        double a = lat * Math.PI / 180;
+        return 111412.84 * Math.Cos(a) - 93.5 * Math.Cos(3 * a) + 0.118 * Math.Cos(5 * a);
+    }
 
     public static double DistanceM((double Lat, double Lon) a, (double Lat, double Lon) b)
     {
-        double dLat = (b.Lat - a.Lat) * Math.PI / 180;
-        double dLon = (b.Lon - a.Lon) * Math.PI / 180 * Math.Cos((a.Lat + b.Lat) / 2 * Math.PI / 180);
-        return R * Math.Sqrt(dLat * dLat + dLon * dLon);
+        double mid = (a.Lat + b.Lat) / 2, dN = (b.Lat - a.Lat) * PerLat(mid), dE = (b.Lon - a.Lon) * PerLon(mid);
+        return Math.Sqrt(dN * dN + dE * dE);
     }
 
     public static double BearingDeg((double Lat, double Lon) a, (double Lat, double Lon) b)
     {
-        double dN = (b.Lat - a.Lat) * Math.PI / 180 * R;
-        double dE = (b.Lon - a.Lon) * Math.PI / 180 * R * Math.Cos((a.Lat + b.Lat) / 2 * Math.PI / 180);
+        double mid = (a.Lat + b.Lat) / 2, dN = (b.Lat - a.Lat) * PerLat(mid), dE = (b.Lon - a.Lon) * PerLon(mid);
         double h = Math.Atan2(dE, dN) * 180 / Math.PI;
         return h < 0 ? h + 360 : h;
     }
 
     public static (double Lat, double Lon) Offset((double Lat, double Lon) a, double eastM, double northM) =>
-        (a.Lat + northM / R * 180 / Math.PI,
-         a.Lon + eastM / (R * Math.Cos(a.Lat * Math.PI / 180)) * 180 / Math.PI);
+        (a.Lat + northM / PerLat(a.Lat), a.Lon + eastM / PerLon(a.Lat));
 
     public static double PerimeterM(IReadOnlyList<(double Lat, double Lon)> ring)
     {
@@ -180,7 +190,8 @@ public static class ScenarioFields
     {
         Name = "Pivot",
         Origin = PivotCentre,
-        Outer = Circle(PivotCentre, PivotRadiusM, 180),
+        // A point every 1.3 m, about as a boundary is recorded: of 180 points the field was 2 cm short between them.
+        Outer = Circle(PivotCentre, PivotRadiusM, 720),
         Inner = new() { (false, Circle(PivotCentre, PivotPadRadiusM, 12)) },
     };
 

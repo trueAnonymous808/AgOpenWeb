@@ -144,6 +144,44 @@ public class IlqrSteeringTests
         Assert.That(kept.DelayS, Is.NaN);
     }
 
+    /// <summary>
+    /// Taken for a steering of 10 deg/s and never asked more of, a quick motor keeps up with every angle, and its speed was never
+    /// measured: each U-turn was planned as with a slow one.
+    /// </summary>
+    [TestCase(45, 30, 60)]
+    [TestCase(14, 12, 21)]
+    [TestCase(7, 6, 10)]
+    public void A_steering_that_keeps_up_with_the_angles_is_asked_for_more(double motorDegS, double least, double most)
+    {
+        var gear = new SteerDynamics();
+        var kept = new GearMemory();
+        double wheels = 0, asked = 0, planned = 10;
+        for (int i = 0; i < 600; i++)
+        {
+            // to 30 degrees on either side by turns, as fast as it is thought to turn
+            double to = i / 100 % 2 == 0 ? 30 : -30;
+            asked += Math.Clamp(to - asked, -planned * 0.1, planned * 0.1);
+            wheels += Math.Clamp((asked - wheels) * 0.6, -motorDegS * 0.1, motorDegS * 0.1);
+            gear.AddSample(i * 0.1, asked, wheels, true);
+            if (i % 20 != 19) continue;
+            gear.AnalyzeEarly();
+            kept.TakeEarly(gear);
+            planned = double.IsNaN(kept.SlowerDegS) ? kept.SupposedDegS(10) : kept.SlowerDegS;
+        }
+        Assert.That(planned, Is.InRange(least, most));
+    }
+
+    [Test]
+    public void A_wheel_that_hardly_moves_tells_nothing_of_its_speed()
+    {
+        var gear = new SteerDynamics();
+        var kept = new GearMemory();
+        for (int i = 0; i < 600; i++) gear.AddSample(i * 0.1, Math.Sin(i * 0.1), Math.Sin(i * 0.1 - 0.3), true);
+        gear.AnalyzeEarly();
+        kept.TakeEarly(gear);
+        Assert.That(kept.SupposedDegS(10), Is.EqualTo(10));
+    }
+
     [Test]
     public void A_reset_vehicle_steers_by_the_automatic_choice()
     {

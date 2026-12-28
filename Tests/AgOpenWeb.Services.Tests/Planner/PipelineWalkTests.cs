@@ -4,6 +4,7 @@
 
 using System.Globalization;
 using AgOpenWeb.Models.Base;
+using AgOpenWeb.Models.Timing;
 using AgOpenWeb.Models.Tool;
 using AgOpenWeb.Services.YouTurn.Planner;
 
@@ -163,6 +164,7 @@ public class PipelineWalkTests
     [Test, Explicit("a whole field walked through the pipeline: a minute or two")]
     public void A_tractor_put_on_the_next_pass_is_not_read_as_driving_across_its_heading()
     {
+        Clock.Set(new TestClock());
         // Baetas: put on pass after pass 6 m apart where no turn fits, the walk moved the tractor 6 m sideways in a fix.
         // The app's dual heading check reads a move under 10 m as travel: twice in a row it was 63° off the antenna's
         // heading and AutoSteer went off. A tractor does not move sideways; put on a pass, it stands while engaged.
@@ -172,9 +174,15 @@ public class PipelineWalkTests
         Assert.That(r.HandMoves.Where(h => h.Why.Contains("antenna")), Is.Empty);
     }
 
+    // (The tests that set a clock of their own: the fixes 0.1 s apart for the pipeline too, however fast the computer runs them.
+    // By the computer's clock the walk came out another way on a fast one. Not where many fields are walked side by side.)
+    [TearDown]
+    public void TheComputersClock() => Clock.Reset();
+
     [Test]
     public void A_turn_refused_for_want_of_poses_is_waited_for_and_driven()
     {
+        Clock.Set(new TestClock());
         // #1174's dump, and an obstacle turn of 2026-12-24 (the planner made again, its table empty): a turn the
         // tractor asked ran out of poses and was refused, and the drive took the next candidate, leaving the stretch
         // the order put first. With the deep round's poses each had its turn, found in seconds on the Pi, long before

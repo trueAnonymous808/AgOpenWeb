@@ -47,6 +47,19 @@ public class ToolConfig : SettingsObject
         set => Set(ref _offset, value);
     }
 
+    /// <summary>A reversible plough, turned over at every end: it works to the same side of the field whichever way it is
+    /// driven. The <see cref="Offset"/> is then the one going A to B, and to the other side of the tractor coming back.</summary>
+    private bool _isReversible;
+    public bool IsReversible
+    {
+        get => _isReversible;
+        set => SetProperty(ref _isReversible, value);
+    }
+
+    /// <summary>The offset beside the tractor (+ = right of it), with a reversible plough as it is turned now.</summary>
+    /// <param name="turnedOver">Driven the way against A to B (<see cref="PloughSide"/>).</param>
+    public double OffsetFor(bool turnedOver) => IsReversible && turnedOver ? -Offset : Offset;
+
     // Rigid (front/rear fixed) tool: its working point (e.g. a tiller's rotor, a boom) from the
     // tractor hitch it is mounted on (the rear 3-point's lower links, or the front 3-point), measured
     // away from the tractor: behind a rear hitch, ahead of a front one. Negative = the working point
@@ -169,7 +182,7 @@ public class ToolConfig : SettingsObject
     }
 
     // Section configuration
-    private int _minCoverage;
+    private int _minCoverage = 100; // as the profile readers and AgOpenGPS (setVehicle_minCoverage)
     public int MinCoverage
     {
         get => _minCoverage;

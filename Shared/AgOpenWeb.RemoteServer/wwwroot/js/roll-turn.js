@@ -4,14 +4,18 @@
 //
 // The roll zero without level ground: the roll is read standing still, then once more turned round on the same
 // spot. What the sensor is mounted out by reads the same both ways, the ground's slope with opposite signs: the
-// zero is the mean of the two. The map stays usable beside the card: the operator turns the tractor meanwhile.
+// zero is the mean of the two. The antenna's place comes out of the same two stands: set wrong, the tractor is seen on the
+// other side of the spot once it is turned, by twice as much. The map stays usable beside the card: the operator turns the
+// tractor meanwhile.
 
 const RT = {
   seconds: 10, least: 50,        // one way: so long, and at least so many readings
   stillKmh: 0.5, moveM: 0.10,    // standing
   spreadDeg: 0.3,                // the readings' own spread: more is an engine shaking it, or wind on a boom
   turnDeg: 5,                    // off half a turn: the slope along the first way gets into the zero
-  acrossM: 0.15, alongM: 0.25,   // off the first spot: a centimetre under one wheel is 0.3 degrees
+  acrossM: 0.15, alongM: 0.25,   // seen off the first spot by no more: on it, as far as the program can tell
+  mostAcrossM: 0.6, mostAlongM: 1,   // more is not the antenna's place set wrong (that counts twice): another spot
+  besideCm: 30,                  // the wheels beside their marks, at most
   mostDeg: 20, waitMs: 30 * 60 * 1000,
 };
 const rtRad = d => d * Math.PI / 180;
@@ -35,7 +39,15 @@ function rollSpot(first, now, zeroInUse, antennaHeightM) {
   const lean = antennaHeightM * Math.sin(rtRad((first.roll + now.roll) / 2 - zeroInUse));
   const at = p => ({ e: p.e + Math.cos(p.h) * lean, n: p.n - Math.sin(p.h) * lean });
   const a = at(first), b = at(now), de = b.e - a.e, dn = b.n - a.n;
-  return { off, across: de * Math.cos(first.h) - dn * Math.sin(first.h), along: de * Math.sin(first.h) + dn * Math.cos(first.h) };
+  return { off, de, dn, across: de * Math.cos(first.h) - dn * Math.sin(first.h), along: de * Math.sin(first.h) + dn * Math.cos(first.h) };
+}
+
+// How far right and ahead of where it is set the antenna stands (m), from the spot seen twice. besideM: so far right of their
+// marks the wheels stand now, as the driver sits. What the tractor always leans is in it too: that also moves the antenna.
+function antennaOfTurn(first, now, spot, besideM) {
+  const de = spot.de - besideM * Math.cos(now.h), dn = spot.dn + besideM * Math.sin(now.h);
+  const c = Math.cos(now.h) - Math.cos(first.h), s = Math.sin(now.h) - Math.sin(first.h), l = c * c + s * s;
+  return { right: (de * c - dn * s) / l, ahead: (de * s + dn * c) / l };
 }
 
 // Both ways: {zero, slope (degrees, as the first way stood), checked (the spot was)} or {why}.
@@ -44,10 +56,10 @@ function rollZeroOfTurn(first, second, zeroInUse, antennaHeightM) {
   const spot = rollSpot(first, second, zeroInUse, antennaHeightM), checked = first.fixed && second.fixed;
   if (second.t - first.t > RT.waitMs) return { why: 'late' };
   if (Math.abs(spot.off) > RT.turnDeg) return { why: 'turn' };
-  if (checked && (Math.abs(spot.across) > RT.acrossM || Math.abs(spot.along) > RT.alongM)) return { why: 'spot' };
+  if (checked && (Math.abs(spot.across) > RT.mostAcrossM || Math.abs(spot.along) > RT.mostAlongM)) return { why: 'spot' };
   const zero = Math.round((first.roll + second.roll) * 50) / 100;
   if (Math.abs(zero) > RT.mostDeg) return { why: 'most' };
-  return { zero, slope: (first.roll - second.roll) / 2, checked };
+  return { zero, slope: (first.roll - second.roll) / 2, checked, antenna: besideM => antennaOfTurn(first, second, spot, besideM) };
 }
 
 // ---- the card ----
@@ -59,14 +71,28 @@ const RT_WHY = {
   shaky: () => tr('The roll was not steady. Lower the engine speed and press again.'),
   late: () => tr('The first way was measured more than half an hour ago. Start again.'),
   turn: () => tr('Not turned half round yet. Line the tractor up and press again.'),
-  spot: () => tr('Not on the same spot. Put the rear wheels on the marks and press again.'),
+  spot: () => rtCombine() ? tr('Not on the same spot. Put the front wheels on the marks and press again.') : tr('Not on the same spot. Put the rear wheels on the marks and press again.'),
   most: () => tr('The sensor reads far off level: check how it is mounted.'),
 };
 let rtFirst = null, rtResult = null, rtReadings = null, rtLast = null, rtWhy = null, rtBack = null, rtInvert = false;
+let rtBeside = null;   // cm the wheels stand right of their marks; null: not measured, and the antenna's place is left alone
 const rtEl = id => document.getElementById(id);
 const rtTr = text => I18n.text(text);
 const rtHeight = () => +cfgGet('vehicle.antennaHeight') || 0;
 const rtZero = () => +cfgGet('roll.rollZero') || 0;
+// The axle the place is reckoned from does not steer: a combine's front one. An articulated tractor bends between its axles.
+const rtCombine = () => (cfgGet('vehicle.type') | 0) === 1;
+const rtPlaceKnown = () => !!rtResult && rtResult.checked && (cfgGet('vehicle.type') | 0) !== 2;
+// What the antenna's place will be: {offset, pivot} (m), or null while the wheels are not measured against the marks.
+function rtPlace() {
+  if (!rtPlaceKnown() || rtBeside === null) return null;
+  const by = rtResult.antenna(rtBeside / 100), cm = v => Math.round(v * 100) / 100;
+  return { offset: cm((+cfgGet('vehicle.antennaOffset') || 0) + by.right), pivot: cm((+cfgGet('vehicle.antennaPivot') || 0) + by.ahead) };
+}
+function rtStepBeside(cm) {
+  rtBeside = cm === 0 ? (rtBeside === 0 ? null : 0) : Math.max(-RT.besideCm, Math.min(RT.besideCm, (rtBeside || 0) + cm));
+  renderRollTurn();
+}
 
 function rtReading() {
   const p = tick && tick.pose;
@@ -81,14 +107,19 @@ function openRollTurn(back) {
   if (rtResult || (rtFirst && (Date.now() - rtFirst.t > RT.waitMs || rtInvert !== !!cfgGet('roll.isRollInvert')))) rtFirst = rtResult = null;
   lnOpen('rollturn', null, renderRollTurn);
 }
-function rtAgain() { rtFirst = rtResult = rtReadings = rtWhy = null; renderRollTurn(); }
+function rtAgain() { rtFirst = rtResult = rtReadings = rtWhy = rtBeside = null; renderRollTurn(); }
 function rtNext() {
   if (rtReadings) return;
   if (rtResult) {
     if (!iHoldControl) { showToast(tr('View only: another screen has control')); return; }
-    cfgSend('roll.rollZero', rtResult.zero);
+    const place = rtPlace();
+    cfgSend('roll.turnedZero', rtResult.zero);
+    if (place) {
+      cfgSend('vehicle.antennaOffset', place.offset);
+      cfgSend('vehicle.antennaPivot', place.pivot);
+    }
     saveProfile();
-    showToast(rtTr(tr('Roll zero')) + ': ' + rtResult.zero.toFixed(2) + '°');
+    showToast(rtTr(tr('Roll zero')) + ': ' + rtResult.zero.toFixed(2) + '°' + (place ? '   ' + rtTr(tr('Antenna offset')) + ': ' + fmtUnit(place.offset, 'm', 2) : ''));
     rtAgain();
     lnCloseAll();
     return;
@@ -119,8 +150,10 @@ function renderRollTurn() {
   const step = rtResult ? 2 : rtFirst ? 1 : 0;
   rtEl('rt-title').textContent = (step + 1) + ' / 3   ' + rtTr([tr('First way'), tr('Turned round'), tr('Result')][step]);
   rtEl('rt-text').textContent = [
-    tr('Stand still on firm ground, level or not. Mark where the two rear wheels stand, then press Measure.'),
-    tr('Turn round and put the rear wheels back on the marks, each on the other one\'s. Stand still and press Measure.'),
+    rtCombine() ? tr('Stand still on firm ground, level or not. Mark where the two front wheels stand, then press Measure.')
+      : tr('Stand still on firm ground, level or not. Mark where the two rear wheels stand, then press Measure.'),
+    rtCombine() ? tr('Turn round and put the front wheels back on the marks, each on the other one\'s. Stand still and press Measure.')
+      : tr('Turn round and put the rear wheels back on the marks, each on the other one\'s. Stand still and press Measure.'),
     tr('The zero is the mean of the two ways; the ground\'s slope has dropped out.')][step];
   for (const g of rtEl('rt-pic').querySelectorAll('[data-step]')) g.style.display = +g.dataset.step === Math.min(step, 1) ? '' : 'none';
   rtEl('rt-now').textContent = now ? (now.raw - rtZero()).toFixed(1) + '°' : '—';
@@ -133,7 +166,19 @@ function renderRollTurn() {
     show('rt-across', sure ? fmtUnit(Math.abs(s.across) * 100, 'cm', 0) : '—', sure && Math.abs(s.across) <= RT.acrossM);
     show('rt-along', sure ? fmtUnit(Math.abs(s.along) * 100, 'cm', 0) : '—', sure && Math.abs(s.along) <= RT.alongM);
     rtEl('rt-nofix').hidden = sure;
-    if ((rtWhy === 'turn' && Math.abs(s.off) <= RT.turnDeg) || (rtWhy === 'spot' && Math.abs(s.across) <= RT.acrossM && Math.abs(s.along) <= RT.alongM)) rtWhy = null;
+    rtEl('rt-offspot').hidden = !sure || Math.abs(s.off) > RT.turnDeg || (Math.abs(s.across) <= RT.acrossM && Math.abs(s.along) <= RT.alongM);
+    if ((rtWhy === 'turn' && Math.abs(s.off) <= RT.turnDeg) || (rtWhy === 'spot' && Math.abs(s.across) <= RT.mostAcrossM && Math.abs(s.along) <= RT.mostAlongM)) rtWhy = null;
+  }
+  // (it shows a tractor's rear wheels; the result and the longer hint need its room on a small screen)
+  rtEl('rt-pic').style.display = rtCombine() || rtPlaceKnown() || (step === 1 && !rtEl('rt-offspot').hidden) ? 'none' : '';
+  rtEl('rt-place').hidden = !rtPlaceKnown();
+  if (rtPlaceKnown()) {
+    const place = rtPlace(), row = (id, key, to) => { rtEl(id).textContent = (place ? toDisplayUnit(+cfgGet(key) || 0, 'm').toFixed(2) + ' → ' : '') + fmtUnit(place ? to : +cfgGet(key) || 0, 'm', 2); };
+    row('rt-offset', 'vehicle.antennaOffset', place && place.offset);
+    row('rt-pivot', 'vehicle.antennaPivot', place && place.pivot);
+    const on = rtEl('rt-on');
+    on.textContent = rtBeside === null ? '—' : (rtBeside < 0 ? '◄ ' : '') + fmtUnit(Math.abs(rtBeside), 'cm', isMetric() ? 0 : 1) + (rtBeside > 0 ? ' ►' : '');
+    on.classList.toggle('active', rtBeside !== null);
   }
   const live = rtEl('rt-live');
   live.textContent = rtReadings ? rtTr(tr('Measuring: stand still')) + '  ' + Math.max(0, RT.seconds - (rtReadings.length ? (Date.now() - rtReadings[0].t) / 1000 : 0)).toFixed(0) + ' s'
@@ -148,9 +193,12 @@ function renderRollTurn() {
 function wireRollTurn() {
   const on = (id, act) => rtEl(id).addEventListener('click', e => { e.stopPropagation(); act(); });
   on('rc-turn', () => openRollTurn(() => lnOpen('rollcorr', 'ln-tools', renderRollCorr)));
-  on('vc-rollturn', () => openRollTurn(() => lnOpen('vehiclecfg', 'ln-vehicle', () => populateVehicleCfg(true))));
+  for (const id of ['vc-rollturn', 'vc-antturn']) on(id, () => openRollTurn(() => lnOpen('vehiclecfg', 'ln-vehicle', () => populateVehicleCfg(true))));
   on('rt-back', () => rtBack && rtBack());
   on('rt-again', rtAgain);
   on('rt-next', rtNext);
+  on('rt-left', () => rtStepBeside(-1));
+  on('rt-on', () => rtStepBeside(0));
+  on('rt-right', () => rtStepBeside(1));
 }
 if (typeof document !== 'undefined') wireRollTurn();

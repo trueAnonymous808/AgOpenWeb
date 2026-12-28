@@ -66,11 +66,51 @@ public class SectionOffRequestHoldsTests
     private double _n;
 
     /// <summary>One control tick, north at 2.5 m/s; whether the module is told the section is on.</summary>
-    private bool Tick()
+    private bool Tick(double e = 0)
     {
-        _service.Update(new Vec3(0, _n, 0), 0, 0, 2.5);
+        _service.Update(new Vec3(e, _n, 0), 0, 0, 2.5);
         _n += 2.5 / Hz;
         return (_service.GetSectionBits() & 1) != 0;
+    }
+
+    /// <summary>
+    /// A lap along the boundary: the section's end is over it for a moment, the valve is told shut and at once open again.
+    /// It had not had the time to close, so the section is on, not only after the whole opening time: the screen and the
+    /// map had a hole of 3 m where it had sprayed (field job P6, VALVES-NOT-FOLLOWING). Out for longer than it takes to
+    /// close, it is shut and has its opening time.
+    /// </summary>
+    [TestCase(0.3, 0.02)]
+    [TestCase(0.45, 0.02)]
+    [TestCase(0.7, OnSeconds)]
+    public void A_valve_told_open_again_before_it_was_shut_is_open(double outFor, double onAfter)
+    {
+        ConfigurationStore.Instance.Tool.IsSectionOffWhenOut = true;
+        const double In = 998.0, Out = 998.1;   // the fence is at 1000 m, the section 2 m to each side
+        _lookOn = _lookOff = Uncovered;
+        for (int i = 0; i < 3 * Hz; i++) Tick(In);
+        Assert.That(_service.SectionStates[0].IsOn, Is.True);
+
+        for (int i = 0; i < outFor * Hz; i++)
+        {
+            Assert.That(Tick(Out), Is.False, "shut at once over the boundary");
+            Assert.That(_service.SectionStates[0].IsOn, Is.False);
+        }
+        int ticks = 0;
+        while (!_service.SectionStates[0].IsOn && ticks < 5 * Hz) { Tick(In); ticks++; }
+        Assert.That(ticks / Hz, Is.EqualTo(onAfter).Within(0.02));
+    }
+
+    /// <summary>What the operator shuts, with its button or the master, opens again with its whole time.</summary>
+    [Test]
+    public void A_section_the_operator_shut_has_its_whole_opening_time([Values] bool byTheMaster)
+    {
+        SectionOn();
+        if (byTheMaster) _service.MasterState = SectionMasterState.Off; else _service.SetSectionState(0, AgOpenWeb.Services.Interfaces.SectionButtonState.Off);
+        Assert.That(_service.SectionStates[0].IsOn, Is.False);
+        if (byTheMaster) _service.MasterState = SectionMasterState.Auto; else _service.SetSectionState(0, AgOpenWeb.Services.Interfaces.SectionButtonState.Auto);
+        int ticks = 0;
+        while (!_service.SectionStates[0].IsOn && ticks < 5 * Hz) { Tick(); ticks++; }
+        Assert.That(ticks / Hz, Is.EqualTo(OnSeconds).Within(0.02));
     }
 
     /// <summary>

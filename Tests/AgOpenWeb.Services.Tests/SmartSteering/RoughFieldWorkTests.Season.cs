@@ -105,6 +105,8 @@ public partial class RoughFieldWorkTests
         public Link? Corrections;
         /// <summary>The unevenness of the ground under the wheels (null: a plane that slopes).</summary>
         internal Uneven? Humps;
+        /// <summary>Potholes and tracks that are crossed (null: none).</summary>
+        internal Holes? Drops;
 
         /// <summary>One of the real things that go wrong, SEASON_...: as the environment says; with SEASON_ALL=1 all of them, but for those set to 0.</summary>
         public static string Real(string what, string all = "1") => Environment.GetEnvironmentVariable("SEASON_" + what) is { Length: > 0 } s ? s == "0" ? "" : s
@@ -231,13 +233,15 @@ public partial class RoughFieldWorkTests
             _own = new Random(seed * 7919 + 13);
             _seed = seed;
             if (Real("CAB") == "1") Cab = new CabAndBox(seed);
-            if (Real("RUTS") == "1") Tracks = new Ruts(seed);
+            if (Real("RUTS") is { Length: > 0 } ruts) Tracks = new Ruts(seed, ruts == "2");
             if (Real("LINK") == "1") Corrections = new Link(seed);
             if (Real("WORN") == "1") Wear = new Worn(seed);
             if (Real("UNEVEN") == "1") Humps = new Uneven(seed, Ground == Ground.Good);
+            if (Real("HOLES") is { Length: > 0 } holes) Drops = new Holes(seed, holes == "2");
             if (Real("SLIDE").Length > 0) SlideCmPerDeg = 0.4 + 1.2 * (_slideRnd = Of(seed, 79)).NextDouble();
             // the roll zero found by standing on one spot both ways round (1.5 cm of place at the antenna's height), not by eye
-            if (Environment.GetEnvironmentVariable("SEASON_ROLLZERO") == "turned") m.RollZero = (Of(seed, 81).NextDouble() - 0.5) * 2 * Math.Atan(0.0075 / m.AntennaHeight) / D;
+            string zeroed = Environment.GetEnvironmentVariable("SEASON_ROLLZERO") ?? "";
+            if (zeroed is "turned" or "frame") m.RollZero = (Of(seed, 81).NextDouble() - 0.5) * 2 * Math.Atan(0.0075 / m.AntennaHeight) / D;
             if (Real("IMULATE") == "1") ImuLateS = 0.02 + 0.08 * Of(seed, 80).NextDouble();
             m.Kmh = Kmh = 3 + 15 * _own.NextDouble();
             if (Ground == Ground.Good) { m.Push *= 0.25; m.Slope = Math.Min(m.Slope, 2); m.Slide *= 0.3; }
@@ -248,6 +252,9 @@ public partial class RoughFieldWorkTests
             if (Environment.GetEnvironmentVariable("SEASON_KIND") is { Length: > 0 } kind) (m.Imu, m.Dual) = (kind is "imu" or "dual", kind == "dual");
             BuildAs(m, Kind ?? Environment.GetEnvironmentVariable("SEASON_MACHINE") ?? "");
             SetUpAs(m, Environment.GetEnvironmentVariable("SEASON_LEVEL") ?? "");
+            // what the tractor always leans (tyres that do not hold the same air) is in whatever zero was read off it: turned round it
+            // leans to its same side ("frame": as if the lean were known and left out, which nobody can measure)
+            if (zeroed == "turned") m.RollZero -= Wear?.LeanDeg ?? 0;
             if (double.TryParse(Environment.GetEnvironmentVariable("SEASON_PLAY"), System.Globalization.CultureInfo.InvariantCulture, out double play)) m.Play = play;
             if (!Twin) return;
             // the machine the recordings were made with, by what they show of it (9 hours, Dec 2026)
@@ -326,6 +333,8 @@ public partial class RoughFieldWorkTests
         public double SideWrongM;
         /// <summary>So long he swings the tractor by hand at first, 20 degrees to either side every five seconds.</summary>
         public double SwingS;
+        /// <summary>So far to the right the tractor's own standing lean holds the antenna.</summary>
+        public double LeansAntennaM;
         public SteerDrive? Drive { get; private set; }
         private int _seed;
         /// <summary>tractor, combine, articulated or sprayer, with real figures; null: as the environment says.</summary>
@@ -333,9 +342,27 @@ public partial class RoughFieldWorkTests
         private VehicleType _kind;
         private double _toolAhead = -1;   // m from the point that is guided to the tool or its hitch, as it is set
 
+        /// <summary>SEASON_TURNS=1: short passes on a plain field, a U-turn about every minute, and nobody interferes.</summary>
+        public bool Turns = Environment.GetEnvironmentVariable("SEASON_TURNS") == "1";
+
+        /// <summary>The implement carried in front of the tractor, so far before the axle (m).</summary>
+        public void Front(ConfigurationStore cfg, double ahead)
+        {
+            cfg.Tool.SetToolType("front");
+            cfg.Vehicle.FrontHitchLength = _toolAhead = ahead;
+        }
+
         public void Settings(ConfigurationStore cfg, object machine, double width)
         {
             _cfg = cfg;
+            LeansAntennaM = ((Machine)machine).AntennaHeight * Math.Sin((Wear?.LeanDeg ?? 0) * D);
+            // (measured by turning round, and the program knows it; SEASON_TURNED=0: the same zero, set some other way)
+            if (Environment.GetEnvironmentVariable("SEASON_ROLLZERO") is "turned" or "frame" && Environment.GetEnvironmentVariable("SEASON_LEVEL") is null or "" or "precise"
+                && Environment.GetEnvironmentVariable("SEASON_TURNED") != "0") cfg.Ahrs.RollZeroTurned = cfg.Ahrs.RollZero;
+            // The antenna's place beside the middle taken from the same turning round: half of how far apart the two places come out. What the
+            // tractor always leans is in it, with 1.5 cm of the wheels beside the marks and of the fix; or so many (SEASON_OFFSET=4). (+ : right, as the lean)
+            if (Environment.GetEnvironmentVariable("SEASON_OFFSET") is { Length: > 0 } measured)
+                cfg.Vehicle.AntennaOffset = Math.Round(((Machine)machine).AntennaHeight * Math.Sin((Wear?.LeanDeg ?? 0) * D) + (Of(_seed, 97).NextDouble() - 0.5) * (double.TryParse(measured, out double cm) ? cm / 100 : 0.015), 2);
             if (Environment.GetEnvironmentVariable("SEASON_DRIVE") is { Length: > 0 } drive)
             {
                 // (the command's way to the module and back takes about this long; the drive has its own lateness)
@@ -509,6 +536,28 @@ public partial class RoughFieldWorkTests
             if (line is { Count: > 1 } && !double.IsNaN(_toolH)) ToolOff.Add((Beside(line, _toolE, _toolN, h), _bend, LeanDeg));
         }
 
+        /// <summary>Each U-turn driven to its end: the tractor and the implement beside the pass over the next 40 m, and whether the
+        /// implement was inside the work area.</summary>
+        public readonly List<List<(double Gone, double Off, double Tool, bool In)>> Landed = new();
+        public IReadOnlyList<Vec2>? WorkArea;
+        public bool Trailed => _cfg.Tool.IsToolTrailing;
+        private double _gone = double.NaN;
+
+        public void TurnEnds(bool driven)
+        {
+            _gone = driven ? 0 : double.NaN;
+            if (driven) Landed.Add(new());
+        }
+
+        public void AfterTurn(bool quiet, double wayM, double off, double h, IReadOnlyList<Vec3>? line)
+        {
+            if (double.IsNaN(_gone)) return;
+            if (!quiet && _gone < 25) { Landed.RemoveAt(Landed.Count - 1); _gone = double.NaN; return; }
+            _gone += wayM;
+            if (!quiet || _gone > 40) { _gone = double.NaN; return; }
+            if (line is { Count: > 1 } && !double.IsNaN(_toolH)) Landed[^1].Add((_gone, off, Beside(line, _toolE, _toolN, h), WorkArea is { Count: > 2 } w && Among(w, _toolE, _toolN)));
+        }
+
         public void End(Boundary boundary, IReadOnlyList<Vec3>? inner)
         {
             var ring = (inner?.Select(p => new Vec2(p.Easting, p.Northing)) ?? boundary.OuterBoundary!.Points.Select(p => new Vec2(p.Easting, p.Northing))).ToList();
@@ -534,7 +583,7 @@ public partial class RoughFieldWorkTests
             OutsideM2 = outside * Cell * Cell; WorkedHa = done * Cell * Cell / 1e4;
         }
 
-        private static bool Among(List<Vec2> ring, double e, double n)
+        private static bool Among(IReadOnlyList<Vec2> ring, double e, double n)
         {
             bool inside = false;
             for (int a = 0, b = ring.Count - 1; a < ring.Count; b = a++)
@@ -691,6 +740,52 @@ public partial class RoughFieldWorkTests
     }
 
     /// <summary>
+    /// What a U-turn is for: the implement is on the next pass where its work begins. A motor whose speed was never found out was
+    /// taken for a slow one, and a sprayer in front of the tractor came to its work 2 m beside the pass.
+    /// </summary>
+    [Test]
+    public void After_a_U_turn_the_implement_is_on_its_pass_where_the_work_begins()
+    {
+        var off = new List<double>();
+        foreach (int seed in new[] { 97002, 97003, 97005, 97014, 97018, 97030, 97045, 97060 })
+        {
+            Clock.Set(_clock = new TestClock());
+            var season = new Season { WithImu = true, Tune = true, Turns = true };
+            var r = Work(seed, 300, null, SteerMethod.Auto, Job.Lines, season);
+            var here = season.Landed.Where(w => w.Any(p => p.In)).Select(w => Math.Abs(w.First(p => p.In).Tool)).ToList();
+            TestContext.Out.WriteLine($"{r.Setup}\n{r.Turns} turns, into the work at {string.Join(" ", here.Select(o => $"{100 * o:F0}"))} cm beside the pass");
+            Assert.That(r.TurnsLost, Is.Zero, "what never came onto its pass is not among the measured ones");
+            off.AddRange(here);
+        }
+        off.Sort();
+        Assert.That(off, Has.Count.GreaterThan(20));
+        Assert.That(off[off.Count / 2], Is.LessThan(0.16));
+        Assert.That(off[off.Count * 9 / 10], Is.LessThan(0.4));
+    }
+
+    /// <summary>
+    /// The U-turn over, the tractor is near its pass with the wheels still turned. Handed to the line's own method there and then,
+    /// these ran over the pass: the implement came to its work 17 cm beside it on average.
+    /// </summary>
+    [Test]
+    public void The_U_turn_steers_until_its_wheels_are_straight_again()
+    {
+        var off = new List<double>();
+        foreach (int seed in new[] { 97002, 97010, 97060, 98205, 98208, 98259 })
+        {
+            Clock.Set(_clock = new TestClock());
+            var season = new Season { WithImu = true, Tune = true, Turns = true };
+            var r = Work(seed, 400, null, SteerMethod.Auto, Job.Lines, season);
+            var here = season.Landed.Where(w => w.Any(p => p.In)).Select(w => Math.Abs(w.First(p => p.In).Tool)).ToList();
+            TestContext.Out.WriteLine($"{seed}: into the work at {string.Join(" ", here.Select(o => $"{100 * o:F0}"))} cm beside the pass");
+            foreach (double o in here) off.Add(o);
+        }
+        TestContext.Out.WriteLine($"on average {100 * off.Average():F1} cm, {off.Count} turns");
+        Assert.That(off, Has.Count.GreaterThan(20));
+        Assert.That(off.Average(), Is.LessThan(0.11));   // (7 cm with it, 17 without)
+    }
+
+    /// <summary>
     /// A recorded route round an 8 m corner: weighted as if it were coming onto a line, the tractor ran 1.3 m wide of it with
     /// half its steering unused. (The corner is measured itself, 70 to 85 s. The findings only begin 30 s after the operator last
     /// did something, here at 80 s: they saw the last of the way back and nothing of the corner.)
@@ -740,6 +835,8 @@ public partial class RoughFieldWorkTests
                     foreach (bool bend in new[] { false, true })
                         if (season.ToolOff.Where(o => o.Bend == bend).ToList() is { Count: > 50 } beside)
                             text.Append(FormattableString.Invariant($"# implement {s} {ground} {(bend ? "bends" : "straight")} trailed {(r.Setup.Contains("trailed") ? 1 : 0)} slide {season.SlideCmPerDeg:F2} n {beside.Count} mean {beside.Average(o => o.Off) * 100:F2} p95 {Season.P95(beside.Select(o => o.Off)) * 100:F2} lean {beside.Average(o => Math.Abs(o.Lean)):F2} within5 {beside.Count(o => Math.Abs(o.Off) <= 0.05)}\n"));
+                    foreach (var way in season.Landed.Where(w => w.Count > 0 && w[^1].Gone > 24))
+                        text.Append(FormattableString.Invariant($"# landed {s} {ground} at {way[0].Off * 100:F0} most {way.Max(p => Math.Abs(p.Off)) * 100:F0} tool at {way[0].Tool * 100:F0} most {way.Max(p => Math.Abs(p.Tool)) * 100:F0} mean20 {way.Where(p => p.Gone <= 20).Average(p => Math.Abs(p.Tool)) * 100:F1} entry {(way.Any(p => p.In) ? Math.Abs(way.First(p => p.In).Tool) * 100 : -1):F0} from {(way.Any(p => p.In) ? way.First(p => p.In).Gone : -1):F1} tr {(season.Trailed ? 1 : 0)} settled {way.Where(p => Math.Abs(p.Tool) > 0.1).Select(p => p.Gone).DefaultIfEmpty(0).Max():F1}\n"));
                     foreach (var f in r.Findings) text.Append($"! {s} {ground} {f.T:F0} s {f.What}: {f.Detail}\n");
                 }
                 catch (Exception ex) { text.Append($"{s};{ground};THROWS {ex}\n"); }

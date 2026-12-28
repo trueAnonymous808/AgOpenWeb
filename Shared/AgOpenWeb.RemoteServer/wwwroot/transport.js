@@ -49,6 +49,15 @@ window.RemoteTransport = {
     // Kept until a link is open, so what ended one link reaches the host on the next. Each
     // says how long ago it happened: the page's clock need not agree with the host's.
     const pageId = Math.random().toString(36).slice(2, 8), loadedAt = Date.now();
+    // This tab, the same over its reloads (sessionStorage): sent first on every link. A screen that loses control by
+    // accident leaves the work on for a grace, and the host keeps the seat for it alone (#1221).
+    const screenId = (() => {
+      try {
+        let id = sessionStorage.getItem('aowScreen');
+        if (!id) { id = Math.random().toString(36).slice(2, 10); sessionStorage.setItem('aowScreen', id); }
+        return id;
+      } catch (e) { return pageId; }
+    })();
     const notes = [];
     let links = 0, watchAt = Date.now(), frozenAt = 0;
     function note(what) {
@@ -424,7 +433,7 @@ window.RemoteTransport = {
             isSectionOffWhenOut: !!u8(), isHeadlandSectionControl: !!u8(), minCoverage: i32(),
             slowSpeedCutoff: f64(), coverageMargin: f64(),
             isWorkSwitchEnabled: !!u8(), isWorkSwitchActiveLow: !!u8(), isWorkSwitchManualSections: !!u8(),
-            isSteerSwitchEnabled: !!u8(), isSteerSwitchManualSections: !!u8(), totalWidth: f64(), isSectionHalfIn: !!u8(), keepOnLine: !!u8(), slopeSlide: f64(), look: str(),
+            isSteerSwitchEnabled: !!u8(), isSteerSwitchManualSections: !!u8(), totalWidth: f64(), isSectionHalfIn: !!u8(), keepOnLine: !!u8(), slopeSlide: f64(), look: str(), isReversible: !!u8(),
           };
           const uturn = { style: i32(), extension: f64(), smoothing: i32(), radius: f64(), distanceFromBoundary: f64(), maxTurnLength: f64(), toolInside: !!u8(), preview: !!u8() };
           const tram = { passes: i32(), display: !!u8(), line: i32(), width: f64(), outerInverted: !!u8() };
@@ -618,6 +627,7 @@ window.RemoteTransport = {
         if (ws !== sock) return;
         status('connected');
         links++;
+        sock.send('control.screen|' + screenId);
         sock.send(`diag.page|page ${pageId} loaded ${secs(Date.now() - loadedAt)} ago, link ${links}, ${document.hidden ? 'hidden' : 'shown'}`);
         flushNotes();
       };

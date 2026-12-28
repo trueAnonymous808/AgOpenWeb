@@ -153,10 +153,11 @@ const AgIo = (() => {
       $('ai-channel-of').hidden = !channels; $('ai-address-of').hidden = !!channels;   // one on the network has an address
       if (document.activeElement !== $('ai-address')) $('ai-address').value = s.address;
       $('ai-adapter').disabled = $('ai-channel').disabled = $('ai-address').disabled = s.running || !iHoldControl;
-      $('ai-start').hidden = s.running; $('ai-stop').hidden = !s.running;
+      $('ai-start').hidden = s.running || s.again; $('ai-stop').hidden = !s.running && !s.again;
       $('ai-start').disabled = $('ai-stop').disabled = !iHoldControl;
-      $('ai-dot').style.background = s.running ? (statusBar && statusBar.isobus ? '#22c55e' : '#f59e0b') : '#6b7280';
-      $('ai-state').textContent = !s.running ? tr('Stopped') : statusBar && statusBar.isobus ? tr('Running, heard on the network') : tr('Running');
+      $('ai-dot').style.background = s.running ? (statusBar && statusBar.isobus ? '#22c55e' : '#f59e0b') : s.again ? '#ef4444' : '#6b7280';
+      $('ai-state').textContent = s.again ? tr('It ended, and is started again soon') : !s.running ? tr('Stopped') : statusBar && statusBar.isobus ? tr('Running, heard on the network') : tr('Running');
+      $('ai-silent').hidden = !s.busSilent;
     },
   };
   $('ai-start').addEventListener('pointerdown', e => { e.stopPropagation(); act('iso.start'); });

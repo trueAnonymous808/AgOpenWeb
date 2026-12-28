@@ -134,6 +134,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
     private readonly UTurnStep _uTurnStep;
     // The guidance: its working state, the steering's memory and the lines shown, its own (GuidanceStep).
     private readonly GuidanceStep _guidance;
+    private readonly Models.Tool.PloughSide _plough = new();
 
     // ── Logging throttle ────────────────────────────────────────────────
     private int _cycleCounter;
@@ -721,6 +722,8 @@ public sealed class GpsPipelineService : IGpsPipelineService
             pos.Heading);
         _autoSteerService.SetReverse(_poseStep.IsReverse); // deadzone is off in reverse (#110)
         _sectionControlService.IsReversing = _poseStep.IsReverse; // Auto sections off in reverse (#173)
+        _sectionControlService.ToolTurnedOver = _plough.Step(_configStore.Tool.IsReversible,
+            hasTrack ? GuidanceStep.HeadingAt(track!, driftedEasting, driftedNorthing) : null, headingRad, Math.Abs(pos.Speed) * 0.1);
 
         // ── Step 6: the pose to the estimator ────────────────────────────
         PublishPose(data, pos, driftedEasting, driftedNorthing, headingRad);
@@ -1307,6 +1310,10 @@ public sealed class GpsPipelineService : IGpsPipelineService
     public static readonly string NoContourReason = OperatorText.Say("AutoSteer disengaged - no contour strip to follow").Wire;
     /// <summary>Why AutoSteer went off where there is no pass to follow.</summary>
     public static readonly string NoLineReason = OperatorText.Say("AutoSteer disengaged - no line to follow").Wire;
+    /// <summary>Why AutoSteer went off in a U-turn the tractor ran wide of: too far off its path, the turn is
+    /// lost (<see cref="Models.YouTurn.YouTurnGuidanceOutput.IsTurnLost"/>).</summary>
+    public static readonly string TurnLostReason = OperatorText.Say("AutoSteer off: the tractor ran too far beside the U-turn.")
+        .ThenSay("Finish the turn by hand, and take the next one slower.").Wire;
     public const string RecordedPathEndReason = "AutoSteer disengaged - end of the recorded path";
 
     /// <summary>The lift byte for a tool at this pose (HeadlandStep), reversing as the cycle last saw it.</summary>

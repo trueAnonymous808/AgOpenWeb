@@ -128,6 +128,7 @@ namespace AgOpenWeb.Services.SmartSteering
             for (int i = 2; i < n; i++)
                 if (Joined(i, 2) && Math.Abs(s[i][1] - s[i - 2][1]) / (2 * StepS) > 0.5) Moving++;
             FitMotor(n);
+            SeenSpeeds(n);
             if (Moving < MinMoving) return;
 
             // the dead time: the shift at which the wheels' movement matches the asked angle's movement best (the
@@ -206,20 +207,6 @@ namespace AgOpenWeb.Services.SmartSteering
             answers.Sort();
             AnswerPerS = answers.Count >= 30 ? answers[answers.Count / 2] : double.NaN;
 
-            // the tenth fastest third of a second (a jump of the signal alone does not make ten)
-            var seenRight = new List<double>();
-            var seenLeft = new List<double>();
-            for (int i = 3; i < n; i++)
-            {
-                if (!Joined(i, 3)) continue;
-                double speed = (s[i][2] - s[i - 3][2]) / (3 * StepS);
-                if (Math.Abs(speed) > MovingDegS) (speed > 0 ? seenRight : seenLeft).Add(Math.Abs(speed));
-            }
-            seenRight.Sort();
-            seenLeft.Sort();
-            RightSeenDegS = seenRight.Count >= 10 ? seenRight[seenRight.Count - 10] : double.NaN;
-            LeftSeenDegS = seenLeft.Count >= 10 ? seenLeft[seenLeft.Count - 10] : double.NaN;
-
             // the play: moving, the wheels stay behind the asked angle by half of it in whichever direction they go - and by
             // the angle the motor needs to go that fast (a slow motor had 1-2 degrees of play that way). So for each direction
             // a line of the angle still to go over the wheels' speed, both with one slope: the play is what is left at speed 0.
@@ -238,6 +225,24 @@ namespace AgOpenWeb.Services.SmartSteering
         {
             FitMotor(s.Count);
             EarlySpeeds();
+            SeenSpeeds(s.Count);
+        }
+
+        // the tenth fastest third of a second (a jump of the signal alone does not make ten)
+        private void SeenSpeeds(int n)
+        {
+            var right = new List<double>();
+            var left = new List<double>();
+            for (int i = 3; i < n; i++)
+            {
+                if (!Joined(i, 3)) continue;
+                double speed = (s[i][2] - s[i - 3][2]) / (s[i][0] - s[i - 3][0]);
+                if (Math.Abs(speed) > MovingDegS) (speed > 0 ? right : left).Add(Math.Abs(speed));
+            }
+            right.Sort();
+            left.Sort();
+            RightSeenDegS = right.Count >= 10 ? right[right.Count - 10] : double.NaN;
+            LeftSeenDegS = left.Count >= 10 ? left[left.Count - 10] : double.NaN;
         }
 
         public const double FarBehindDeg = 8;       // the motor at its limit for certain, whatever its dead time
@@ -387,6 +392,24 @@ namespace AgOpenWeb.Services.SmartSteering
         /// <summary>The slower side, or the one side known (NaN: neither).</summary>
         public double SlowerDegS => double.IsNaN(RightDegS) ? LeftDegS : double.IsNaN(LeftDegS) ? RightDegS : Math.Min(RightDegS, LeftDegS);
 
+        /// <summary>The fastest the wheels were seen to go since the program started, to whichever side (deg/s; NaN: hardly moved).</summary>
+        public double SeenDegS { get; private set; } = double.NaN;
+
+        /// <summary>
+        /// What a steering whose speed was never measured is planned with (deg/s): a good deal faster than it was seen to be. The
+        /// angle asked of a steering taken for slow rises slowly, the wheels keep up with it, and so nothing is ever measured: a
+        /// motor of 45 deg/s was taken for one of 10 for good, and brought a front sprayer 2 m beside its pass after every second
+        /// U-turn. Faster than it is, the wheels fall behind and its speed is measured.
+        /// </summary>
+        public double SupposedDegS(double unknownDegS) => double.IsNaN(SeenDegS) ? unknownDegS : Math.Clamp(SeenShare * SeenDegS, unknownDegS, 60);
+        public const double SeenShare = 1.5;
+
+        private void See(SteerDynamics gear)
+        {
+            foreach (double seen in new[] { gear.RightSeenDegS, gear.LeftSeenDegS })
+                if (!double.IsNaN(seen) && !(SeenDegS >= seen)) SeenDegS = seen;
+        }
+
         /// <summary>From the vehicle's settings (0 or less: not measured yet).</summary>
         public void Load(double delayS, double rightDegS, double leftDegS, double answerPerS = 0)
         {
@@ -397,6 +420,7 @@ namespace AgOpenWeb.Services.SmartSteering
                 for (int i = 0; i < KeptWeight; i++) all.Add(v);
                 return v;
             }
+            SeenDegS = double.NaN;
             DelayS = Kept(delays, delayS, 1.5);
             RightDegS = Kept(rights, rightDegS, 100);
             LeftDegS = Kept(lefts, leftDegS, 100);
@@ -407,13 +431,16 @@ namespace AgOpenWeb.Services.SmartSteering
         /// among the others).</summary>
         public void TakeEarly(SteerDynamics gear)
         {
+            See(gear);
             if (rights.Count == 0 && !double.IsNaN(gear.RightMeasuredDegS)) RightDegS = gear.RightMeasuredDegS;
             if (lefts.Count == 0 && !double.IsNaN(gear.LeftMeasuredDegS)) LeftDegS = gear.LeftMeasuredDegS;
         }
 
         public void Take(SteerDynamics gear)
         {
-            if (gear == null || !gear.Ready) return;
+            if (gear == null) return;
+            See(gear);
+            if (!gear.Ready) return;
             DelayS = Middle(delays, gear.DelayS, double.NaN);
             // the angle asked is held to about the kept speed, so the wheels no longer fall behind it and nothing is
             // measured: a figure once too slow would stay for good. Seen faster, it is faster

@@ -3,7 +3,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System;
+using System.Linq;
 using AgOpenWeb.Models;
+using AgOpenWeb.Models.Base;
 using AgOpenWeb.Models.Configuration;
 using AgOpenWeb.Models.Timing;
 using AgOpenWeb.Services.Interfaces;
@@ -115,6 +117,28 @@ public class SteerAskedTests
         _wheels = 0;
         Fix(0);
         Assert.That(_step.TurnsByModel, Is.True, "straight again: the sensor is still there");
+    }
+
+    [Test]
+    public void Switched_off_in_a_turn_the_turn_does_not_go_on_when_it_is_switched_on_again()
+    {
+        var turn = Enumerable.Range(0, 30).Select(i => new Vec3(i * 0.5, 0, Math.PI / 2)).ToList();
+        _store.SmartSteering.Method = SteerMethod.Auto;
+        Fix(0);
+        _wheels = -4;   // (seen to move: there is a sensor)
+        Fix(-4);
+        for (int i = 0; i < 5; i++)
+        {
+            _clock.AdvanceSeconds(0.1);
+            _step.Begin(simulator: false, goodData: true);
+            Assert.That(_step.Turn(turn, new Vec3(3 + i * 0.2, 0, Math.PI / 2), 8, false, 35), Is.Not.NaN);
+            _step.Finish(-4, 8, isReverse: false, roll: 0, PursuitOf.UTurn);
+            _step.End();
+        }
+        Fix(-3);
+        Assert.That(_step.TurnJustDriven, Is.True, "the line after it: the wheels are brought back first");
+        Fix(null);
+        Assert.That(_step.TurnJustDriven, Is.False, "switched off, and on again on another pass within a few seconds");
     }
 
     [Test]

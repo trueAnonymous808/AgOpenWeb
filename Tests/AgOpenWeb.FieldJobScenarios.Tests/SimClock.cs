@@ -36,7 +36,27 @@ public sealed class SimClock : IClock
 
     public void AdvanceMs(double ms)
     {
-        if (_stepping) Interlocked.Add(ref _ticks, (long)(ms * 10_000));
+        if (!_stepping) return;
+        long now = Interlocked.Add(ref _ticks, (long)(ms * 10_000));
+        List<(long Due, TaskCompletionSource Over)>? over = null;
+        lock (_waits)
+        {
+            if (_waits.Count == 0) return;
+            over = _waits.FindAll(w => w.Due <= now);
+            _waits.RemoveAll(w => w.Due <= now);
+        }
+        foreach (var w in over) w.Over.TrySetResult();
+    }
+
+    private readonly List<(long Due, TaskCompletionSource Over)> _waits = new();
+
+    /// <summary>A wait of the app's in the job's time, once it steps: over as the job gets there.</summary>
+    public Task Delay(int ms, CancellationToken stop)
+    {
+        if (!_stepping) return Task.Delay(ms, stop);
+        var over = new TaskCompletionSource();
+        lock (_waits) _waits.Add((Ticks + ms * 10_000L, over));
+        return over.Task.WaitAsync(stop);
     }
 
     public DateTime UtcNow => _start.AddTicks(Ticks);

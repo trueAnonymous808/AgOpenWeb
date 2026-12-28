@@ -27,6 +27,10 @@ public static class PassGeometry
     public static double ToolShift(double toolOffset, bool isHeadingSameWay) =>
         isHeadingSameWay ? toolOffset : -toolOffset;
 
+    /// <summary><see cref="ToolShift(double, bool)"/> of this tool: a reversible plough runs on the same side both ways.</summary>
+    public static double ToolShift(Configuration.ToolConfig tool, bool isHeadingSameWay) =>
+        ToolShift(tool.Offset, isHeadingSameWay || tool.IsReversible);
+
     /// <summary>Whether <paramref name="pass"/> is driven the other way from the pass the tractor
     /// is on (<paramref name="current"/>), so its tool shift has the other sign. Neighbours
     /// alternate. With skip rows the pass a turn lands on can be either, so while a turn is

@@ -243,5 +243,5 @@ public sealed record PlannerInputs(
     /// <summary>The line the tractor steers so that the tool runs on pass <paramref name="pass"/>
     /// driven <paramref name="way"/>: with a tool to one side, the tractor is beside the pass.</summary>
     public double SteerOffset(int pass, Along way) =>
-        PassOffset(pass) - PassGeometry.ToolShift(Rig.Tool.Offset, way == Along.WithTrack);
+        PassOffset(pass) - PassGeometry.ToolShift(Rig.Tool.Offset, way == Along.WithTrack || Rig.Tool.Reversible);
 }

@@ -83,8 +83,8 @@ public sealed class YouTurnPathingService
         // Include the nudge so the cyan next-track line matches the U-turn exit leg and the
         // line the tractor steers after completion exactly (all use PassGeometry.Offset).
         // The next pass is driven the other way, so its tool shift has the other sign (#446).
-        double toolShift = PassGeometry.ToolShift(config.Tool.Offset, guidance.IsHeadingSameWay);
-        double nextDistAway = PassGeometry.Offset(referenceTrack, nextPathsAway, widthMinusOverlap, guidance.NudgeOffset, -toolShift);
+        double toolShift = PassGeometry.ToolShift(config.Tool, guidance.IsHeadingSameWay), nextShift = PassGeometry.ToolShift(config.Tool, !guidance.IsHeadingSameWay);
+        double nextDistAway = PassGeometry.Offset(referenceTrack, nextPathsAway, widthMinusOverlap, guidance.NudgeOffset, nextShift);
         double currentDistAway = PassGeometry.Offset(referenceTrack, guidance.HowManyPathsAway, widthMinusOverlap, guidance.NudgeOffset, toolShift);
 
         // Authoritative perpendicular width for the U-turn arc: from the line steered now to the

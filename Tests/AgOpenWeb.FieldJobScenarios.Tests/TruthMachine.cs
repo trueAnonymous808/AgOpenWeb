@@ -77,17 +77,17 @@ public sealed class TruthMachine
     public double RollDeg => SlopeDeg * Math.Sin(Math.PI / 2 - Heading);
 
     /// <summary>The field's A->B direction, for an implement whose side follows the field, not the
-    /// tractor (<see cref="ToolSpec.FieldOffset"/>: a reversible plough); null until the job knows its line.</summary>
+    /// tractor (<see cref="ToolSpec.Reversible"/>: a reversible plough); null until the job knows its line.</summary>
     public (double E, double N)? FieldAlong;
-    /// <summary>The implement's offset right of the tractor now: its own, plus a reversible plough's
-    /// to the same side of the field whichever way it is driven.</summary>
+    /// <summary>The implement's offset right of the tractor now: a reversible plough's is to the same side of the field
+    /// whichever way it is driven.</summary>
     public double OffsetNow
     {
         get
         {
-            if (T.FieldOffset == 0 || FieldAlong is not { } a) return T.Offset;
+            if (!T.Reversible || FieldAlong is not { } a) return T.Offset;
             var (de, dn) = Dir;
-            return T.Offset + (de * a.E + dn * a.N >= 0 ? T.FieldOffset : -T.FieldOffset);
+            return de * a.E + dn * a.N >= 0 ? T.Offset : -T.Offset;
         }
     }
 

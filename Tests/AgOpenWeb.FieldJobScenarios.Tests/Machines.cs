@@ -69,8 +69,7 @@ public sealed record ToolSpec(
     double TankHitch = 0,        // TBT: hitch pin to the tank's wheels
     double Overlap = 0,          // m (negative: a gap left between passes)
     double[]? SectionsCm = null, // cm, left to right, when the sections are not all alike
-    double FieldOffset = 0,      // m, the real implement only: a reversible plough's working width sits this far right of A->B
-                                 // whichever way it is driven (it turns over at each end); AgOpenWeb has no such setting
+    bool Reversible = false,     // a reversible plough, turned over at each end: Offset is the one going A->B, to the tractor's other side coming back
     double DrawbarWidth = 0.60,  // m, trailed / TBT: the drawbar's width where it passes the rear tyres (an A-frame is wider than its eye)
     double SwivelStopDeg = 0)    // deg, trailed: how far the implement swings at its pivot before it hits a stop (a bar on the lift arms); 0 = no stop of its own
 {
@@ -78,9 +77,7 @@ public sealed record ToolSpec(
     /// <summary>Section <paramref name="s"/>'s width, cm.</summary>
     public double SectionCm(int s) => SectionsCm is { } w && s < w.Length ? w[s] : SectionWidthCm;
     /// <summary>How far past the headland line spray is not a fault, m: the widest section (a
-    /// section is in the headland only with both ends in it, AgOpenGPS). For an implement that
-    /// works to one side of where AgOpenWeb shows it (<see cref="FieldOffset"/>) the distance is
-    /// measured where AgOpenWeb shows it (<c>JobRun.Measure</c>).</summary>
+    /// section is in the headland only with both ends in it, AgOpenGPS).</summary>
     public double HeadlandAllowance => Enumerable.Range(0, Sections).Max(SectionCm) / 100.0;
     /// <summary>Where section <paramref name="s"/>'s left end is (m from the implement's centre,
     /// + right); <c>Edge(Sections)</c> is the right end of the last.</summary>
@@ -91,10 +88,14 @@ public sealed record ToolSpec(
         return x;
     }
 
+    /// <summary>How far right of A->B it works from the tractor, driven that way (<paramref name="dir"/> +1) or back (-1), m.</summary>
+    public double FieldSide(int dir) => Reversible ? Offset : Offset * dir;
+
     public IEnumerable<string> Settings()
     {
         var i = CultureInfo.InvariantCulture;
         yield return "tool.type:" + Type;
+        if (Reversible) yield return "tool.isReversible:1";
         yield return "tool.numSections:" + Sections.ToString(i);
         for (int s = 0; s < Sections; s++) yield return "tool.sectionWidth:" + s.ToString(i) + "," + SectionCm(s).ToString("0.###", i);
         // A fixed implement's working point HitchLength from the rear axle: the tractor's 3-point
@@ -183,13 +184,12 @@ public static class Machines
     /// <summary>A mounted reversible plough, 6 furrows of 45 cm (2.7 m), the bodies' centre 2.5 m
     /// behind the rear axle. It turns over at each end so that it always throws the soil the same
     /// way across the field: its working width stays 0.9 m to the same side of the field (towards the
-    /// open furrow) whichever way the tractor drives. AgOpenWeb's tool offset is to one side of the
-    /// tractor, so the operator leaves it at 0.</summary>
+    /// open furrow) whichever way the tractor drives.</summary>
     /// <summary>Renato's seeding roller: 3.2 m, towed from a bar across the tractor's lift arms;
     /// the roller is its own axle (2.0 m behind the pivot, assumed) and swings about 60° each way
     /// (120° in all) before the bar stops it.</summary>
     public static readonly ToolSpec Roller32 = new("Seeding roller 3.2 m on a bar on the lift arms", "trailing", 3.2, 1, HitchLength: 2.0, ToolToPivot: 0, SwivelStopDeg: 60);
-    public static readonly ToolSpec ReversiblePlough6 = new("Mounted reversible plough, 6 x 45 cm", "rear", 2.7, 1, HitchLength: 2.5, FieldOffset: 0.9);
+    public static readonly ToolSpec ReversiblePlough6 = new("Mounted reversible plough, 6 x 45 cm", "rear", 2.7, 1, Offset: 0.9, HitchLength: 2.5, Reversible: true);
     /// <summary>A wide trailed implement: 21 m in 7 sections of 3 m.</summary>
     public static readonly ToolSpec Trailing21 = new("Trailed cultivator 21 m (7 x 3 m)", "trailing", 21, 7, HitchLength: 4.5, ToolToPivot: 1.0);
 }

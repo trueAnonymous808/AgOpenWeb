@@ -67,7 +67,10 @@ public class RollCalibrationStepViewModel : WizardStepViewModel
             // button captures LiveRoll into this setter; the next NMEA
             // parse subtracts it from raw roll so the gauge centres.
             if (SetProperty(ref _rollZero, value))
+            {
+                if (_configService.Store.Ahrs.RollZero != value) _configService.Store.Ahrs.RollZeroTurned = null;   // (reading the zero in is no new one)
                 _configService.Store.Ahrs.RollZero = value;
+            }
         }
     }
 

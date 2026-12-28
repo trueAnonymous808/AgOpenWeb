@@ -94,7 +94,8 @@ public class PlannedDriveStateTests
         var at = rig.Position;
         double ahead = (landing.Easting - at.Easting) * Math.Sin(landing.Heading) + (landing.Northing - at.Northing) * Math.Cos(landing.Heading);
         Assert.That(ahead, Is.GreaterThan(-0.5), "asked no later than the landing");
-        Assert.That(rig.Notices, Is.Empty);
+        // The 12 m rig's turns begin 8 m inside its headland line, and that is told: nothing else is.
+        Assert.That(rig.Notices.Where(n => !n.Text.StartsWith("Headland too narrow for this U-turn")), Is.Empty);
     }
 
     /// <summary>
@@ -284,6 +285,20 @@ public class PlannedDriveStateTests
         rig.Fix();
         Assert.That(Drive(rig).State, Is.EqualTo(PlannedDriveState.DrivingIn));
         Assert.That(rig.Notices, Is.Empty);
+    }
+
+    [TestCase(17, true)]
+    [TestCase(7, false)]
+    public void A_manual_turn_begun_too_fast_is_told(double kmh, bool told)
+    {
+        using var rig = new PlannedTurnRig(Case("Olival|AB 159 deg|6m-r6|soft|normal"));
+        var start = rig.Planner!.Stretches(-6)[^1];
+        rig.PutOn(-6, start.Entry(Along.WithTrack) + 5, Along.WithTrack);
+        rig.Fix();
+        rig.ShownKmh = kmh;
+        rig.Manual(left: false);
+        Assert.That(rig.DriveUntil(_ => Drive(rig).State == PlannedDriveState.Turning, 5), Is.True, $"{Drive(rig).State}: {string.Join('|', rig.Notices)}");
+        Assert.That(rig.Notices.Select(x => x.Text), told ? Has.Exactly(1).StartsWith("Too fast for the U-turn") : Is.Empty);
     }
 
     [Test]
