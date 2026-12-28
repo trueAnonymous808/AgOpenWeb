@@ -143,6 +143,7 @@ namespace AgOpenWeb.Services.YouTurn
             if (minDistA > input.GiveUpOffM * input.GiveUpOffM)
             {
                 output.IsTurnComplete = true;
+                output.IsTurnLost = true; // off the path, not at its end
                 return;
             }
 
@@ -257,6 +258,7 @@ namespace AgOpenWeb.Services.YouTurn
             if (minDistA > input.GiveUpOffM * input.GiveUpOffM)
             {
                 output.IsTurnComplete = true;
+                output.IsTurnLost = true; // off the path, not at its end
                 return;
             }
 

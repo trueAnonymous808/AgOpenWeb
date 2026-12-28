@@ -129,6 +129,8 @@ public sealed class UnfinishedWork : IDisposable
         _logger.LogInformation("[Field] The program did not end in the usual way: going on with '{Field}', job '{Job}'", name, job);
         try
         {
+            // Worked with no job: what was done is on the disk too, and becomes a job, gone on with here.
+            if (job.Length == 0) job = _jobs.KeepUnsavedCoverage(name) ?? "";
             bool known = job.Length > 0 && _jobs.ListJobs(name).Any(j => j.TaskName == job);
             if (known) await _vm.OpenFieldResumingJobAsync(path, name, job);
             else await _vm.OpenFieldOnlyAsync(path, name);

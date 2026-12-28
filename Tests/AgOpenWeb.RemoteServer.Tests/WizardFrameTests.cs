@@ -84,9 +84,11 @@ public class WizardFrameTests
     [TestCase(true, "open,sent")]
     public void The_wizard_opens_only_on_the_screen_in_control(bool control, string expected)
     {
-        string open = File.ReadLines(Path.Combine(Js(), "wizards.js")).Single(l => l.StartsWith("function openSteerWizard("));
+        string js = File.ReadAllText(Path.Combine(Js(), "wizards.js")).Replace("\r\n", "\n");
+        int from = js.IndexOf("function openSteerWizard(", StringComparison.Ordinal);
+        string open = js[from..js.IndexOf("\n// Close on", from, StringComparison.Ordinal)];
         string output = Node($$"""
-            let _wzKey, wizard, opened = 'shut', told = '';
+            let _wzKey, wizard, opened = 'shut', told = '', lastTick = null;
             const iHoldControl = {{(control ? "true" : "false")}}, tr = s => s, showToast = () => { told = 'said'; }, wzGoneReset = () => {};
             const transport = { send() { told = 'sent'; } }, wzOverlay = { classList: { add() { opened = 'open'; } } };
             {{open}}

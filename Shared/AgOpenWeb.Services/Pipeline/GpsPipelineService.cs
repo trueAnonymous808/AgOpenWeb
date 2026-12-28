@@ -1310,6 +1310,10 @@ public sealed class GpsPipelineService : IGpsPipelineService
     public static readonly string NoContourReason = OperatorText.Say("AutoSteer disengaged - no contour strip to follow").Wire;
     /// <summary>Why AutoSteer went off where there is no pass to follow.</summary>
     public static readonly string NoLineReason = OperatorText.Say("AutoSteer disengaged - no line to follow").Wire;
+    /// <summary>Why AutoSteer went off in a U-turn the tractor ran wide of: too far off its path, the turn is
+    /// lost (<see cref="Models.YouTurn.YouTurnGuidanceOutput.IsTurnLost"/>).</summary>
+    public static readonly string TurnLostReason = OperatorText.Say("AutoSteer off: the tractor ran too far beside the U-turn.")
+        .ThenSay("Finish the turn by hand, and take the next one slower.").Wire;
     public const string RecordedPathEndReason = "AutoSteer disengaged - end of the recorded path";
 
     /// <summary>The lift byte for a tool at this pose (HeadlandStep), reversing as the cycle last saw it.</summary>
