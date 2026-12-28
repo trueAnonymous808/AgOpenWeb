@@ -352,6 +352,18 @@ public partial class RoughFieldWorkTests
             cfg.Vehicle.FrontHitchLength = _toolAhead = ahead;
         }
 
+        private readonly AgOpenWeb.Services.AutoSteer.SteerRunawayDetector _runaway = new();
+        /// <summary>When the program would have taken AutoSteer off for a runaway: on these sound tractors every one of them is a mistake.</summary>
+        public readonly List<string> Runaways = new();
+
+        /// <summary>What the module reports, as AutoSteerService judges it.</summary>
+        public void Module(double t, double angle, double setPoint, bool steers, bool drives)
+        {
+            if (!steers) _runaway.NotSteering();
+            else if (!drives) _runaway.AddAtRest(t, angle, setPoint);
+            else if (_runaway.Add(t, angle, setPoint)) Runaways.Add(FormattableString.Invariant($"{t:F1} s: {_runaway.LastTrace}"));
+        }
+
         private Machine? _machine;
         private double _zeroSaid = double.NegativeInfinity;
         /// <summary>Every two minutes the roll zero in use and the one that would be right then (the box may have been pushed), and what the tuner did when.</summary>
@@ -851,6 +863,7 @@ public partial class RoughFieldWorkTests
                             text.Append(FormattableString.Invariant($"# implement {s} {ground} {(bend ? "bends" : "straight")} trailed {(r.Setup.Contains("trailed") ? 1 : 0)} slide {season.SlideCmPerDeg:F2} n {beside.Count} mean {beside.Average(o => o.Off) * 100:F2} p95 {Season.P95(beside.Select(o => o.Off)) * 100:F2} lean {beside.Average(o => Math.Abs(o.Lean)):F2} within5 {beside.Count(o => Math.Abs(o.Off) <= 0.05)}\n"));
                     foreach (var way in season.Landed.Where(w => w.Count > 0 && w[^1].Gone > 24))
                         text.Append(FormattableString.Invariant($"# landed {s} {ground} at {way[0].Off * 100:F0} most {way.Max(p => Math.Abs(p.Off)) * 100:F0} tool at {way[0].Tool * 100:F0} most {way.Max(p => Math.Abs(p.Tool)) * 100:F0} mean20 {way.Where(p => p.Gone <= 20).Average(p => Math.Abs(p.Tool)) * 100:F1} entry {(way.Any(p => p.In) ? Math.Abs(way.First(p => p.In).Tool) * 100 : -1):F0} from {(way.Any(p => p.In) ? way.First(p => p.In).Gone : -1):F1} tr {(season.Trailed ? 1 : 0)} settled {way.Where(p => Math.Abs(p.Tool) > 0.1).Select(p => p.Gone).DefaultIfEmpty(0).Max():F1}\n"));
+                    foreach (var a in season.Runaways) text.Append($"# runaway {s} {ground} {a}\n");
                     text.Append($"# zero {s} {ground}{season.Zeros}\n");
                     foreach (var f in r.Findings) text.Append($"! {s} {ground} {f.T:F0} s {f.What}: {f.Detail}\n");
                 }

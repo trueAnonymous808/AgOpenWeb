@@ -472,6 +472,7 @@ public partial class RoughFieldWorkTests
                 double real = Math.Clamp(((reading - readShift) / readScale + m.ZeroOff) * m.Scale + limit * m.Scale * 0.01, -m.StopLeft, m.StopRight);
                 reading = (real / m.Scale - m.ZeroOff) * readScale + readShift;
                 wheel = Math.Clamp(wheel, real - m.Play / 2, real + m.Play / 2);
+                if (i % 3 == 0) season?.Module(t + i * 0.01, reading + seenBy, target, engaged && !letGo, limit != 0);
                 double share = (wheel < 0 ? m.ShareLeft : m.ShareRight) * (1 - 0.25 * soft * m.Push);
                 double pulled = wheel + (season?.Tracks?.PullDeg ?? 0);
                 if (ground != null) { share *= ground.Held * ground.AtAngle(wheel); pulled += ground.Pull; }
