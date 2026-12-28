@@ -97,7 +97,7 @@ autosteer.countsPerDegree
   app      WorkWatchService.SignalEndDeg
   page     SceneProjector.BuildAutoSteer -> CountsPerDegree
   page     SceneProjector.ConfigFingerprint
-  js       countsPerDegree: wizards.js; shown in config-panels.js, index.html
+  js       countsPerDegree: app-menu.js, wizards.js; shown in config-panels.js, index.html
   save     AgOpenGpsSettings, ConfigurationService
 
 autosteer.currentSensorEnabled
@@ -322,7 +322,7 @@ autosteer.maxPwm
   app      StickTransfer.Convert  (via AutoSteerConfig.ToDto)
   page     SceneProjector.BuildAutoSteer -> MaxPwm
   page     SceneProjector.ConfigFingerprint
-  js       maxPwm: used by no script; shown in index.html
+  js       maxPwm: app-menu.js; shown in index.html
   save     AgOpenGpsSettings, ConfigurationService
 
 autosteer.maxSteerAngle
@@ -367,7 +367,7 @@ autosteer.minPwm
   app      StickTransfer.Convert  (via AutoSteerConfig.ToDto)
   page     SceneProjector.BuildAutoSteer -> MinPwm
   page     SceneProjector.ConfigFingerprint
-  js       minPwm: used by no script; shown in index.html
+  js       minPwm: app-menu.js; shown in index.html
   save     AgOpenGpsSettings, ConfigurationService
 
 autosteer.minSteerSpeed
@@ -452,7 +452,7 @@ autosteer.proportionalGain
   app      StickTransfer.Convert  (via AutoSteerConfig.ToDto)
   page     SceneProjector.BuildAutoSteer -> ProportionalGain
   page     SceneProjector.ConfigFingerprint
-  js       proportionalGain: wizards.js; shown in index.html
+  js       proportionalGain: app-menu.js, wizards.js; shown in index.html
   save     AgOpenGpsSettings, ConfigurationService
 
 autosteer.proportionalGainFast
@@ -1364,6 +1364,7 @@ tool.defaultSectionWidth
   app      MainViewModel.SwapTrackAB  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      MainViewModel.TramValueRefused  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth > VehicleToolLimits.Check)
   app      MainViewModel.TramValueRefused  (via VehicleToolLimits.ImplementWidthAfter > VehicleToolLimits.Check)
+  app      MainViewModel.UpdateIsobusPainting  (via ConfigurationStore.NumSections)
   app      MainViewModel.UpdateIsobusSectionCount  (via ConfigurationStore.NumSections)
   app      MainViewModel.WarnSectionsWithoutRelay  (via ConfigurationStore.NumSections)
   app      MainViewModel.ctor  (via ConfigurationStore.NumSections)
@@ -1446,8 +1447,8 @@ tool.defaultSectionWidth
   report   DebugDumpService.BuildConfigSnapshot  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   routing  RemoteServerWiring.ApplyConfigSet  (via ConfigurationStore.ApplySectionCount)
   js       defaultSectionWidth: used by no script; shown in index.html
-  js       numSections: used by no script; shown in config-panels.js, index.html
-  js       totalWidth: aog-windows.js, core.js; shown in config-panels.js
+  js       numSections: app-menu.js; shown in config-panels.js, index.html
+  js       totalWidth: aog-windows.js, app-menu.js, core.js; shown in config-panels.js
   save     AgOpenGpsSettings, ConfigurationService, ProfileJsonServiceV1, ToolProfileJsonService, ToolProfileService
 
 tool.hitchType
@@ -1522,7 +1523,7 @@ tool.isSectionsNotZones
   app      RemoteServerWiring.ApplyCheckedConfigSet
   page     SceneProjector.BuildConfig -> IsSectionsNotZones
   page     SceneProjector.ConfigFingerprint
-  js       isSectionsNotZones: overlays.js; shown in config-panels.js, index.html
+  js       isSectionsNotZones: app-menu.js, overlays.js; shown in config-panels.js, index.html
   save     AgOpenGpsSettings, ProfileJsonServiceV1, ToolProfileJsonService, ToolProfileService
 
 tool.isSteerSwitchEnabled
@@ -1583,7 +1584,7 @@ tool.length
   app      YouTurnCreationService.BuildTurnPath
   page     SceneProjector.BuildConfig -> Length
   page     SceneProjector.ConfigFingerprint
-  js       length: ab-draw.js, agio.js, aog-windows.js, app-menu.js, card-pane.js, core.js, field-builder.js, fields.js, frame.js, ground-look.js, hud-tools.js, machines.js, map-draw.js, map-input.js, map-layers.js, network.js, operator-text.js, osk.js, overlays.js, right-buttons.js, road-nav.js, roll-turn.js, screen-view.js, skia-setup.js, stick.js, track-gap.js, tracks.js, vt.js, web-cards.js, wizard-text.js; shown in cfg-controls.js, config-panels.js, index.html
+  js       length: ab-draw.js, agio.js, aog-windows.js, app-menu.js, card-pane.js, core.js, field-builder.js, fields.js, frame.js, ground-look.js, hud-tools.js, machines.js, map-draw.js, map-input.js, map-layers.js, network.js, operator-text.js, osk.js, overlays.js, qr.js, right-buttons.js, road-nav.js, roll-turn.js, screen-view.js, skia-setup.js, stick.js, track-gap.js, tracks.js, vt.js, web-cards.js, wizard-text.js; shown in cfg-controls.js, config-panels.js, index.html
   save     ToolProfileJsonService, ToolProfileService
 
 tool.look
@@ -1678,6 +1679,7 @@ tool.numSections
   app      MainViewModel.SwapTrackAB  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      MainViewModel.TramValueRefused  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth > VehicleToolLimits.Check)
   app      MainViewModel.TramValueRefused  (via VehicleToolLimits.ImplementWidthAfter > VehicleToolLimits.Check)
+  app      MainViewModel.UpdateIsobusPainting
   app      MainViewModel.UpdateIsobusSectionCount
   app      MainViewModel.WarnSectionsWithoutRelay
   app      MainViewModel.ctor
@@ -1751,8 +1753,8 @@ tool.numSections
   report   DebugDumpService.BuildConfigSnapshot
   report   DebugDumpService.BuildConfigSnapshot  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
   report   DebugDumpService.BuildConfigSnapshot  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
-  js       numSections: used by no script; shown in config-panels.js, index.html
-  js       totalWidth: aog-windows.js, core.js; shown in config-panels.js
+  js       numSections: app-menu.js; shown in config-panels.js, index.html
+  js       totalWidth: aog-windows.js, app-menu.js, core.js; shown in config-panels.js
   save     AgOpenGpsSettings, ConfigurationService, ProfileJsonServiceV1, ToolProfileJsonService, ToolProfileService
 
 tool.offset
@@ -1774,7 +1776,7 @@ tool.offset
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
   routing  RemoteServerWiring.ApplyConfigSet
-  js       offset: field-builder.js, roll-turn.js, tracks.js, vt.js; shown in index.html
+  js       offset: app-menu.js, field-builder.js, roll-turn.js, tracks.js, vt.js; shown in index.html
   save     AgOpenGpsSettings, ConfigurationService, ProfileJsonServiceV1, ToolProfileJsonService, ToolProfileService
 
 tool.offsetSide
@@ -1796,7 +1798,7 @@ tool.offsetSide
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
   routing  RemoteServerWiring.ApplyConfigSet
-  js       offset: field-builder.js, roll-turn.js, tracks.js, vt.js; shown in index.html
+  js       offset: app-menu.js, field-builder.js, roll-turn.js, tracks.js, vt.js; shown in index.html
   save     AgOpenGpsSettings, ConfigurationService, ProfileJsonServiceV1, ToolProfileJsonService, ToolProfileService
 
 tool.overlap
@@ -1973,7 +1975,7 @@ tool.sectionWidth
   page     SceneProjector.TurnTool  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   report   DebugDumpService.BuildConfigSnapshot  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   report   DebugDumpService.BuildConfigSnapshot  (via ToolConfig.SectionWidths)
-  js       totalWidth: aog-windows.js, core.js; shown in config-panels.js
+  js       totalWidth: aog-windows.js, app-menu.js, core.js; shown in config-panels.js
   save     ConfigurationService, ProfileJsonServiceV1, ToolProfileJsonService, ToolProfileService
 
 tool.singleCoverageColor
@@ -2103,7 +2105,7 @@ tool.zones
   app      RemoteServerWiring.ApplyCheckedConfigSet  (via ToolConfig._zones > ToolConfig.OrderZones)
   page     SceneProjector.BuildConfig -> Zones
   page     SceneProjector.ConfigFingerprint
-  js       zones: overlays.js; shown in config-panels.js, index.html
+  js       zones: app-menu.js, overlays.js; shown in config-panels.js, index.html
   save     ProfileJsonServiceV1, ToolProfileJsonService, ToolProfileService
 
 tram.display
@@ -2149,7 +2151,7 @@ tram.width
   app      TramLineService.GenerateParallelTramLines
   page     SceneProjector.BuildConfig -> Width
   page     SceneProjector.ConfigFingerprint
-  js       width: ab-draw.js, agio.js, alerts.js, card-pane.js, core.js, field-builder.js, ground-look.js, hud-tools.js, machines.js, map-draw.js, map-layers.js, overlays.js, skia-setup.js, touch-press.js, update.js, vt.js, wizards.js; shown in index.html
+  js       width: ab-draw.js, agio.js, alerts.js, card-pane.js, core.js, field-builder.js, ground-look.js, hud-tools.js, machines.js, map-draw.js, map-layers.js, overlays.js, qr.js, skia-setup.js, touch-press.js, update.js, vt.js, wizards.js; shown in index.html
   save     AgOpenGpsSettings, ToolProfileJsonService, ToolProfileService
 
 units
@@ -2174,16 +2176,19 @@ units
 
 uturn.distanceFromBoundary
   writes   GuidanceConfig.UTurnDistanceFromBoundary
+  app      MarkedGround (initializer)  (via GuidanceConfig._uTurnDistanceFromBoundary > GuidanceConfig.UTurnInset)
+  app      MarkedGround.Build
+  app      MarkedGround.Build  (via GuidanceConfig._uTurnDistanceFromBoundary > GuidanceConfig.UTurnInset)
   app      PlannerInputsFromApp.Build  (via GuidanceConfig._uTurnDistanceFromBoundary > GuidanceConfig.UTurnInset)
   app      TurnGround (initializer)  (via GuidanceConfig._uTurnDistanceFromBoundary > GuidanceConfig.UTurnInset)
-  app      TurnGround.Longer  (via GuidanceConfig._uTurnDistanceFromBoundary > GuidanceConfig.UTurnOverBoundary)
+  app      TurnGround.For
+  app      TurnGround.For  (via GuidanceConfig._uTurnDistanceFromBoundary > GuidanceConfig.UTurnOverBoundary)
+  app      TurnLimit (initializer)
   app      UTurnPlannerLink.KeyOf  (via GuidanceConfig._uTurnDistanceFromBoundary > GuidanceConfig.UTurnInset)
   app      UTurnStep.GetOrComputeSyntheticHeadland  (via GuidanceConfig._uTurnDistanceFromBoundary > GuidanceConfig.UTurnInset)
   app      UTurnStep.OpeningTurnRoom  (via GuidanceConfig._uTurnDistanceFromBoundary > GuidanceConfig.UTurnInset)
-  app      UTurnStep.Tick  (via GuidanceConfig._uTurnDistanceFromBoundary > GuidanceConfig.UTurnInset)
   app      YouTurnCreationService.BuildCreationInput  (via GuidanceConfig._uTurnDistanceFromBoundary > GuidanceConfig.UTurnInset)
   app      YouTurnCreationService.BuildTurnPath  (via GuidanceConfig._uTurnDistanceFromBoundary > GuidanceConfig.UTurnInset)
-  app      YouTurnCreationService.CreateTurnPath  (via GuidanceConfig._uTurnDistanceFromBoundary > GuidanceConfig.UTurnInset)
   app      YouTurnCreationService.ImplementClearsHardBoundary  (via GuidanceConfig._uTurnDistanceFromBoundary > GuidanceConfig.UTurnInset)
   app      YouTurnCreationService.SimpleFallback  (via GuidanceConfig._uTurnDistanceFromBoundary > GuidanceConfig.UTurnInset)
   app      YouTurnPathingService.NoLandingMessage  (via GuidanceConfig._uTurnDistanceFromBoundary > GuidanceConfig.UTurnInset)
@@ -2192,7 +2197,7 @@ uturn.distanceFromBoundary
   page     SceneProjector.BuildConfig -> DistanceFromBoundary
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
-  js       distanceFromBoundary: overlays.js; shown in index.html
+  js       distanceFromBoundary: app-menu.js, overlays.js; shown in index.html
   save     ProfileJsonServiceV1, ToolProfileJsonService, ToolProfileService
 
 uturn.extension
@@ -2244,17 +2249,15 @@ uturn.radius
   app      PlannerInputsFromApp.Build
   app      UTurnPlannerLink.KeyOf
   app      UTurnStep.OpeningTurnRoom
-  app      UTurnStep.Tick
   app      YouTurnCreationService.BuildCreationInput
   app      YouTurnCreationService.CreateManualArcPath
-  app      YouTurnCreationService.CreateTurnPath
   app      YouTurnCreationService.SimpleFallback
   app      YouTurnPathingService.Landing
   app      YouTurnStateMachine.EndKey
   page     SceneProjector.BuildConfig -> Radius
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
-  js       radius: ab-draw.js; shown in cfg-controls.js, index.html
+  js       radius: app-menu.js; shown in cfg-controls.js, index.html
   save     ProfileJsonServiceV1, ToolProfileJsonService, ToolProfileService
 
 uturn.smoothing
@@ -2275,7 +2278,7 @@ uturn.style
   app      TurnPreview.Of
   app      YouTurnCreationService (initializer)
   app      YouTurnCreationService.BuildCreationInput
-  app      YouTurnCreationService.CreateInField
+  app      YouTurnCreationService.CreateTurnPath
   app      YouTurnStateMachine.CompleteFromGuidance
   app      YouTurnStateMachine.EndKey
   page     SceneProjector.BuildConfig -> Style
@@ -2288,7 +2291,7 @@ uturn.toolInside
   writes   GuidanceConfig.UTurnToolInside
   app      PlannerInputsFromApp.Build
   app      UTurnPlannerLink.KeyOf
-  app      YouTurnCreationService.CreateInField
+  app      YouTurnCreationService.CreateTurnPath
   app      YouTurnStateMachine.EndKey
   page     SceneProjector.BuildConfig -> ToolInside
   page     SceneProjector.ConfigFingerprint
@@ -2308,7 +2311,7 @@ vehicle.antennaHeight
   page     SceneProjector.BuildConfig -> AntennaHeight
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
-  js       antennaHeight: roll-turn.js, wizards.js; shown in index.html
+  js       antennaHeight: app-menu.js, roll-turn.js, wizards.js; shown in index.html
   save     ConfigurationService, ProfileJsonServiceV1, VehicleProfileJsonService
 
 vehicle.antennaOffset
@@ -2325,7 +2328,7 @@ vehicle.antennaOffset
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
   routing  RemoteServerWiring.ApplyConfigSet
-  js       antennaOffset: roll-turn.js, track-gap.js, wizards.js; shown in cfg-controls.js, index.html
+  js       antennaOffset: app-menu.js, roll-turn.js, track-gap.js, wizards.js; shown in cfg-controls.js, index.html
   save     ConfigurationService, ProfileJsonServiceV1, VehicleProfileJsonService
 
 vehicle.antennaOffsetFound
@@ -2342,7 +2345,7 @@ vehicle.antennaOffsetFound
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
   routing  RemoteServerWiring.ApplyConfigSet
-  js       antennaOffset: roll-turn.js, track-gap.js, wizards.js; shown in cfg-controls.js, index.html
+  js       antennaOffset: app-menu.js, roll-turn.js, track-gap.js, wizards.js; shown in cfg-controls.js, index.html
   save     ConfigurationService, ProfileJsonServiceV1, VehicleProfileJsonService
 
 vehicle.antennaPivot
@@ -2360,7 +2363,7 @@ vehicle.antennaPivot
   page     SceneProjector.BuildConfig -> AntennaPivot
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
-  js       antennaPivot: roll-turn.js, wizards.js; shown in index.html
+  js       antennaPivot: app-menu.js, roll-turn.js, wizards.js; shown in index.html
   save     ConfigurationService, ProfileJsonServiceV1, VehicleProfileJsonService
 
 vehicle.antennaSide
@@ -2377,7 +2380,7 @@ vehicle.antennaSide
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
   routing  RemoteServerWiring.ApplyConfigSet
-  js       antennaOffset: roll-turn.js, track-gap.js, wizards.js; shown in cfg-controls.js, index.html
+  js       antennaOffset: app-menu.js, roll-turn.js, track-gap.js, wizards.js; shown in cfg-controls.js, index.html
   save     ConfigurationService, ProfileJsonServiceV1, VehicleProfileJsonService
 
 vehicle.frontHitchLength
@@ -2489,7 +2492,7 @@ vehicle.type
   page     SceneProjector.BuildConfig -> Type
   page     SceneProjector.ConfigFingerprint
   routing  RemoteServerWiring.ApplyConfigSet
-  js       type: ab-draw.js, field-builder.js, fields.js, frame.js, machines.js, map-draw.js, network.js, osk.js, roll-turn.js, stick.js, touch-press.js, tracks.js, vt.js, wizards.js; shown in cfg-controls.js, config-panels.js, index.html, settings-panels.js
+  js       type: ab-draw.js, app-menu.js, field-builder.js, fields.js, frame.js, machines.js, map-draw.js, network.js, osk.js, roll-turn.js, stick.js, touch-press.js, tracks.js, vt.js, wizards.js; shown in cfg-controls.js, config-panels.js, index.html, settings-panels.js
   save     AgOpenGpsSettings, ConfigurationService, ProfileJsonServiceV1, VehicleProfileJsonService
 
 vehicle.wheelbase
@@ -2524,6 +2527,6 @@ vehicle.wheelbase
   page     SceneProjector.BuildConfig -> Wheelbase
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
-  js       wheelbase: machines.js, map-draw.js, wizards.js; shown in index.html
+  js       wheelbase: app-menu.js, machines.js, map-draw.js, wizards.js; shown in index.html
   save     ConfigurationService, ProfileJsonServiceV1, VehicleProfileJsonService
 

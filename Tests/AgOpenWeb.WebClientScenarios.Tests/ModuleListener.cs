@@ -83,8 +83,8 @@ public sealed class ModuleListener : IDisposable
     {
         lock (_lock)
         {
-            // The state in force at fromMs counts too: the last change before it.
-            int i = _changes.FindLastIndex(c => c.Ms < fromMs);
+            // The state in force at fromMs counts too: the last change before it, or in the same millisecond.
+            int i = _changes.FindLastIndex(c => c.Ms <= fromMs);
             if (i >= 0 && match(_changes[i])) return _changes[i] with { Ms = fromMs };
             for (int k = i + 1; k < _changes.Count; k++)
                 if (match(_changes[k])) return _changes[k];
