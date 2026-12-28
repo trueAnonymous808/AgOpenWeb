@@ -37,7 +37,8 @@ public class GuidanceConfigTests
         store.Vehicle.MaxSteerAngle = lock_;
         store.Guidance.UTurnRadius = turn;
         store.Tool.SetToolType(tool);
-        Assert.That(store.PassCornerRadius, Is.EqualTo(radius).Within(0.01));
+        Assert.That(store.PassCornerRadius(lap: true), Is.EqualTo(radius).Within(0.01));
+        Assert.That(store.PassCornerRadius(lap: false), Is.EqualTo(turn), "a curve driven to and fro");
     }
 
     [Test]

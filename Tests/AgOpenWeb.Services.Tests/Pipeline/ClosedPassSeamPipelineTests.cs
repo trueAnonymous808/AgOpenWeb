@@ -177,7 +177,7 @@ public class ClosedPassSeamPipelineTests
         {
             Name = "Boundary Curve", Points = points, Type = Models.Track.TrackType.Curve, IsClosed = true,
         }, passNumber: 0, nudgeOffset: 0);
-        var lap = CurveProcessing.ResampleUniform(CurveProcessing.CurvePass(points, 6, closed: true, config.PassCornerRadius).Points, 0.25);
+        var lap = CurveProcessing.ResampleUniform(CurveProcessing.CurvePass(points, 6, closed: true, config.PassCornerRadius(lap: true)).Points, 0.25);
         var clock = new TestClock();
         Clock.Set(clock);
         try
@@ -229,12 +229,12 @@ public class ClosedPassSeamPipelineTests
         double missed = lap.Min(p => Math.Sqrt((p.Easting + 56) * (p.Easting + 56) + (p.Northing - 56) * (p.Northing - 56)));
         double radius = missed / (Math.Sqrt(2) - 1);
         TestContext.Out.WriteLine($"the corner missed by {missed:F2} m, as round as {radius:F1} m");
-        Assert.That(config.PassCornerRadius, Is.EqualTo(drawn ? 8 : 5.36).Within(0.01));
-        Assert.That(radius, Is.EqualTo(config.PassCornerRadius).Within(1.5));
+        Assert.That(config.PassCornerRadius(lap: true), Is.EqualTo(drawn ? 8 : 5.36).Within(0.01));
+        Assert.That(radius, Is.EqualTo(config.PassCornerRadius(lap: true)).Within(1.5));
 
         var planned = TurnPlanner.Make(PlannerInputsFromApp.Build(boundary, track, 0, config, null)!);
         Assert.That(planned.Stretches(0), Is.Not.Empty);
-        Assert.That(PlannerInputsFromApp.Build(boundary, track, 0, config, null)!.Settings.CornerRadius, Is.EqualTo(config.PassCornerRadius));
+        Assert.That(PlannerInputsFromApp.Build(boundary, track, 0, config, null)!.Settings.CornerRadius, Is.EqualTo(config.PassCornerRadius(lap: true)));
     }
 
     // AutoSteer turned on with the tractor <paramref name="along"/> metres past the seam and

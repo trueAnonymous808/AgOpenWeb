@@ -309,7 +309,7 @@ internal sealed class GuidanceStep
             else
             {
                 // A pass the offset removed altogether has no points: nothing is drawn (#694).
-                var pass = _offsetPasses.Get(track, distAway, _configStore.PassCornerRadius);
+                var pass = _offsetPasses.Get(track, distAway, _configStore.PassCornerRadius(track.IsClosed));
                 var offsetPoints = extendDisp ? CurveProcessing.ExtendPass(pass) : new List<Vec3>(pass.Points);
                 displayTrack = new Models.Track.Track
                 {
@@ -741,7 +741,7 @@ internal sealed class GuidanceStep
         }
         else
         {
-            var cached = _offsetPasses.Get(track, distAway, _configStore.PassCornerRadius);
+            var cached = _offsetPasses.Get(track, distAway, _configStore.PassCornerRadius(track.IsClosed));
             double percentRemoved = cached.PercentRemoved;
             var offsetPoints = extendCurve ? CurveProcessing.ExtendPass(cached) : new List<Vec3>(cached.Points);
 
@@ -900,7 +900,7 @@ internal sealed class GuidanceStep
     /// </summary>
     private IReadOnlyList<Vec3> ToolPass(Models.Track.Track track, int pass, double widthMinusOverlap, double nudge, bool extend)
     {
-        double radius = _configStore.PassCornerRadius;
+        double radius = _configStore.PassCornerRadius(track.IsClosed);
         var key = (track, track.Points, pass, widthMinusOverlap, nudge, extend, radius);
         if (_toolPass != null && _toolPassKey.Equals(key)) return _toolPass;
         double dist = Models.Track.PassGeometry.Offset(track, pass, widthMinusOverlap, nudge);
@@ -961,7 +961,7 @@ internal sealed class GuidanceStep
                     lines.Add(new List<Vec3> { new(a.Easting + de, a.Northing + dn, a.Heading), new(b.Easting + de, b.Northing + dn, b.Heading) });
                     continue;
                 }
-                var made = Math.Abs(dist) < 0.01 ? CurveProcessing.ReferencePass(track.Points, track.IsClosed) : _offsetPasses.Get(track, dist, _configStore.PassCornerRadius);
+                var made = Math.Abs(dist) < 0.01 ? CurveProcessing.ReferencePass(track.Points, track.IsClosed) : _offsetPasses.Get(track, dist, _configStore.PassCornerRadius(track.IsClosed));
                 if (made.Points.Count < 2) continue; // no pass there (#694)
                 lines.Add(extend ? CurveProcessing.ExtendPass(made) : made.Points);
             }
@@ -981,7 +981,7 @@ internal sealed class GuidanceStep
         double Off(int p)
         {
             double away = Models.Track.PassGeometry.Offset(track, p, width, nudgeOffset, toolShift);
-            var line = Math.Abs(away) < 0.01 ? track.Points : _offsetPasses.Get(track, away, _configStore.PassCornerRadius).Points;
+            var line = Math.Abs(away) < 0.01 ? track.Points : _offsetPasses.Get(track, away, _configStore.PassCornerRadius(track.IsClosed)).Points;
             return DistanceToPass(line, track.IsClosed, easting, northing);
         }
         double best = Off(pass);
@@ -1054,7 +1054,7 @@ internal sealed class GuidanceStep
         // the guidelines and the line shown while guiding, whether AutoSteer is engaged or not (#492).
         bool extend = track.Points.Count > 2 && !track.IsClosed;
         bool onReference = Math.Abs(distAway) < 0.01;
-        double turnRadius = _configStore.PassCornerRadius;
+        double turnRadius = _configStore.PassCornerRadius(track.IsClosed);
 
         Models.Track.Track resultTrack;
         if (onReference && !extend)
