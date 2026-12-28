@@ -230,7 +230,7 @@ public class OpenCurveEndTurnTests
 
     private static (Vec3 A, Vec3 B) PassEnds(TrackModel curve, int pass)
     {
-        var made = CurveProcessing.CurvePass(curve.Points, Models.Track.PassGeometry.Offset(curve, pass, ToolWidth), false);
+        var made = CurveProcessing.CurvePass(curve.Points, Models.Track.PassGeometry.Offset(curve, pass, ToolWidth), false, 6);
         return (made.Points[0], made.Points[^1]);
     }
 
@@ -346,7 +346,7 @@ public class OpenCurveEndTurnTests
         // onto the next one.
         var (fence, headland, curve) = CornerField.Value;
         const int pass = 4;
-        var made = CurveProcessing.CurvePass(curve.Points, Models.Track.PassGeometry.Offset(curve, pass, ToolWidth), false);
+        var made = CurveProcessing.CurvePass(curve.Points, Models.Track.PassGeometry.Offset(curve, pass, ToolWidth), false, 6);
         // Start 80 m back from B along the pass, heading for B.
         int i = made.Points.Count - 1;
         double back = 0;
@@ -459,7 +459,7 @@ public class OpenCurveEndTurnTests
         // Handed over short of where pass 2's line begins, the tractor drives on to it: 10 to 14 s
         // later (28 to 39 m on at 10 km/h) it is on the line.
         var settled = drive.Samples.Skip(after + 30 * 10).Take(30 * 4).ToList();
-        var landing = PassLine(curve, 2, 16);
+        var landing = PassLine(curve, 2, 16, 8);
         Assert.Multiple(() =>
         {
             Assert.That(t.To, Is.EqualTo(2), "onto the next pass");
@@ -484,7 +484,7 @@ public class OpenCurveEndTurnTests
         // whatever the headland: the pass turns at the opening like the passes further in.
         var (fence, headland, curve) = InnerField.Value;
         const int pass = -2;
-        var made = CurveProcessing.CurvePass(curve.Points, Models.Track.PassGeometry.Offset(curve, pass, ToolWidth), false);
+        var made = CurveProcessing.CurvePass(curve.Points, Models.Track.PassGeometry.Offset(curve, pass, ToolWidth), false, 6);
         // 80 m back from the pass's end, heading for it.
         int i = made.Points.Count - 1;
         double back = 0;
@@ -510,8 +510,8 @@ public class OpenCurveEndTurnTests
         });
     }
 
-    private static List<Vec3> PassLine(TrackModel curve, int pass, double toolWidth = ToolWidth)
-        => CurveProcessing.CurvePass(curve.Points, Models.Track.PassGeometry.Offset(curve, pass, toolWidth), false).Points;
+    private static List<Vec3> PassLine(TrackModel curve, int pass, double toolWidth = ToolWidth, double turnRadius = 6)
+        => CurveProcessing.CurvePass(curve.Points, Models.Track.PassGeometry.Offset(curve, pass, toolWidth), false, turnRadius).Points;
 
     private static double Off(List<Vec3> line, Sample s) => line.Min(p => Dist(s.E, s.N, p));
 }

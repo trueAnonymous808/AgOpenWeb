@@ -19,6 +19,7 @@ using AgOpenWeb.Services.Section;
 using AgOpenWeb.Services.Tool;
 using AgOpenWeb.Services.Track;
 using AgOpenWeb.Services.YouTurn;
+using AgOpenWeb.Services.YouTurn.Planner;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NUnit.Framework;
@@ -154,6 +155,43 @@ public class ClosedPassSeamPipelineTests
         return _results[^1];
     }
 
+    // A square field: the lap goes into its corners as far as the tractor can be steered round them, not only as far as its
+    // U-turns are wide (8 m), and the U-turn planner has the same lap. With the implement on a drawbar they are 8 m wide.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void A_lap_goes_into_the_corners_as_far_as_the_rig_can_turn(bool drawn)
+    {
+        var config = ConfigurationStore.Instance;
+        config.Vehicle.MaxSteerAngle = 35;
+        config.Tool.IsToolRearFixed = !drawn;
+        config.Tool.IsToolTrailing = drawn;
+        var fence = new List<Vec3> { new(-60, -60, 0), new(-60, 60, 0), new(60, 60, 0), new(60, -60, 0) };
+        var boundary = new Boundary
+        {
+            OuterBoundary = new BoundaryPolygon { Points = fence.Select(p => new BoundaryPoint(p.Easting, p.Northing, 0)).ToList() },
+        };
+        var track = new Models.Track.Track
+        {
+            Name = "Boundary Curve", Points = CurveProcessing.DensifyLoop(fence), Type = Models.Track.TrackType.Curve, IsClosed = true,
+        };
+        _pipeline.SetBoundary(boundary);
+        _pipeline.SetActiveTrack(track, passNumber: 0, nudgeOffset: 0);
+        _pipeline.SetAutoSteerEngaged(true);
+
+        var lap = Cycle(-56, 0, 0).Guidance!.DisplayTrack!.Points;
+
+        // The lap 4 m in, its corner at (-56, 56). A round corner of radius r misses it by r (√2 - 1).
+        double missed = lap.Min(p => Math.Sqrt((p.Easting + 56) * (p.Easting + 56) + (p.Northing - 56) * (p.Northing - 56)));
+        double radius = missed / (Math.Sqrt(2) - 1);
+        TestContext.Out.WriteLine($"the corner missed by {missed:F2} m, as round as {radius:F1} m");
+        Assert.That(config.PassCornerRadius, Is.EqualTo(drawn ? 8 : 5.36).Within(0.01));
+        Assert.That(radius, Is.EqualTo(config.PassCornerRadius).Within(1.5));
+
+        var planned = TurnPlanner.Make(PlannerInputsFromApp.Build(boundary, track, 0, config, null)!);
+        Assert.That(planned.Stretches(0), Is.Not.Empty);
+        Assert.That(PlannerInputsFromApp.Build(boundary, track, 0, config, null)!.Settings.CornerRadius, Is.EqualTo(config.PassCornerRadius));
+    }
+
     // AutoSteer turned on with the tractor <paramref name="along"/> metres past the seam and
     // <paramref name="off"/> metres outside the lap (- inside), heading along it: it drives on round
     // the lap (40 m) and stays on it, never turning round.
@@ -186,48 +224,5 @@ public class ClosedPassSeamPipelineTests
             Assert.That(worstHeading, Is.LessThan(30), "never turned round");
             Assert.That(worstOff, Is.LessThan(1.0));
         });
-    }
-
-    // #1264: a lap inside a square field's corner keeps the corner, as AgOpenGPS's passes do
-    // (CABCurve: the offset, no radius limit). Rounded to the 8 m U-turn radius it cut the corner
-    // by 3.3 m, and an operator who backs into the corner (vegetables, a 3-point implement) was
-    // left that much short of it.
-    [Test]
-    public void A_lap_keeps_the_field_s_corner()
-    {
-        const double side = 120;
-        var fence = new List<Vec3> { new(0, 0, 0), new(0, side, 0), new(side, side, 0), new(side, 0, 0) };
-        _pipeline.SetBoundary(new Boundary
-        {
-            OuterBoundary = new BoundaryPolygon
-            {
-                Points = fence.Select(p => new BoundaryPoint(p.Easting, p.Northing, 0)).ToList(),
-            },
-        });
-        _pipeline.SetActiveTrack(new Models.Track.Track
-        {
-            Name = "Boundary Curve",
-            Points = CurveProcessing.DensifyLoop(fence),
-            Type = Models.Track.TrackType.Curve,
-            IsClosed = true,
-        }, passNumber: 2, nudgeOffset: 0);
-        _pipeline.SetAutoSteerEngaged(true);
-
-        // On pass 2 (20 m in: 4 m to the first lap, two 8 m widths on) along the south side.
-        var r = Cycle(60, 20, Math.PI / 2);
-        var shown = r.Guidance?.DisplayTrack?.Points;
-        Assert.That(shown, Is.Not.Null.And.Count.GreaterThan(3), "a lap is shown");
-        double corner = double.MaxValue;
-        for (int k = 1; k < shown!.Count; k++)
-        {
-            var a = shown[k - 1]; var b = shown[k];
-            double dx = b.Easting - a.Easting, dy = b.Northing - a.Northing, l2 = dx * dx + dy * dy;
-            double t = l2 > 0 ? Math.Clamp(((20 - a.Easting) * dx + (20 - a.Northing) * dy) / l2, 0, 1) : 0;
-            corner = Math.Min(corner, Math.Sqrt(Math.Pow(a.Easting + t * dx - 20, 2) + Math.Pow(a.Northing + t * dy - 20, 2)));
-        }
-        TestContext.Out.WriteLine($"the lap comes within {corner:F2} m of its corner (20, 20)");
-        // The offset leaves out the points round the inside of the corner and joins the rest with a
-        // chord, as AgOpenGPS's does: half a metre short of the corner.
-        Assert.That(corner, Is.LessThan(1.0), "the lap runs into the corner, not round it");
     }
 }
