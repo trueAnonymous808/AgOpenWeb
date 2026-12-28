@@ -174,7 +174,7 @@ function skFrame(ts) {
   if (_fpsT0 === 0) _fpsT0 = _now;
   else { _fpsFrames++; const dt = _now - _fpsT0; if (dt >= 500) { fps = _fpsFrames * 1000 / dt; _fpsFrames = 0; _fpsT0 = _now; } }
   noteFrameStart(_now);      // where the frame's time goes, for the bug report dump (alerts.js)
-  const rp = updateCamera(); // follow mode + rotation + perspM, once per frame
+  const rp = updateCamera(_now); // follow mode + rotation + perspM, once per frame
   maybeSaveView();           // persist tilt/zoom changes (debounced) — issue #35
   sampleCurveMark();         // drop record-curve path dots as the vehicle drives
   noteCameraMs(performance.now() - _now);

@@ -74,7 +74,7 @@ function clipNear(e1, n1, e2, n2) {
 }
 // Map-mode auto-pan: keep the vehicle inside a centred safe zone, smoothing the
 // camera toward it (snap if it leaves the viewport); rotation 0 in Map mode. World units; rotation 0.
-function applyAutoPan(rp) {
+function applyAutoPan(rp, steps) {
   let viewHalfW = (vw / 2) / pxPerM, viewHalfH = (vh / 2) / pxPerM;
   if (viewTurn !== 0) viewHalfW = viewHalfH = Math.min(viewHalfW, viewHalfH); // (turned: the sides are not the map's any more)
   const relE = rp.e - camE, relN = rp.n - camN;
@@ -83,32 +83,45 @@ function applyAutoPan(rp) {
   let panE = 0, panN = 0;
   if (relE > safeW) panE = relE - safeW; else if (relE < -safeW) panE = relE + safeW;
   if (relN > safeH) panN = relN - safeH; else if (relN < -safeH) panN = relN + safeH;
-  camE += panE * AUTO_PAN_SMOOTH; camN += panN * AUTO_PAN_SMOOTH;
+  const share = easedShare(AUTO_PAN_SMOOTH, steps);
+  camE += panE * share; camN += panN * share;
 }
+// The camera eases by time, not by frames: in steps of EASE_STEP_MS. Eased once a frame, the map of a weak
+// tablet (a few frames a second) went on turning for ten seconds after a headland turn.
+let _easedAt = 0;
+function easeSteps(now) { // the steps since the last frame; after a pause (a hidden page) a second's worth
+  const steps = (now - _easedAt) / EASE_STEP_MS;
+  _easedAt = now;
+  return Math.max(0, Math.min(steps, EASE_MOST_STEPS));
+}
+function easedShare(perStep, steps) { return 1 - Math.pow(1 - perStep, steps); }
 // Per-frame camera update (run once, from skFrame()): apply the follow mode (camera
 // position + map rotation), precompute the screen rotation, rebuild perspM.
 let _modeRotation = 0; // the rotation the mode asks for, without viewTurn
-function updateCamera() {
+function updateCamera(now) {
+  const steps = easeSteps(now);
   const rp = renderPose(); // interpolated pose (position + heading both smooth now)
   let target = _modeRotation; // Free (mode 2): hold rotation
   if (rp) {
     if (cameraMode === 0) { camE = rp.e; camN = rp.n; target = 0; }                // NorthUp
     else if (cameraMode === 1) { camE = rp.e; camN = rp.n; target = -rp.heading; } // HeadingUp
-    else if (cameraMode === 3) { target = 0; applyAutoPan(rp); }                   // Map
+    else if (cameraMode === 3) { target = 0; applyAutoPan(rp, steps); }                 // Map
   } else if (cameraMode !== 2) target = 0;
   _modeRotation = target;
   target -= viewTurn; // (looking to the right: what is ahead goes to the left)
   // Ease toward the target along the shortest angular path — turns the 10 Hz heading
   // steps (HeadingUp) into continuous rotation. Adaptive alpha: heavy damping for small
   // errors (line-holding dither) → no map wobble; responsive for large errors → crisp turns.
-  let d = target - mapRotation;
-  d -= 2 * Math.PI * Math.round(d / (2 * Math.PI));
   // QUADRATIC ramp: stays near MIN for tiny errors (line-holding dither ≈0.005 rad → the
   // map barely follows it) but rises sharply toward MAX as the error approaches a real turn.
   // A linear ramp lifted alpha too much at the dither scale, leaving residual wobble.
-  const rotFrac = Math.min(1, Math.abs(d) / ROT_SMOOTH_FULL);
-  const rotAlpha = ROT_SMOOTH_MIN + (ROT_SMOOTH_MAX - ROT_SMOOTH_MIN) * rotFrac * rotFrac;
-  mapRotation += d * rotAlpha;
+  for (let left = steps; left > 0; left--) {
+    let d = target - mapRotation;
+    d -= 2 * Math.PI * Math.round(d / (2 * Math.PI));
+    const rotFrac = Math.min(1, Math.abs(d) / ROT_SMOOTH_FULL);
+    const rotAlpha = ROT_SMOOTH_MIN + (ROT_SMOOTH_MAX - ROT_SMOOTH_MIN) * rotFrac * rotFrac;
+    mapRotation += d * easedShare(rotAlpha, Math.min(1, left));
+  }
   const rR = -mapRotation;
   _cosRR = Math.cos(rR); _sinRR = Math.sin(rR);
   updatePerspective();
