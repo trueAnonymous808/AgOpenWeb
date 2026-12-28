@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        **The program fills this in for you:** main menu → **Bug Report Dump**, type a title and what happened, then **Report on GitHub**, or point a phone's camera at the code beside it.
+        **Versions after 26.12.28.2 fill this in for you:** main menu → **Bug Report Dump**, type a title and what happened, then **Report on GitHub**, or point a phone's camera at the code beside it.
 
         Write in any language; it will be translated. Please keep log text, error messages and menu names as they appear on the screen.
 
