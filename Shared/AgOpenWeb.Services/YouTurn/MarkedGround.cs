@@ -7,159 +7,112 @@ using System.Collections.Generic;
 using System.Linq;
 using AgOpenWeb.Models;
 using AgOpenWeb.Models.Base;
+using AgOpenWeb.Models.Configuration;
 using Clipper2Lib;
 
 namespace AgOpenWeb.Services.YouTurn;
 
 /// <summary>
-/// The turns' field, ending at the lines where the operator wants the turns to start. The state machine works with it
-/// as it is: the end of a pass is at the line. A turn needs the ground beyond the line, so the turn builder asks for
-/// the lines moved out by the turn's depth (<see cref="Moved"/>), never past the field itself (<see cref="Whole"/>):
-/// where the room beyond a line is less than the turn needs, the turn starts before the line.
+/// The turns' field, ending at the lines the operator marked as the land's edge (<see cref="Boundary.TurnLimits"/>). The
+/// turns keep to such a line as they keep to the field's boundary: they stay as far inside it as its own distance says, or
+/// the general one, and go that far over it where the distance is negative, over the field's boundary too.
+/// <para>What makes the turns keeps <see cref="GuidanceConfig.UTurnInset"/> from the end of the field it is given, so the field
+/// ends at the line moved out by that less the line's distance; a turn needs to know nothing of the lines.</para>
 /// <para>A line that the passes do not cross (within 15 degrees of them) ends none of them and is left out.</para>
 /// <para><b>Thread.</b> The GPS cycle's worker only.</para>
 /// </summary>
 public sealed class MarkedGround : Boundary
 {
-    private const double Far = 20000, LeastCrossing = 0.26, LeastArea = 1;
+    private const double Far = 20000, LeastCrossing = 0.26, LeastArea = 1, OverlapM = 1;
 
-    // Along: the way the passes run out over the line. Out: square to the line. Beyond: the field on the turning side.
-    private sealed record Mark(double E, double N, double OutE, double OutN, double AlongE, double AlongN, double LineE, double LineN, Paths64 Beyond);
+    // Out: square to the line, to the turning side. Beyond: the field there. By: how far out of the line the turns' field ends.
+    private sealed record Mark(double E, double N, double LineE, double LineN, double OutE, double OutN, Paths64 Beyond, double By);
 
     private readonly List<Mark> _marks;
 
     private MarkedGround(Boundary whole, List<Mark> marks) { Whole = whole; _marks = marks; }
 
-    /// <summary>The field for the turns without the marked lines.</summary>
+    /// <summary>The field for the turns without the marked lines, longer where the turns at a line may go over its boundary.</summary>
     public Boundary Whole { get; }
 
-    /// <summary>How far the lines were moved out for the last turn that started at one: the next is much the same.</summary>
-    internal double? LastMove { get; set; }
+    /// <summary>How far over the field's boundary the turns at one of these lines may have to go (m), however near it the line is.</summary>
+    internal static double MostOver(IReadOnlyList<TurnLimit> limits) => Math.Max(0, limits.Max(l => -(l.Distance ?? 0)));
 
-    // The search planner makes many turns of one field, and keeps each inside the ground it is given: it gets the ground
-    // with each line as far out as the turns at it have been seen to need (Aim).
-    private const double Near = 0.25;
-    private const int MostAims = 5;
-    private double[] _outs = Array.Empty<double>();
-    private Boundary? _planned;
-    private (object? End, int Mark, int Aims, double Ahead) _aimed;
-
-    /// <summary>The field for the planner's turns, the same object until a line is moved (<see cref="Aim"/>).
-    /// <paramref name="first"/>: how far out a line lies before a turn at it is known.</summary>
-    internal Boundary ForPlanner(double first)
+    /// <param name="whole">The field for the turns without the lines.</param>
+    /// <param name="longer">The field as long as the turns at the lines may need it (<see cref="MostOver"/>).</param>
+    internal static MarkedGround? Build(Boundary whole, Boundary longer, IReadOnlyList<TurnLimit> limits, IReadOnlyList<Vec3> track, GuidanceConfig guidance)
     {
-        if (_planned != null) return _planned;
-        if (_outs.Length != _marks.Count) { _outs = new double[_marks.Count]; Array.Fill(_outs, first); }
-        var moved = new Boundary();
-        Take(i => _outs[i], moved);
-        return _planned = moved.OuterBoundary is { IsValid: true } ? moved : Whole;
-    }
-
-    /// <summary>What the turns needed at the lines before these: a line moved a little is much the same end.</summary>
-    internal void LearnFrom(MarkedGround? before)
-    {
-        if (before != null && before._outs.Length == _marks.Count) _outs = (double[])before._outs.Clone();
-    }
-
-    /// <summary>A turn planned in <see cref="ForPlanner"/>'s field leaves its pass at <paramref name="start"/>: the line there
-    /// is moved by what it is off, so that the next one leaves at the line. False when it does already, no line is at that
-    /// end, or moving it is no use (the field ends sooner). <paramref name="end"/>: which pass and way.
-    /// <paramref name="passEnds"/>: where what is driven of the pass ends; before the line (at an obstacle), the turn is
-    /// not the line's.</summary>
-    internal bool Aim(object end, Vec3 start, Vec3 passEnds)
-    {
-        if (_outs.Length != _marks.Count) return false;
-        if (At(passEnds, Math.Sin(passEnds.Heading), Math.Cos(passEnds.Heading)) is not { Ahead: <= Near }) return false;
-        if (At(start, Math.Sin(start.Heading), Math.Cos(start.Heading)) is not { } at || Math.Abs(at.Ahead) <= Near) return false;
-        var was = _aimed;
-        if (!Equals(was.End, end) || was.Mark != at.Mark) was = (end, at.Mark, 0, double.MaxValue);
-        // Moved out, and the turn did not follow: the field's own end holds it.
-        if (was.Aims >= MostAims || (at.Ahead > 0 && was.Ahead - at.Ahead < 0.1)) return false;
-        double to = Math.Max(0, _outs[at.Mark] + at.Ahead);
-        if (to == _outs[at.Mark]) return false;
-        _aimed = (end, at.Mark, was.Aims + 1, at.Ahead > 0 ? at.Ahead : double.MaxValue);
-        _outs[at.Mark] = to;
-        _planned = null;
-        return true;
-    }
-
-    internal static MarkedGround? Build(Boundary whole, IReadOnlyList<TurnStart> starts, IReadOnlyList<Vec3> track)
-    {
-        var field = Field(whole);
+        Paths64 field = Field(whole), most = ReferenceEquals(whole, longer) ? field : Field(longer);
         var marks = new List<Mark>();
-        foreach (var s in starts)
+        foreach (var l in limits)
         {
-            double e = (s.A.Easting + s.B.Easting) / 2, n = (s.A.Northing + s.B.Northing) / 2;
-            double lineE = s.B.Easting - s.A.Easting, lineN = s.B.Northing - s.A.Northing, length = Math.Sqrt(lineE * lineE + lineN * lineN);
+            double e = (l.A.Easting + l.B.Easting) / 2, n = (l.A.Northing + l.B.Northing) / 2;
+            double lineE = l.B.Easting - l.A.Easting, lineN = l.B.Northing - l.A.Northing, length = Math.Sqrt(lineE * lineE + lineN * lineN);
             if (!(length > 0.5)) continue;
             lineE /= length; lineN /= length;
-            Paths64? beyond = null;
             double least = double.MaxValue, outE = 0, outN = 0;
             foreach (int side in new[] { 1, -1 })
             {
                 double nE = lineN * side, nN = -lineE * side;
-                var part = Clipper.Intersect(field, new Paths64 { HalfPlane(e, n, lineE, lineN, nE, nN) }, FillRule.NonZero)
-                    .Where(p => Inside(p, e + nE * 0.05, n + nN * 0.05)).ToList();
-                if (part.Count == 0) { beyond = null; break; }   // the line's middle is not in the field
+                var part = Beyond(field, e, n, lineE, lineN, nE, nN, 0);
+                if (part.Count == 0) { least = double.MaxValue; break; }   // the line's middle is not in the field
                 double area = part.Sum(p => Math.Abs(Clipper.Area(p))) / (TurnGround.Scale * TurnGround.Scale);
-                if (area >= least) continue;
-                (least, beyond, outE, outN) = (area, new Paths64(part), nE, nN);
+                if (area < least) (least, outE, outN) = (area, nE, nN);
             }
-            if (beyond == null || least < LeastArea) continue;
+            if (least is double.MaxValue or < LeastArea) continue;
             var (alongE, alongN) = WayAt(track, e, n);
-            double crossing = alongE * outE + alongN * outN;
-            if (Math.Abs(crossing) < LeastCrossing) continue;
-            if (crossing < 0) (alongE, alongN) = (-alongE, -alongN);
-            marks.Add(new Mark(e, n, outE, outN, alongE, alongN, lineE, lineN, beyond));
+            if (Math.Abs(alongE * outE + alongN * outN) < LeastCrossing) continue;
+            marks.Add(new Mark(e, n, lineE, lineN, outE, outN, Beyond(most, e, n, lineE, lineN, outE, outN, 0),
+                guidance.UTurnInset - (l.Distance ?? guidance.UTurnDistanceFromBoundary)));
         }
         if (marks.Count == 0) return null;
-        var ground = new MarkedGround(whole, marks);
-        ground.Take(_ => 0, ground);
-        return ground.OuterBoundary is { IsValid: true } ? ground : null;
-    }
 
-    /// <summary>The field with the lines <paramref name="out"/> metres further out along the passes.</summary>
-    internal Boundary Moved(double @out)
-    {
-        var moved = new Boundary();
-        Take(_ => @out, moved);
-        return moved.OuterBoundary is { IsValid: true } ? moved : Whole;
+        // Longer first, over the boundary behind a line; then cut at the lines.
+        if (!ReferenceEquals(whole, longer))
+        {
+            var parts = new Paths64(field);
+            foreach (var m in marks.Where(m => m.By > 0))
+                parts.AddRange(Clipper.Difference(Beyond(most, m.E, m.N, m.LineE, m.LineN, m.OutE, m.OutN, -OverlapM), Out(m, m.By), FillRule.NonZero));
+            field = Clipper.Union(parts, FillRule.NonZero);
+            whole = Like(whole, field) ?? whole;
+        }
+        var cut = new Paths64();
+        foreach (var m in marks)
+            cut.AddRange(m.By < 0 ? Beyond(field, m.E, m.N, m.LineE, m.LineN, m.OutE, m.OutN, m.By) : Clipper.Intersect(m.Beyond, Out(m, m.By), FillRule.NonZero));
+        var ground = new MarkedGround(whole, marks);
+        if (Like(whole, Clipper.Difference(field, cut, FillRule.NonZero)) is not { } left) return null;
+        ground.OuterBoundary = left.OuterBoundary;
+        ground.InnerBoundaries = whole.InnerBoundaries;
+        ground.HeadlandPolygon = whole.HeadlandPolygon;
+        ground.IsActive = whole.IsActive;
+        return ground;
     }
 
     /// <summary>How far ahead of <paramref name="at"/> on its way (<paramref name="wayE"/>, <paramref name="wayN"/>, a unit
-    /// vector) the turns are to start; null when no marked line is at this end of the pass.</summary>
-    internal double? Ahead(Vec3 at, double wayE, double wayN) => At(at, wayE, wayN)?.Ahead;
-
-    private (int Mark, double Ahead)? At(Vec3 at, double wayE, double wayN)
+    /// vector) the marked line at this end of the pass is; null when there is none.</summary>
+    internal double? Ahead(Vec3 at, double wayE, double wayN)
     {
-        (int Mark, double Ahead)? nearest = null;
-        for (int i = 0; i < _marks.Count; i++)
+        double? nearest = null;
+        foreach (var m in _marks)
         {
-            var m = _marks[i];
             double crossing = wayE * m.OutE + wayN * m.OutN;
             if (crossing < LeastCrossing) continue;
             double s = ((m.E - at.Easting) * m.OutE + (m.N - at.Northing) * m.OutN) / crossing;
             double e = at.Easting + wayE * (s + 0.3), n = at.Northing + wayN * (s + 0.3);
-            if (m.Beyond.Any(p => Inside(p, e, n)) && (nearest == null || s < nearest.Value.Ahead)) nearest = (i, s);
+            if (m.Beyond.Any(p => Inside(p, e, n)) && (nearest == null || s < nearest)) nearest = s;
         }
         return nearest;
     }
 
-    private void Take(Func<int, double> outs, Boundary into)
+    private static Boundary? Like(Boundary whole, Paths64 paths)
     {
-        var beyond = new Paths64();
-        for (int i = 0; i < _marks.Count; i++)
+        if (paths.Count == 0) return null;
+        var made = new Boundary
         {
-            var m = _marks[i];
-            double @out = outs(i);
-            beyond.AddRange(Clipper.Intersect(m.Beyond, new Paths64 {
-                HalfPlane(m.E + m.AlongE * @out, m.N + m.AlongN * @out, m.LineE, m.LineN, m.OutE, m.OutN) }, FillRule.NonZero));
-        }
-        var left = Clipper.Difference(Field(Whole), beyond, FillRule.NonZero);
-        into.OuterBoundary = left.Count > 0 ? TurnGround.ToPolygon(left.OrderByDescending(Clipper.Area).First(), Whole.OuterBoundary!) : null;
-        into.InnerBoundaries = Whole.InnerBoundaries;
-        into.HeadlandPolygon = Whole.HeadlandPolygon;
-        into.IsActive = Whole.IsActive;
+            OuterBoundary = TurnGround.ToPolygon(paths.OrderByDescending(Clipper.Area).First(), whole.OuterBoundary!),
+            InnerBoundaries = whole.InnerBoundaries, HeadlandPolygon = whole.HeadlandPolygon, IsActive = whole.IsActive,
+        };
+        return made.OuterBoundary.IsValid ? made : null;
     }
 
     private static Paths64 Field(Boundary whole)
@@ -168,6 +121,15 @@ public sealed class MarkedGround : Boundary
         if (!Clipper.IsPositive(field)) field.Reverse();
         return new Paths64 { field };
     }
+
+    // The parts of the field on the turning side of a line moved out by so many metres, those where the line's own middle is
+    // or, moved out, would be.
+    private static Paths64 Beyond(Paths64 field, double e, double n, double lineE, double lineN, double outE, double outN, double by) =>
+        new(Clipper.Intersect(field, new Paths64 { HalfPlane(e + outE * by, n + outN * by, lineE, lineN, outE, outN) }, FillRule.NonZero)
+            .Where(p => Inside(p, e + outE * 0.05, n + outN * 0.05)));
+
+    private static Paths64 Out(Mark m, double by) =>
+        new() { HalfPlane(m.E + m.OutE * by, m.N + m.OutN * by, m.LineE, m.LineN, m.OutE, m.OutN) };
 
     private static Path64 HalfPlane(double e, double n, double lineE, double lineN, double outE, double outN)
     {

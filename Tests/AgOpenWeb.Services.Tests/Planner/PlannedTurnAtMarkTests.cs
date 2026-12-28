@@ -9,49 +9,48 @@ using AgOpenWeb.Services.YouTurn.Planner;
 namespace AgOpenWeb.Services.Tests.Planner;
 
 /// <summary>
-/// The operator's marked line is where the planner's turns leave the pass, as the older method's do. The planner kept its turns
-/// inside the ground up to the line, so they began a turn's depth before it (23 m with a 6 m implement), and moving the
-/// line or the distance did not bring them to it (found 2026-12-27).
+/// The planner's turns keep to the operator's marked line as they keep to the field's boundary: as far inside it as the line's
+/// own distance says, or the general one, and over it where that is negative.
 /// </summary>
 [TestFixture]
 public class PlannedTurnAtMarkTests
 {
-    private const double InFromEnd = 60;
+    private const double InFromEnd = 60, General = 2;
     private const Along Way = Along.AgainstTrack;   // to the end at the field's edge: the other is in its middle
 
-    private static PlannedTurnRig Rig(out double at, int fixesToAnswer = 0, double from = 90)
+    private static PlannedTurnRig Rig(out ITurnPlanner whole, out double at, int fixesToAnswer = 0, double from = 90)
     {
         var rig = new PlannedTurnRig(PlannerCorpus.Cases().Single(c => c.Id == "Olival|AB 159 deg|6m-r6|soft|normal"), fixesToAnswer: fixesToAnswer);
-        var stretch = rig.Planner!.Stretches(-6).MaxBy(s => s.Length)!;
+        whole = rig.Planner!;   // of the field without a line: the planner after it knows the pass only up to the line
+        var stretch = whole.Stretches(-6).MaxBy(s => s.Length)!;
         at = stretch.Exit(Way) + InFromEnd;
-        rig.MarkTurnStarts(Line(rig, at));
+        rig.MarkTurnLimits(Line(whole, at));
         rig.PutOn(-6, from, Way);   // an obstacle's edge is at 101 m
         return rig;
     }
 
     // Square to the pass, at s metres along it.
-    private static TurnStart Line(PlannedTurnRig rig, double s)
+    private static TurnLimit Line(ITurnPlanner whole, double s, double? distance = null)
     {
-        var p = rig.Planner!.PointOn(-6, s, Way);
+        var p = whole.PointOn(-6, s, Way);
         double e = Math.Cos(p.Heading) * 5, n = -Math.Sin(p.Heading) * 5;
-        return new TurnStart(new Vec2(p.Easting - e, p.Northing - n), new Vec2(p.Easting + e, p.Northing + n));
+        return new TurnLimit(new Vec2(p.Easting - e, p.Northing - n), new Vec2(p.Easting + e, p.Northing + n), distance);
     }
 
-    // How far past the line the turn planned leaves the pass, metres.
-    private static double Off(PlannedTurnRig rig, double s)
+    // How far inside the line the turn planned stays, metres.
+    private static double Inside(PlannedTurnRig rig, ITurnPlanner whole, double s)
     {
-        var line = rig.Planner!.PointOn(-6, s, Way);
-        var start = rig.Last!.YouTurn!.TurnPath![0];
-        return (start.Easting - line.Easting) * Math.Sin(line.Heading) + (start.Northing - line.Northing) * Math.Cos(line.Heading);
+        var line = whole.PointOn(-6, s, Way);
+        return rig.Last!.YouTurn!.TurnPath!.Min(p => (line.Easting - p.Easting) * Math.Sin(line.Heading) + (line.Northing - p.Northing) * Math.Cos(line.Heading));
     }
 
     [Test]
-    public void The_turn_leaves_the_pass_at_the_marked_line()
+    public void The_turn_keeps_to_the_marked_line()
     {
-        using var rig = Rig(out double at);
+        using var rig = Rig(out var whole, out double at);
         for (int i = 0; i < 20; i++) rig.Fix();
         Assert.That(rig.Last!.YouTurn!.TurnPath, Is.Not.Null.And.Count.GreaterThan(2));
-        Assert.That(Off(rig, at), Is.EqualTo(0).Within(0.6));
+        Assert.That(Inside(rig, whole, at), Is.InRange(General - 0.1, General + 1));
         Assert.That(rig.Notices, Is.Empty);
         Assert.That(rig.DriveUntil(r => r.YouTurn?.IsExecuting == true, 6000), Is.True, "and it is driven");
         Assert.That(rig.DriveUntil(r => r.YouTurn?.IsExecuting != true, 4000), Is.True);
@@ -60,44 +59,42 @@ public class PlannedTurnAtMarkTests
         Assert.That(rig.CycleErrors, Is.Empty);
     }
 
+    [TestCase(8)]
+    [TestCase(0)]
     [TestCase(-3)]
-    [TestCase(5)]
-    public void The_turn_goes_with_the_line_moved_and_one_is_there_all_the_time(double by)
+    [TestCase(-12)]
+    public void Pushed_in_or_out_at_the_line_it_goes_with_it_and_one_is_there_all_the_time(double distance)
     {
-        using var rig = Rig(out double at, fixesToAnswer: 3);
+        using var rig = Rig(out var whole, out double at, fixesToAnswer: 3);
         for (int i = 0; i < 60; i++) rig.Fix();
-        Assert.That(Off(rig, at), Is.EqualTo(0).Within(0.6));
+        Assert.That(Inside(rig, whole, at), Is.InRange(General - 0.1, General + 1));
 
-        rig.MarkTurnStarts(Line(rig, at - by));
+        rig.MarkTurnLimits(Line(whole, at, distance));
         for (int i = 0; i < 60; i++) Assert.That(rig.Fix().YouTurn!.TurnPath, Is.Not.Null.And.Count.GreaterThan(2), "a turn is there");
-        Assert.That(Off(rig, at - by), Is.EqualTo(0).Within(0.6));
+        Assert.That(Inside(rig, whole, at), Is.InRange(distance - 0.1, distance + 1));
+    }
+
+    [Test]
+    public void Pushed_out_at_a_line_near_the_edge_it_goes_over_the_fields_boundary()
+    {
+        using var rig = Rig(out var whole, out double at);
+        rig.MarkTurnLimits(Line(whole, at - InFromEnd + 5, -12));
+        for (int i = 0; i < 30; i++) rig.Fix();
+        var judge = new TurnJudge(rig.Case.Inputs);
+        Assert.That(rig.Last!.YouTurn!.TurnPath!.Min(p => judge.FenceDistance(p.Easting, p.Northing)), Is.InRange(-12.0, -3.0));
+        Assert.That(rig.DriveUntil(r => r.YouTurn?.IsExecuting == true, 12000), Is.True, "and it is driven");
+        Assert.That(rig.DriveUntil(r => r.YouTurn?.IsExecuting != true, 4000), Is.True);
+        Assert.That(rig.AutoSteerOn, Is.True, "with the steering on");
+        Assert.That(rig.Turns, Has.Count.EqualTo(1));
     }
 
     [Test]
     public void An_obstacle_before_the_line_is_gone_round_and_the_turn_is_at_the_line_after_it()
     {
-        using var rig = Rig(out double at, from: 170);
+        using var rig = Rig(out var whole, out double at, from: 170);
         for (int i = 0; i < 40; i++) rig.Fix();
-        var planner = rig.Planner;
-        for (int i = 0; i < 40; i++) rig.Fix();
-        Assert.That(rig.Planner, Is.SameAs(planner), "the way round moves no line");
         Assert.That(rig.DriveUntil(r => r.Guidance?.HowManyPathsAway != -6 || r.YouTurn is { IsExecuting: false, TurnPath: { Count: > 2 } }
-            && Math.Abs(Off(rig, at)) < 0.6, 6000), Is.True);
+            && Inside(rig, whole, at) is > General - 0.1 and < General + 1, 6000), Is.True);
         Assert.That(rig.Last!.Guidance!.HowManyPathsAway, Is.EqualTo(-6), "the turn is at the line");
-    }
-
-    [Test]
-    public void With_too_little_field_beyond_the_line_the_turn_starts_before_it_and_the_search_rests()
-    {
-        using var rig = Rig(out double at);
-        rig.MarkTurnStarts(Line(rig, at - InFromEnd + 5));
-        for (int i = 0; i < 30; i++) rig.Fix();
-        var turn = rig.Last!.YouTurn!.TurnPath;
-        var planner = rig.Planner;
-        Assert.That(turn, Is.Not.Null.And.Count.GreaterThan(2));
-        Assert.That(Off(rig, at - InFromEnd + 5), Is.LessThan(-1));
-        for (int i = 0; i < 30; i++) rig.Fix();
-        Assert.That(rig.Last!.YouTurn!.TurnPath, Is.SameAs(turn));
-        Assert.That(rig.Planner, Is.SameAs(planner), "not planned over and over");
     }
 }

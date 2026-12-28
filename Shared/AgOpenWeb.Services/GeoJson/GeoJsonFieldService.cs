@@ -82,7 +82,14 @@ public partial class GeoJsonFieldService
     /// </summary>
     public static bool Exists(string fieldDirectory)
     {
-        return File.Exists(Path.Combine(fieldDirectory, FileName));
+        return IsThere(Path.Combine(fieldDirectory, FileName));
+    }
+
+    // (while a save puts the new file in the old one's place there is none for a moment)
+    private static bool IsThere(string path)
+    {
+        if (File.Exists(path)) return true;
+        lock (FileLock) return File.Exists(path);
     }
 
     // Several savers read-modify-write the file at different times, some off the UI thread.
@@ -171,16 +178,18 @@ public partial class GeoJsonFieldService
             .Where(p => p.TrackPoints.Count > 0)
             .Select(p => BuildHeadlandPathFeature(geo, p)));
 
-    /// <summary>Replace the lines where the field's U-turns start.</summary>
-    public static void SaveTurnStarts(string fieldDirectory, IReadOnlyList<TurnStart> starts) =>
-        ReplaceRole(fieldDirectory, FeatureRoles.TurnStart, geo => starts.Select(s => new GeoJsonFeature
+    /// <summary>Replace the lines the field's U-turns keep to.</summary>
+    public static void SaveTurnLimits(string fieldDirectory, IReadOnlyList<TurnLimit> limits) =>
+        ReplaceRole(fieldDirectory, FeatureRoles.TurnLimit, geo => limits.Select(l => new GeoJsonFeature
         {
             Geometry = new GeoJsonGeometry
             {
                 Type = GeoJsonTypes.LineString,
-                Coordinates = geo.ToGeoJsonCoordinates(new[] { s.A, s.B }).Select(c => (object)c).ToArray(),
+                Coordinates = geo.ToGeoJsonCoordinates(new[] { l.A, l.B }).Select(c => (object)c).ToArray(),
             },
-            Properties = new Dictionary<string, object?> { [FieldPropertyKeys.Role] = FeatureRoles.TurnStart },
+            Properties = l.Distance is { } distance
+                ? new Dictionary<string, object?> { [FieldPropertyKeys.Role] = FeatureRoles.TurnLimit, [FieldPropertyKeys.Distance] = distance }
+                : new Dictionary<string, object?> { [FieldPropertyKeys.Role] = FeatureRoles.TurnLimit },
         }));
 
     /// <summary>
@@ -207,6 +216,53 @@ public partial class GeoJsonFieldService
 
     public static HeadlandLine LoadHeadlandLine(string fieldDirectory) =>
         new() { Tracks = ReadRole(fieldDirectory, FeatureRoles.HeadlandLine, ReadHeadlandPath) };
+
+    // ---------- saves made on the host loop, written off it (#1245) ----------
+
+    /// <summary>
+    /// A save of a field file, made now and written later by the field writer (#1245,
+    /// <see cref="Fields.FieldFileWriter"/>). Its content is taken when it is made (the features built from
+    /// the objects as they are, the points copied), so the writer never reads the caller's live state.
+    /// <see cref="Key"/> names the file and the part of it the save replaces: a newer save of the same part
+    /// replaces one still waiting. Null for one that keeps its place in the queue (a delete after appends).
+    /// </summary>
+    public sealed record FieldWrite(string? Key, Action Write);
+
+    public static FieldWrite PrepareSaveTracks(string fieldDirectory, IReadOnlyList<Models.Track.Track> tracks) =>
+        PrepareRole(fieldDirectory, FeatureRoles.Track, geo => TrackFeatures(geo, tracks));
+
+    public static FieldWrite PrepareSaveFlags(string fieldDirectory, IEnumerable<Flag> flags) =>
+        PrepareRole(fieldDirectory, FeatureRoles.Flag, geo => flags.Select(f => BuildFlagFeature(geo, f)));
+
+    public static FieldWrite PrepareSaveHeadlandLine(string fieldDirectory, HeadlandLine headlandLine) =>
+        PrepareRole(fieldDirectory, FeatureRoles.HeadlandLine, geo => headlandLine.Tracks
+            .Where(p => p.TrackPoints.Count > 0)
+            .Select(p => BuildHeadlandPathFeature(geo, p)));
+
+    public static FieldWrite PrepareRemoveHeadlandPolygon(string fieldDirectory) =>
+        PrepareRole(fieldDirectory, FeatureRoles.Headland, _ => Array.Empty<GeoJsonFeature>());
+
+    /// <summary>Save the recorded path in use, or (with null) remove it.</summary>
+    public static FieldWrite PrepareSaveCurrentRecordedPath(string fieldDirectory, IReadOnlyList<RecPathPoint>? points)
+    {
+        var copy = points?.ToArray();
+        return new(Path.Combine(fieldDirectory, RecordedPathsFileName) + "#current", copy == null
+            ? () => DeleteCurrentRecordedPath(fieldDirectory)
+            : () => SaveCurrentRecordedPath(fieldDirectory, copy));
+    }
+
+    /// <summary>Delete the contours, after the strips appended before it.</summary>
+    public static FieldWrite PrepareDeleteContours(string fieldDirectory) => new(null, () => DeleteContours(fieldDirectory));
+
+    // The features are built here, with the field's origin as its file has it; the write checks that the
+    // file still has that origin before it puts them in.
+    private static FieldWrite PrepareRole(string fieldDirectory, string role, Func<Projection, IEnumerable<GeoJsonFeature>> build)
+    {
+        var geo = CachedProjectionOfField(fieldDirectory);
+        var features = build(geo).ToList();
+        return new(Path.Combine(fieldDirectory, FileName) + "#" + role, () => ReplaceRole(fieldDirectory, role, now =>
+            now.SameOrigin(geo) ? features : throw new InvalidDataException("the field's origin changed after the save was made")));
+    }
 
     private static IEnumerable<GeoJsonFeature> TrackFeatures(Projection geo, IReadOnlyList<Models.Track.Track> tracks) =>
         tracks.Where(t => t.Points.Count >= 2).Select(t => BuildTrackFeature(geo, t)).ToList();
@@ -240,7 +296,7 @@ public partial class GeoJsonFieldService
 
     private static GeoJsonFeatureCollection ReadCollection(string path)
     {
-        if (!File.Exists(path))
+        if (!IsThere(path))
             throw new FileNotFoundException("field.geojson not found", path);
         try { return Parse(path); }
         catch (Exception ex) when (ex is JsonException or InvalidDataException)
@@ -258,7 +314,7 @@ public partial class GeoJsonFieldService
     }
 
     private static GeoJsonFeatureCollection Parse(string path) =>
-        JsonSerializer.Deserialize<GeoJsonFeatureCollection>(File.ReadAllText(path), SerializerOptions)
+        JsonSerializer.Deserialize<GeoJsonFeatureCollection>(AtomicJsonFile.ReadText(path), SerializerOptions)
             ?? throw new InvalidDataException("Failed to deserialize GeoJSON");
 
     /// <summary>A field from before the copies were kept (or from a stick) has one from when it is first opened, not first changed.</summary>
@@ -282,7 +338,7 @@ public partial class GeoJsonFieldService
     public static int FormatVersion(string fieldDirectory)
     {
         var path = Path.Combine(fieldDirectory, FileName);
-        if (!File.Exists(path)) return CurrentFormatVersion;
+        if (!IsThere(path)) return CurrentFormatVersion;
         try { return FormatVersionOf(ReadCollection(path)); }
         catch (Exception ex) when (ex is InvalidDataException or JsonException or IOException) { return CurrentFormatVersion; }
     }
@@ -341,11 +397,7 @@ public partial class GeoJsonFieldService
     /// </summary>
     public static (Models.Field field, List<Models.Track.Track> tracks) Load(string fieldDirectory)
     {
-        var path = Path.Combine(fieldDirectory, FileName);
-        if (!File.Exists(path))
-            throw new FileNotFoundException("field.geojson not found", path);
-
-        var fc = ReadCollection(path);
+        var fc = ReadCollection(Path.Combine(fieldDirectory, FileName));
 
         // We need the origin first to set up coordinate conversion
         var metaFeature = MetadataOf(fc);
@@ -377,7 +429,7 @@ public partial class GeoJsonFieldService
         var geo = new Projection(originLat, originLon);
         var boundary = new Boundary();
         var tracks = new List<Models.Track.Track>();
-        var turnStarts = new List<TurnStart>();
+        var turnLimits = new List<TurnLimit>();
 
         foreach (var feature in fc.Features)
         {
@@ -410,16 +462,17 @@ public partial class GeoJsonFieldService
                         tracks.Add(track);
                     break;
 
-                case FeatureRoles.TurnStart:
+                case FeatureRoles.TurnLimit:
                     var ends = ReadLineStringCoords(feature.Geometry);
                     if (ends is { Count: 2 } && geo.FromGeoJsonCoordinatesVec3(ends) is { Count: 2 } ab)
-                        turnStarts.Add(new TurnStart(new Vec2(ab[0].Easting, ab[0].Northing), new Vec2(ab[1].Easting, ab[1].Northing)));
+                        turnLimits.Add(new TurnLimit(new Vec2(ab[0].Easting, ab[0].Northing), new Vec2(ab[1].Easting, ab[1].Northing),
+                            HasProp(feature, FieldPropertyKeys.Distance) ? TurnLimit.Kept(GetDoubleProp(feature, FieldPropertyKeys.Distance)) : null));
                     break;
 
             }
         }
 
-        boundary.TurnStarts = turnStarts;
+        boundary.TurnLimits = turnLimits;
         if (boundary.OuterBoundary != null || boundary.InnerBoundaries.Count > 0 || boundary.HeadlandPolygon != null)
             field.Boundary = boundary;
 
@@ -436,9 +489,15 @@ public partial class GeoJsonFieldService
     private sealed class Projection
     {
         private readonly LocalPlane _plane;
+        private readonly double _originLat, _originLon;
 
-        public Projection(double originLat, double originLon) =>
+        public Projection(double originLat, double originLon)
+        {
+            (_originLat, _originLon) = (originLat, originLon);
             _plane = new LocalPlane(new Wgs84(originLat, originLon), new SharedFieldProperties());
+        }
+
+        public bool SameOrigin(Projection other) => _originLat == other._originLat && _originLon == other._originLon;
 
         public (double lat, double lon) ToWgs84(Vec2 local)
         {

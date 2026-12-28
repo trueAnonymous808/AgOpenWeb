@@ -25,7 +25,12 @@ namespace AgOpenWeb.Services.Isobus;
 /// every <see cref="ResendInterval"/> until the heartbeat shows it, for at most
 /// <see cref="RequestTimeout"/>. The last request is sent again when a task controller
 /// comes back (restarted) reporting the other setting. A change that arrives with no
-/// request of ours pending was made somewhere else and is followed, not undone.</item>
+/// request of ours pending was made somewhere else and is followed, not undone; automatic is
+/// then confirmed once, on which the task controller sends the implement all its sections
+/// (AOG-TaskController 1.20 sends them only when they change: put to automatic at its own terminal,
+/// the implement heard of none for 18 s, 2026-12-28). While no implement is there
+/// (section count 0, for some seconds after its start), the flag says nothing: the last
+/// request waits for the implement.</item>
 /// <item><b>PGN 243 (0xF3)</b> to the task controller: the open field's name, empty when it
 /// closes, and again when a task controller is heard after a silence, so it keeps its totals
 /// per field (#1164).</item>
@@ -148,13 +153,19 @@ public sealed class IsobusTaskControllerService : IIsobusTaskControllerService
             // app, restarted): told the open field, as AgOpenGPS CISOBUS.DeserializeHeartbeat does (#1164).
             if (!wasAlive && _fields != null)
                 _udp.SendToModules(PgnBuilder.BuildIsobusFieldNamePgn(OpenFieldName()));
+            bool switchedOn = enabled && !_enabled && wasAlive && _sectionCount > 0 && count > 0;
             _enabled = enabled;
             _clientCount = clients;
             _sectionCount = count;
             _reported = reported;
 
+            if (switchedOn && _pendingUntil == null) Send(true, now);
             if (_wanted is not bool wanted) return;
-            if (wanted == enabled)
+            if (count == 0)
+            {
+                _pendingUntil = now + RequestTimeout;
+            }
+            else if (wanted == enabled)
             {
                 _pendingUntil = null;
             }

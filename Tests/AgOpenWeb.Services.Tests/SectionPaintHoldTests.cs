@@ -72,4 +72,51 @@ public class SectionPaintHoldTests
         Drive(10);
         Assert.That(Painted(), Is.GreaterThan(0), "the module answers again: painting resumes");
     }
+
+    private int[] PaintedSections()
+    {
+        var n = _coverage.ReceivedCalls().Where(c => c.GetMethodInfo().Name == nameof(ICoverageMapService.AddCoveragePoint))
+            .Select(c => (int)c.GetArguments()[0]!).Distinct().OrderBy(i => i).ToArray();
+        _coverage.ClearReceivedCalls();
+        return n;
+    }
+
+    // An ISOBUS implement's own word (IsobusPainting) against the program's sections.
+    [Test]
+    public void A_section_painted_as_reported_follows_the_implement_and_the_others_themselves()
+    {
+        Drive(10);
+        Assume.That(PaintedSections(), Is.EqualTo(new[] { 0, 1 }));
+        ulong bits = _sections.GetSectionBits64();
+
+        _sections.PaintAsReported = new ImplementSections(0b01, 0b00);   // the first is shut
+        Drive(5); PaintedSections(); Drive(10);
+        Assert.That(PaintedSections(), Is.EqualTo(new[] { 1 }));
+        Assert.That(_sections.GetSectionBits64(), Is.EqualTo(bits), "what goes to the valves stays");
+
+        _sections.SetAllSections(SectionButtonState.Off);
+        _sections.PaintAsReported = new ImplementSections(0b11, 0b10);   // worked at its own terminal: the second is open
+        Drive(5); PaintedSections(); Drive(10);
+        Assert.That(PaintedSections(), Is.EqualTo(new[] { 1 }), "open, though the program has it off");
+        Assert.That(_sections.GetSectionBits64(), Is.Zero);
+
+        _sections.HoldPainting = true;
+        Drive(5); PaintedSections(); Drive(10);
+        Assert.That(PaintedSections(), Is.Empty, "held: nothing");
+
+        _sections.HoldPainting = false;
+        _sections.PaintAsReported = null;
+        Drive(5); PaintedSections(); Drive(10);
+        Assert.That(PaintedSections(), Is.Empty, "by the program's own again: off");
+    }
+
+    [Test]
+    public void Standing_or_slow_an_automatic_section_that_the_implement_has_open_goes_on_being_painted()
+    {
+        _sections.SetAllSections(SectionButtonState.Auto);
+        ConfigurationStore.Instance.Tool.SlowSpeedCutoff = 20;   // the program shuts them
+        _sections.PaintAsReported = new ImplementSections(0b11, 0b11);
+        Drive(20);
+        Assert.That(PaintedSections(), Is.EqualTo(new[] { 0, 1 }));
+    }
 }

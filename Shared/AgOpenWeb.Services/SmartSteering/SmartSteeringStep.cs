@@ -454,14 +454,15 @@ internal sealed class SmartSteeringStep
         double v = kmh / 3.6;
         FillPath(input.Track!, output, Math.Max(25, v * (Config.HorizonS + 1) + 10));
         LearnCentre(output.CrossTrackError - _centreM - FieldShiftM, v, false, !curved);
-        if (ModelSteers) JoinTurn();
+        bool begun = ModelSteers && JoinTurn(input.PivotPosition, v);
         double sideHill = input.ImuRoll != 88888 ? input.ImuRoll * -input.SideHillCompFactor : 0;
         double deg;
         if (ModelSteers)
         {
-            _inTurn = StillTurned(output.CrossTrackError, input.PivotPosition.Heading, sideHill);
+            _inTurn = StillTurned(output.CrossTrackError, input.PivotPosition.Heading, sideHill) || begun;
+            _easedPath = begun && _easing.WayM > 0;
             deg = ModelDeg(input.PivotPosition, v, sideHill, input.ImuRoll, input.MaxSteerAngle);
-            _inTurn = false;
+            _inTurn = _easedPath = false;
             if (!double.IsFinite(deg)) return output.SteerAngle;
             _byModel = true;
             deg += sideHill;
@@ -514,14 +515,25 @@ internal sealed class SmartSteeringStep
     /// <summary>The planned U-turn the tractor will leave its pass by, not begun yet; null: none.</summary>
     public IReadOnlyList<Vec3>? TurnAhead { get; set; }
 
+    /// <summary>The passes at the two ends of that turn, or of the one being driven.</summary>
+    public YouTurn.TurnEnds TurnEnds { get; set; }
+
     /// <summary>
     /// The path ahead goes over into the planned turn where that leaves the pass. Known only once the tractor was on it, the turn
     /// was begun from straight wheels: a motor of 9 degrees a second was metres late, and swung out of the turn.
+    /// True: the turn's own plan steers already. It leads the wheels over just where the turn begins; handed over there only, they
+    /// were on their way since two metres before it, went back and came again.
     /// </summary>
-    private void JoinTurn()
+    private bool JoinTurn(Vec3 pivot, double v)
     {
-        if (TurnAhead is not { Count: > 2 } turn || _path.Count < 2) return;
+        if (TurnAhead is not { Count: > 2 } planned || _path.Count < 2) return false;
+        var turn = Eased(planned, v);
         Vec3 start = turn[0];
+        double sooner = _easing.WayM > 0 ? v * TurnPlanAheadS + 1 : 0, before = 0;
+        double gone = (pivot.Easting - start.Easting) * Math.Sin(start.Heading) + (pivot.Northing - start.Northing) * Math.Cos(start.Heading);
+        double aside = (pivot.Easting - start.Easting) * Math.Cos(start.Heading) - (pivot.Northing - start.Northing) * Math.Sin(start.Heading);
+        if (_easing.WayM > 0 && gone > 0 && gone < _easing.WayM && Math.Abs(aside) < 0.5 && Math.Abs(PathAhead.Wrap(pivot.Heading - start.Heading)) < 0.6)
+            return FillTurnPath(planned, turn, pivot, true);
         for (int i = 0; i + 1 < _path.Count; i++)
         {
             double de = _path[i + 1].Easting - _path[i].Easting, dn = _path[i + 1].Northing - _path[i].Northing;
@@ -529,21 +541,29 @@ internal sealed class SmartSteeringStep
             if (len < 0.01) continue;
             double along = ((start.Easting - _path[i].Easting) * de + (start.Northing - _path[i].Northing) * dn) / len;
             double beside = ((start.Easting - _path[i].Easting) * dn - (start.Northing - _path[i].Northing) * de) / len;
-            if (along < 0 || along > len || Math.Abs(beside) > 0.5) continue;
-            if (Math.Abs(PathAhead.Wrap(Math.Atan2(turn[1].Easting - start.Easting, turn[1].Northing - start.Northing) - Math.Atan2(de, dn))) > 0.6) return;
+            if (along < 0 || along > len || Math.Abs(beside) > 0.5) { before += len; continue; }
+            if (Math.Abs(PathAhead.Wrap(Math.Atan2(turn[1].Easting - start.Easting, turn[1].Northing - start.Northing) - Math.Atan2(de, dn))) > 0.6) return false;
             _path.RemoveRange(i + 1, _path.Count - i - 1);
             // (the pass's own points to the turn: the heading here is read off the next bend, which may be 20 m away)
             Vec2 from = _path[i];
             for (double d = Math.Max(1, along - 3); d < along - 0.5; d += 1) _path.Add(new Vec2(from.Easting + de / len * d, from.Northing + dn / len * d));
+            // The eased turn is come onto by its tangent, a curved pass is a centimetre or two beside that: with a point of the
+            // pass 70 cm before it, it was a bend of 6 degrees one way and one of 4 the other, and the wheels were sent after them
+            while (_easing.WayM > 0 && _path.Count > 1 && Math.Abs(_path[^1].Easting - start.Easting) + Math.Abs(_path[^1].Northing - start.Northing) < JoinWithinM)
+                _path.RemoveAt(_path.Count - 1);
             foreach (var p in turn)
             {
                 double e = p.Easting - _path[^1].Easting, n = p.Northing - _path[^1].Northing;
                 if (e * e + n * n > 0.05 * 0.05) _path.Add(new Vec2(p.Easting, p.Northing));
             }
+            OnAlongThePass(turn);
             PathAhead.DropPointAtStart(_path);
-            return;
+            return before + along < sooner;
         }
+        return false;
     }
+
+    private const double TurnPlanAheadS = 2, JoinWithinM = 3;
 
     // ---- the angle along a U-turn ----
 
@@ -566,8 +586,9 @@ internal sealed class SmartSteeringStep
     }
 
     private Vec3 _turnFirst;
-    private int _turnCount, _turnAt;
-    internal int TurnPoint => _turnAt;
+    private int _turnCount, _turnPoints, _turnAt;
+    /// <summary>Where on the turn the tractor is, as a point of the planned one.</summary>
+    internal int TurnPoint => (int)Math.Round(_easing.OfPlanned(_turnAt / (double)Math.Max(1, _turnPoints)) * _turnCount);
 
     /// <summary>
     /// The angle along the path of a U-turn (degrees, within the limit): MPC plans it with the wheels'
@@ -587,7 +608,7 @@ internal sealed class SmartSteeringStep
     {
         double kmh = Math.Abs(speedKmh);
         if (!(_simulator || _moduleHere) || isReverse || kmh < MinSpeedKmh || turnPath.Count < 3) return double.NaN;
-        if (!FillTurnPath(turnPath, pivot, !calmed)) { NotNow(); return double.NaN; }
+        if (!FillTurnPath(turnPath, calmed ? turnPath : Eased(turnPath, kmh / 3.6), pivot, !calmed)) { NotNow(); return double.NaN; }
         AsideM = FieldShiftM = 0;
         _calmed = calmed;
         // held as a line is, by the chosen method, with the learnt centre and the slope: driven as a turn, the tractor
@@ -604,14 +625,23 @@ internal sealed class SmartSteeringStep
             pivot = new Vec3(pivot.Easting + shift * pn, pivot.Northing - shift * pe, pivot.Heading);
         }
         (_inTurn, _onWay) = (!held, held);
+        _easedPath = !calmed && _easing.WayM > 0;
         if (!calmed) _turnT = _t;
         double deg = ModelDeg(pivot, v, sideHill, held ? rollDeg : double.NaN, maxDeg) + sideHill;
-        _inTurn = _onWay = false;
+        _inTurn = _onWay = _easedPath = false;
         if (!double.IsFinite(deg)) return double.NaN;
         _byModel = true;
         return Math.Clamp(deg, -maxDeg, maxDeg);
     }
 
+    private readonly TurnEasing _easing = new();
+
+    // the planned turn as the wheels can drive it at this speed
+    private IReadOnlyList<Vec3> Eased(IReadOnlyList<Vec3> turn, double v) =>
+        _easedTurn = _easing.Eased(turn, WheelbaseM, v, RateToModel(PlanRateDegS(double.NaN), v), TurnEnds);
+    private IReadOnlyList<Vec3>? _easedTurn;
+
+    private bool _easedPath;   // the path is a turn eased for the wheels: the plan starts from the angle it asks for itself
     private bool _inTurn, _calmed, _onWay;   // _onWay: along a contour or a route, held as a line is
     // Neither an IMU nor two antennas: the heading comes from the fixes and jumps by a degree, and the wheels went after it, 9
     // degrees from side to side. Calmer by this much they stand still, as close to the line; not in a bend, which it would cut.
@@ -633,17 +663,19 @@ internal sealed class SmartSteeringStep
 
     // The path from where the tractor is on. A turn crosses itself or runs back beside its own beginning, so the place is
     // looked for only a little way on from the last one, and never where the path runs the other way.
-    private bool FillTurnPath(IReadOnlyList<Vec3> turn, Vec3 pivot, bool fromStart)
+    // (planned: the turn as it was planned, which tells whether it is still the same one; turn: the same, or eased for the wheels)
+    private bool FillTurnPath(IReadOnlyList<Vec3> planned, IReadOnlyList<Vec3> turn, Vec3 pivot, bool fromStart)
     {
-        bool same = turn.Count == _turnCount && turn[0].Easting == _turnFirst.Easting && turn[0].Northing == _turnFirst.Northing;
+        bool same = planned.Count == _turnCount && turn.Count == _turnPoints && planned[0].Easting == _turnFirst.Easting && planned[0].Northing == _turnFirst.Northing;
         double from = FindOnTurn(turn, pivot, fromStart, same, out int found, out Vec2 at);
         // The same turn driven a second time (the operator went back to the pass, and the same one was planned again): the last
         // place is still at its end, 28 m from here, and the wheels were turned to the stop for it. Looked for afresh.
         if (same && from > LostOnTurnM && FindOnTurn(turn, pivot, fromStart, false, out int anew, out Vec2 there) < from / 2) (found, at) = (anew, there);
         _path.Clear();
         if (found < 0) return false;
-        _turnFirst = turn[0];
-        _turnCount = turn.Count;
+        _turnFirst = planned[0];
+        _turnCount = planned.Count;
+        _turnPoints = turn.Count;
         _turnAt = found;
         _path.Add(at);
         for (int i = found + 1; i < turn.Count; i++)
@@ -651,8 +683,17 @@ internal sealed class SmartSteeringStep
             double de = turn[i].Easting - _path[^1].Easting, dn = turn[i].Northing - _path[^1].Northing;
             if (de * de + dn * dn > 0.05 * 0.05) _path.Add(new Vec2(turn[i].Easting, turn[i].Northing));
         }
+        if (fromStart) OnAlongThePass(turn);
         PathAhead.DropPointAtStart(_path);
         return _path.Count > 1;
+    }
+
+    // The plan looks further ahead than the turn goes: on along the pass it comes onto, which may be a curve.
+    private void OnAlongThePass(IReadOnlyList<Vec3> turn)
+    {
+        double gone = ReferenceEquals(turn, _easedTurn) ? _easing.BeyondEndM : 0;
+        for (int i = (int)(gone / YouTurn.TurnEnds.ApartM) + 1; i < (TurnEnds.After?.Count ?? 0); i++)
+            _path.Add(new Vec2(TurnEnds.After![i].Easting, TurnEnds.After[i].Northing));
     }
 
     private const double LostOnTurnM = 2.5;
@@ -802,6 +843,8 @@ internal sealed class SmartSteeringStep
 
     private const double TightBend = 1 / 20.0;   // 1/m
 
+    private double[] _follow = Array.Empty<double>();
+
     private double MpcDeg(Vec3 pivot, double v, double wheelbase, double wheels, double sideHill, double maxDeg, double off, double headingOff, bool fresh)
     {
         // the angles sent in the last dead time reach the wheels before anything asked now
@@ -833,6 +876,14 @@ internal sealed class SmartSteeringStep
             _mpc.KeepWayBack = 0;
         }
         if (fresh || _t - _lastMpcT > 1) _mpc.ForgetWarmStart();
+        _mpc.Follow = null;
+        if (_inTurn && _easedPath)
+        {
+            int n = (int)Math.Round(_mpc.HorizonS / _mpc.StepS);
+            if (_follow.Length != n) _follow = new double[n];
+            TurnEasing.WheelsAlong(_path, v * WheelLagS, v * _mpc.StepS, wheelbase, -_offsetDeg, _follow);
+            _mpc.Follow = _follow;
+        }
         long began = Stopwatch.GetTimestamp();
         double deg = _mpc.Solve(new MpcSteering.State
         {

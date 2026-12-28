@@ -74,7 +74,7 @@ Their points are `[longitude, latitude, heading]`: drop the third value, which i
 | `inner-boundary` | Polygon, as above | 0 or more | `isDriveThrough`, `isHard`, `areaHectares` |
 | `headland` | Polygon, as above | 0 or 1 | `isDriveThrough`, `isHard`, `areaHectares` (only geometry is read) |
 | `track` | LineString with headings, ≥ 2 points | 0 or more | `name`, `trackType`, `isClosed`, `noPassOffset`, `nudgeDistance`, `isVisible`, `passWidth` and `nudge` (optional) |
-| `turn-start` | LineString of two points | 0 or more | none; the straight line through them, to the boundary either way, is where the U-turns start at that end (AgOpenWeb only) |
+| `turn-start` | LineString of two points | 0 or more | `distance` (optional); the straight line through them, to the boundary either way, is the land's edge that the U-turns at that end keep to: `distance` m inside it, over it when negative, as far as from the boundary without it (AgOpenWeb only) |
 | `flag` | Point `[lon, lat]` | 0 or more | `name`, `color`, `id`, `notes` (optional) |
 | `headland-line` | LineString with headings | 0 or more | `name`, `moveDistance`, `mode`, `aPointIndex` |
 | `background-image` | Polygon: image corners NW, NE, SE, SW, NW | 0 or 1 | `image` (file name, normally `background.png`); optional `mercatorMinX`, `mercatorMaxX`, `mercatorMinY`, `mercatorMaxY` |
@@ -282,7 +282,7 @@ Not carried by AgShare today, and required (AgShare must carry all of them): hea
 | Track settings `isClosed`, `noPassOffset`, `nudgeDistance`, `isVisible`, and track types other than AB and curve | `track` features | Parse |
 | Boundary flags `isHard`, `isDriveThrough` | Boundary features | Parse |
 | Headland polygon | `headland` feature | Parse |
-| Turn start lines | `turn-start` features | Parse |
+| Lines the U-turns keep to | `turn-start` features | Parse |
 | Flags | `flag` features | Parse |
 | Headland lines | `headland-line` features | Parse |
 | Background image | `background-image` feature + the PNG it names | Parse placement, carry image |

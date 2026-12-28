@@ -122,7 +122,8 @@ public class IsoXmlImportTests
     /// <summary>The whole From ISO-XML command, as the web dialog sends it, waited for.</summary>
     private async Task<(MainViewModel vm, string? failure)> Import(string entry, string name)
     {
-        var b = new MainViewModelBuilder { FieldService = new FieldService() };
+        var fields = new FieldService();
+        var b = new MainViewModelBuilder { FieldService = fields };
         b.SettingsService.Settings.Returns(new AppSettings { FieldsDirectory = FieldsDir });
         var vm = b.Build();
         string? failure = null;
@@ -130,6 +131,7 @@ public class IsoXmlImportTests
         vm.RemoteCreateFromIsoXml(entry, name);
         var running = ((IAsyncRelayCommand)vm.ConfirmIsoXmlImportDialogCommand!).ExecutionTask;
         if (running != null) await running;
+        fields.FlushWrites(TimeSpan.FromSeconds(5)); // (the tests read the files themselves)
         return (vm, failure);
     }
 

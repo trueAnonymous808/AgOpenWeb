@@ -73,8 +73,29 @@ public class CloseFieldIsoXmlExportTests
         });
     }
 
+    [Test]
+    public async Task A_field_deleted_right_after_it_is_closed_stays_deleted()
+    {
+        for (int i = 0; i < 5; i++)
+        {
+            var (fields, dir) = await Closed();
+            fields.DeleteField(dir);
+            await Task.Delay(100);
+            Assert.That(Directory.Exists(dir), Is.False);
+        }
+    }
+
     /// <summary>Opens a field with an AB line and a curve, closes it, and gives the TASKDATA.XML the close wrote.</summary>
     private async Task<string> ExportOnClose()
+    {
+        var (fields, dir) = await Closed();
+        Assert.That(fields.FlushWrites(TimeSpan.FromSeconds(10)), Is.True);
+        var file = Path.Combine(dir, "zISOXML", "v4", "TASKDATA.XML");
+        Assert.That(file, Does.Exist, "no ISO-XML export on close");
+        return File.ReadAllText(file);
+    }
+
+    private async Task<(FieldService Fields, string Dir)> Closed()
     {
         var dir = Path.Combine(_root, "Export");
         Directory.CreateDirectory(dir);
@@ -99,18 +120,7 @@ public class CloseFieldIsoXmlExportTests
         Assume.That(vm.SavedTracks, Has.Count.EqualTo(2), "the field's tracks were not loaded");
 
         await vm.CloseFieldAsync();
-
-        // Written in the background: wait for it.
-        var file = Path.Combine(dir, "zISOXML", "v4", "TASKDATA.XML");
-        for (int i = 0; i < 100 && !File.Exists(file); i++) await Task.Delay(50);
-        Assert.That(file, Does.Exist, "no ISO-XML export on close");
-        string xml = "";
-        for (int i = 0; i < 20; i++)
-        {
-            try { xml = File.ReadAllText(file); if (xml.Contains("</ISO11783_TaskData>")) break; } catch (IOException) { }
-            await Task.Delay(50);
-        }
-        return xml;
+        return ((FieldService)b.FieldService, dir);
     }
 
     /// <summary>An assembly named <paramref name="name"/> carrying <paramref name="informationalVersion"/>, loaded in

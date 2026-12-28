@@ -33,10 +33,10 @@ public class Boundary
     public BoundaryPolygon? HeadlandPolygon { get; set; }
 
     /// <summary>
-    /// Where the U-turns start, as the operator marked it on the field's map (Draw AB window). Replaced
-    /// as a whole at a change, never edited: the GPS cycle reads it.
+    /// The land's edges the U-turns keep to, as the operator marked them on the field's map (Draw AB window).
+    /// Replaced as a whole at a change, never edited: the GPS cycle reads it.
     /// </summary>
-    public IReadOnlyList<TurnStart> TurnStarts { get; set; } = System.Array.Empty<TurnStart>();
+    public IReadOnlyList<TurnLimit> TurnLimits { get; set; } = System.Array.Empty<TurnLimit>();
 
     /// <summary>
     /// Whether this boundary is turned on for display/guidance

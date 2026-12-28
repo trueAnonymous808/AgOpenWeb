@@ -79,6 +79,7 @@ public class EasyDriveTests
     [TearDown]
     public void TearDown()
     {
+        Get<ISettingsService>().FlushWrites(TimeSpan.FromSeconds(5)); // (saved off the host loop: its file is in the folder deleted here)
         _sp.Dispose();
         Environment.SetEnvironmentVariable(AppDataRoot.EnvVar, _dataRootBefore);
         ConfigurationStore.SetInstance(new ConfigurationStore());
@@ -129,7 +130,8 @@ public class EasyDriveTests
         Assert.That(_vm.IsFieldOpen, Is.False);
         Assert.That(_easy.Active, Is.False);
         AssertOwnRig();
-        Assert.That(Directory.Exists(folder), Is.False, "its folder is deleted");
+        Assert.That(Directory.Exists(folder), Is.False, () => "its folder is deleted; left in it: "
+            + string.Join(", ", Directory.GetFiles(folder, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(folder, f))));
         Assert.That(Directory.Exists(FieldsDir) ? Directory.GetDirectories(FieldsDir) : [], Is.Empty);
         Assert.That(File.ReadAllText(ToolFile), Is.EqualTo(tool));
         Assert.That(File.ReadAllText(VehicleFile), Is.EqualTo(vehicle));

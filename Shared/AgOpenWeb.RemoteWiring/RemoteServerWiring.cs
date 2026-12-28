@@ -31,10 +31,6 @@ public static partial class RemoteServerWiring
         // this dispatcher (this backend's; let go when it stops).
         AgShareRemote.Ui = dispatcher;
 
-        // Send Report: the outbox retries reports queued while offline, from now on.
-        BugReportRemote.Start(services.GetRequiredService<AgOpenWeb.Models.State.ApplicationState>(), dispatcher,
-            services.GetService<AgOpenWeb.Services.Network.INetworkWatcher>());
-
         // The statics above hold this backend: they let go of it when it stops, or it stays
         // alive after Exit, and on Android, where the process outlives the backend, beside the
         // next one (BACKEND-NOT-FREED-AFTER-EXIT); the next backend then wires its own.
@@ -42,7 +38,6 @@ public static partial class RemoteServerWiring
         {
             WebBackend.StopServices(services, vm); // the view model's loops, then the services
             if (ReferenceEquals(AgShareRemote.Ui, dispatcher)) AgShareRemote.Ui = null;
-            BugReportRemote.Stop();
         };
 
         // Alert sounds play on the CLIENT, not the host (a headless box has no speaker).
@@ -562,8 +557,8 @@ public static partial class RemoteServerWiring
                                 case "track.edit": // the Draw AB window's OK. arg = JSON (TrackEdit.Parse)
                                     if (AgOpenWeb.ViewModels.TrackEdit.Parse(arg) is { } trackEdit) AgOpenWeb.ViewModels.TrackEditor.Apply(vm, trackEdit);
                                     return;
-                                case "turn.starts": // the Draw AB window's OK: where the U-turns start. arg = JSON
-                                    if (AgOpenWeb.ViewModels.TurnStartEditor.Parse(arg) is { } turnStarts) AgOpenWeb.ViewModels.TurnStartEditor.Apply(vm, turnStarts);
+                                case "turn.limits": // the lines the U-turns keep to (Draw AB window's OK, the buttons beside the turn). arg = JSON
+                                    if (AgOpenWeb.ViewModels.TurnLimitEditor.Parse(arg) is { } turnLimits) AgOpenWeb.ViewModels.TurnLimitEditor.Apply(vm, turnLimits);
                                     return;
                                 case "track.deleteAll": // Field Builder; browser already confirmed (#109)
                                     vm.DeleteAllTracksConfirmed();

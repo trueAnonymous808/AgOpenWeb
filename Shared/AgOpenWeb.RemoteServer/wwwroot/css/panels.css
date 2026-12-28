@@ -441,10 +441,8 @@ input.as-valbox { width: 80px; box-sizing: content-box; }
 /* ===== File / Application Menu ===== */
 .fm-panel { width: 340px; }
 #bugreport.fm-panel { width: 510px; } /* room to describe the problem */
-.br-filerow { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--border);
-  font: 14px system-ui, sans-serif; }
-.br-filerow .br-fname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.br-filerow .br-fsize { opacity: 0.7; font-size: 12px; }
+#br-status { overflow-wrap: anywhere; }   /* a file's whole path */
+#br-qr { display: block; width: min(100%, 400px); margin: 8px auto 0; image-rendering: pixelated; border-radius: 6px; }
 .fm-wide { width: 560px; }
 /* View All Settings fills the tablet viewport so every setting shows for a screenshot. */
 .fm-full { width: calc(100 * var(--vw) - 110px); height: calc(100 * var(--vh) - 84px); box-sizing: border-box; }

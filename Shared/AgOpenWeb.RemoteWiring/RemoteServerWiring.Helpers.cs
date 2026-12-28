@@ -714,7 +714,6 @@ public static partial class RemoteServerWiring
                 var desc = t.ElementAtOrDefault(1) ?? "";
                 var state = services.GetRequiredService<AgOpenWeb.Models.State.ApplicationState>();
                 state.BugReportStatus = "Creating bug report…";
-                BugReportRemote.NewReport(null);
                 var dir = System.IO.Path.Combine(
                     AgOpenWeb.Services.AppDataRoot.Documents, "BugReports");
                 var slug = string.IsNullOrWhiteSpace(title) ? "untitled"
@@ -745,7 +744,6 @@ public static partial class RemoteServerWiring
                 _ = Task.Run(() =>
                 {
                     string status;
-                    string? zip = null;
                     try
                     {
                         if (job is { } j)
@@ -756,23 +754,15 @@ public static partial class RemoteServerWiring
                         string? device = null;
                         try { device = AgOpenWeb.Services.DeviceReport.Build(services.GetService<IDeviceInfoProvider>()); }
                         catch { /* the dump is written without it */ }
-                        zip = AgOpenWeb.Services.DebugDumpService.WriteDump(snap,
+                        status = "Saved: " + AgOpenWeb.Services.DebugDumpService.WriteDump(snap,
                             additionalNotes: notes, outputDirectory: dir, filePrefix: "bugreport_" + slug,
                             activeJobTaskName: job?.Task, deviceInfo: device);
-                        status = "Saved: " + zip;
                     }
                     catch (Exception ex) { status = "Error: " + ex.Message; }
-                    ui.Post(() =>
-                    {
-                        state.BugReportStatus = status;
-                        if (zip != null) BugReportRemote.NewReport(zip);
-                    });
+                    ui.Post(() => state.BugReportStatus = status);
                 });
                 return;
             }
-            case "app.bugReport.send": // arg = zip name \t GitHub user \t email \t title \t description
-                BugReportRemote.Send(arg, services.GetRequiredService<ISettingsService>().Settings.Language ?? "");
-                return;
         }
     }
 

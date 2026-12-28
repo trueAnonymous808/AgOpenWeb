@@ -2045,7 +2045,7 @@
   <div id="help" class="ln-panel fm-panel">
     <div class="ln-hdr"><button class="ln-x fm-back" title="Back">←</button><span class="ln-hdr-title">Help</span><button class="ln-x ln-closex" title="Close">✕</button></div>
     <button class="fo-btn help-link" data-url="https://docs.agopenweb.org/">Documentation</button>
-    <button class="fo-btn help-link" data-url="https://github.com/AgOpenGPS-Official/AgOpenWeb">GitHub Repository</button>
+    <button class="fo-btn help-link" data-url="https://github.com/trueAnonymous808/AgOpenWeb">GitHub Repository</button>
     <button class="fo-btn help-link" data-url="https://github.com/AgOpenGPS-Official/AgOpenWeb/discussions">Discussions / Forum</button>
     <button class="fo-btn" id="help-update">Check for Updates</button>
     <button class="fo-btn help-link" data-url="https://www.youtube.com/results?search_query=AgOpenGPS">YouTube Tutorials</button>
@@ -2084,24 +2084,15 @@
     <textarea class="fj-notes" id="br-desc" style="height:135px" placeholder="What were you doing? What happened? What did you expect?"></textarea>
     <button class="cfg-act cfg-actwide fj-primary" id="br-submit" style="margin-top:10px">Create Bug Report</button>
     <div class="sa-hint" id="br-status" style="margin-top:6px"></div>
-    <div id="br-sendbox" style="display:none">
-      <div class="sa-hint" style="margin-top:8px">Send Report sends this report to the AgOpenWeb maintainers.</div>
-      <div class="cfg-label" style="margin-top:8px">GitHub username</div>
-      <input class="cfg-num fj-tx" id="br-ghuser" autocapitalize="off" autocomplete="off" spellcheck="false">
-      <div class="cfg-label" style="margin-top:8px">or email</div>
-      <input class="cfg-num fj-tx" id="br-email" type="email" autocapitalize="off" autocomplete="email" spellcheck="false">
-      <div class="sa-hint" style="margin-top:4px">We need one of the two to reply. An email goes only to the maintainers with the report, never into the public issue, and is deleted with the report.</div>
-      <div class="cfg-label" style="margin-top:8px">Screenshots or files (optional)</div>
-      <div id="br-files"></div>
-      <button class="cfg-act cfg-actwide" id="br-attach" style="margin-top:4px">Add Screenshot or File</button>
-      <input type="file" id="br-file" multiple hidden>
-      <div class="sa-hint" id="br-attachstatus" style="margin-top:4px">Like the rest of the report, attachments go only to the maintainers.</div>
-      <button class="cfg-act cfg-actwide fj-primary" id="br-send" style="margin-top:8px">Send Report</button>
-      <div class="sa-hint" id="br-need" style="margin-top:6px"></div>
-      <div class="sa-hint" id="br-sendstatus" style="margin-top:6px"></div>
-      <button class="cfg-act cfg-actwide" id="br-openissue" style="margin-top:6px;display:none">Open Issue</button>
-    </div>
     <button class="cfg-act cfg-actwide" id="br-download" style="margin-top:6px;display:none">Download</button>
+    <div class="sa-hint" style="margin-top:12px">Report on GitHub opens the program's page there with the report filled in; you send it with your own GitHub account. Everybody can read it: it holds the title, the description, the version, the machine and the steering settings. The zip file with your fields and positions stays on this device.</div>
+    <button class="cfg-act cfg-actwide fj-primary" id="br-github" style="margin-top:6px" disabled>Report on GitHub</button>
+    <div class="sa-hint" id="br-need" style="margin-top:6px"></div>
+    <div id="br-qrbox" style="display:none">
+      <div class="sa-hint">Or point a phone's camera at the code and send it from there.</div>
+      <canvas id="br-qr"></canvas>
+      <div class="sa-hint" id="br-qrcut" style="display:none">The description is too long for the code: the phone gets its beginning.</div>
+    </div>
   </div>
   <!-- Smart WAS Calibration — chain sub-panel of AutoSteer (watch-the-tractor:
        opts OUT of the light-dismiss scrim so you can pan/zoom to watch the tractor
@@ -2354,10 +2345,10 @@
         <canvas id="abd-map"></canvas>
         <div id="abd-hint"></div>
         <div id="abd-ways" hidden><span>Curve this way round</span><button id="abd-way-ab" aria-label="One way round">↻</button><button id="abd-way-ba" aria-label="The other way round">↺</button></div>
-        <div id="abd-turnbar" hidden><span>Turn start from the edge</span><button id="abd-turnout" title="Nearer the edge" aria-label="Nearer the edge">−</button><b id="abd-turnm"></b><button id="abd-turnin" title="Further from the edge" aria-label="Further from the edge">+</button><button id="abd-turndel" title="Delete the turn line" aria-label="Delete the turn line"><img src="/icons/Trash.png" alt=""></button></div>
+        <div id="abd-turnbar" hidden><span>Distance from boundary</span><button id="abd-turnout" title="Nearer the edge" aria-label="Nearer the edge">−</button><b id="abd-turnm"></b><button id="abd-turnin" title="Further from the edge" aria-label="Further from the edge">+</button><button id="abd-turndel" title="Delete the turn line" aria-label="Delete the turn line"><img src="/icons/Trash.png" alt=""></button></div>
       </div>
       <div class="abd-side">
-        <button id="abd-turn" class="abd-btn" title="Mark where the U-turns start"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 27h38" stroke="#f09628" stroke-dasharray="6 5"/><path d="M15 43V17a9 9 0 0 1 18 0v20"/><path d="M27 32l6 6 6-6"/></svg><span>Turn start</span></button>
+        <button id="abd-turn" class="abd-btn" title="Mark the edge the U-turns keep to"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 27h38" stroke="#f09628" stroke-dasharray="6 5"/><path d="M15 43V17a9 9 0 0 1 18 0v20"/><path d="M27 32l6 6 6-6"/></svg><span>Field edge</span></button>
         <button id="abd-longb" class="abd-btn" title="Make the curve longer at B"><img src="/icons/APlusPlusB.png" alt=""><span>Longer at B</span></button>
         <button id="abd-work" class="abd-btn" title="Show the worked ground"><img src="/icons/SectionMapping.png" alt=""><span>Worked area</span></button>
         <button id="abd-longa" class="abd-btn" title="Make the curve longer at A"><img src="/icons/APlusPlusA.png" alt=""><span>Longer at A</span></button>
@@ -2567,6 +2558,7 @@
   <script src="/js/network.js"></script>
   <script src="/js/fields.js"></script>
   <script src="/js/setting-names.js"></script>
+  <script src="/js/qr.js"></script>
   <script src="/js/app-menu.js"></script>
   <script src="/js/wizards.js"></script>
   <script src="/js/aog-windows.js"></script>

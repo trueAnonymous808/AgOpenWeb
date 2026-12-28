@@ -189,6 +189,8 @@ internal sealed class PlannedDrive
         public double LeavesAt { get; } = leavesAt;
         /// <summary>Where its path ends on the pass it lands on, metres along that pass.</summary>
         public double LandsAt { get; } = landsAt;
+        /// <summary>The passes beyond its two ends.</summary>
+        public TurnEnds Ends;
         /// <summary>The stretch it leaves and the way; null for a manual turn, which leaves from where the tractor was.</summary>
         public (StretchId Stretch, Along Way)? From;
         /// <summary>Triggered: the tractor is on it.</summary>
@@ -255,7 +257,7 @@ internal sealed class PlannedDrive
     private OperatorText? _leftUntold;
     // What the headland was last told to be too narrow for: the same is told once.
     private (double Radius, double FromBoundary, double Spacing, TurnMode Mode, double WorkArea)? _narrowTold;
-    // The field with the lines the operator marked for the turns to start at; null with none.
+    // The field with the lines the operator marked for the turns to keep to; null with none.
     private MarkedGround? _marked;
     // Asked as a turn was taken, of the end it leads to: each question, for that end to take when it is asked.
     private readonly List<(TurnRequest Request, PlannerQuestion Question)> _early = new();
@@ -274,21 +276,11 @@ internal sealed class PlannedDrive
     /// <summary>Where the drive was at the end of the last fix.</summary>
     public PlannedDriveState State { get; private set; }
 
-    /// <summary>The turn planned at the end ahead of the tractor: the pass and the way, where it leaves the pass, and where the
-    /// stretch it leaves ends. Null with none, one being driven, one that another <paramref name="planner"/> made, or a way
-    /// round an obstacle.</summary>
-    public ((int Pass, Along Way) End, Vec3 Start, Vec3 PassEnds)? Ahead(ITurnPlanner? planner)
-    {
-        if (planner == null || _turn is not { Driven: false, AsItWas: false, From: { } from } t || !ReferenceEquals(t.Planner, planner)
-            || (t.Onto.Stretch.Pass == from.Stretch.Pass && t.Onto.Way == from.Way)) return null;
-        foreach (var s in planner.Stretches(from.Stretch.Pass))
-            if (s.Id == from.Stretch)
-                return ((from.Stretch.Pass, from.Way), planner.PointOn(from.Stretch.Pass, t.LeavesAt, from.Way), planner.PointOn(from.Stretch.Pass, s.Exit(from.Way), from.Way));
-        return null;
-    }
-
     /// <summary>What is known of the end kept; null with none.</summary>
     public EndOutcome? End => _end?.Outcome;
+
+    /// <summary>The passes beyond the two ends of the turn planned or driven.</summary>
+    public TurnEnds Ends => _turn?.Ends ?? default;
 
     /// <summary>A turn of the drive's is being driven.</summary>
     public bool Turning => _turn is { Driven: true };
@@ -1133,7 +1125,12 @@ internal sealed class PlannedDrive
         YouTurnEffects effects, EndAhead end, NextStretch onto, TurnAnswer answer, IReadOnlyList<Vec3> path)
     {
         end.Outcome = EndOutcome.Turn;
-        _turn = new PlannedTurn(end.Planner, WithLeadOut(end.Planner, path, onto), onto, answer.LeavesAt, answer.LandsAt) { From = (end.From, end.Way) };
+        var driven = WithLeadOut(end.Planner, path, onto);
+        _turn = new PlannedTurn(end.Planner, driven, onto, answer.LeavesAt, answer.LandsAt)
+        {
+            From = (end.From, end.Way),
+            Ends = new TurnEnds(Beyond(end.Planner, path[0], end.From.Pass, end.Way, -1), Beyond(end.Planner, driven[^1], onto.Stretch.Pass, onto.Way, 1)),
+        };
         Aim(_turn, track, abHeading, guidance, effects, "Planner");
         turn.YouTurnCounter = 0;
         effects.SyncTurnPathToMap = true;
@@ -1146,7 +1143,7 @@ internal sealed class PlannedDrive
     /// <summary>The turn taken begins in the work because the headland is too narrow for it: the operator is told while there
     /// is still time to do something about it, once for the same headland, tool and turn settings. After the turns only an
     /// end left whole was told (<see cref="TellDriven"/>), and a wedge at every pass end was found when the field was done.
-    /// Not at a line the operator marked for the turns to start at: there it begins where it was asked to.</summary>
+    /// Not at a line the operator marked for the turns to keep to: there it begins where it was asked to.</summary>
     private void TellNarrow(EndAhead end, NextStretch onto, TurnAnswer answer, Vec3 start, YouTurnEffects effects)
     {
         if (_mode is not { } mode || effects.TellOperator || onto.Stretch.Pass == end.From.Pass) return;
@@ -1321,17 +1318,18 @@ internal sealed class PlannedDrive
     /// path has a point every half metre or so: some 20 m, where a fix moves the tractor under 2 m).</summary>
     private const int ProgressWindow = 40;
 
-    /// <summary>Less than this left of a turn's path, metres, and it is complete: the pure-pursuit look-ahead.</summary>
-    private const double CompletionArc = 4.0;
+    /// <summary>Less than this left of the path driven, metres, and the turn is complete.</summary>
+    private const double CompletionArc = 1.0;
 
-    /// <summary>How far the path driven runs on along the pass landed on, metres: a little under
-    /// <see cref="CompletionArc"/>, so the turn still completes where it lands (and the end ahead is asked
-    /// there), and the follower steers the tractor onto the pass up to that point. The planner's path ends where
-    /// it joins the pass, often still in its last bend: completed 4 m before that, the tractor was handed to the
-    /// pass in the bend, some 1 m off it and 30 degrees across, and the guidance line stepped across to it (the
-    /// maintainer's drive of 2026-12-25, after a way round an obstacle). The pass ahead of a landing is the
-    /// planner's landing room, inside the turn line.</summary>
-    private const double LeadOut = CompletionArc - LeadOutSpacing;
+    /// <summary>How far the path driven runs on along the pass landed on, metres. The planner's path ends where it joins
+    /// the pass, often still in its last bend, and the wheels come straight only on the pass, up to half the way they
+    /// need after it (<see cref="SmartSteering.TurnEasing"/>). Completed at the landing, the turn was over with the
+    /// wheels 10 degrees round: the driver sped up again and the tractor ran over the pass, 14 cm on the average of 70
+    /// machines, and 8 with the turn completed <see cref="LeadOut"/> less <see cref="CompletionArc"/> after it. (And 4 m
+    /// before the landing it was handed over in the bend, some 1 m off the pass and 30 degrees across: the maintainer's
+    /// drive of 2026-12-25, after a way round an obstacle.) The pass ahead of a landing is the planner's landing room,
+    /// inside the turn line.</summary>
+    private const double LeadOut = 5.5;
     private const double LeadOutSpacing = 0.5;
 
     /// <summary>The planner's path with <see cref="LeadOut"/> of the pass landed on after it, to no further than the
@@ -1349,6 +1347,23 @@ internal sealed class PlannedDrive
         double room = Math.Min(LeadOut, (stretches[onto.Stretch.Index].Exit(onto.Way) - s0) * dir);
         for (double d = LeadOutSpacing; d <= room + 1e-9; d += LeadOutSpacing)
             list.Add(planner.PointOn(pass, s0 + dir * d, onto.Way));
+        return list;
+    }
+
+    private const double BeyondM = 25;   // (a plan of five seconds, and the way the wheels need)
+
+    /// <summary>The pass beyond an end of a turn's path, back (-1) or on (1) in the way it is driven, to the end of its line.</summary>
+    private static List<Vec3> Beyond(ITurnPlanner planner, Vec3 end, int pass, Along way, int on)
+    {
+        var list = new List<Vec3>((int)(BeyondM / TurnEnds.ApartM));
+        double s0 = planner.Locate(new Vec2(end.Easting, end.Northing), pass, way).S;
+        for (double d = TurnEnds.ApartM; d <= BeyondM; d += TurnEnds.ApartM)
+        {
+            var next = planner.PointOn(pass, s0 + (int)way * on * d, way);
+            var last = list.Count > 0 ? list[^1] : end;
+            if (Math.Abs(next.Easting - last.Easting) + Math.Abs(next.Northing - last.Northing) < TurnEnds.ApartM / 2) break;
+            list.Add(next);
+        }
         return list;
     }
 
@@ -1580,9 +1595,12 @@ internal sealed class PlannedDrive
     private void StartManual(ManualAsk manual, Models.Track.Track track, GuidanceWorkingState guidance, YouTurnWorkingState turn,
         YouTurnEffects effects, IPlannerView view, TurnAnswer answer, IReadOnlyList<Vec3> path, NextStretch onto)
     {
-        _turn = new PlannedTurn(view.Planner, view.Planner is { } planner ? WithLeadOut(planner, path, onto) : path.ToList(), onto, answer.LeavesAt, answer.LandsAt)
+        var planner = view.Planner;
+        var driven = planner != null ? WithLeadOut(planner, path, onto) : path.ToList();
+        _turn = new PlannedTurn(planner, driven, onto, answer.LeavesAt, answer.LandsAt)
         {
             Driven = true,
+            Ends = new TurnEnds(null, planner != null ? Beyond(planner, driven[^1], onto.Stretch.Pass, onto.Way, 1) : null),
         };
         Aim(_turn, track, TrackHeadingAt(track, new Position { Easting = path[0].Easting, Northing = path[0].Northing }), guidance, effects, "Manual");
         turn.YouTurnCounter = 0;
