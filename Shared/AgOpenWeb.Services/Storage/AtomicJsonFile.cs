@@ -211,6 +211,23 @@ public static class AtomicJsonFile
         }
     }
 
+    /// <summary>
+    /// The text of a file that may be written, or held by another program, in this very moment: on Windows it is
+    /// away or refused while it is replaced, and that is no damaged file. Tried again as in <see cref="MoveIntoPlace"/>.
+    /// </summary>
+    public static string ReadText(string path)
+    {
+        for (int attempt = 0; ; attempt++)
+        {
+            try { return File.ReadAllText(path); }
+            catch (Exception ex) when (attempt < HeldFileWaitsMs.Length
+                && ex is UnauthorizedAccessException or (IOException and not DirectoryNotFoundException))
+            {
+                Thread.Sleep(HeldFileWaitsMs[attempt]);
+            }
+        }
+    }
+
     /// <summary>Plain stream copy — deliberately NOT File.Copy, whose reflink/FICLONE ioctl is
     /// denied by some Android SELinux policies.</summary>
     private static void CopyBytes(string src, string dest)
@@ -282,7 +299,7 @@ public static class AtomicJsonFile
         value = default;
         try
         {
-            var json = File.ReadAllText(path);
+            var json = ReadText(path);
 
             // Truncated / zero-length files are the most common power-loss
             // outcome; treat them as corrupt rather than letting the

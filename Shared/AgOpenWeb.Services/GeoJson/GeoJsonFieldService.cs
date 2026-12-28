@@ -82,7 +82,14 @@ public partial class GeoJsonFieldService
     /// </summary>
     public static bool Exists(string fieldDirectory)
     {
-        return File.Exists(Path.Combine(fieldDirectory, FileName));
+        return IsThere(Path.Combine(fieldDirectory, FileName));
+    }
+
+    // (while a save puts the new file in the old one's place there is none for a moment)
+    private static bool IsThere(string path)
+    {
+        if (File.Exists(path)) return true;
+        lock (FileLock) return File.Exists(path);
     }
 
     // Several savers read-modify-write the file at different times, some off the UI thread.
@@ -287,7 +294,7 @@ public partial class GeoJsonFieldService
 
     private static GeoJsonFeatureCollection ReadCollection(string path)
     {
-        if (!File.Exists(path))
+        if (!IsThere(path))
             throw new FileNotFoundException("field.geojson not found", path);
         try { return Parse(path); }
         catch (Exception ex) when (ex is JsonException or InvalidDataException)
@@ -305,7 +312,7 @@ public partial class GeoJsonFieldService
     }
 
     private static GeoJsonFeatureCollection Parse(string path) =>
-        JsonSerializer.Deserialize<GeoJsonFeatureCollection>(File.ReadAllText(path), SerializerOptions)
+        JsonSerializer.Deserialize<GeoJsonFeatureCollection>(AtomicJsonFile.ReadText(path), SerializerOptions)
             ?? throw new InvalidDataException("Failed to deserialize GeoJSON");
 
     /// <summary>A field from before the copies were kept (or from a stick) has one from when it is first opened, not first changed.</summary>
@@ -329,7 +336,7 @@ public partial class GeoJsonFieldService
     public static int FormatVersion(string fieldDirectory)
     {
         var path = Path.Combine(fieldDirectory, FileName);
-        if (!File.Exists(path)) return CurrentFormatVersion;
+        if (!IsThere(path)) return CurrentFormatVersion;
         try { return FormatVersionOf(ReadCollection(path)); }
         catch (Exception ex) when (ex is InvalidDataException or JsonException or IOException) { return CurrentFormatVersion; }
     }
@@ -388,11 +395,7 @@ public partial class GeoJsonFieldService
     /// </summary>
     public static (Models.Field field, List<Models.Track.Track> tracks) Load(string fieldDirectory)
     {
-        var path = Path.Combine(fieldDirectory, FileName);
-        if (!File.Exists(path))
-            throw new FileNotFoundException("field.geojson not found", path);
-
-        var fc = ReadCollection(path);
+        var fc = ReadCollection(Path.Combine(fieldDirectory, FileName));
 
         // We need the origin first to set up coordinate conversion
         var metaFeature = MetadataOf(fc);

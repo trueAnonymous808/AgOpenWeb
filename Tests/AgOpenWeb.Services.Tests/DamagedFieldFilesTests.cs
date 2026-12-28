@@ -3,9 +3,12 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Xml;
 using AgOpenWeb.Models;
 using AgOpenWeb.Models.Base;
@@ -49,6 +52,38 @@ public class DamagedFieldFilesTests
 
     private static Models.Track.Track Ab(string name) =>
         new() { Name = name, Points = { new Vec3(0, 0, 0), new Vec3(0, 100, 0) } };
+
+    /// <summary>
+    /// A field read while its file is being written (off the host loop) or held by another program: the reader
+    /// got an error in that moment, and the field opened without its guidance lines.
+    /// </summary>
+    [Test]
+    public void A_field_read_while_it_is_being_saved_has_its_lines()
+    {
+        string dir = FieldWithTwoLines();
+        using var stop = new CancellationTokenSource();
+        var saves = Task.Run(() => { int n = 0; while (!stop.IsCancellationRequested) { GeoJsonFieldService.SaveTracks(dir, new[] { Ab("First"), Ab("Second") }); n++; } return n; });
+        var wrong = new List<string>();
+        for (int i = 0; i < 400; i++)
+        {
+            try { int lines = GeoJsonFieldService.LoadTracks(dir).Count; if (lines != 2) wrong.Add(lines + " lines"); }
+            catch (Exception ex) { wrong.Add(ex.GetType().Name); }
+        }
+        stop.Cancel();
+        Assert.That(saves.Result, Is.GreaterThan(3), "it was being saved");
+        Assert.That(wrong, Is.Empty, string.Join(", ", wrong.Distinct()));
+        Assert.That(Told(), Is.Empty);
+    }
+
+    [Test]
+    public void A_field_another_program_holds_for_a_moment_is_read_when_it_lets_go()
+    {
+        string dir = FieldWithTwoLines();
+        var held = new FileStream(Path.Combine(dir, "field.geojson"), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        var letGo = Task.Run(async () => { await Task.Delay(60); held.Dispose(); });
+        Assert.That(GeoJsonFieldService.LoadTracks(dir), Has.Count.EqualTo(2));
+        letGo.Wait();
+    }
 
     private string FieldWithTwoLines()
     {

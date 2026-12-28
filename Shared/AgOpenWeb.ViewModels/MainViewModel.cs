@@ -2067,13 +2067,13 @@ public partial class MainViewModel : ObservableObject
     /// Export the open field as ISOXML v4 to &lt;field&gt;/zISOXML/v4, like AgOpenGPS does on field
     /// close (ExportFieldAs_ISOXMLv4): boundary + holes, headland, AB/curve tracks, plus a
     /// device description for the vehicle and tool with their coupling (connector) types (#110).
-    /// The data is captured here; the file is written in the background.
+    /// The data is captured here; written in the background as the field's other files: a field deleted right after its close had its folder made again.
     /// </summary>
     private void ExportFieldIsoXml()
     {
         var field = _fieldService.ActiveField;
         var plane = State.Field.LocalPlane;
-        if (!IsFieldOpen || field == null || string.IsNullOrEmpty(field.DirectoryPath) || plane == null) return;
+        if (!IsFieldOpen || field == null || string.IsNullOrEmpty(field.DirectoryPath) || plane == null || Services.Fields.EasyDriveField.Is(field.DirectoryPath)) return;
 
         var bnd = State.Field.CurrentBoundary;
         var boundaries = new List<Models.IsoXml.IsoXmlBoundary>();
@@ -2112,7 +2112,7 @@ public partial class MainViewModel : ObservableObject
         int area = (int)(bnd?.OuterBoundary?.AreaSquareMeters ?? 0);
         string version = AppBuild.Short(); // the app's, not this library's 1.0.0 (#1217)
 
-        _ = Task.Run(() =>
+        _fieldService.WriteInBackground(dir, () =>
         {
             try
             {

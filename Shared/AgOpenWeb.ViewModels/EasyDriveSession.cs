@@ -146,6 +146,7 @@ public sealed class EasyDriveSession
     {
         string? folder = _folder;
         _folder = null;
+        _fields.FlushWrites(TimeSpan.FromSeconds(5));   // one still on its way would hold the folder, or make it again
         try { EasyDriveField.Delete(folder); }
         catch (Exception ex) { _logger.LogWarning(ex, "[EasyDrive] Its folder was not deleted"); }
     }
