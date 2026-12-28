@@ -75,10 +75,6 @@ public sealed record TurnSettings(
     /// longest was 368 m; 99 % were under 136 m). The operator lowers it: the U-turn setting
     /// (<see cref="Models.Configuration.GuidanceConfig.MaxTurnLength"/>) is installed with this value.</summary>
     public const double DefaultMaxTurnLength = Models.Configuration.GuidanceConfig.DefaultMaxTurnLength;
-
-    /// <summary>The tightest bend a curve's own passes have, as the guidance makes them
-    /// (<see cref="Models.Configuration.ConfigurationStore.PassCornerRadius"/>); the turns' radius where it is not given.</summary>
-    public double? CornerRadius { get; init; }
 }
 
 /// <summary>
