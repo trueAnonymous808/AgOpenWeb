@@ -601,7 +601,7 @@
   "Documentation": "ஆவணங்கள்",
   "does not cover this place": "இந்த இடத்தை உள்ளடக்காது",
   "Done": "முடிந்தது",
-  "Done {area} Left {pct}% Rate {rate}": "முடிந்தது {area} மீதம் {pct}% விகிதம் {rate}",
+  "Done {area} Left {pct}% Rate {rate}": "முடிந்தது {area}, மீதம் {pct}% {rate}",
   "Done: the Teensy starts the new firmware": "முடிந்தது: Teensy புதிய ஃபர்ம்வேரைத் தொடங்குகிறது",
   "Down one step": "ஒரு படி கீழே",
   "Download": "பதிவிறக்கு",

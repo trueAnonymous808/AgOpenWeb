@@ -227,7 +227,7 @@
   "Discussions / Forum": "Dyskusje / Forum",
   "Dist": "Dyst.",
   "Done": "Gotowe",
-  "Done {area} Left {pct}% Rate {rate}": "Wykonano {area} Pozostało {pct}% Wydajność{rate}",
+  "Done {area} Left {pct}% Rate {rate}": "Zrobione {area}, reszta {pct}%, {rate}",
   "Download All": "Pobierz wszystkie",
   "Download Selected": "Pobierz wybrane",
   "Drag the track points, then Save": "Przesuń punkty ścieżki, a następnie kliknij Zapisz",

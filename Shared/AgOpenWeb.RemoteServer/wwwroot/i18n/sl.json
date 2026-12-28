@@ -521,7 +521,7 @@
   "Documentation": "Dokumentacija",
   "does not cover this place": "ne pokriva tega mesta",
   "Done": "Končano",
-  "Done {area} Left {pct}% Rate {rate}": "Obdelano {area} Preost. {pct}% Učinek {rate}",
+  "Done {area} Left {pct}% Rate {rate}": "Narejeno {area}, ostane {pct}%, {rate}",
   "Done: the Teensy starts the new firmware": "Končano: Teensy zaganja novo programsko opremo",
   "Down one step": "Korak navzdol",
   "Download": "Prenesi",

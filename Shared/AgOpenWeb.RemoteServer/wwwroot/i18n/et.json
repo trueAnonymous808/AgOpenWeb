@@ -521,7 +521,7 @@
   "Documentation": "Dokumentatsioon",
   "does not cover this place": "ei kata seda kohta",
   "Done": "Valmis",
-  "Done {area} Left {pct}% Rate {rate}": "Tehtud {area} Jäänud {pct}% Jõudlus {rate}",
+  "Done {area} Left {pct}% Rate {rate}": "Tehtud {area}, jäänud {pct}%, {rate}",
   "Done: the Teensy starts the new firmware": "Valmis: Teensy käivitab uue püsivara",
   "Down one step": "Üks samm alla",
   "Download": "Laadi alla",

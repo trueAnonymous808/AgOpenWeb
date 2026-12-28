@@ -521,7 +521,7 @@
   "Documentation": "Dokumentácia",
   "does not cover this place": "nepokrýva toto miesto",
   "Done": "Hotovo",
-  "Done {area} Left {pct}% Rate {rate}": "Hotovo {area} Zostáva {pct}% Výkon {rate}",
+  "Done {area} Left {pct}% Rate {rate}": "Hotovo {area}, zostáva {pct}%, {rate}",
   "Done: the Teensy starts the new firmware": "Hotovo: Teensy spúšťa nový firmvér",
   "Down one step": "O krok nižšie",
   "Download": "Stiahnuť",

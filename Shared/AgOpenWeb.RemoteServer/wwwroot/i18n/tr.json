@@ -617,7 +617,7 @@
   "Documentation": "Belgeler",
   "does not cover this place": "burayı kapsamıyor",
   "Done": "Bitti",
-  "Done {area} Left {pct}% Rate {rate}": "Yapılan {area} Kalan %{pct} Hız {rate}",
+  "Done {area} Left {pct}% Rate {rate}": "Yapılan {area}, kalan %{pct}, {rate}",
   "Done: the Teensy starts the new firmware": "Tamam: Teensy yeni yazılımı başlatıyor",
   "Down one step": "Bir adım aşağı",
   "Download": "İndir",

@@ -614,7 +614,7 @@
   "Documentation": "Documentation",
   "does not cover this place": "ne couvre pas ce lieu",
   "Done": "Terminé",
-  "Done {area} Left {pct}% Rate {rate}": "Fait {area} Reste {pct}% Débit {rate}",
+  "Done {area} Left {pct}% Rate {rate}": "Fait {area}, reste {pct}%, {rate}",
   "Done: the Teensy starts the new firmware": "Terminé : le Teensy démarre le nouveau firmware",
   "Down one step": "D’un cran vers le bas",
   "Download": "Télécharger",

@@ -316,7 +316,16 @@ function activeTrackHeadingDeg() {
   return Math.atan2(b.e - a.e, b.n - a.n) * 180 / Math.PI;
 }
 // Rotating bottom line — three pages (Field / Stats / AB-line).
-let sbPage = 0, sbPaused = false;
+let sbPage = 0, sbPaused = false, sbRotShown = '';
+// The line in the room it has: one that does not fit goes smaller, over two rows (a 1024 px tablet, a long language).
+function showRotatingLine() {
+  const text = rotatingLineText(), shown = innerWidth + text;
+  if (shown === sbRotShown) return;
+  sbRotShown = shown;
+  SB.rot.textContent = text;
+  SB.rot.classList.remove('two');
+  if (SB.rot.scrollWidth > SB.rot.clientWidth + 1) SB.rot.classList.add('two');
+}
 function rotatingLineText() {
   const s = statusBar; if (!s) return '';
   if (sbPage === 0) { // Field
@@ -521,7 +530,7 @@ function renderStatusBar() {
   if (SB.hz.textContent !== hzText) SB.hz.textContent = hzText;
   // Red while any sensor on the receiver's data calls it faulty.
   SB.hz.classList.toggle('bad', !!hz && s.dataQuality.some(q => q.faulty && q.name.startsWith('GPS ')));
-  SB.rot.textContent = rotatingLineText();
+  showRotatingLine();
   renderFieldCard();
   // Speed from the live tick (m/s), formatted per the host's unit preference.
   const mps = lastTick ? lastTick.speed : 0;

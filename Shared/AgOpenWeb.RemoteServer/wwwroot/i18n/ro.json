@@ -614,7 +614,7 @@
   "Documentation": "Documentație",
   "does not cover this place": "nu acoperă acest loc",
   "Done": "Gata",
-  "Done {area} Left {pct}% Rate {rate}": "Făcut {area} Rămas {pct}% Ritm {rate}",
+  "Done {area} Left {pct}% Rate {rate}": "Făcut {area}, rămas {pct}%, {rate}",
   "Done: the Teensy starts the new firmware": "Gata: Teensy pornește noul firmware",
   "Down one step": "Un pas în jos",
   "Download": "Descarcă",

@@ -621,7 +621,7 @@
   "Documentation": "Tài liệu",
   "does not cover this place": "không bao phủ vị trí này",
   "Done": "Xong",
-  "Done {area} Left {pct}% Rate {rate}": "Xong {area} Còn {pct}% Năng suất {rate}",
+  "Done {area} Left {pct}% Rate {rate}": "Xong {area}, còn {pct}%, {rate}",
   "Done: the Teensy starts the new firmware": "Xong: Teensy khởi động firmware mới",
   "Down one step": "Xuống một nấc",
   "Download": "Tải về",

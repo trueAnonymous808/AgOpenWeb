@@ -521,7 +521,7 @@
   "Documentation": "Dokumentation",
   "does not cover this place": "dækker ikke dette sted",
   "Done": "Færdig",
-  "Done {area} Left {pct}% Rate {rate}": "Færdig {area} Rest {pct}% Kapacitet {rate}",
+  "Done {area} Left {pct}% Rate {rate}": "Færdig {area}, rest {pct}%, {rate}",
   "Done: the Teensy starts the new firmware": "Færdig: Teensy starter den nye firmware",
   "Down one step": "Et trin ned",
   "Download": "Download",
