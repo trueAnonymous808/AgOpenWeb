@@ -8,6 +8,8 @@ GitHub Actions workflows, split by purpose:
   the settings reader map (`Tools/settings-readers`): every `config.set` key and the code that reads it,
   found by the compiler; it fails when the map is out of date or a setting is read by nothing
   (`dotnet run --project Tools/settings-readers -- --write` updates it).
+  The long tests of the Services (the simulated machines at work, the U-turn planner) run in Release in three
+  jobs of their own (`long-tests`); the `test` job leaves out just what those filters take.
   A docs-only change (every file a `.md`, or under `Docs/` or `Plans/`) runs only the quick checks (licence
   headers, `en.json`, the harness round tool, `claude-md`); the builds, tests and hot-path budgets are skipped,
   and a skipped required check counts as passed. If the job that decides this fails, everything runs.
