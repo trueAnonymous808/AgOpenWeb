@@ -404,6 +404,7 @@ public static class TurnInterventions
     /// unworked side as the tractor crosses the headland line, and stops when no pass is left.</summary>
     private sealed class ManualTurns
     {
+        private const double LeastWorkM = 3;   // less of the work than this on a pass: a brief dip into it
         private bool _wasInWork; private double _inWorkM, _outOfWorkM;
         public readonly List<(int Index, double At, bool Left, bool Started, string Said)> Taps = new();
 
@@ -415,8 +416,9 @@ public static class TurnInterventions
             if (inWork) { _inWorkM += step; _outOfWorkM = 0; } else _outOfWorkM += step;
             // After a turn, a pass with no work on it (the cultivated area narrows past the turn):
             // the operator stops rather than drive on out of the field. Not at the start, where
-            // the tractor drives in from outside the work.
-            if (Taps.Count > 0 && !inWork && _inWorkM == 0 && _outOfWorkM > 40
+            // the tractor drives in from outside the work. (Nor does a metre of it as the turn ends make
+            // it a pass: the turn ended there, no end of a pass was seen, and he rode on out of the field.)
+            if (Taps.Count > 0 && !inWork && _inWorkM <= LeastWorkM && _outOfWorkM > 40
                 && r.InsideChordM(PassAt(r, (r.Truth.ToolCentre.E, r.Truth.ToolCentre.N))) < 20)
             {
                 r.EndedBy = JobRun.F($"the operator finished at the headland: the pass after the last turn has no work on it");
@@ -425,7 +427,7 @@ public static class TurnInterventions
             }
             // Out of the work at the end of a pass: any work on it (a short pass where the field
             // narrows counts too), not a brief dip out of it in the first metres after a turn.
-            if (_wasInWork && !inWork && _inWorkM > 3)
+            if (_wasInWork && !inWork && _inWorkM > LeastWorkM)
             {
                 var tc = r.Truth.ToolCentre;
                 int k = PassAt(r, (tc.E, tc.N));

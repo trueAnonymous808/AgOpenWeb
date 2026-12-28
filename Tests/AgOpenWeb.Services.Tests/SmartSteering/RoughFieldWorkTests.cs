@@ -173,6 +173,7 @@ public partial class RoughFieldWorkTests
             rnd.Next(2) >= 0 && Environment.GetEnvironmentVariable("SEASON_OLDTURN") != "1" ? planner : null);
         pipeline.SetLocalPlane(plane);
         pipeline.SynchronousMode = true;
+        if (Environment.GetEnvironmentVariable("SEASON_COARSE") == "1") pipeline.Guidance.Smart.CoarseSearch = true;   // (as a slow tablet has it)
         GpsCycleResult? last = null;
         pipeline.CycleCompleted += r => last = r;
         season?.Begin(cfg, fence, coverage, sections, plane);

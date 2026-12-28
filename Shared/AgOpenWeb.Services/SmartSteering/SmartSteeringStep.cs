@@ -512,6 +512,12 @@ internal sealed class SmartSteeringStep
         PathAhead.DropPointAtStart(_path);
     }
 
+    /// <summary>
+    /// The coarser search of a computer too slow for the fine one. Null: by the time it takes. A simulated drive says which:
+    /// it is the same on a computer busy with other tests then.
+    /// </summary>
+    public bool? CoarseSearch { get; set; }
+
     /// <summary>The planned U-turn the tractor will leave its pass by, not begun yet; null: none.</summary>
     public IReadOnlyList<Vec3>? TurnAhead { get; set; }
 
@@ -909,7 +915,8 @@ internal sealed class SmartSteeringStep
         }, _path);
         // a slow tablet: the coarser search above 20 ms, back to the fine one below 6 ms
         _solveMs += (Stopwatch.GetElapsedTime(began).TotalMilliseconds - _solveMs) * 0.1;
-        if (!_mpc.Quick && _solveMs > 20) _mpc.Quick = true;
+        if (CoarseSearch is { } coarse) _mpc.Quick = coarse;
+        else if (!_mpc.Quick && _solveMs > 20) _mpc.Quick = true;
         else if (_mpc.Quick && _solveMs < 6) _mpc.Quick = false;
         _lastMpcT = _t;
         return ModelToWheels(deg, v, maxDeg);

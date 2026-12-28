@@ -40,7 +40,7 @@ public class SteerAskedTests
         steer.IsInDeadZone.Returns(_ => _deadZone);
         steer.LastSteerDataUtc.Returns(_ => DateTime.UtcNow);
         steer.LastSteerData.Returns(_ => new SteerModuleData(_wheels, 0, 0, false, false, false, false, 0));
-        _step = new SmartSteeringStep(_store = new ConfigurationStore(), steer, NullLogger.Instance);
+        _step = new SmartSteeringStep(_store = new ConfigurationStore(), steer, NullLogger.Instance) { CoarseSearch = false };
     }
 
     [TearDown] public void TearDown() => Clock.Reset();
