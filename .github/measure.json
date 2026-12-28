@@ -1,0 +1,51 @@
+{
+ "os": [
+  "windows-latest"
+ ],
+ "procs": 4,
+ "shards": 2,
+ "builds": {
+  "old": "70a35884942c4d5f9404651aed1490cd04717bae",
+  "new": ""
+ },
+ "runs": [
+  {
+   "tag": "nda",
+   "build": "old",
+   "seed": 156400,
+   "count": 8,
+   "env": "SEASON_REAL=1 SEASON_SAMEDAY=1 SEASON_GROUND=Good,Rough SEASON_ALL=1 SEASON_ROLLZERO=turned SEASON_S=1800 SEASON_METHOD=Auto SEASON_TUNE=1 SEASON_FIELD=1 SEASON_LEVEL=roughly"
+  },
+  {
+   "tag": "ndb",
+   "build": "new",
+   "seed": 156400,
+   "count": 8,
+   "env": "SEASON_REAL=1 SEASON_SAMEDAY=1 SEASON_GROUND=Good,Rough SEASON_ALL=1 SEASON_ROLLZERO=turned SEASON_S=1800 SEASON_METHOD=Auto SEASON_TUNE=1 SEASON_FIELD=1 SEASON_LEVEL=roughly"
+  }
+ ],
+ "jobs": [
+  {
+   "tag": "pka",
+   "build": "old",
+   "shards": [
+    "P1",
+    "P2 J10"
+   ]
+  },
+  {
+   "tag": "pkb",
+   "build": "new",
+   "shards": [
+    "P1",
+    "P2 J10"
+   ]
+  }
+ ],
+ "units": [
+  "new"
+ ],
+ "unitsOs": [
+  "windows-latest"
+ ]
+}
