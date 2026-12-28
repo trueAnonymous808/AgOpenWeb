@@ -298,7 +298,7 @@ public static class Jobs
         if (a.MissedAtLapChange > 0)
             sc.Note(F($"{a.MissedAtLapChange:0} m² ({Pct(a.MissedAtLapChange, a.Work)}) where the operator moved a width in by hand at the end of a lap were never sprayed: the implement crossing from one lap to the next"));
         if (a.MissedAtCorners > 0)
-            sc.Note(F($"{a.MissedAtCorners:0} m² ({Pct(a.MissedAtCorners, a.Work)}) at corners were never sprayed: a lap is rounded where it turns tighter than the rig can ({r.Rig.Store.PassCornerRadius:0.0} m), and a lap or a curve's pass line cuts a chord across a notch in its reference, so there the next one in pulls away from it"));
+            sc.Note(F($"{a.MissedAtCorners:0} m² ({Pct(a.MissedAtCorners, a.Work)}) at corners were never sprayed: a lap is rounded where it turns tighter than the rig can ({r.Rig.Store.PassCornerRadius(true):0.0} m; a curve with U-turns: {r.Rig.Store.PassCornerRadius(false):0.0} m), and a lap or a curve's pass line cuts a chord across a notch in its reference, so there the next one in pulls away from it"));
 
         // ---- strips between passes
         if (a.MissedAtObstacles > 0)

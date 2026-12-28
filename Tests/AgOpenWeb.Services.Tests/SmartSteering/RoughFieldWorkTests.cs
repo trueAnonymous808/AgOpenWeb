@@ -258,7 +258,7 @@ public partial class RoughFieldWorkTests
                 int passIn = new[] { 1, -2 }.MaxBy(k => CurveProcessing.CurvePass(round.Points, AgOpenWeb.Models.Track.PassGeometry.Offset(round, k, width), true).Points.Select(p => Inside(fence, p.Easting, p.Northing)).DefaultIfEmpty(-999).Average());
                 double at = AgOpenWeb.Models.Track.PassGeometry.Offset(round, passIn, width);
                 ideal = CurveProcessing.CurvePass(round.Points, at, true).Points;
-                lane = CurveProcessing.CurvePass(round.Points, at, true, cfg.PassCornerRadius).Points;
+                lane = CurveProcessing.CurvePass(round.Points, at, true, cfg.PassCornerRadius(lap: true)).Points;
                 pipeline.SetActiveTrack(round, passIn, 0);
             }
             else if (job == Job.Contour)

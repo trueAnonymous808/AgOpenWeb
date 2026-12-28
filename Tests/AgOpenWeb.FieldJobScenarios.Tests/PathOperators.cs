@@ -131,7 +131,7 @@ public abstract class PathOperator
         if (track == null) return null;
         var pts = await r.Rig.ReadAsync(() => track.Points.ToList());
         double dist = AgOpenWeb.Models.Track.PassGeometry.Offset(track, pass, r.Spacing);
-        var curvePass = AgOpenWeb.Models.Guidance.CurveProcessing.CurvePass(pts, dist, track.IsClosed, limit ? r.Rig.Store.PassCornerRadius : 0);
+        var curvePass = AgOpenWeb.Models.Guidance.CurveProcessing.CurvePass(pts, dist, track.IsClosed, limit ? r.Rig.Store.PassCornerRadius(track.IsClosed) : 0);
         var made = extend && !track.IsClosed ? AgOpenWeb.Models.Guidance.CurveProcessing.ExtendPass(curvePass) : curvePass.Points;
         return made.Select(p => (p.Easting, p.Northing)).ToList();
     }
@@ -294,7 +294,7 @@ public class CurveOperator : PathOperator
         if (Worst is { Short: > 1.5 } ww)
         {
             string step = ww.ShortOffsetOnly > 1.5 ? "the offset itself (CurveProcessing.CreateOffsetCurveWithInfo)"
-                : ww.ShortNoExtend > 1.5 ? F($"limiting its bends to what the rig can turn ({r.Rig.Store.PassCornerRadius:0.0} m, CurveProcessing.LimitTurnRadius)")
+                : ww.ShortNoExtend > 1.5 ? F($"limiting its bends to what the rig can turn ({r.Rig.Store.PassCornerRadius(false):0.0} m, or {r.Rig.Store.PassCornerRadius(true):0.0} m on a lap, CurveProcessing.LimitTurnRadius)")
                 : "running its ends on straight (CurveProcessing.ExtendCurveEnds)";
             Explained = F($"AgOpenWeb's own line for pass {ww.Pass} comes {ww.Short:0.0} m nearer the reference than the {ww.Want:0} m it should be, at ({ww.At.E:0},{ww.At.N:0}) in the cultivated area; the step that moves it is {step}.");
         }
@@ -735,7 +735,7 @@ public sealed class LapOperator : PathOperator
                 double noLimit = _lineOut.Max(l => l.OutNoLimitM);
                 parts.Add(F($"AgOpenWeb's lap line ran out of the field on {_lineOut.Count} of {_linesChecked} laps, the furthest {w.OutM:0.0} m ({w.LenM:0} m of it outside, lap {w.Lap}, pass {w.Pass}, at ({w.At.E:0},{w.At.N:0})), and AutoSteer took the tractor itself {TractorOutM:0.0} m past the boundary (lap {TractorOutLap}, at ({TractorOutAt.E:0},{TractorOutAt.N:0}))."));
                 parts.Add(noLimit <= 0.5
-                    ? F($"Offset alone, the lines stay inside (at most {noLimit:0.0} m out): it is the lap's bends limited to what the rig can turn ({r.Rig.Store.PassCornerRadius:0.0} m, OffsetPassCache) that cut across a sharp inward corner of the boundary and out of the field.")
+                    ? F($"Offset alone, the lines stay inside (at most {noLimit:0.0} m out): it is the lap's bends limited to what the rig can turn ({r.Rig.Store.PassCornerRadius(true):0.0} m, OffsetPassCache) that cut across a sharp inward corner of the boundary and out of the field.")
                     : F($"The offset itself already runs {noLimit:0.0} m out of the field, before the bends are limited to what the rig can turn."));
             }
             if (_splitLine is { } sl)
@@ -752,7 +752,7 @@ public sealed class LapOperator : PathOperator
         if (WorstShort is { Short: > 1.5 } ws)
         {
             sc.Row.Metrics.Add(("AgOpenWeb's lap line against the boundary offset by whole widths (in the field): the most it comes nearer, offset alone / with the bends limited", F($"pass {ws.Pass} ({ws.Want:0} m): {ws.ShortOffsetOnly:0.0} / {ws.Short:0.0} m at ({ws.At.E:0},{ws.At.N:0})")));
-            why = F($"AgOpenWeb's own line for pass {ws.Pass} comes {ws.Short:0.0} m nearer the boundary than the {ws.Want:0} m it should be, at ({ws.At.E:0},{ws.At.N:0}); {(ws.ShortOffsetOnly > 1.5 ? "the step that moves it is the offset itself (CurveProcessing.CreateOffsetCurveWithInfo)" : F($"the step that moves it is limiting its bends to what the rig can turn ({r.Rig.Store.PassCornerRadius:0.0} m, CurveProcessing.LimitTurnRadius)"))}.");
+            why = F($"AgOpenWeb's own line for pass {ws.Pass} comes {ws.Short:0.0} m nearer the boundary than the {ws.Want:0} m it should be, at ({ws.At.E:0},{ws.At.N:0}); {(ws.ShortOffsetOnly > 1.5 ? "the step that moves it is the offset itself (CurveProcessing.CreateOffsetCurveWithInfo)" : F($"the step that moves it is limiting its bends to what the rig can turn ({r.Rig.Store.PassCornerRadius(false):0.0} m, or {r.Rig.Store.PassCornerRadius(true):0.0} m on a lap, CurveProcessing.LimitTurnRadius)"))}.");
         }
         JudgePassError(sc, r, flag, _kind == GuideKind.BoundaryLoop ? "the laps" : "the circles",
             outAt.Count == 0 ? null : q => outAt.Any(o => (o.E - q.E) * (o.E - q.E) + (o.N - q.N) * (o.N - q.N) < 40 * 40), why);

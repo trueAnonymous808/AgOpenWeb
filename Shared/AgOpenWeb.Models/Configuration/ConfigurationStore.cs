@@ -211,11 +211,12 @@ public class ConfigurationStore : SettingsObject
     private const double CornerLock = 1.5;
 
     /// <summary>
-    /// The tightest bend a curve's pass keeps (m). What the tractor can be steered round, so that a lap leaves as little of a
-    /// field's corners as it can; never wider than the U-turn radius. An implement drawn behind keeps the U-turn radius: its
-    /// drawbar takes no tighter bend.
+    /// The tightest bend a curve's pass keeps (m). On a lap (a closed curve) what the tractor can be steered round, so that it
+    /// leaves as little of a field's corners as it can; never wider than the U-turn radius. A curve driven to and fro has the U-turn
+    /// radius: tighter, no more of the field was worked, and a bend left a wider strip. So has an implement drawn behind: its drawbar
+    /// takes no tighter bend.
     /// </summary>
-    public double PassCornerRadius => Tool.IsToolTrailing || Tool.IsToolTBT
+    public double PassCornerRadius(bool lap) => !lap || Tool.IsToolTrailing || Tool.IsToolTBT
         ? Guidance.UTurnRadius
         : Math.Min(Guidance.UTurnRadius, CornerLock * Vehicle.MinTurningRadius);
 
