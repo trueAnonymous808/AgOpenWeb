@@ -79,6 +79,7 @@ public class VirtualImuModule : IDisposable
                 ProcessPacket(result.Buffer);
             }
             catch (OperationCanceledException) { break; }
+            catch (SocketException ex) when (ex.SocketErrorCode == SocketError.ConnectionReset && !ct.IsCancellationRequested) { } // (sent to a port nobody listens on yet: Windows says so here)
             catch (SocketException) { break; }
         }
     }
