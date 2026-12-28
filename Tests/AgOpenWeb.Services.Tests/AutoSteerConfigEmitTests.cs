@@ -196,6 +196,36 @@ public class AutoSteerConfigEmitTests
         Assert.That(SentAngle(), Is.EqualTo(500));
     }
 
+    /// <summary>
+    /// Until the first guidance after engaging (up to a whole GPS interval) the module is told to hold the wheels where
+    /// they are. It was sent the angle left from the last time AutoSteer steered: taken off by hand in a bend at 12° and
+    /// put on again on the straight, the motor turned the wheels towards 12° first.
+    /// </summary>
+    [Test]
+    public void Engaged_again_the_module_is_not_sent_the_angle_of_the_last_time()
+    {
+        _service.Start();
+        _service.Engage();
+        _service.UpdateGuidanceResults(12, 0);
+        Assert.That(SentAngle(), Is.EqualTo(1200));
+        _service.Disengage();
+
+        WheelsAt(-1.5);
+        _service.Engage();
+        Assert.That(SentAngle(), Is.EqualTo(-150), "the wheels stay where they are");
+        _service.UpdateGuidanceResults(0.4, 0);
+        Assert.That(SentAngle(), Is.EqualTo(40), "and follow the line from its first angle on");
+    }
+
+    // The module's report of where the wheels are (PGN 253).
+    private void WheelsAt(double deg)
+    {
+        short hundredths = (short)(deg * 100);
+        var pgn = new byte[] { 0x80, 0x81, 126, 253, 8, (byte)(hundredths & 0xFF), (byte)(hundredths >> 8), 0, 0, 0, 0, 0, 0, 0 };
+        for (int i = 2; i < 13; i++) pgn[13] += pgn[i];
+        _udp.DataReceived += Raise.EventWith(_udp, new UdpDataReceivedEventArgs { Data = pgn, PGN = 253 });
+    }
+
     [Test]
     public void Deadzone_OffInReverse()
     {

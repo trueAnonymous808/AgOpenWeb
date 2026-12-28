@@ -683,6 +683,9 @@ public class AutoSteerService : IAutoSteerService
             // Start the freshness clock now so the first cycle after engaging has the
             // full limit to deliver guidance.
             Volatile.Write(ref _lastGuidanceTicks, Stopwatch.GetTimestamp());
+            // Until it does, the wheels stay where they are: the angle here is still the one from the last time AutoSteer
+            // steered, and the messages to the module that go out before the next fix would turn the wheels towards it.
+            if (!_isEngaged) _state.SteerAngle = _state.ActualSteerAngle;
             _isEngaged = true;
             _state.IsAutoSteerEngaged = true;
         }
