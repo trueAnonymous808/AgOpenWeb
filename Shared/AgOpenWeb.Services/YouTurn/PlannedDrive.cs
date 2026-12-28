@@ -257,7 +257,7 @@ internal sealed class PlannedDrive
     private OperatorText? _leftUntold;
     // What the headland was last told to be too narrow for: the same is told once.
     private (double Radius, double FromBoundary, double Spacing, TurnMode Mode, double WorkArea)? _narrowTold;
-    // The field with the lines the operator marked for the turns to start at; null with none.
+    // The field with the lines the operator marked for the turns to keep to; null with none.
     private MarkedGround? _marked;
     // Asked as a turn was taken, of the end it leads to: each question, for that end to take when it is asked.
     private readonly List<(TurnRequest Request, PlannerQuestion Question)> _early = new();
@@ -275,19 +275,6 @@ internal sealed class PlannedDrive
 
     /// <summary>Where the drive was at the end of the last fix.</summary>
     public PlannedDriveState State { get; private set; }
-
-    /// <summary>The turn planned at the end ahead of the tractor: the pass and the way, where it leaves the pass, and where the
-    /// stretch it leaves ends. Null with none, one being driven, one that another <paramref name="planner"/> made, or a way
-    /// round an obstacle.</summary>
-    public ((int Pass, Along Way) End, Vec3 Start, Vec3 PassEnds)? Ahead(ITurnPlanner? planner)
-    {
-        if (planner == null || _turn is not { Driven: false, AsItWas: false, From: { } from } t || !ReferenceEquals(t.Planner, planner)
-            || (t.Onto.Stretch.Pass == from.Stretch.Pass && t.Onto.Way == from.Way)) return null;
-        foreach (var s in planner.Stretches(from.Stretch.Pass))
-            if (s.Id == from.Stretch)
-                return ((from.Stretch.Pass, from.Way), planner.PointOn(from.Stretch.Pass, t.LeavesAt, from.Way), planner.PointOn(from.Stretch.Pass, s.Exit(from.Way), from.Way));
-        return null;
-    }
 
     /// <summary>What is known of the end kept; null with none.</summary>
     public EndOutcome? End => _end?.Outcome;
@@ -1156,7 +1143,7 @@ internal sealed class PlannedDrive
     /// <summary>The turn taken begins in the work because the headland is too narrow for it: the operator is told while there
     /// is still time to do something about it, once for the same headland, tool and turn settings. After the turns only an
     /// end left whole was told (<see cref="TellDriven"/>), and a wedge at every pass end was found when the field was done.
-    /// Not at a line the operator marked for the turns to start at: there it begins where it was asked to.</summary>
+    /// Not at a line the operator marked for the turns to keep to: there it begins where it was asked to.</summary>
     private void TellNarrow(EndAhead end, NextStretch onto, TurnAnswer answer, Vec3 start, YouTurnEffects effects)
     {
         if (_mode is not { } mode || effects.TellOperator || onto.Stretch.Pass == end.From.Pass) return;

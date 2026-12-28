@@ -21,7 +21,7 @@ namespace AgOpenWeb.Services.YouTurn;
 /// crossed, and obstacles are kept <see cref="GuidanceConfig.DefaultUTurnDistanceFromBoundary"/> away.
 /// </para>
 /// <para>
-/// Where the operator marked the line the turns start at (<see cref="Boundary.TurnStarts"/>), it ends there
+/// Where the operator marked the land's edge for the turns (<see cref="Boundary.TurnLimits"/>), the turns keep to that
 /// (<see cref="MarkedGround"/>).
 /// </para>
 /// <para><b>Thread.</b> The GPS cycle's worker only.</para>
@@ -32,35 +32,34 @@ public sealed class TurnGround
 
     private readonly record struct Key(object Boundary, object Points, int Count, bool Hard, int Inner, long DriveThrough,
         double Over, object? Track, int TrackCount, double First, double Last);
-    private Key _key;
-    private Boundary? _ground;
-    private (Boundary? Whole, object? Marks, object? Track, int TrackCount) _markedKey;
+    private struct Made { public Key Key; public Boundary? Ground; }
+    private Made _general, _atMarks;
+    private (Boundary? Whole, Boundary? Longer, object? Marks, object? Track, int TrackCount, double Distance) _markedKey;
     private Boundary? _marked;
 
     /// <summary>The field for the turns; <paramref name="boundary"/> itself where the turns stay in it.</summary>
     public Boundary? For(Boundary? boundary, Models.Track.Track? track, GuidanceConfig guidance)
     {
-        var whole = Longer(boundary, track, guidance);
-        var marks = boundary?.TurnStarts;
+        var whole = Longer(boundary, track, guidance.UTurnOverBoundary, ref _general);
+        var marks = boundary?.TurnLimits;
         if (marks is not { Count: > 0 } || whole?.OuterBoundary is not { IsValid: true }
             || track is not { Points.Count: >= 2, IsClosed: false, IsPivot: false })
             return whole;
-        var key = (whole, (object)marks, (object)track.Points, track.Points.Count);
-        if (_marked == null || !ReferenceEquals(whole, _markedKey.Whole) || !ReferenceEquals(marks, _markedKey.Marks)
-            || !ReferenceEquals(track.Points, _markedKey.Track) || track.Points.Count != _markedKey.TrackCount)
+        double most = MarkedGround.MostOver(marks);
+        var longer = most <= guidance.UTurnOverBoundary ? whole : Longer(boundary, track, most, ref _atMarks)!;
+        // (the parts one by one: a boundary's own equality is not asked)
+        if (_marked == null || !ReferenceEquals(whole, _markedKey.Whole) || !ReferenceEquals(longer, _markedKey.Longer)
+            || !ReferenceEquals(marks, _markedKey.Marks) || !ReferenceEquals(track.Points, _markedKey.Track)
+            || track.Points.Count != _markedKey.TrackCount || guidance.UTurnDistanceFromBoundary != _markedKey.Distance)
         {
-            _markedKey = key;
-            var before = _marked as MarkedGround;
-            var built = MarkedGround.Build(whole, marks, track.Points);
-            built?.LearnFrom(before);
-            _marked = built ?? whole;
+            _markedKey = (whole, longer, marks, track.Points, track.Points.Count, guidance.UTurnDistanceFromBoundary);
+            _marked = MarkedGround.Build(whole, longer, marks, track.Points, guidance) ?? whole;
         }
         return _marked;
     }
 
-    private Boundary? Longer(Boundary? boundary, Models.Track.Track? track, GuidanceConfig guidance)
+    private static Boundary? Longer(Boundary? boundary, Models.Track.Track? track, double over, ref Made made)
     {
-        double over = guidance.UTurnOverBoundary;
         if (over <= 0 || boundary?.OuterBoundary is not { IsValid: true, IsHard: false } outer
             || track is not { Points.Count: >= 2, IsClosed: false, IsPivot: false })
             return boundary;
@@ -69,12 +68,9 @@ public sealed class TurnGround
         var p = track.Points;
         double first = Heading(p[0], p[1]), last = Heading(p[^2], p[^1]);
         var key = new Key(boundary, outer.Points, outer.Points.Count, outer.IsHard, boundary.InnerBoundaries.Count, driveThrough, over, p, p.Count, first, last);
-        if (_ground == null || key != _key)
-        {
-            _key = key;
-            _ground = Build(boundary, outer, over, first, last) ?? boundary;
-        }
-        return _ground;
+        if (made.Ground == null || key != made.Key)
+            made = new Made { Key = key, Ground = Build(boundary, outer, over, first, last) ?? boundary };
+        return made.Ground;
     }
 
     private static double Heading(Models.Base.Vec3 a, Models.Base.Vec3 b) => Math.Atan2(b.Easting - a.Easting, b.Northing - a.Northing);

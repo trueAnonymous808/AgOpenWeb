@@ -142,13 +142,13 @@ window.RemoteTransport = {
           for (let k = 0; k < nrc; k++) noRtk[k] = pts();
           const tlsc = i32(); const trackLines = new Array(tlsc); // the shape of every row of trackList
           for (let k = 0; k < tlsc; k++) trackLines[k] = pts();
-          const tsc2 = i32(); const turnStarts = new Array(tsc2); // where the U-turns start: two points each
-          for (let k = 0; k < tsc2; k++) turnStarts[k] = pts();
+          const tsc2 = i32(); const turnLimits = new Array(tsc2); // the land's edges the U-turns keep to: two points each, and a distance of its own (null: the general one)
+          for (let k = 0; k < tsc2; k++) { turnLimits[k] = pts(); const own = f32(); turnLimits[k].own = own === own ? own : null; }
           handlers.onScene && handlers.onScene({
             version, originLat, originLon, fieldName, hasField, boundaries, boundaryInner, tracks,
             headland, guidanceLine, toolSections, uTurnPath, nextTrack, flags, imagery, trackList,
             headlandSegs, tramSystems, tramLines, recordedPaths, contourStrips, contourRef, contourLocked,
-            guideLines, toolPass, headlandCanUndo, turnToolLeft, turnToolRight, turnToolOutside, noRtk, trackLines, turnStarts,
+            guideLines, toolPass, headlandCanUndo, turnToolLeft, turnToolRight, turnToolOutside, noRtk, trackLines, turnLimits,
           });
           break;
         }
@@ -371,8 +371,8 @@ window.RemoteTransport = {
           for (let k = 0; k < hc; k++) hotkeys[k] = { action: str(), key: str(), label: str() };
           const gc = i32(); const logs = new Array(gc);
           for (let k = 0; k < gc; k++) logs[k] = { time: str(), level: i32(), message: str() };
-          const bugReportStatus = str(), bugReportSendStatus = str();
-          handlers.onAppInfo && handlers.onAppInfo({ version, gitHash, currentLanguage, languages, directories, hotkeys, logs, bugReportStatus, bugReportSendStatus });
+          const bugReportStatus = str(), system = str();
+          handlers.onAppInfo && handlers.onAppInfo({ version, gitHash, currentLanguage, languages, directories, hotkeys, logs, bugReportStatus, system });
           break;
         }
         case TYPE.FIELD_TOOLS: {

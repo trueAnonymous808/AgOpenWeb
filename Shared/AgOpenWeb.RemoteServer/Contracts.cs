@@ -66,7 +66,10 @@ public record SceneDto(
     TurnToolDto? TurnTool = null, // the way of the implement's ends in the planned U-turn, when its preview is on
     IReadOnlyList<IReadOnlyList<Vec2Dto>>? NoRtk = null, // the ways driven without RTK in this field
     IReadOnlyList<IReadOnlyList<Vec2Dto>>? TrackLines = null, // the shape of every row of TrackList, thinned: the Draw AB window
-    IReadOnlyList<IReadOnlyList<Vec2Dto>>? TurnStarts = null); // where the U-turns start, as the operator marked it: two points each
+    IReadOnlyList<TurnLimitDto>? TurnLimits = null); // the land's edges the U-turns keep to, as the operator marked them
+
+/// <summary>A marked line, and how far inside it the U-turns stay (null: as far as from the boundary).</summary>
+public sealed record TurnLimitDto(Vec2Dto A, Vec2Dto B, double? Distance);
 
 /// <summary>The implement's two ends along the planned U-turn; Outside: some of it leaves the field.</summary>
 public record TurnToolDto(IReadOnlyList<Vec2Dto> Left, IReadOnlyList<Vec2Dto> Right, bool Outside);
@@ -714,7 +717,7 @@ public record AppInfoDto(
     IReadOnlyList<AppHotkeyDto> Hotkeys,
     IReadOnlyList<AppLogDto> Logs,
     string BugReportStatus,
-    string BugReportSendStatus);
+    string System);          // what the host runs on, for a report of a fault
 
 /// <summary>Field Tools read-frame. Grows per sub-increment (append-only). Import
 /// Tracks: the other fields on disk that have saved tracks (current field excluded).

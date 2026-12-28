@@ -117,6 +117,8 @@ public static class FieldPropertyKeys
     public const string Current = "current";
     public const string Speeds = "speeds";
     public const string AutoSteer = "autoSteer";
+    /// <summary>How far inside a marked line the U-turns stay, m; not there: as far as from the boundary.</summary>
+    public const string Distance = "distance";
 }
 
 /// <summary>
@@ -134,5 +136,5 @@ public static class FeatureRoles
     public const string HeadlandLine = "headland-line";
     public const string Contour = "contour";
     public const string RecordedPath = "recorded-path";
-    public const string TurnStart = "turn-start";
+    public const string TurnLimit = "turn-start";   // (the turns began at these lines at first)
 }

@@ -276,7 +276,7 @@ public sealed class SceneProjector : System.IDisposable
             TurnTool(),
             _state.Field.NoRtkMarks.Select(l => (IReadOnlyList<Vec2Dto>)l.Select(p => new Vec2Dto(p.Easting, p.Northing)).ToList()).ToList(),
             f.Tracks.ToArray().Select(ThinLine).ToList(),
-            f.ActiveField?.Boundary?.TurnStarts.Select(s => (IReadOnlyList<Vec2Dto>)new[] { new Vec2Dto(s.A.Easting, s.A.Northing), new Vec2Dto(s.B.Easting, s.B.Northing) }).ToList());
+            f.ActiveField?.Boundary?.TurnLimits.Select(l => new TurnLimitDto(new Vec2Dto(l.A.Easting, l.A.Northing), new Vec2Dto(l.B.Easting, l.B.Northing), l.Distance)).ToList());
     }
 
     // A line's shape within 0.2 m, for the map of the whole field; worked out once for each shape.
@@ -828,7 +828,8 @@ public sealed class SceneProjector : System.IDisposable
                 (int)e.Level, e.Message))
             .ToList();
 
-        return new AppInfoDto(version, git, current, _languages, dirs, hotkeys, logs, _state.BugReportStatus ?? "", _state.BugReportSendStatus ?? "");
+        return new AppInfoDto(version, git, current, _languages, dirs, hotkeys, logs, _state.BugReportStatus ?? "",
+            System.Runtime.InteropServices.RuntimeInformation.OSDescription.Trim() + " " + System.Runtime.InteropServices.RuntimeInformation.OSArchitecture);
     }
 
     private static AppDirDto DirInfo(string name, string path) =>
@@ -854,7 +855,6 @@ public sealed class SceneProjector : System.IDisposable
         foreach (var kv in _config.Hotkeys.Bindings) h = h * 31 + kv.Key.GetHashCode() * 7 + (kv.Value?.GetHashCode() ?? 0);
         h = h * 31 + AgOpenWeb.Services.Logging.LogStore.Instance.Version; // a line logged (no copy of the log, #604)
         h = h * 31 + (_state.BugReportStatus?.GetHashCode() ?? 0);
-        h = h * 31 + (_state.BugReportSendStatus?.GetHashCode() ?? 0);
         return h;
     }
 
@@ -1105,7 +1105,7 @@ public sealed class SceneProjector : System.IDisposable
         h = h * 31 + (bnd?.OuterBoundary?.Points.Count ?? 0);
         if (bnd?.InnerBoundaries != null)
             foreach (var inner in bnd.InnerBoundaries.ToArray()) h = h * 31 + inner.Points.Count;
-        h = h * 31 + (bnd == null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(bnd.TurnStarts));   // a new list per change
+        h = h * 31 + (bnd == null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(bnd.TurnLimits));   // a new list per change
         h = h * 31 + (f.HeadlandLine?.Count ?? 0);
         h = h * 31 + (_state.FieldTools.ShowRecordedPaths ? 1 : 0); // #110
         // Contour reference strip (a new list per change) + lock.

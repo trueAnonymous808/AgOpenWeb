@@ -5,8 +5,9 @@
 // Draw AB (AgOpenGPS FormABDraw): the whole field on its own map, a tap for A and one for B on
 // the boundary, and an AB line or a curve along the edge from them. The lines are worked on as
 // a copy: OK sends them all in one (track.edit), Cancel leaves the field as it was.
-// "Turn start": where the U-turns start at each end of the field. A tap at the edge puts a line there; it is
-// dragged with a finger, slanted by its ends, or moved with - and + (turn.starts).
+// "Field edge": the land's edge that the U-turns keep to at each end of the field. A tap at the edge puts a line there; it
+// is dragged with a finger, slanted by its ends, or moved with - and + (turn.limits). How far inside or over it the turns go
+// is the general distance from the boundary, or the line's own (`own`), set beside the U-turn indicator (js/overlays.js).
 
 const pointInRing = (r, e, n) => {
   let inside = false;
@@ -16,7 +17,7 @@ const pointInRing = (r, e, n) => {
 };
 // The line through two points, to the edge of the field either way from its middle. `land`: the field beyond it, where
 // the tractor turns: the smaller part, or the one on the side of `keep`; `out`: square to the line, towards that part.
-function turnStartAcross(r, p, q, keep) {
+function turnLimitAcross(r, p, q, keep) {
   const l = Math.hypot(q.e - p.e, q.n - p.n); if (!(l > 0.5)) return null;
   const m = { e: (p.e + q.e) / 2, n: (p.n + q.n) / 2 }, u = { e: (q.e - p.e) / l, n: (q.n - p.n) / l };
   if (!pointInRing(r, m.e, m.n)) return null;
@@ -41,7 +42,7 @@ function turnStartAcross(r, p, q, keep) {
   return { a: { e: a.e, n: a.n }, b: { e: b.e, n: b.n }, out: pick ? o1 : outOf(two, A2), land };
 }
 // How far the line's middle is from the edge on the turning side.
-function turnStartFromEdge(r, s) {
+function turnLimitFromEdge(r, s) {
   const m = { e: (s.a.e + s.b.e) / 2, n: (s.a.n + s.b.n) / 2 };
   let best = Infinity;
   r.forEach((p, i) => {
@@ -53,12 +54,14 @@ function turnStartFromEdge(r, s) {
   return isFinite(best) ? best : 0;
 }
 // The line kept as it lies and moved out by so many metres; nothing where it would leave the field.
-function turnStartMoved(r, s, by) {
+function turnLimitMoved(r, s, by) {
   const at = p => ({ e: p.e + s.out.e * by, n: p.n + s.out.n * by });
-  return turnStartAcross(r, at(s.a), at(s.b), s.out);
+  return turnLimitAcross(r, at(s.a), at(s.b), s.out);
 }
+// The lines as the host takes them: two points, and the line's own distance where it has one.
+const turnLimitsJson = lines => JSON.stringify(lines.map(l => [l.a.e, l.a.n, l.b.e, l.b.n].map(v => +v.toFixed(3)).concat(l.own ?? [])));
 // Of the lines, the one a tractor at p driving h (radians) comes to first; -1 when none is ahead of it (within 15 degrees of its way: none of its pass's).
-function turnStartAhead(lines, p, h) {
+function turnLimitAhead(lines, p, h) {
   let best = -1, near = Infinity;
   const we = Math.sin(h), wn = Math.cos(h);
   lines.forEach((s, i) => {
@@ -102,7 +105,7 @@ const AbDraw = (() => {
     sel = lines.findIndex(l => l.active); if (sel < 0 && lines.length) sel = 0;
     zoomOn = false; showWork = false; work = null;
     turning = false; grab = null; startsDirty = false;
-    starts = (scene.turnStarts || []).map(l => turnStartAcross(rings()[0], l[0], l[1])).filter(Boolean);
+    starts = (scene.turnLimits || []).map(l => { const s = turnLimitAcross(rings()[0], l[0], l[1]); if (s) s.own = l.own; return s; }).filter(Boolean);
     start = starts.length ? 0 : -1;
     win.classList.add('open');
     clearPick(); show();
@@ -202,20 +205,21 @@ const AbDraw = (() => {
         return o;
       }).concat(deleted.map(l => ({ was: l.was, at: l.at, del: true }))) }));
     if (startsDirty)
-      transport.send('turn.starts|' + JSON.stringify(starts.map(s => [s.a.e, s.a.n, s.b.e, s.b.n].map(v => +v.toFixed(3)))));
+      transport.send('turn.limits|' + turnLimitsJson(starts));
     close();
   }
 
-  // ---- where the turns start ----
+  // ---- the edges the turns keep to ----
   const lenText = m => toDisplayUnit(m, 'm').toFixed(1) + ' ' + unitLabel('m');
   // The line kept as it lies and its middle carried to a spot; nothing where it would leave the field.
   function carry(s, e, n) {
     const m = { e: (s.a.e + s.b.e) / 2, n: (s.a.n + s.b.n) / 2 }, by = (e - m.e) * s.out.e + (n - m.n) * s.out.n;
     return shift(s, by);
   }
-  const fromEdge = s => turnStartFromEdge(rings()[0], s), shift = (s, by) => turnStartMoved(rings()[0], s, by);
-  function setStart(i, s) { if (s) { starts[i] = s; startsDirty = true; } show(); }
-  // A tap at an end: a line along that edge, as far in as two widths of the tool or the turn itself.
+  const fromEdge = s => turnLimitFromEdge(rings()[0], s), shift = (s, by) => turnLimitMoved(rings()[0], s, by);
+  function setStart(i, s) { if (s) { s.own = starts[i].own; starts[i] = s; startsDirty = true; } show(); }
+  // A tap at an end: a line along that edge, a little in from it, to be carried to where the land ends.
+  const EDGE_IN_M = 5;
   function startAt(e, n) {
     const r = rings()[0], count = r.length;
     let side = 0, near = Infinity;
@@ -235,12 +239,10 @@ const AbDraw = (() => {
     let out = { e: (to.n - from.n) / l, n: -(to.e - from.e) / l };
     const c = { e: (from.e + to.e) / 2, n: (from.n + to.n) / 2 };
     if (pointInRing(r, c.e + out.e * 0.5, c.n + out.n * 0.5) && !pointInRing(r, c.e - out.e * 0.5, c.n - out.n * 0.5)) out = { e: -out.e, n: -out.n };
-    const spans = scene.toolSections || [], width = spans.length ? Math.max(...spans.map(s => s.right)) - Math.min(...spans.map(s => s.left)) : 6;
-    const radius = config && config.uturn ? config.uturn.radius : 8;
     let made = null;
-    for (let by = Math.round(Math.max(2 * width, 2 * radius) * 2) / 2; by >= 2 && !made; by /= 2) {
+    for (let by = EDGE_IN_M; by >= 1 && !made; by /= 2) {
       const at = p => ({ e: p.e - out.e * by, n: p.n - out.n * by });
-      made = turnStartAcross(r, at(from), at(to), out);
+      made = turnLimitAcross(r, at(from), at(to), out);
     }
     if (!made) { showToast(tr('No room for a turn line there')); return; }
     starts.push(made); startsDirty = true; start = starts.length - 1; show();
@@ -271,7 +273,7 @@ const AbDraw = (() => {
     if (!grab.end) { setStart(start, carry(s, v.e(x) + grab.offE, v.n(y) + grab.offN)); return; }
     const to = nearest(v.e(x), v.n(y), v.k, 0), other = grab.end === 'a' ? s.b : s.a;
     if (Math.hypot(to.p.e - other.e, to.p.n - other.n) < 5) return;
-    setStart(start, turnStartAcross(rings()[0], grab.end === 'a' ? to.p : s.a, grab.end === 'a' ? s.b : to.p, s.out));
+    setStart(start, turnLimitAcross(rings()[0], grab.end === 'a' ? to.p : s.a, grab.end === 'a' ? s.b : to.p, s.out));
   });
   for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, ev => { if (grab && ev.pointerId === grab.id) grab = null; });
   function paintTurns(g, v, day) {

@@ -676,17 +676,17 @@ function updateLineWidths() {
   SKP.track.setStrokeWidth(w(1.5));      // saved tracks ~ active weight
   SKP.extraGuide.setStrokeWidth(w(0.9)); // extra guide 0.3 × 3
   SKP.extraGuideShadow.setStrokeWidth(w(1.2));
-  SKP.recPath.setStrokeWidth(2 * k); SKP.contourStrip.setStrokeWidth(2 * k); SKP.noRtk.setStrokeWidth(6 * k); SKP.turnStart.setStrokeWidth(w(2.0));
+  SKP.recPath.setStrokeWidth(2 * k); SKP.contourStrip.setStrokeWidth(2 * k); SKP.noRtk.setStrokeWidth(6 * k); SKP.turnLimit.setStrokeWidth(w(2.0));
 }
 // Screen & Alerts › Smoothing (AgOpenGPS isLineSmooth → GL LineSmooth): anti-aliased
 // map lines, or crisp ones when off (#110).
-let turnStartsOf = null, turnStartsDrawn = [];
-function turnStartLines() {   // across the field, worked out once for each scene
-  if (turnStartsOf !== scene) {
-    turnStartsOf = scene;
-    turnStartsDrawn = (scene.turnStarts || []).map(l => scene.boundaries[0] && turnStartAcross(scene.boundaries[0], l[0], l[1])).filter(Boolean).map(s => [s.a, s.b]);
+let turnLimitsOf = null, turnLimitsDrawn = [];
+function turnLimitLines() {   // across the field, worked out once for each scene
+  if (turnLimitsOf !== scene) {
+    turnLimitsOf = scene;
+    turnLimitsDrawn = (scene.turnLimits || []).map(l => scene.boundaries[0] && turnLimitAcross(scene.boundaries[0], l[0], l[1])).filter(Boolean).map(s => [s.a, s.b]);
   }
-  return turnStartsDrawn;
+  return turnLimitsDrawn;
 }
 let lineSmoothApplied = null;
 function applyLineSmoothing() {

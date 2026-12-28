@@ -178,16 +178,18 @@ public partial class GeoJsonFieldService
             .Where(p => p.TrackPoints.Count > 0)
             .Select(p => BuildHeadlandPathFeature(geo, p)));
 
-    /// <summary>Replace the lines where the field's U-turns start.</summary>
-    public static void SaveTurnStarts(string fieldDirectory, IReadOnlyList<TurnStart> starts) =>
-        ReplaceRole(fieldDirectory, FeatureRoles.TurnStart, geo => starts.Select(s => new GeoJsonFeature
+    /// <summary>Replace the lines the field's U-turns keep to.</summary>
+    public static void SaveTurnLimits(string fieldDirectory, IReadOnlyList<TurnLimit> limits) =>
+        ReplaceRole(fieldDirectory, FeatureRoles.TurnLimit, geo => limits.Select(l => new GeoJsonFeature
         {
             Geometry = new GeoJsonGeometry
             {
                 Type = GeoJsonTypes.LineString,
-                Coordinates = geo.ToGeoJsonCoordinates(new[] { s.A, s.B }).Select(c => (object)c).ToArray(),
+                Coordinates = geo.ToGeoJsonCoordinates(new[] { l.A, l.B }).Select(c => (object)c).ToArray(),
             },
-            Properties = new Dictionary<string, object?> { [FieldPropertyKeys.Role] = FeatureRoles.TurnStart },
+            Properties = l.Distance is { } distance
+                ? new Dictionary<string, object?> { [FieldPropertyKeys.Role] = FeatureRoles.TurnLimit, [FieldPropertyKeys.Distance] = distance }
+                : new Dictionary<string, object?> { [FieldPropertyKeys.Role] = FeatureRoles.TurnLimit },
         }));
 
     /// <summary>
@@ -427,7 +429,7 @@ public partial class GeoJsonFieldService
         var geo = new Projection(originLat, originLon);
         var boundary = new Boundary();
         var tracks = new List<Models.Track.Track>();
-        var turnStarts = new List<TurnStart>();
+        var turnLimits = new List<TurnLimit>();
 
         foreach (var feature in fc.Features)
         {
@@ -460,16 +462,17 @@ public partial class GeoJsonFieldService
                         tracks.Add(track);
                     break;
 
-                case FeatureRoles.TurnStart:
+                case FeatureRoles.TurnLimit:
                     var ends = ReadLineStringCoords(feature.Geometry);
                     if (ends is { Count: 2 } && geo.FromGeoJsonCoordinatesVec3(ends) is { Count: 2 } ab)
-                        turnStarts.Add(new TurnStart(new Vec2(ab[0].Easting, ab[0].Northing), new Vec2(ab[1].Easting, ab[1].Northing)));
+                        turnLimits.Add(new TurnLimit(new Vec2(ab[0].Easting, ab[0].Northing), new Vec2(ab[1].Easting, ab[1].Northing),
+                            HasProp(feature, FieldPropertyKeys.Distance) ? TurnLimit.Kept(GetDoubleProp(feature, FieldPropertyKeys.Distance)) : null));
                     break;
 
             }
         }
 
-        boundary.TurnStarts = turnStarts;
+        boundary.TurnLimits = turnLimits;
         if (boundary.OuterBoundary != null || boundary.InnerBoundaries.Count > 0 || boundary.HeadlandPolygon != null)
             field.Boundary = boundary;
 

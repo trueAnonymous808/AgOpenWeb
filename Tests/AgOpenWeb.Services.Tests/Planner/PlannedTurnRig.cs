@@ -119,8 +119,8 @@ public sealed class PlannedTurnRig : IDisposable
     private readonly List<Vec3>? _headland;
     private readonly Boundary _boundary;
 
-    /// <summary>The operator marks the lines the turns start at (the Draw AB window's Turn start).</summary>
-    public void MarkTurnStarts(params TurnStart[] starts) => _boundary.TurnStarts = starts;
+    /// <summary>The operator marks the lines the turns keep to (the Draw AB window's Field edge).</summary>
+    public void MarkTurnLimits(params TurnLimit[] limits) => _boundary.TurnLimits = limits;
 
     /// <summary>The host loop gives the cycle the field's headland line again, unchanged, as the app does with every
     /// sync of the guidance state (a turn completed, AutoSteer switched).</summary>

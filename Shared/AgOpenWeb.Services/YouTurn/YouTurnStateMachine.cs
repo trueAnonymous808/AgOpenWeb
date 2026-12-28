@@ -1687,7 +1687,9 @@ public sealed partial class YouTurnStateMachine
         turn.TurnPath = result.Path;
         turn.ArcStart = result.ArcStart;
         turn.YouTurnCounter = 0;
-        double startsInside = result.AtMark ? 0 : TurnStartInsideHeadlandLine(result.ArcStart, ctx.WorkHeadlandLine);
+        // (at a line the operator marked for the turns, it begins where it was asked to)
+        bool atMark = result.ArcStart is { } at && (ctx.Boundary as MarkedGround)?.Ahead(at, Math.Sin(at.Heading), Math.Cos(at.Heading)) != null;
+        double startsInside = atMark ? 0 : TurnStartInsideHeadlandLine(result.ArcStart, ctx.WorkHeadlandLine);
         if (startsInside > NarrowHeadlandToleranceM && effects.StatusMessage == null)
             effects.StatusMessage = HeadlandTooNarrowMessage(startsInside);
         else if (!result.UsedFallback && effects.StatusMessage == null)

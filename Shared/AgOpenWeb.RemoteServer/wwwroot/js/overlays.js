@@ -855,42 +855,54 @@ const UTURN_GLYPH = {
   1: 'M9 34 L9 22 A11 11 0 0 1 31 22 L31 34',  // K-turn — squared/tighter inverted-U
   2: 'M15 34 A9 9 0 1 1 25 34',                 // Keyhole — loop centred over a narrow neck
 };
-// All turns moved further in or out by a tap, over the boundary too (uturn.distanceFromBoundary, negative there).
-const UTURN_MOVE_M = 0.5, UTURN_MOST_OVER_M = 30;
-let uturnSave = 0;
+// The turns moved further in or out by a tap, over the boundary too: all of them (uturn.distanceFromBoundary, negative
+// there), or, with a line marked as the land's edge ahead of the tractor (js/ab-draw.js), those at that line. Held, it goes on.
+const UTURN_MOVE_M = 0.5, UTURN_MOST_OVER_M = 30, UTURN_MOST_IN_M = 100;
+let uturnSave = 0, uturnSend = 0, uturnHold = 0, uturnHeld = false;
 let uturnMoved = null;      // what was asked for, until the host's own comes back
 const uturnFromBoundary = () => uturnMoved && performance.now() < uturnMoved.until ? uturnMoved.at : (config && config.uturn ? config.uturn.distanceFromBoundary : 0);
-// Where the operator marked the line the turns start at (js/ab-draw.js), the buttons move the line ahead of the tractor:
-// the turn starts there whatever the distance from the boundary is.
 let turnLinesMoved = null;  // the lines asked for, until the host's own come back
+const turnLinesOf = { now: null, lines: [] };
 function turnLineAhead() {
   const ring = scene && scene.boundaries && scene.boundaries[0], p = renderPose();
-  if (!ring || !p || !(scene.turnStarts || []).length) return null;
-  const now = turnLinesMoved && performance.now() < turnLinesMoved.until ? turnLinesMoved.lines : scene.turnStarts;
-  if (turnLinesOf.now !== now) { turnLinesOf.now = now; turnLinesOf.lines = now.map(l => turnStartAcross(ring, l[0], l[1])); }
-  const lines = turnLinesOf.lines, good = lines.filter(Boolean), at = turnStartAhead(good, p, p.heading);
-  return at < 0 ? null : { ring, now, index: lines.indexOf(good[at]), line: good[at] };
+  if (!ring || !p || !(scene.turnLimits || []).length) return null;
+  const now = turnLinesMoved && performance.now() < turnLinesMoved.until ? turnLinesMoved.lines : scene.turnLimits;
+  if (turnLinesOf.now !== now) { turnLinesOf.now = now; turnLinesOf.lines = now.map(l => turnLimitAcross(ring, l[0], l[1])); }
+  const lines = turnLinesOf.lines, good = lines.filter(Boolean), at = turnLimitAhead(good, p, p.heading);
+  if (at < 0) return null;
+  const index = lines.indexOf(good[at]);
+  return { now, index, from: now[index].own ?? uturnFromBoundary() };
 }
-const turnLinesOf = { now: null, lines: [] };
-UTI.root && UTI.root.querySelectorAll('.uti-move button').forEach(b => b.addEventListener('click', e => {
-  e.stopPropagation();
-  const mark = turnLineAhead();
+function moveUTurn(by) {
+  const mark = turnLineAhead(), until = performance.now() + 1700;
+  if (!mark && !(config && config.uturn)) return;
+  const at = Math.min(UTURN_MOST_IN_M, Math.max(-UTURN_MOST_OVER_M, Math.round(((mark ? mark.from : uturnFromBoundary()) + by) * 10) / 10));
+  let send;
   if (mark) {
-    const to = turnStartMoved(mark.ring, mark.line, -b.dataset.move * UTURN_MOVE_M);
-    if (!to) return;        // at the edge of the field, or half way over it
-    const lines = mark.now.map((l, i) => i === mark.index ? [to.a, to.b] : l);
-    turnLinesMoved = { lines, until: performance.now() + 1500 };
-    transport.send('turn.starts|' + JSON.stringify(lines.map(l => [l[0].e, l[0].n, l[1].e, l[1].n].map(v => +v.toFixed(3)))));
-    renderUTurnIndicator();
-    return;
+    const lines = mark.now.map((l, i) => i === mark.index ? Object.assign([l[0], l[1]], { own: at }) : l);
+    turnLinesMoved = { lines, until };
+    send = () => transport.send('turn.limits|' + turnLimitsJson(lines.map(l => ({ a: l[0], b: l[1], own: l.own }))));
+  } else {
+    uturnMoved = { at, until };
+    send = () => {
+      cfgSend('uturn.distanceFromBoundary', at);
+      clearTimeout(uturnSave); uturnSave = setTimeout(saveProfile, 2500);   // kept, as when a settings window is closed
+    };
   }
-  if (!config || !config.uturn) return;
-  const at = Math.min(100, Math.max(-UTURN_MOST_OVER_M, Math.round((uturnFromBoundary() + b.dataset.move * UTURN_MOVE_M) * 10) / 10));
-  uturnMoved = { at, until: performance.now() + 1500 };
-  cfgSend('uturn.distanceFromBoundary', at);
-  clearTimeout(uturnSave); uturnSave = setTimeout(saveProfile, 2500);   // kept, as when a settings window is closed
+  clearTimeout(uturnSend); uturnSend = setTimeout(send, 200);   // once for a row of taps: the turn is planned again for each
   renderUTurnIndicator();
-}));
+}
+const stopUTurnHold = () => { clearTimeout(uturnHold); clearInterval(uturnHold); uturnHold = 0; };
+UTI.root && UTI.root.querySelectorAll('.uti-move button').forEach(b => {
+  const by = b.dataset.move * UTURN_MOVE_M;
+  b.addEventListener('pointerdown', e => {
+    e.stopPropagation(); stopUTurnHold(); uturnHeld = false;
+    uturnHold = setTimeout(() => { uturnHeld = true; uturnHold = setInterval(() => moveUTurn(by), 130); }, 450);
+  });
+  for (const t of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(t, stopUTurnHold);
+  b.addEventListener('contextmenu', e => e.preventDefault());
+  b.addEventListener('click', e => { e.stopPropagation(); if (!uturnHeld) moveUTurn(by); uturnHeld = false; });
+});
 const UTURN_NEAR_M = 20;   // from here on the distance shows orange, as in AgOpenGPS
 function renderUTurnIndicator() {
   if (!UTI.root) return;
@@ -899,7 +911,7 @@ function renderUTurnIndicator() {
   const turning = !planned && !!(scene && scene.uTurnPath && scene.uTurnPath.length);
   const show = !!(scene && scene.hasField && op && op.youturn && tick.activeTrackName) && !turning;
   UTI.root.hidden = !show;
-  if (!show) return;
+  if (!show) { stopUTurnHold(); return; }
   UTI.root.classList.toggle('none', !planned);
   // The countdown's colour: green, orange close to the turn, red when the implement leaves the field in it.
   const out = planned && !!scene.turnToolOutside;
@@ -907,8 +919,9 @@ function renderUTurnIndicator() {
   UTI.root.classList.toggle('near', planned && !out && op.distToTrigger <= UTURN_NEAR_M);
   UTI.dist.textContent = planned ? fmtUnit(op.distToTrigger, 'm', 0) : '—';
   UTI.arrow.classList.toggle('left', !!op.turnLeft);
-  const mark = turnLineAhead(), from = mark ? turnStartFromEdge(mark.ring, mark.line) : uturnFromBoundary();
+  const mark = turnLineAhead(), from = mark ? mark.from : uturnFromBoundary();
   UTI.move.textContent = fmtUnit(from, 'm', 1);
+  UTI.move.classList.toggle('line', !!mark);
   UTI.move.classList.toggle('over', from < 0);
   // The turn style is the method's before the planner; a planner turn has none, whatever a profile still holds.
   const style = document.body.classList.contains('fs-no-oldturn') ? 0 : (config && config.uturn && config.uturn.style) || 0;

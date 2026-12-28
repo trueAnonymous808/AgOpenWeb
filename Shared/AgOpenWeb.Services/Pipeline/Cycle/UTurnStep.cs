@@ -74,16 +74,16 @@ internal sealed class UTurnStep
     /// <summary>The field the turns are made in: longer than the field itself where the operator lets them over its boundary.</summary>
     public Boundary? Ground(Boundary? boundary, Models.Track.Track? track)
     {
-        // The operator marked other lines for the turns to start at: a turn planned for the old ones is planned again
+        // The operator marked other lines for the turns to keep to: a turn planned for the old ones is planned again
         // (by the planner's drive too, which keeps the one there is until it has the new one).
-        if (!ReferenceEquals(boundary?.TurnStarts, _turnStarts))
+        if (!ReferenceEquals(boundary?.TurnLimits, _turnLimits))
         {
-            _turnStarts = boundary?.TurnStarts;
+            _turnLimits = boundary?.TurnLimits;
             if (_drive == null && _youTurn.TurnPath != null && !_youTurn.IsExecuting) DiscardPlanned();
         }
         return _ground.For(boundary, track, _configStore.Guidance);
     }
-    private object? _turnStarts;
+    private object? _turnLimits;
 
     // Synthetic headland for the no-headland-but-has-boundary workflow.
     // Computed once per (boundary, UTurnRadius, UTurnDistanceFromBoundary)
@@ -199,8 +199,7 @@ internal sealed class UTurnStep
         hasTickableTrack = track != null && track.Points.Count >= 2 && !contourOn && recordedPath == null;
 
         // The search planner, switched on: its inputs kept this fix's, and the tractor on its stretch.
-        var marked = boundary as MarkedGround;
-        _planner?.Follow(marked?.ForPlanner(2 * _configStore.Guidance.UTurnRadius + _configStore.Guidance.UTurnInset) ?? boundary, track, workHeadland, guidance, driftedEasting, driftedNorthing,
+        _planner?.Follow(boundary, track, workHeadland, guidance, driftedEasting, driftedNorthing,
             locate: hasTickableTrack && !_youTurn.IsExecuting, working: autoSteerEngaged);
 
         var tickPosition = pos with { Easting = driftedEasting, Northing = driftedNorthing };
@@ -230,8 +229,6 @@ internal sealed class UTurnStep
         {
             youTurnTickEffects = _drive.Tick(in tickCtx, manualYouTurn, autoSteerEngaged, hasTickableTrack,
                 youTurnEnabled && hasValidHeadlandLine, guidance, _youTurn, _planner);
-            // The turn is to leave the pass at the operator's line: off it, it is planned again with the line's ground moved.
-            if (marked != null && _drive.Ahead(_planner.Planner) is { } ahead) marked.Aim(ahead.End, ahead.Start, ahead.PassEnds);
         }
         else
         {

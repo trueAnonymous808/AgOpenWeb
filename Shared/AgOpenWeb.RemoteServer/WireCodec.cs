@@ -235,7 +235,7 @@ public static class WireCodec
         w.Write(a.Logs.Count);
         foreach (var lg in a.Logs) { WriteStr(w, lg.Time); w.Write(lg.Level); WriteStr(w, lg.Message); }
         WriteStr(w, a.BugReportStatus);
-        WriteStr(w, a.BugReportSendStatus);
+        WriteStr(w, a.System);
         return FrameIn(ms);
     }
 
@@ -684,8 +684,12 @@ public static class WireCodec
         foreach (var line in s.NoRtk ?? System.Array.Empty<IReadOnlyList<Vec2Dto>>()) WritePts(w, line);
         w.Write(s.TrackLines?.Count ?? 0);
         foreach (var line in s.TrackLines ?? System.Array.Empty<IReadOnlyList<Vec2Dto>>()) WritePts(w, line);
-        w.Write(s.TurnStarts?.Count ?? 0);
-        foreach (var line in s.TurnStarts ?? System.Array.Empty<IReadOnlyList<Vec2Dto>>()) WritePts(w, line);
+        w.Write(s.TurnLimits?.Count ?? 0);
+        foreach (var line in s.TurnLimits ?? System.Array.Empty<TurnLimitDto>())
+        {
+            WritePts(w, new[] { line.A, line.B });
+            w.Write((float)(line.Distance ?? double.NaN));
+        }
 
         return FrameIn(ms);
     }

@@ -161,127 +161,79 @@ function renderAbout() {
 let brFile = null;
 function renderBugReport() {
   const s = appInfo ? (appInfo.bugReportStatus || '') : '';
-  document.getElementById('br-status').textContent = s;
+  document.getElementById('br-status').textContent = s.startsWith('Saved: ') ? '✓ ' + s.slice(7)
+    : s.startsWith('Error: ') ? tr('Error: {0}', { 0: s.slice(7) }) : s && tr(s);
   const m = /(bugreport_[^\/\\]+\.zip)$/.exec(s);
   brFile = m ? m[1] : null;
-  for (const id of ['br-sendbox', 'br-download'])
-    document.getElementById(id).style.display = brFile ? '' : 'none';
-  // Send Report state, as BugReportRemote codes it: sending, queued, sent|n|url, accepted, rejected|msg.
-  const ss = appInfo ? (appInfo.bugReportSendStatus || '') : '';
-  const bar = ss.indexOf('|'), kind = bar < 0 ? ss : ss.slice(0, bar), rest = bar < 0 ? '' : ss.slice(bar + 1);
-  const issueUrl = kind === 'sent' ? rest.slice(rest.indexOf('|') + 1) : '';
-  document.getElementById('br-sendstatus').textContent =
-    kind === 'sending' ? tr('Sending…')
-    : kind === 'queued' ? tr('No connection: the report sends by itself when the device is back online.')
-    : kind === 'sent' ? tr('Sent as issue #{n}. Thank you!', { n: rest.split('|')[0] })
-    : kind === 'accepted' ? tr('Sent. Thank you! The GitHub issue opens shortly.')
-    : kind === 'rejected' ? tr('Not sent: {reason}', { reason: rest })
-    : '';
-  brIssueUrl = issueUrl || null;
-  document.getElementById('br-openissue').style.display = brIssueUrl ? '' : 'none';
-  brSendBusy = ['sending', 'queued', 'sent', 'accepted'].includes(kind);
-  if (brFile !== brFilesFor) { brFiles = []; brFilesFor = brFile; renderBrFiles(); }
-  document.getElementById('br-attach').disabled = brSendBusy || brAttaching;
-  brUpdateSend();
+  document.getElementById('br-download').style.display = brFile ? '' : 'none';
+  brUpdate();
 }
-// Screenshots and files: each one is posted to the host as it is picked and goes into the
-// dump under attachments/ (BugReportAttachments). Only the screen holding control may add.
-let brFiles = [], brFilesFor = null, brAttaching = false;
-const brSize = n => n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
-function renderBrFiles() {
-  const box = document.getElementById('br-files'); box.innerHTML = '';
-  for (const f of brFiles) {
-    const row = document.createElement('div'); row.className = 'br-filerow';
-    const nm = document.createElement('span'); nm.className = 'br-fname'; nm.textContent = f.name; nm.translate = false;
-    const sz = document.createElement('span'); sz.className = 'br-fsize'; sz.textContent = brSize(f.size);
-    const x = document.createElement('button'); x.className = 'ln-x'; x.textContent = '✕'; x.title = tr('Remove');
-    x.disabled = brSendBusy;
-    x.addEventListener('pointerdown', e => { e.stopPropagation(); brChangeFiles('detach', f.name, new Uint8Array(0)); });
-    row.append(nm, sz, x); box.appendChild(row);
-  }
-}
-async function brChangeFiles(op, name, body) {
-  const st = document.getElementById('br-attachstatus');
-  const q = new URLSearchParams({ zip: brFile, name, client: myClientId || '' });
-  let res, reply = null;
-  try {
-    res = await fetch('/bugreports/' + op + '?' + q, { method: 'POST', body });
-    if (res.ok) reply = await res.json();
-  } catch (_) { st.textContent = tr('Could not add {name}', { name }); return false; }
-  if (res.status === 403) { st.textContent = tr('View only: another screen has control'); return false; }
-  if (res.status === 413) { st.textContent = tr('{name} is too large (20 MB at most)', { name }); return false; }
-  if (!reply) { st.textContent = tr('Could not add {name}', { name }); return false; }
-  const why = {
-    TooLarge: tr('{name} is too large (20 MB at most)', { name }),
-    TotalTooLarge: tr('Attachments are limited to 25 MB in all'),
-    TooMany: tr('At most 10 attachments'),
-    Empty: tr('{name} is empty', { name }),
-    Busy: tr('The report is being sent; try again in a moment'),
-  }[reply.refusal];
-  if (reply.refusal !== 'Busy') { brFiles = reply.files; renderBrFiles(); }
-  st.textContent = why || tr('Like the rest of the report, attachments go only to the maintainers.');
-  return !why;
-}
-document.getElementById('br-attach').addEventListener('click', e => {
-  e.stopPropagation();
-  if (brFile && !brSendBusy && !brAttaching) document.getElementById('br-file').click();
-});
-document.getElementById('br-file').addEventListener('change', async e => {
-  const picked = [...e.target.files]; e.target.value = '';
-  if (!picked.length || !brFile) return;
-  brAttaching = true; document.getElementById('br-attach').disabled = true;
-  for (const f of picked) {
-    document.getElementById('br-attachstatus').textContent = tr('Adding {name}…', { name: f.name });
-    if (f.size > 20 * 1048576) { document.getElementById('br-attachstatus').textContent = tr('{name} is too large (20 MB at most)', { name: f.name }); break; }
-    if (!await brChangeFiles('attach', f.name, f)) break;
-  }
-  brAttaching = false; document.getElementById('br-attach').disabled = brSendBusy;
-});
-let brIssueUrl = null, brSendBusy = false;
-// Send needs what the bug report service checks too (Tools/bugreport-worker reports.js):
-// a title and description long enough to act on, and a GitHub username or an email to reply
-// to. Create needs nothing: it captures the moment.
-const BR_MIN_TITLE = 15, BR_MIN_DESC = 40;
-const brOne = id => document.getElementById(id).value.replace(/\t/g, ' ').trim();
+// The report goes to the program's own page on GitHub as an issue, which anybody can read. The program sends nothing: it opens
+// the form there filled in, on this device or, by the QR code, on a phone, and the operator sends it in their own name. Into
+// it go the title, the description and what brDetails says; no name, no place, no field: those are in the dump, which stays here.
+const BR_ISSUES = 'https://github.com/trueAnonymous808/AgOpenWeb/issues/new?template=bug_report.yml';
+const BR_MIN_TITLE = 15, BR_MIN_DESC = 40;    // enough to act on
+const BR_MOST_URL = 4500;                     // GitHub takes some 8000, and codes it once more when it asks for the login first
+const brOne = id => document.getElementById(id).value.replace(/\s+/g, ' ').trim();
 const brChars = s => [...s].length;
 function brMissing() {
   const t = BR_MIN_TITLE - brChars(brOne('br-title'));
   if (t > 0) return tr('Title: {n} more characters', { n: t });
   const d = BR_MIN_DESC - brChars(document.getElementById('br-desc').value.trim());
   if (d > 0) return tr('Description: {n} more characters', { n: d });
-  const gh = brOne('br-ghuser').replace(/^@/, ''), em = brOne('br-email');
-  if (gh && !/^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/.test(gh)) return tr('Not a GitHub username');
-  if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return tr('Not an email address');
-  if (!gh && !em) return tr('Add your GitHub username or email so we can reply');
   return '';
 }
-function brUpdateSend() {
-  const need = brMissing();
-  document.getElementById('br-need').textContent = brSendBusy ? '' : need;
-  document.getElementById('br-send').disabled = brSendBusy || !!need;
+// The program and the machine, in English for whoever reads it there.
+function brDetails() {
+  const c = config, lines = [];
+  if (appInfo) lines.push('Program: ' + appInfo.version + (appInfo.gitHash ? ' (' + appInfo.gitHash + ')' : ''), 'System: ' + appInfo.system, 'Language: ' + appInfo.currentLanguage);
+  lines.push('Screen: ' + innerWidth + ' x ' + innerHeight + (/Android|iPhone|iPad/.test(navigator.userAgent) ? ', phone or tablet' : ''));
+  if (c) {
+    const v = c.vehicle, t = c.tool, a = c.autosteer, m = x => +(x || 0).toFixed(2) + ' m';
+    lines.push('Machine: ' + (['tractor', 'harvester', 'articulated tractor'][v.type] || v.type) + ', wheelbase ' + m(v.wheelbase)
+        + ', antenna ' + m(v.antennaPivot) + ' ahead, ' + m(v.antennaHeight) + ' high, ' + m(v.antennaOffset) + ' aside',
+      'Implement: ' + m(t.totalWidth) + ', ' + (t.isSectionsNotZones ? t.numSections + ' sections' : t.zones + ' zones') + ', offset ' + m(t.offset),
+      'Steering: ' + (['Pure Pursuit', 'Stanley', 'MPC', 'LQR', 'Hybrid', 'iLQR', 'Automatic'][a.steerMethod] || a.steerMethod)
+        + (a.autoTune ? ', automatic tuning' : '') + ', gain ' + a.proportionalGain + ', PWM ' + a.minPwm + ' to ' + a.maxPwm
+        + ', counts per degree ' + +a.countsPerDegree.toFixed(1),
+      'U-turn: radius ' + m(c.uturn.radius) + ', distance from boundary ' + m(c.uturn.distanceFromBoundary));
+  }
+  return lines.join('\n');
 }
-for (const id of ['br-title', 'br-desc', 'br-ghuser', 'br-email'])
-  document.getElementById(id).addEventListener('input', brUpdateSend);
-try {
-  document.getElementById('br-ghuser').value = localStorage.getItem('agopenweb.bugReportGitHub') || '';
-  document.getElementById('br-email').value = localStorage.getItem('agopenweb.bugReportEmail') || '';
-} catch (_) { }
-document.getElementById('br-send').addEventListener('pointerdown', e => {
+// The form's address, filled in, no longer than given: the description is cut where it does not fit, and then says so.
+function brUrl(most) {
+  const part = (name, text) => '&' + name + '=' + encodeURIComponent(text);
+  const head = BR_ISSUES + part('title', [...brOne('br-title')].slice(0, 120).join('')) + part('details', brDetails());
+  const all = [...document.getElementById('br-desc').value.trim()];
+  const url = n => head + part('description', n < all.length ? all.slice(0, n).join('') + ' [...]' : all.join(''));
+  let n = all.length;
+  if (url(n).length > most) {
+    let low = 0; while (low < n - 1) { const mid = (low + n) >> 1; if (url(mid).length <= most) low = mid; else n = mid; }
+    n = low;
+  }
+  return { url: url(n), whole: n === all.length };
+}
+let brQrTimer = 0, brQrOf = null;
+function brUpdate() {
+  const need = brMissing(), box = document.getElementById('br-qrbox');
+  document.getElementById('br-need').textContent = need;
+  document.getElementById('br-github').disabled = !!need;
+  box.style.display = need ? 'none' : '';
+  if (need) return;
+  const { url, whole } = brUrl(QR_MOST_BYTES);
+  document.getElementById('br-qrcut').style.display = whole ? 'none' : '';
+  if (url === brQrOf) return;
+  clearTimeout(brQrTimer);
+  brQrTimer = setTimeout(() => { brQrOf = url; box.classList.toggle('none', !drawQr(document.getElementById('br-qr'), url)); }, 250);   // not at each letter
+}
+for (const id of ['br-title', 'br-desc']) document.getElementById(id).addEventListener('input', brUpdate);
+document.getElementById('br-github').addEventListener('click', e => {
   e.stopPropagation();
-  if (!brFile || brMissing()) return;
-  const gh = brOne('br-ghuser').replace(/^@/, ''), em = brOne('br-email');
-  try { localStorage.setItem('agopenweb.bugReportGitHub', gh); localStorage.setItem('agopenweb.bugReportEmail', em); } catch (_) { }
-  document.getElementById('br-sendstatus').textContent = tr('Sending…');
-  document.getElementById('br-send').disabled = true;
-  transport.send('app.bugReport.send|' + [brFile, gh, em, brOne('br-title'), document.getElementById('br-desc').value].join('\t'));
+  if (!brMissing()) openExternal(brUrl(BR_MOST_URL).url);
 });
 document.getElementById('br-docs').addEventListener('pointerdown', e => {
   e.stopPropagation();
   openExternal('https://docs.agopenweb.org/');
-});
-document.getElementById('br-openissue').addEventListener('pointerdown', e => {
-  e.stopPropagation();
-  if (brIssueUrl) openExternal(brIssueUrl);
 });
 document.getElementById('br-download').addEventListener('pointerdown', e => {
   e.stopPropagation();

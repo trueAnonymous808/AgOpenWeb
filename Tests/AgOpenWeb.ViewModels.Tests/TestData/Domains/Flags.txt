@@ -129,7 +129,7 @@
   vm.State.Field.ActiveField.Boundary.OuterBoundary.Points[9].Heading = -1.571
   vm.State.Field.ActiveField.Boundary.OuterBoundary.Points[9].Northing = 100
   vm.State.Field.ActiveField.Boundary.OuterBoundary.UnknownProperties = null
-  vm.State.Field.ActiveField.Boundary.TurnStarts = count 0 #00000011
+  vm.State.Field.ActiveField.Boundary.TurnLimits = count 0 #00000011
   vm.State.Field.ActiveField.CenterPosition = null
   vm.State.Field.ActiveField.Convergence = 0
   vm.State.Field.ActiveField.CreatedDate = a time
@@ -466,7 +466,7 @@
   vm.State.Field.ActiveField.Boundary.OuterBoundary.Points[9].Heading = (gone)
   vm.State.Field.ActiveField.Boundary.OuterBoundary.Points[9].Northing = (gone)
   vm.State.Field.ActiveField.Boundary.OuterBoundary.UnknownProperties = (gone)
-  vm.State.Field.ActiveField.Boundary.TurnStarts = (gone)
+  vm.State.Field.ActiveField.Boundary.TurnLimits = (gone)
   vm.State.Field.ActiveField.CenterPosition = (gone)
   vm.State.Field.ActiveField.Convergence = (gone)
   vm.State.Field.ActiveField.CreatedDate = (gone)
@@ -713,7 +713,7 @@
   vm.State.Field.ActiveField.Boundary.OuterBoundary.Points[9].Heading = -1.571
   vm.State.Field.ActiveField.Boundary.OuterBoundary.Points[9].Northing = 100
   vm.State.Field.ActiveField.Boundary.OuterBoundary.UnknownProperties = null
-  vm.State.Field.ActiveField.Boundary.TurnStarts = count 0 #00000011
+  vm.State.Field.ActiveField.Boundary.TurnLimits = count 0 #00000011
   vm.State.Field.ActiveField.CenterPosition = null
   vm.State.Field.ActiveField.Convergence = 0
   vm.State.Field.ActiveField.CreatedDate = a time
@@ -964,7 +964,7 @@
   vm.State.Field.ActiveField.Boundary.OuterBoundary.Points[9].Heading = (gone)
   vm.State.Field.ActiveField.Boundary.OuterBoundary.Points[9].Northing = (gone)
   vm.State.Field.ActiveField.Boundary.OuterBoundary.UnknownProperties = (gone)
-  vm.State.Field.ActiveField.Boundary.TurnStarts = (gone)
+  vm.State.Field.ActiveField.Boundary.TurnLimits = (gone)
   vm.State.Field.ActiveField.CenterPosition = (gone)
   vm.State.Field.ActiveField.Convergence = (gone)
   vm.State.Field.ActiveField.CreatedDate = (gone)
@@ -1183,7 +1183,7 @@
   vm.State.Field.ActiveField.Boundary.OuterBoundary.Points[9].Heading = -1.571
   vm.State.Field.ActiveField.Boundary.OuterBoundary.Points[9].Northing = 100
   vm.State.Field.ActiveField.Boundary.OuterBoundary.UnknownProperties = null
-  vm.State.Field.ActiveField.Boundary.TurnStarts = count 0 #00000011
+  vm.State.Field.ActiveField.Boundary.TurnLimits = count 0 #00000011
   vm.State.Field.ActiveField.CenterPosition = null
   vm.State.Field.ActiveField.Convergence = 0
   vm.State.Field.ActiveField.CreatedDate = a time
