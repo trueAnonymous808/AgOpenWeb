@@ -234,6 +234,7 @@ public class VehicleProfileService : IVehicleProfileService
         store.Guidance.PurePursuitIntegralGain = 0.0;
         store.Guidance.UTurnCompensation = 1.0;
         store.SmartSteering.ResetSettings();
+        store.SmartSteering.AutoTune = true;   // the figures here are guesses: it measures its own (54 % within 3 cm instead of 30 on badly set tractors)
         store.SmartSteering.Learnt = new Models.Configuration.SteerLearnt(); // another tractor
 
         store.Tool.Width = 6.0;

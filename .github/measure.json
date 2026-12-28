@@ -5,51 +5,27 @@
  "procs": 4,
  "shards": 18,
  "builds": {
-  "old": "e9bc33997821feb9f34649510c3239f1e9d6dbfb",
   "new": ""
  },
- "runs": [
+ "runs": [],
+ "jobs": [
   {
-   "tag": "ga0",
+   "tag": "pj5",
    "build": "new",
-   "seed": 120000,
-   "count": 72,
-   "env": "SEASON_REAL=1 SEASON_SAMEDAY=1 SEASON_GROUND=Good,Rough SEASON_ALL=1 SEASON_ROLLZERO=turned SEASON_S=3600 SEASON_FIELD=0 SEASON_METHOD=Auto SEASON_LEVEL=roughly SEASON_TUNE=0"
-  },
-  {
-   "tag": "ga1",
-   "build": "new",
-   "seed": 120000,
-   "count": 72,
-   "env": "SEASON_REAL=1 SEASON_SAMEDAY=1 SEASON_GROUND=Good,Rough SEASON_ALL=1 SEASON_ROLLZERO=turned SEASON_S=3600 SEASON_FIELD=0 SEASON_METHOD=Auto SEASON_LEVEL=roughly SEASON_TUNE=1"
-  },
-  {
-   "tag": "gb0",
-   "build": "old",
-   "seed": 121000,
-   "count": 72,
-   "env": "SEASON_REAL=1 SEASON_SAMEDAY=1 SEASON_GROUND=Good,Rough SEASON_ALL=1 SEASON_ROLLZERO=turned SEASON_S=3600 SEASON_FIELD=0 SEASON_METHOD=Auto SEASON_LEVEL=badly SEASON_TUNE=1"
-  },
-  {
-   "tag": "gb1",
-   "build": "new",
-   "seed": 121000,
-   "count": 72,
-   "env": "SEASON_REAL=1 SEASON_SAMEDAY=1 SEASON_GROUND=Good,Rough SEASON_ALL=1 SEASON_ROLLZERO=turned SEASON_S=3600 SEASON_FIELD=0 SEASON_METHOD=Auto SEASON_LEVEL=badly SEASON_TUNE=1"
-  },
-  {
-   "tag": "gc0",
-   "build": "old",
-   "seed": 122000,
-   "count": 72,
-   "env": "SEASON_REAL=1 SEASON_SAMEDAY=1 SEASON_GROUND=Good,Rough SEASON_ALL=1 SEASON_ROLLZERO=turned SEASON_S=3600 SEASON_FIELD=0 SEASON_METHOD=Auto SEASON_LEVEL=precise SEASON_TUNE=1"
-  },
-  {
-   "tag": "gc1",
-   "build": "new",
-   "seed": 122000,
-   "count": 72,
-   "env": "SEASON_REAL=1 SEASON_SAMEDAY=1 SEASON_GROUND=Good,Rough SEASON_ALL=1 SEASON_ROLLZERO=turned SEASON_S=3600 SEASON_FIELD=0 SEASON_METHOD=Auto SEASON_LEVEL=precise SEASON_TUNE=1"
+   "shards": [
+    "J6",
+    "J3 T7 C11 C1",
+    "J10 J18 C14 C12",
+    "J15 J8 C5 C9 J12",
+    "J17 C15 T4 T10 J1",
+    "J14 J20 C6 T9 P2",
+    "J11 J4 T12 P1 J13",
+    "J19 T1 T2 T6 J7",
+    "J5 T11 C13 T3 C10",
+    "C7 P4 T5 T8 C3",
+    "J9 P5 C4 C2 P6 P7",
+    "P3 J2 J16 C8 C16"
+   ]
   }
  ]
 }

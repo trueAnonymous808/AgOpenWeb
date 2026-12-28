@@ -90,6 +90,7 @@ public static class AgOpenGpsSettings
         store.Guidance.UTurnCompensation = GetDouble(settings, "setAS_uTurnCompensation", 1.0);
 
         // The model steering of an AgOpenGPS that has it (MPC, LQR, the hybrid), and this vehicle's learnt figures
+        store.SmartSteering.ResetSettings();   // not the switches of the vehicle in use before
         store.SmartSteering.Method = GetBool(settings, "setVehicle_isMpcUsed", false) ? SteerMethod.Mpc
             : GetBool(settings, "setVehicle_isLqrUsed", false) ? SteerMethod.Lqr
             : GetBool(settings, "setVehicle_isHybridUsed", false) ? SteerMethod.Hybrid : SteerMethod.PurePursuit;
