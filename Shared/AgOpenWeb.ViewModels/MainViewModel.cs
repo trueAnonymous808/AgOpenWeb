@@ -758,7 +758,7 @@ public partial class MainViewModel : ObservableObject
                 if (_isobus != null)
                 {
                     var isobus = _isobus.Status;
-                    UpdateIsobusLost(isobus);
+                    UpdateIsobusPainting(isobus);
                     UpdateIsobusSectionCount(isobus);
                 }
                 UpdateCorrectionsUnused();

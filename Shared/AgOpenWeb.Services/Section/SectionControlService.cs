@@ -227,6 +227,11 @@ public class SectionControlService : ISectionControlService
     /// <inheritdoc/>
     public bool HoldPainting { get => _holdPainting; set => _holdPainting = value; }
 
+    private volatile ImplementSections? _asReported;
+    private int _painting = -1;   // the section painted as reported, while its own logic runs: that paints nothing then
+    /// <inheritdoc/>
+    public ImplementSections? PaintAsReported { get => _asReported; set => _asReported = value; }
+
     private volatile bool _turnedOver;
     private bool _placedTurnedOver;
     /// <inheritdoc/>
@@ -317,11 +322,23 @@ public class SectionControlService : ISectionControlService
         // doesn't re-arm SectionOnRequest at speed=0 (lookOnDist collapses to
         // the section center, which evaluates as shouldBeOn inside the
         // boundary, leaving the section pinned in TURNING_ON forever).
+        var reported = _asReported;
         for (int i = 0; i < numSections; i++)
         {
-            if (isSlowSpeedCutoff && _sectionStates[i].ButtonState == SectionButtonState.Auto)
-                continue;
-            UpdateSection(i, toolPosition, toolHeading, speed);
+            bool asReported = reported != null && (reported.Of >> i & 1) != 0;
+            if (!isSlowSpeedCutoff || _sectionStates[i].ButtonState != SectionButtonState.Auto)
+            {
+                if (asReported) _painting = i;
+                try { UpdateSection(i, toolPosition, toolHeading, speed); }
+                finally { _painting = -1; }
+            }
+            if (!asReported) continue;
+            if ((reported!.Open >> i & 1) != 0)
+            {
+                var (left, right) = GetSectionWorldPosition(i, toolPosition, toolHeading);
+                UpdateMapping(i, left, right, toolHeading);   // (starts it when it is not on yet)
+            }
+            else if (_sectionStates[i].IsMappingOn) StopMapping(i);
         }
 
         // Flush coverage updates after all sections processed (fires event once, not 16 times)
@@ -718,6 +735,7 @@ public class SectionControlService : ISectionControlService
     /// </summary>
     private void StartMapping(int index, Vec2 leftEdge, Vec2 rightEdge, double toolHeading)
     {
+        if (index == _painting) return;
         var section = _sectionStates[index];
         if (_holdPainting)
         {
@@ -759,6 +777,7 @@ public class SectionControlService : ISectionControlService
     /// </summary>
     private void UpdateMapping(int index, Vec2 leftEdge, Vec2 rightEdge, double toolHeading)
     {
+        if (index == _painting) return;
         var section = _sectionStates[index];
 
         if (!section.IsMappingOn)
@@ -793,6 +812,7 @@ public class SectionControlService : ISectionControlService
     /// </summary>
     private void StopMapping(int index)
     {
+        if (index == _painting) return;
         var section = _sectionStates[index];
         section.MappingOffTimer = Counted(section.MappingOffTimer);
 

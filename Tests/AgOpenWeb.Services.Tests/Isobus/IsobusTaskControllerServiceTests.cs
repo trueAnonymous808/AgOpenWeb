@@ -232,7 +232,8 @@ public class IsobusTaskControllerServiceTests
         _sent.Clear();
 
         Heartbeats(5, enabled: true);                   // switched on at the terminal, say
-        Assert.That(_sent, Is.Empty);
+        Assert.That(_sent.Single()[5], Is.EqualTo(1), "confirmed once: the task controller sends all sections on it");
+        _sent.Clear();
 
         // The setting made there is now the one a restart is brought back to.
         _clock.Advance(TimeSpan.FromSeconds(5));
@@ -247,6 +248,46 @@ public class IsobusTaskControllerServiceTests
         _clock.Advance(TimeSpan.FromSeconds(5));
         Heartbeats(2, enabled: false);
         Assert.That(_sent, Is.Empty);
+    }
+
+    [Test]
+    public void Switched_to_automatic_at_its_own_terminal_it_is_confirmed_once_also_before_any_request()
+    {
+        Heartbeats(2, enabled: false);
+        Heartbeats(20, enabled: true);
+        Assert.That(_sent.Single()[5], Is.EqualTo(1));
+        Heartbeats(5, enabled: false);
+        Assert.That(_sent, Has.Count.EqualTo(1), "manual there is left alone");
+    }
+
+    [Test]
+    public void A_request_waits_for_the_implement_of_a_task_controller_that_has_just_started()
+    {
+        Heartbeats(1, enabled: true);
+        _service.RequestSectionControl(true);
+        Heartbeats(1, enabled: true);
+        _clock.Advance(TimeSpan.FromSeconds(4));
+
+        Heartbeats(6.5, enabled: false, sections: 0);   // no implement yet
+        Assert.That(_service.TakeRefusal(), Is.Null, "nobody refused");
+        Heartbeats(2, enabled: false);                  // it joins, and goes to automatic after two seconds
+        Heartbeats(2, enabled: true);
+        Assert.That(_service.TakeRefusal(), Is.Null);
+    }
+
+    [Test]
+    public void Manual_chosen_stays_manual_through_a_restart_of_the_task_controller()
+    {
+        Heartbeats(1, enabled: true);
+        _service.RequestSectionControl(false);
+        Heartbeats(1, enabled: false);
+        _clock.Advance(TimeSpan.FromSeconds(4));
+        Heartbeats(6.5, enabled: false, sections: 0);   // says manual: it has no implement
+        _sent.Clear();
+
+        Heartbeats(0.2, enabled: true);                 // joined, and put to automatic by the task controller itself
+        Assert.That(_sent, Is.Not.Empty);
+        Assert.That(_sent.All(m => m[5] == 0), "manual is asked for again");
     }
 
     // ── PGN 243 (#1164) ──────────────────────────────────────────────────

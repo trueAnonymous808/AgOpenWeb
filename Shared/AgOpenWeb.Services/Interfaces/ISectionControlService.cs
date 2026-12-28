@@ -8,6 +8,9 @@ using AgOpenWeb.Models.Base;
 
 namespace AgOpenWeb.Services.Interfaces;
 
+/// <summary>Sections an implement reports by itself, section 1 in bit 0: which (<paramref name="Of"/>), and which of those are open.</summary>
+public sealed record ImplementSections(ulong Of, ulong Open);
+
 /// <summary>
 /// Service for managing automatic section on/off based on coverage, boundaries, headlands,
 /// and look-ahead calculations. Core functionality for sprayers, planters, and other implements.
@@ -77,6 +80,10 @@ public interface ISectionControlService
     /// Ground left unpainted is sprayed by an Auto section on a later pass.
     /// </summary>
     bool HoldPainting { get; set; }
+
+    /// <summary>The sections that are painted as the implement itself reports them, whatever the program's own do (an ISOBUS one,
+    /// <see cref="AgOpenWeb.Services.Isobus.IsobusPainting"/>); null: none. What goes to the valves is not changed by it.</summary>
+    ImplementSections? PaintAsReported { get => null; set { } }
 
     /// <summary>
     /// Get section edge positions in world coordinates

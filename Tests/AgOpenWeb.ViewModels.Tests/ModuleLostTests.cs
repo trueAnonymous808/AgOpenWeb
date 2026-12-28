@@ -109,31 +109,56 @@ public class ModuleLostTests
         Assert.That(_b.SectionControlService.HoldPainting, Is.False, "the operator works without it");
     }
 
-    [Test]
-    public void TaskControllerGoesSilentWithSectionControlOn_TheOperatorIsTold_PaintingGoesOn()
+    private void AnIsobusImplementWasThere(ulong reported = 0xFFF)
     {
-        _vm.UpdateIsobusLost(new IsobusStatus(true, true, 12, 1, 0));
-        _vm.UpdateIsobusLost(default);
-
-        Assert.That(_told, Has.Count.EqualTo(1));
-        Assert.That(_told[0], Does.StartWith("ISOBUS task controller not answering"));
-        _b.AudioService.Received(1).Play(SoundEffect.SectionOff);
-        Assert.That(_b.SectionControlService.HoldPainting, Is.False, "the implement keeps its last state: it may still be working");
-
-        _vm.UpdateIsobusLost(default);
-        Assert.That(_told, Has.Count.EqualTo(1), "told once");
-
-        _vm.UpdateIsobusLost(new IsobusStatus(true, true, 12, 1, 0));
-        Assert.That(_told, Has.Count.EqualTo(2));
-        Assert.That(_told[1], Does.StartWith("ISOBUS task controller answering again"));
+        ConfigurationStore.Instance.NumSections = 12;
+        _b.SectionControlService.SectionStates.Returns(new[] { new SectionControlState { ButtonState = SectionButtonState.Auto } });
+        _b.SectionControlService.GetSectionBits64().Returns(0xFFFUL);
+        _vm.UpdateIsobusPainting(new IsobusStatus(true, true, 12, 1, reported));
     }
 
     [Test]
-    public void TaskControllerGoesSilentWithSectionControlOff_NothingSaid()
+    public void TaskControllerGoesSilentWhileWorking_TheMapStopsPainting_AndTheOperatorIsTold()
     {
-        _vm.UpdateIsobusLost(new IsobusStatus(true, false, 12, 1, 0));
-        _vm.UpdateIsobusLost(default);
+        AnIsobusImplementWasThere();
+        _vm.UpdateIsobusPainting(default);
 
-        Assert.That(_told, Is.Empty);
+        Assert.That(_told, Has.Count.EqualTo(1));
+        Assert.That(_told[0], Does.Contain("ISOBUS task controller not answering"));
+        _b.AudioService.Received(1).Play(SoundEffect.SectionOff);
+        Assert.That(_b.SectionControlService.HoldPainting, Is.True);
+
+        _vm.UpdateIsobusPainting(default);
+        Assert.That(_told, Has.Count.EqualTo(1), "told once");
+
+        _vm.UpdateIsobusPainting(new IsobusStatus(true, true, 12, 1, 0xFFF));
+        Assert.That(_told, Has.Count.EqualTo(2));
+        Assert.That(_told[1], Does.Contain("The ISOBUS implement is back"));
+        Assert.That(_b.SectionControlService.HoldPainting, Is.False);
+    }
+
+    [Test]
+    public void OneOfTheTwoBack_ItIsStillHeldForTheOther()
+    {
+        _vm.UpdateMachineModuleLost(true);
+        AnIsobusImplementWasThere();
+        _vm.UpdateMachineModuleLost(false);
+        _vm.UpdateIsobusPainting(default);
+
+        _vm.UpdateIsobusPainting(new IsobusStatus(true, true, 12, 1, 0xFFF));
+        Assert.That(_b.SectionControlService.HoldPainting, Is.True, "the machine module is still lost");
+        _vm.UpdateIsobusPainting(default);
+        _vm.UpdateMachineModuleLost(true);
+        Assert.That(_b.SectionControlService.HoldPainting, Is.True, "the implement is still gone");
+        _vm.UpdateIsobusPainting(new IsobusStatus(true, true, 12, 1, 0xFFF));
+        Assert.That(_b.SectionControlService.HoldPainting, Is.False);
+    }
+
+    [Test]
+    public void TheImplementsOwnSectionsArePaintedInAFieldOnly([Values] bool fieldOpen)
+    {
+        _vm.IsFieldOpen = fieldOpen;
+        AnIsobusImplementWasThere(reported: 0xFF0);
+        Assert.That(_b.SectionControlService.PaintAsReported, Is.EqualTo(fieldOpen ? new ImplementSections(0x00F, 0) : null));
     }
 }

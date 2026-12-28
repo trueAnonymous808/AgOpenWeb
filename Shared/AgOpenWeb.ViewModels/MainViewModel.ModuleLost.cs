@@ -2,6 +2,9 @@
 // Copyright (C) 2024-2026 AgOpenWeb Contributors
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Linq;
+using AgOpenWeb.Models.State;
+using AgOpenWeb.Models.Timing;
 using AgOpenWeb.Services.Interfaces;
 using Microsoft.Extensions.Logging;
 
@@ -19,8 +22,8 @@ namespace AgOpenWeb.ViewModels;
 /// until it answers again, and the operator is told once, with a sound, while sections are
 /// in use. The sections keep their state: the module shuts its valves by itself when it hears
 /// nothing and opens them again when it does, and the map follows it.</item>
-/// <item><b>Task controller</b> with section control on: told once, with a sound. Painting
-/// goes on: the implement keeps its last state, so it may still be working.</item>
+/// <item><b>ISOBUS implement</b>: the map paints what it reports, and nothing while it is gone
+/// (<see cref="Services.Isobus.IsobusPainting"/>).</item>
 /// </list>
 /// </summary>
 public partial class MainViewModel
@@ -28,8 +31,8 @@ public partial class MainViewModel
     private bool _machineHeard;        // the machine module answered since the app started
     private bool _machineLost;         // ... and has stopped answering
     private bool _machineLostTold;     // the operator was told of this loss
-    private bool _isobusWorking;       // a task controller with section control on is heard
-    private bool _isobusLost;          // ... and has stopped answering
+    private readonly Services.Isobus.IsobusPainting _isobusPainting = new();
+    private bool _isobusHeld;          // the implement is gone: nothing is painted
 
     /// <summary>Called from the 100 ms module-status loop with the machine module's state.</summary>
     internal void UpdateMachineModuleLost(bool machineOk)
@@ -39,7 +42,7 @@ public partial class MainViewModel
             _machineHeard = true;
             if (!_machineLost) return;
             _machineLost = false;
-            _sectionControlService.HoldPainting = false;
+            _sectionControlService.HoldPainting = _isobusHeld;
             _logger.LogInformation("[Sections] Machine module answering again: painting resumes");
             if (_machineLostTold)
                 ReportFailure("Machine module answering again: the map paints again");
@@ -59,7 +62,7 @@ public partial class MainViewModel
         {
             // Unticked in Network IO: the operator works without it, and the map paints again.
             _machineLost = _machineLostTold = false;
-            _sectionControlService.HoldPainting = false;
+            _sectionControlService.HoldPainting = _isobusHeld;
             _logger.LogInformation("[Sections] Machine module unticked in Network IO: painting resumes");
             return;
         }
@@ -73,22 +76,18 @@ public partial class MainViewModel
     }
 
     /// <summary>Called from the 100 ms module-status loop with the task controller's state.</summary>
-    internal void UpdateIsobusLost(IsobusStatus status)
+    internal void UpdateIsobusPainting(IsobusStatus status)
     {
-        if (status.IsAlive)
+        var decision = _isobusPainting.Step(status, ConfigStore.NumSections, _sectionControlService.GetSectionBits64(),
+            _sectionControlService.SectionStates.Any(s => s.ButtonState != SectionButtonState.Off), Clock.Current.Now);
+        _sectionControlService.PaintAsReported = IsFieldOpen ? decision.Sections : null;
+        if (_isobusHeld != decision.Hold)
         {
-            _isobusWorking = status.SectionControlEnabled;
-            if (!_isobusLost) return;
-            _isobusLost = false;
-            _logger.LogInformation("[ISOBUS] Task controller answering again");
-            ReportFailure("ISOBUS task controller answering again");
-            return;
+            _isobusHeld = decision.Hold;
+            _sectionControlService.HoldPainting = _isobusHeld || _machineLost;
         }
-
-        if (!_isobusWorking || _isobusLost) return;
-        _isobusLost = true;
-        _logger.LogWarning("[ISOBUS] Task controller not answering: the implement is not told of section changes");
-        _audioService.Play(SoundEffect.SectionOff);
-        ReportFailure("ISOBUS task controller not answering: the implement keeps its last state and is not told of section changes");
+        if (decision.Tell == null) return;
+        if (decision.Alarm) _audioService.Play(SoundEffect.SectionOff);
+        ReportFailure(decision.Tell);
     }
 }
