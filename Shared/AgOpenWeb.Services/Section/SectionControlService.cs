@@ -526,8 +526,18 @@ public class SectionControlService : ISectionControlService
                         || !lookOffInBoundary // Outside boundary at look-ahead
                         || lookOffInHeadland; // In headland
 
+        // An on request holds while the ground it was made for lies ahead, as an off request does (below): the look-on
+        // point has seen ground to work, and the valve, told now, is open when the section gets there. Beside a pass
+        // worked before, the reading flickers with each cell of its ragged edge; taken back with every tick that read
+        // "worked", the request had the valve chatter (field job P6: 47 times in ten seconds) and the section never went
+        // on. So it is made for ground that goes on, not for a spot no valve could follow nor for what the look-on
+        // point sweeps over for a moment in a U-turn.
+        bool asksOn = section.SectionOnRequest
+            ? lookOnInBoundary && !lookOnInHeadland && (!lookOnCovered || UnworkedBefore(sectionCenter, toolHeading, halfWidth, lookAheadOnDist, coverageOnThreshold))
+            : shouldBeOn && (section.IsOn || UnworkedGoesOn(sectionCenter, toolHeading, halfWidth, lookAheadOnDist, headlandOnLookAhead, speed, coverageOnThreshold));
+
         // Apply state transitions with timing
-        if (shouldBeOn && !section.IsOn)
+        if (asksOn && !section.IsOn)
         {
             section.SectionOnRequest = true;
             section.SectionOffRequest = false;
@@ -631,6 +641,24 @@ public class SectionControlService : ISectionControlService
                 StopMapping(index);
             }
         }
+    }
+
+    // Whether there is ground to work between the section and its look-on point: looked for from there back, where it was
+    // seen last, in steps of a cell of the coverage.
+    private bool UnworkedBefore(Vec2 center, double heading, double halfWidth, double lookOnDist, double threshold)
+    {
+        for (double d = lookOnDist; d >= 0; d -= 0.1)
+            if (_coverageMapService.GetSegmentCoverage(center, heading, halfWidth, d).CoveragePercent < threshold) return true;
+        return false;
+    }
+
+    // Whether the ground to work that the look-on point sees goes on for the next 0.3 s of driving.
+    private bool UnworkedGoesOn(Vec2 center, double heading, double halfWidth, double lookOnDist, double headlandDist, double speed, double threshold)
+    {
+        double least = speed * 0.3;
+        return _coverageMapService.GetSegmentCoverage(center, heading, halfWidth, lookOnDist + least / 2).CoveragePercent < threshold
+            && _coverageMapService.GetSegmentCoverage(center, heading, halfWidth, lookOnDist + least).CoveragePercent < threshold
+            && !SectionInHeadland(ProjectForwardCurved(center, heading, headlandDist + least, speed), heading, halfWidth);
     }
 
     /// <summary>

@@ -362,6 +362,7 @@ public class SectionControlServiceTests
             var r = new CoverageResult(pct, pct > 0, pct >= 1.0, 0);
             _coverageMap.GetSegmentCoverageMulti(default, default, default, default, default)
                 .ReturnsForAnyArgs((r, r, r));
+            _coverageMap.GetSegmentCoverage(default, default, default, default).ReturnsForAnyArgs(r);
         }
 
         // Phase 1: Drive to steady-on (uncovered, in boundary, in headland-free).

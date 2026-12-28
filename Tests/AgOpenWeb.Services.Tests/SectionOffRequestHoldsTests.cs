@@ -34,10 +34,12 @@ public class SectionOffRequestHoldsTests
     private SectionControlService _service = null!;
     // What the coverage says this tick: the look-ahead points' readings.
     private CoverageResult _lookOn, _lookOff;
+    private ICoverageMapService _coverage = null!;
 
     [SetUp]
     public void SetUp()
     {
+        _n = 0;
         ConfigurationStore.SetInstance(new ConfigurationStore());
         var config = ConfigurationStore.Instance;
         config.NumSections = 1;
@@ -49,7 +51,7 @@ public class SectionOffRequestHoldsTests
         config.Tool.IsSectionOffWhenOut = false;
         config.Tool.IsHeadlandSectionControl = false;
 
-        var coverage = Substitute.For<ICoverageMapService>();
+        var coverage = _coverage = Substitute.For<ICoverageMapService>();
         coverage.GetSegmentCoverageMulti(default, default, default, default, default)
             .ReturnsForAnyArgs(_ => (Uncovered, _lookOn, _lookOff));
         _service = new SectionControlService(Substitute.For<IToolPositionService>(), coverage, config) { TickHz = Hz };
@@ -178,6 +180,76 @@ public class SectionOffRequestHoldsTests
             Assert.That(told.SkipWhile(on => on).Count(on => on), Is.Zero, "once asked off, the module is not told on again");
             Assert.That(_service.SectionStates[0].IsOn, Is.False, "the section goes off after its look-ahead off time");
         });
+    }
+
+    /// <summary>
+    /// The same for an on request: beside a lap worked before, the ground ahead is worked but for a few cells of its ragged
+    /// edge, and the reading at the look-on point flickers. Each tick that read "worked" took the request back: the valve
+    /// was told on and off 47 times in ten seconds and never opened (field job P6), a quarter of all openings in J6.
+    /// </summary>
+    [Test]
+    public void Asked_on_at_its_threshold_the_module_is_not_told_off_again_and_the_section_goes_on()
+    {
+        ConfigurationStore.Instance.Tool.MinCoverage = 100;
+        _lookOn = _lookOff = Covered;
+        for (int i = 0; i < Hz; i++) Tick();
+        Assume.That(_service.SectionStates[0].IsOn, Is.False);
+        var told = new List<bool>();
+        for (int i = 0; i < OnSeconds * Hz; i++)
+        {
+            _lookOn = _lookOff = i % 7 == 6 ? Covered : new CoverageResult(0.95, true, false, 0.05);
+            told.Add(Tick());
+        }
+        Assert.Multiple(() =>
+        {
+            Assert.That(told.FindAll(on => !on), Is.Empty, $"once asked on, the module is not told off again (tick {told.IndexOf(false)})");
+            Assert.That(_service.SectionStates[0].IsOn, Is.True, "the section is on after its look-ahead on time");
+        });
+    }
+
+    /// <summary>With nothing left to work ahead (another machine was there, the tractor turned away) it ends at once.</summary>
+    [Test]
+    public void An_on_request_ends_when_no_ground_to_work_is_left_ahead()
+    {
+        _lookOn = _lookOff = Uncovered;
+        for (int i = 0; i < 0.5 * Hz; i++) Assert.That(Tick(), Is.True);
+        _lookOn = _lookOff = Covered;
+        Assert.That(Tick(), Is.True, "what was seen still lies ahead");
+        _coverage.GetSegmentCoverage(default, default, default, default).ReturnsForAnyArgs(Covered);
+        Assert.That(Tick(), Is.False);
+        Assert.That(_service.SectionStates[0].SectionOnRequest, Is.False);
+    }
+
+    /// <summary>A spot shorter than the valve could follow: no request for it, the valve is left alone.</summary>
+    [Test]
+    public void A_spot_no_valve_could_follow_opens_none()
+    {
+        // Worked again 0.15 s beyond the look-on point (at 2.5 m/s).
+        _coverage.GetSegmentCoverage(default, default, default, default).ReturnsForAnyArgs(Covered);
+        _lookOff = Covered;
+        for (int i = 0; i < 3 * Hz; i++)
+        {
+            _lookOn = i % 100 < 10 ? Uncovered : Covered;
+            Assert.That(Tick(), Is.False, $"tick {i}");
+        }
+        // Unworked ground that goes on: asked on with the first tick that sees it.
+        _coverage.GetSegmentCoverage(default, default, default, default).ReturnsForAnyArgs(Uncovered);
+        _lookOn = Uncovered;
+        Assert.That(Tick(), Is.True);
+    }
+
+    /// <summary>Never held against the field's edge: with the look-on point beyond it the request ends at once.</summary>
+    [Test]
+    public void An_on_request_ends_where_the_field_ends()
+    {
+        ConfigurationStore.Instance.Tool.IsSectionOffWhenOut = true;
+        _lookOn = _lookOff = Covered;
+        _n = 990;
+        for (int i = 0; i < 0.5 * Hz; i++) Tick();
+        _lookOn = Uncovered;
+        Assert.That(Tick(), Is.True, "asked on, 7.5 m before the fence");
+        while (_n < 997.5 + 0.1) Tick();
+        Assert.That(Tick(), Is.False, "the look-on point is over the fence");
     }
 
     [Test]
