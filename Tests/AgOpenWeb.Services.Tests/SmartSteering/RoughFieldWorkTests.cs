@@ -276,11 +276,14 @@ public partial class RoughFieldWorkTests
         do { e = U(fence.Min(p => p.Easting), fence.Max(p => p.Easting)); n = U(fence.Min(p => p.Northing), fence.Max(p => p.Northing)); }
         while (Inside(fence, e, n) < 15 || field.Obstacles.Any(q => Inside(q, e, n) > -10));
         double cE = fence.Average(p => p.Easting), cN = fence.Average(p => p.Northing);
-        if (Inside(fence, cE, cN) < 25)   // a field with a bay: its middle is outside it, and there he drove round and round
+        // Where he drives to when he has lost his way. The middle, unless a field with a bay has it outside or an obstacle stands
+        // there: he drove round and round it for the rest of the hour.
+        double Room(double x, double y) => Math.Min(Inside(fence, x, y), field.Obstacles.Select(q => -Inside(q, x, y)).DefaultIfEmpty(double.MaxValue).Min());
+        if (Room(cE, cN) < 25)
             (cE, cN) = (from i in Enumerable.Range(0, 41) from j in Enumerable.Range(0, 41)
                 let x = fence.Min(p => p.Easting) + i / 40.0 * (fence.Max(p => p.Easting) - fence.Min(p => p.Easting))
                 let y = fence.Min(p => p.Northing) + j / 40.0 * (fence.Max(p => p.Northing) - fence.Min(p => p.Northing))
-                select (x, y)).MaxBy(p => Inside(fence, p.x, p.y));
+                select (x, y)).MaxBy(p => Room(p.x, p.y));
 
         rep.Setup = $"{field.Name}, {field.Tracks[trackNo].Name}, {width} m {(trailed ? "trailed" : "mounted")}, U-turn radius {radius:F1}, {how}, {(byHand ? "turned by hand" : "U-turns")}, style {cfg.SmartSteering.Calm}: {m}";
 
