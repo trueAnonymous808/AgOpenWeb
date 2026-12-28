@@ -205,7 +205,7 @@ OVERFLOW_JS = r"""
     let why = '', scrolls = false, gives = false;
     for (let e = el; e && e !== document.documentElement; e = e.parentElement) {
       const cs = getComputedStyle(e), q = e.getBoundingClientRect();
-      if (cs.display === 'inline') continue;
+      if (cs.display === 'inline' || cs.display === 'contents') continue;   // no box of its own
       const beside = r > q.right + 1.5 || l < q.left - 1.5, above = b > q.bottom + 3 || t < q.top - 3;
       if (cs.overflowX !== 'visible' && beside) { if (cs.textOverflow === 'ellipsis') gives = true; else why ||= 'cut off at the side'; }
       if (cs.overflowY === 'hidden' && above) why ||= 'cut off in height';
@@ -228,20 +228,32 @@ OVERFLOW_JS = r"""
   return out;
 }"""
 
-# The screen in each language, and what is wrong there and not in English. The app may set its own
-# language in between (a Config frame), so it is set again until it holds.
+# All screens in one language, one after the other, and what is wrong on each. The language files are
+# kept: the page reads them anew at every change. The app may set its own language in between (a
+# Config frame), so it is set again until it holds. The page puts a new text into its language just
+# after it was written: that is waited for.
 OVERFLOW_ALL_JS = r"""
-async ([rootSel, langs]) => {
-  const look = async code => {
-    for (let i = 0; i < 5; i++) {
-      await I18n.setLanguage(code); await new Promise(done => requestAnimationFrame(() => done()));
-      if (I18n.language === code) return overflow(rootSel);
+async ([screens, code, wait]) => {
+  if (!window.i18nFiles) {
+    const files = window.i18nFiles = new Map(), get = window.fetch;
+    window.fetch = async (url, how) => {
+      if (!String(url).includes('/i18n/')) return get(url, how);
+      if (!files.has(url)) files.set(url, await (await get(url, how)).text());
+      return new Response(files.get(url));
+    };
+  }
+  const out = [];
+  for (const [name, js, rootSel] of screens) {
+    for (let i = 0; ; i++) {   // the USB stick's tabs don't change while its list is being read
+      try { (0, eval)(js); break; } catch (e) { if (i === 20) throw e; await new Promise(done => setTimeout(done, 100)); }
     }
-    throw new Error('the language does not hold: ' + code);
-  };
-  const english = await look('en'), out = [];
-  for (const code of langs) for (const [what, words] of Object.entries(await look(code))) if (!(what in english)) out.push([code, what, words]);
-  await I18n.setLanguage('en');
+    await new Promise(done => setTimeout(done, wait));
+    for (let i = 0; I18n.language !== code; i++) {
+      if (i === 5) throw new Error('the language does not hold: ' + code);
+      await I18n.setLanguage(code);
+    }
+    for (const [what, words] of Object.entries(overflow(rootSel))) out.push([name, what, words]);
+  }
   return out;
 }"""
 
@@ -328,12 +340,12 @@ def overflow(a):
             page.evaluate("I18n.setLanguage('en')")
             page.add_script_tag(content=PRESS_TAB_JS + "\nwindow.overflow = " + OVERFLOW_JS)
             found, screens = {}, page.evaluate(SURFACES_JS)
-            for name, js, root in screens:
-                page.evaluate("I18n.setLanguage('en')")
-                page.evaluate(js)
-                page.wait_for_timeout(200)
-                for lang, what, words in page.evaluate(OVERFLOW_ALL_JS, [root, langs]):
-                    found.setdefault(what, (name, []))[1].append(f"{lang} \"{words}\"")
+            # The first time a screen may still be filled in after it is opened. What is so in English too is the layout's.
+            english = {(name, what) for name, what, _ in page.evaluate(OVERFLOW_ALL_JS, [screens, "en", 200])}
+            for lang in langs:
+                for name, what, words in page.evaluate(OVERFLOW_ALL_JS, [screens, lang, 0]):
+                    if (name, what) not in english:
+                        found.setdefault(what, (name, []))[1].append(f"{lang} \"{words}\"")
             page.close()
             print(f"{size}: {len(screens)} screens in {len(langs)} languages, {len(found)} places with text that can't be read")
             for what, (name, where) in found.items():
