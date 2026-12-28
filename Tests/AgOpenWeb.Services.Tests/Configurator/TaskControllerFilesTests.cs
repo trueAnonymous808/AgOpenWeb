@@ -39,7 +39,14 @@ public class TaskControllerFilesTests
         _steps.Clear();
     }
 
-    [TearDown] public void TearDown() { if (Directory.Exists(_root)) Directory.Delete(_root, true); }
+    // Windows holds a program's file for a moment after the program has ended.
+    [TearDown]
+    public void TearDown()
+    {
+        for (int i = 0; Directory.Exists(_root); i++)
+            try { Directory.Delete(_root, true); }
+            catch (Exception e) when (i < 50 && e is (IOException or UnauthorizedAccessException)) { Thread.Sleep(100); }
+    }
 
     private static string Put(string dir, string name, string version)
     {

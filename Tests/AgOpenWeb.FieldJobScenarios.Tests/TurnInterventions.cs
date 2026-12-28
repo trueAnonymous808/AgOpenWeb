@@ -417,9 +417,10 @@ public static class TurnInterventions
             // After a turn, a pass with no work on it (the cultivated area narrows past the turn):
             // the operator stops rather than drive on out of the field. Not at the start, where
             // the tractor drives in from outside the work. (Nor does a metre of it as the turn ends make
-            // it a pass: the turn ended there, no end of a pass was seen, and he rode on out of the field.)
+            // it a pass: the turn ended there, no end of a pass was seen, and he rode on out of the field. And a pass
+            // may have its work behind the turn only, where the headland line runs slantwise: none ahead is the end too.)
             if (Taps.Count > 0 && !inWork && _inWorkM <= LeastWorkM && _outOfWorkM > 40
-                && r.InsideChordM(PassAt(r, (r.Truth.ToolCentre.E, r.Truth.ToolCentre.N))) < 20)
+                && (r.InsideChordM(PassAt(r, (r.Truth.ToolCentre.E, r.Truth.ToolCentre.N))) < 20 || !r.WorkAheadInField(r.Truth.ToolCentre)))
             {
                 r.EndedBy = JobRun.F($"the operator finished at the headland: the pass after the last turn has no work on it");
                 r.FieldDone = true; r.Stopped = true; r.Did(r.EndedBy);

@@ -54,13 +54,18 @@ public partial class RoughFieldWorkTests
         }
     }
 
-    /// <summary>What the program's log says of the turns, into the trace of a run: when each was asked, from where and why dropped.</summary>
-    private sealed class TurnsSaid(System.Text.StringBuilder trace, Func<double> now) : Microsoft.Extensions.Logging.ILogger<AgOpenWeb.Services.Pipeline.GpsPipelineService>
+    /// <summary>
+    /// The program's log: what it says of the turns, into the trace of a run (when each was asked, from where and why dropped),
+    /// and every error, told. A GPS cycle that failed was only a line in a log nobody read, and the drive was measured as if it had not.
+    /// </summary>
+    private sealed class ProgramLog<T>(System.Text.StringBuilder? trace, Func<double> now, Action<string> failed) : Microsoft.Extensions.Logging.ILogger<T>
     {
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
         public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
         public void Log<TState>(Microsoft.Extensions.Logging.LogLevel logLevel, Microsoft.Extensions.Logging.EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
         {
+            if (logLevel >= Microsoft.Extensions.Logging.LogLevel.Error) failed($"{formatter(state, exception)} {exception?.GetType().Name} {exception?.StackTrace?.Split('\n')[0].Trim()}");
+            if (trace == null) return;
             string line = formatter(state, exception);
             if (line.Contains("YouTurn]", StringComparison.Ordinal)) trace.AppendLine(FormattableString.Invariant($"# {now():F1} log {line}"));
         }

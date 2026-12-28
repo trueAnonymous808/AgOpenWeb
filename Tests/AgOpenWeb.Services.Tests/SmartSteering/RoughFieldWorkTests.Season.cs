@@ -866,6 +866,7 @@ public partial class RoughFieldWorkTests
                     foreach (var a in season.Runaways) text.Append($"# runaway {s} {ground} {a}\n");
                     text.Append($"# zero {s} {ground}{season.Zeros}\n");
                     foreach (var f in r.Findings) text.Append($"! {s} {ground} {f.T:F0} s {f.What}: {f.Detail}\n");
+                    _failed.Clear();   // (told with the others)
                 }
                 catch (Exception ex) { text.Append($"{s};{ground};THROWS {ex}\n"); }
             }
