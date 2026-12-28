@@ -4,6 +4,7 @@
 
 using System;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 
 namespace AgOpenWeb.Services.Storage;
@@ -154,7 +155,7 @@ public static class AtomicJsonFile
         {
             // File.Replace is atomic on Windows and POSIX and rolls the current
             // (known-good) primary into the backup in the same operation.
-            File.Replace(tmp, path, bak, ignoreMetadataErrors: true);
+            lock (Gate(path)) File.Replace(tmp, path, bak, ignoreMetadataErrors: true);
         }
         catch (Exception ex) when (ex is PlatformNotSupportedException or IOException or UnauthorizedAccessException)
         {
@@ -175,6 +176,14 @@ public static class AtomicJsonFile
         MoveIntoPlace(tmp, path);
     }
 
+    /// <summary>One for each file (or a few that share one): the program's own reading and replacing of a file wait for
+    /// each other. On Windows they refuse each other, and on a busy computer, where a reader is held up with the file
+    /// open, the half second below was not always enough: the save was lost.</summary>
+    private static readonly object[] Gates = Enumerable.Range(0, 32).Select(_ => new object()).ToArray();
+
+    private static object Gate(string path) =>
+        Gates[(uint)StringComparer.OrdinalIgnoreCase.GetHashCode(Path.GetFullPath(path)) % (uint)Gates.Length];
+
     /// <summary>The waits between the tries of <see cref="MoveIntoPlace"/>, half a second in all.</summary>
     private static readonly int[] HeldFileWaitsMs = { 10, 20, 40, 80, 150, 200 };
 
@@ -190,7 +199,7 @@ public static class AtomicJsonFile
         {
             try
             {
-                File.Move(written, path, overwrite: true);
+                lock (Gate(path)) File.Move(written, path, overwrite: true);
                 return;
             }
             catch (Exception ex) when (ex is UnauthorizedAccessException
@@ -219,7 +228,7 @@ public static class AtomicJsonFile
     {
         for (int attempt = 0; ; attempt++)
         {
-            try { return File.ReadAllText(path); }
+            try { lock (Gate(path)) return File.ReadAllText(path); }
             catch (Exception ex) when (attempt < HeldFileWaitsMs.Length
                 && ex is UnauthorizedAccessException or (IOException and not DirectoryNotFoundException))
             {
