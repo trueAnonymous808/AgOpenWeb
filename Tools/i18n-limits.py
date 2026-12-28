@@ -29,6 +29,10 @@ rows, later wizard steps) is left out too.
               gets a warning to take it out. CI runs this with Roboto as the system font
               (the Android tablets'), so make the baseline there or in the same setup
               (see the translations-fit job): --write-baseline rewrites it.
+  --overflow  every screen wholly in every language, at a screen's, a small tablet's and a
+              phone's size: no text is cut off, runs over its button or its window, or lies
+              on another. A label that only takes a second line is no fault here, and there
+              is no list of known ones. CI runs this too.
 
 Characters only approximate width, so a translation within its limit can still fail
 --check; the limits were measured with macOS's wider system font, which keeps that rare.
@@ -40,7 +44,7 @@ Needs the app running (headless, a scratch data dir) and Playwright:
 Usage:
   Tools/i18n-limits.py [--url http://localhost:5174/] [--size 1280x800] [--out FILE]
   Tools/i18n-limits.py --push [FILE]
-  Tools/i18n-limits.py --check | --write-baseline
+  Tools/i18n-limits.py --check | --write-baseline | --overflow
 """
 import argparse
 import json
@@ -177,6 +181,71 @@ MEASURE_JS = r"""
 }"""
 
 
+# The texts of a screen that are not wholly to be seen, each with what is wrong and its words.
+# Left out: what scrolls up and down, what gives way with "…" by its style (names), and the line of
+# the bar that changes every few seconds and is made to fit as it changes (js/overlays.js).
+OVERFLOW_JS = r"""
+(rootSel) => {
+  const root = rootSel ? document.querySelector(rootSel) : document.body, R = root.getBoundingClientRect(), out = {}, texts = [];
+  const path = el => { const a = [];
+    for (let e = el; e && e !== document.body && a.length < 4; e = e.parentElement) {
+      a.unshift(e.id ? '#' + e.id : e.tagName.toLowerCase() + (e.classList[0] ? '.' + e.classList[0] : '') + ':' + [...e.parentElement.children].indexOf(e));
+      if (e.id) break; }
+    return a.join(' > '); };
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const el = n.parentElement, words = n.nodeValue.trim();
+    if (!words || !el || ['SCRIPT', 'STYLE', 'OPTION', 'TEXTAREA'].includes(el.tagName) || el.closest('.alert, #sb-rot')) continue;
+    if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || parseFloat(getComputedStyle(el).fontSize) < 2) continue;
+    const range = document.createRange(); range.selectNodeContents(n);
+    const lines = [...range.getClientRects()].filter(q => q.width > 1 && q.height > 1);
+    if (!lines.length) continue;
+    const l = Math.min(...lines.map(q => q.left)), r = Math.max(...lines.map(q => q.right));
+    const t = Math.min(...lines.map(q => q.top)), b = Math.max(...lines.map(q => q.bottom));
+    let why = '', scrolls = false, gives = false;
+    for (let e = el; e && e !== document.documentElement; e = e.parentElement) {
+      const cs = getComputedStyle(e), q = e.getBoundingClientRect();
+      if (cs.display === 'inline') continue;
+      const beside = r > q.right + 1.5 || l < q.left - 1.5, above = b > q.bottom + 3 || t < q.top - 3;
+      if (cs.overflowX !== 'visible' && beside) { if (cs.textOverflow === 'ellipsis') gives = true; else why ||= 'cut off at the side'; }
+      if (cs.overflowY === 'hidden' && above) why ||= 'cut off in height';
+      if (/auto|scroll/.test(cs.overflowY) && (b > q.bottom || t < q.top)) { scrolls = true; break; }
+      if (e.tagName === 'BUTTON' && beside) why ||= 'runs over its button';
+      if (e.tagName === 'BUTTON' && above) why ||= 'taller than its button';
+    }
+    if (gives) continue;
+    if (!scrolls && rootSel && (r > R.right + 1.5 || l < R.left - 1.5)) why ||= 'runs over the window';
+    if (r > innerWidth + 1.5 || l < -1.5) why ||= 'runs off the screen';
+    if (why) out[`${path(el)}: ${why}`] = words.slice(0, 60);
+    if (!scrolls) texts.push({ el, lines, words });
+  }
+  if (rootSel) for (let i = 0; i < texts.length; i++) for (let j = i + 1; j < texts.length; j++) {
+    const a = texts[i], b = texts[j];
+    if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+    if (a.lines.some(p => b.lines.some(q => Math.min(p.right, q.right) - Math.max(p.left, q.left) > 3 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 5)))
+      out[`${path(a.el)}: lies on ${path(b.el)}`] = a.words.slice(0, 30) + ' / ' + b.words.slice(0, 30);
+  }
+  return out;
+}"""
+
+# The screen in each language, and what is wrong there and not in English. The app may set its own
+# language in between (a Config frame), so it is set again until it holds.
+OVERFLOW_ALL_JS = r"""
+async ([rootSel, langs]) => {
+  const look = async code => {
+    for (let i = 0; i < 5; i++) {
+      await I18n.setLanguage(code); await new Promise(done => requestAnimationFrame(() => done()));
+      if (I18n.language === code) return overflow(rootSel);
+    }
+    throw new Error('the language does not hold: ' + code);
+  };
+  const english = await look('en'), out = [];
+  for (const code of langs) for (const [what, words] of Object.entries(await look(code))) if (!(what in english)) out.push([code, what, words]);
+  await I18n.setLanguage('en');
+  return out;
+}"""
+
+
 def weblate(url, token, data=None):
     req = urllib.request.Request(url, method="PATCH" if data is not None else "GET",
                                  data=json.dumps(data).encode() if data is not None else None,
@@ -239,6 +308,40 @@ def sweep(url, size, keys, trans=None):
                         yield lang, name, r
         page.evaluate("lnCloseAll(); closeDialog();")
         browser.close()
+
+
+def overflow(a):
+    """What of the texts can't be read, in any language, at the size asked for (or at all three)."""
+    from playwright.sync_api import sync_playwright
+    langs = [f.stem for f in sorted(I18N.glob("*.json"))
+             if f.stem != "en" and any(json.loads(f.read_text(encoding="utf-8")).values())]
+    annotate = os.environ.get("GITHUB_ACTIONS") == "true"
+    bad = 0
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        for size in [a.size] if a.size else ["1280x800", "1024x600", "390x780"]:
+            w, h = (int(v) for v in size.split("x"))
+            page = browser.new_page(viewport={"width": w, "height": h})
+            page.goto(a.url)
+            page.wait_for_function("typeof I18n !== 'undefined' && typeof config !== 'undefined' && !!config", timeout=30000)
+            page.wait_for_timeout(1000)
+            page.evaluate("I18n.setLanguage('en')")
+            page.add_script_tag(content=PRESS_TAB_JS + "\nwindow.overflow = " + OVERFLOW_JS)
+            found, screens = {}, page.evaluate(SURFACES_JS)
+            for name, js, root in screens:
+                page.evaluate("I18n.setLanguage('en')")
+                page.evaluate(js)
+                page.wait_for_timeout(200)
+                for lang, what, words in page.evaluate(OVERFLOW_ALL_JS, [root, langs]):
+                    found.setdefault(what, (name, []))[1].append(f"{lang} \"{words}\"")
+            page.close()
+            print(f"{size}: {len(screens)} screens in {len(langs)} languages, {len(found)} places with text that can't be read")
+            for what, (name, where) in found.items():
+                print(("::error::" if annotate else "  ") + f"{size}, {name}: {what} in {', '.join(where[:6])}"
+                      + (f" and {len(where) - 6} more" if len(where) > 6 else ""))
+            bad += len(found)
+        browser.close()
+    return 1 if bad else 0
 
 
 def measure(a, keys):
@@ -333,14 +436,18 @@ def check(a, keys):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--url", default="http://localhost:5174/")
-    ap.add_argument("--size", default="1280x800")
+    ap.add_argument("--size", help="1280x800; with --overflow also 1024x600 and 390x780")
     ap.add_argument("--out", default=str(LIMITS))
     ap.add_argument("--push", metavar="LIMITS_JSON", nargs="?", const=str(LIMITS))
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--write-baseline", action="store_true")
+    ap.add_argument("--overflow", action="store_true")
     a = ap.parse_args()
     if a.push:
         return push(a.push)
+    if a.overflow:
+        return overflow(a)
+    a.size = a.size or "1280x800"
     keys = list(json.loads((I18N / "en.json").read_text(encoding="utf-8")))
     return check(a, keys) if a.check or a.write_baseline else measure(a, keys)
 

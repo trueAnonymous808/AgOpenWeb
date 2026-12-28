@@ -317,7 +317,10 @@ jobs:
           AGOPENWEB_DATA="$RUNNER_TEMP/aow" Platforms/AgOpenWeb.Desktop/bin/Debug/net10.0/AgOpenWeb.Desktop --headless > "$RUNNER_TEMP/app.log" 2>&1 &
           for i in $(seq 60); do curl -sf -o /dev/null http://localhost:5174/ && break; sleep 1; done
           curl -sf -o /dev/null http://localhost:5174/ || { cat "$RUNNER_TEMP/app.log"; exit 1; }
-          python3 Tools/i18n-limits.py --check
+          python3 Tools/i18n-limits.py --check || bad=1
+          for s in 1280x800 1024x600 390x780; do python3 Tools/i18n-limits.py --overflow --size $s & runs+=($!); done
+          for r in "${runs[@]}"; do wait $r || bad=1; done
+          exit ${bad:-0}
 
   # Compile-check each platform head (no packaging — build-deploy-bundles.yml does the publishes).
   # The Desktop and Android heads compile on every PR so a broken head is caught before
