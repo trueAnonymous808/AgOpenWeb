@@ -104,6 +104,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
+    timeout-minutes: 60 # a test that waits for ever fails the job soon, not after GitHub's six hours
     env:
       CODE: ${{ needs.changes.result != 'success' || needs.changes.outputs.code == 'true' }}
     steps:
@@ -163,10 +164,10 @@ jobs:
         if: env.CODE == 'true'
         run: dotnet test Tests/AgOpenWeb.Models.Tests/ --verbosity normal
 
-      # The hot-path budgets run in their own job (below), in Release.
+      # The hot-path budgets run in their own job (below), in Release; so do the long ones (long-tests).
       - name: Run Service Tests
         if: env.CODE == 'true'
-        run: dotnet test Tests/AgOpenWeb.Services.Tests/ --verbosity normal --filter "TestCategory!=HotPath"
+        run: dotnet test Tests/AgOpenWeb.Services.Tests/ --verbosity normal --filter "TestCategory!=HotPath&FullyQualifiedName!~SmartSteering&FullyQualifiedName!~.Planner."
 
       - name: Run ViewModels Tests
         if: env.CODE == 'true'
@@ -269,6 +270,40 @@ jobs:
 
       - name: Run host-loop budgets
         run: dotnet test Tests/AgOpenWeb.VehicleToolScenarios.Tests/ -c Release --filter "TestCategory=HotPath" --verbosity normal
+
+  # The simulated machines at work and the U-turn planner: an hour on one machine in Debug, so in Release
+  # and shared out. What these filters take is what the Service Tests step above leaves out.
+  long-tests:
+    needs: changes
+    # Skipped for a docs-only change (a skipped required check counts as passed); runs if `changes` failed.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: steering
+            filter: FullyQualifiedName~SmartSteering&FullyQualifiedName!~RoughFieldWork
+          - part: field work
+            filter: FullyQualifiedName~SmartSteering&FullyQualifiedName~RoughFieldWork
+          - part: planner
+            filter: FullyQualifiedName~.Planner.&FullyQualifiedName!~SmartSteering
+    name: long-tests (${{ matrix.part }})
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/sharpisoterm-cache
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Run them
+        env:
+          FILTER: ${{ matrix.filter }}
+        run: dotnet test Tests/AgOpenWeb.Services.Tests/ -c Release --filter "TestCategory!=HotPath&$FILTER" --verbosity normal
 
   # Every translated label must fit the English layout (Docs/TRANSLATIONS.md): the app runs
   # headless and Tools/i18n-limits.py --check measures each translation in place. Roboto
