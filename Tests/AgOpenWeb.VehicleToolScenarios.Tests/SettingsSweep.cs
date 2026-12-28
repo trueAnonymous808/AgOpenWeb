@@ -134,8 +134,9 @@ public static class SettingsSweep
         new("tool.overlap", "0", "0.5", Probe.Approach, Effect.Steer, "Overlap (pass spacing)"),
         new("gps.dualHeadingOffset", "0", "5", Probe.Approach, Effect.Steer, "Dual heading offset"),
         new("gps.isDualGps", "1", "0", Probe.Approach, Effect.Steer, "Dual antenna"),
-        new("gps.autoDualFix", "0", "1", Probe.Approach, Effect.Steer, "Dual: switch to fix-to-fix above a speed", "gps.dualSwitchSpeed:5"),
-        new("gps.dualSwitchSpeed", "1.2", "12", Probe.Approach, Effect.Steer, "Dual: speed to switch to fix-to-fix", "gps.autoDualFix:1", "gps.dualHeadingOffset:3"),
+        new("gps.autoDualFix", "0", "1", Probe.Approach, Effect.Steer, "Dual: switch to fix-to-fix above a speed", "gps.dualSwitchSpeed:5", "gps.dualHeadingOffset:3"),   // (antennas that stand right give the same heading either way)
+        // (from the higher speed: the antennas alone carry nothing over from the run before)
+        new("gps.dualSwitchSpeed", "12", "1.2", Probe.Approach, Effect.Steer, "Dual: speed to switch to fix-to-fix", "gps.autoDualFix:1", "gps.dualHeadingOffset:3"),
         new("autosteer.lineWidth", "2", "6", Probe.Approach, Effect.None, "Guidance line width (display)"),
         new("autosteer.cmPerPixel", "5", "12", Probe.Approach, Effect.None, "Light bar cm per pixel (display)"),
         new("autosteer.lightbarEnabled", "1", "0", Probe.Approach, Effect.None, "Light bar on (display)"),
