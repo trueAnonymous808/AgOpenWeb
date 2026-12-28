@@ -61,16 +61,16 @@ public class DamagedFieldFilesTests
     public void A_field_read_while_it_is_being_saved_has_its_lines()
     {
         string dir = FieldWithTwoLines();
-        using var stop = new CancellationTokenSource();
-        var saves = Task.Run(() => { int n = 0; while (!stop.IsCancellationRequested) { GeoJsonFieldService.SaveTracks(dir, new[] { Ab("First"), Ab("Second") }); n++; } return n; });
+        int reads = 0;
+        // (25 of each at least, whichever the computer is slower at)
+        var saves = Task.Run(() => { for (int n = 0; n < 25 || Volatile.Read(ref reads) < 25; n++) GeoJsonFieldService.SaveTracks(dir, new[] { Ab("First"), Ab("Second") }); });
         var wrong = new List<string>();
-        for (int i = 0; i < 400; i++)
+        for (; !saves.IsCompleted; Interlocked.Increment(ref reads))
         {
             try { int lines = GeoJsonFieldService.LoadTracks(dir).Count; if (lines != 2) wrong.Add(lines + " lines"); }
             catch (Exception ex) { wrong.Add(ex.GetType().Name); }
         }
-        stop.Cancel();
-        Assert.That(saves.Result, Is.GreaterThan(3), "it was being saved");
+        saves.GetAwaiter().GetResult();   // (every save went through)
         Assert.That(wrong, Is.Empty, string.Join(", ", wrong.Distinct()));
         Assert.That(Told(), Is.Empty);
     }

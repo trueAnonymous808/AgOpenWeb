@@ -166,7 +166,10 @@ public static class CarelessOperator
         if (!double.IsNaN(got)) sc.Ok(F($"AgOpenWeb showed automatic {got:0.00} s later"));
         else sc.Problem(Severity.Bug, "ISOBUS-MODE-SHOWN-WRONG", "1 s after the terminal switched to automatic AgOpenWeb still showed manual");
         await DriveAsync(sc, s, 3, "3 s planting again", planter);
-        if (tc.ModeRequestsSince(t0) > 0) sc.Problem(Severity.Bug, "ISOBUS-FIGHTS-TERMINAL", F($"after the terminal switched to automatic AgOpenWeb sent PGN 241 ×{tc.ModeRequestsSince(t0)}"));
+        // Automatic is confirmed once: on it the task controller sends the implement all its sections (IsobusTaskControllerService).
+        var asked = tc.ModesAskedSince(t0);
+        if (asked.Length == 1 && asked[0]) sc.Ok("AgOpenWeb confirmed the terminal's automatic with one PGN 241");
+        else sc.Problem(Severity.Bug, "ISOBUS-FIGHTS-TERMINAL", F($"after the terminal switched to automatic AgOpenWeb sent PGN 241 ×{asked.Length}{(asked.Contains(false) ? ", manual among them" : "")}: it should confirm it once"));
         CheckWire(sc, tc);
         CheckRig(sc, s, "the terminal");
         sc.TcSnapshot(tc);

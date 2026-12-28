@@ -38,6 +38,16 @@ public class FieldWritesOffHostLoopTests
     [TearDown]
     public void TearDown() { try { Directory.Delete(_dir, true); } catch { } }
 
+    /// <summary>What is written into the pipe. Read by cat: the writer holds the file for itself (FileShare.None), which
+    /// another FileStream here would respect, or refuse the writer. Opening the pipe waits for its writer: if none comes the
+    /// test fails, instead of holding the whole suite for ever.</summary>
+    private static async Task<string> ReadPipeAsync(string pipe)
+    {
+        using var cat = Process.Start(new ProcessStartInfo("cat") { ArgumentList = { pipe }, RedirectStandardOutput = true })!;
+        try { return await cat.StandardOutput.ReadToEndAsync().WaitAsync(TimeSpan.FromSeconds(30)); }
+        finally { if (!cat.HasExited) cat.Kill(); }
+    }
+
     [Test]
     public async Task The_host_loop_runs_while_the_active_track_is_saved()
     {
@@ -67,13 +77,7 @@ public class FieldWritesOffHostLoopTests
         loop.Post(() => vm.SelectTrackAt(0));
         bool loopRan = loop.InvokeAsync(() => { }).Wait(TimeSpan.FromSeconds(2));
 
-        // The write ends here, whatever the result above. Read by cat: the writer holds the file for itself
-        // (FileShare.None), which another FileStream here would respect. Opening the pipe waits for its writer: if
-        // none comes the test fails, instead of holding the whole suite for ever.
-        using var cat = Process.Start(new ProcessStartInfo("cat") { ArgumentList = { file }, RedirectStandardOutput = true })!;
-        string written;
-        try { written = await cat.StandardOutput.ReadToEndAsync().WaitAsync(TimeSpan.FromSeconds(30)); }
-        finally { if (!cat.HasExited) cat.Kill(); }
+        string written = await ReadPipeAsync(file); // the write ends here, whatever the result above
 
         Assert.Multiple(() =>
         {
@@ -120,9 +124,7 @@ public class FieldWritesOffHostLoopTests
         });
         bool loopRan = loop.InvokeAsync(() => { }).Wait(TimeSpan.FromSeconds(2));
 
-        string written;
-        using (var reader = new StreamReader(new FileStream(scratch, FileMode.Open, FileAccess.Read)))
-            written = await reader.ReadToEndAsync(); // the write ends here, whatever the result above
+        string written = await ReadPipeAsync(scratch); // the write ends here, whatever the result above
 
         Assert.Multiple(() =>
         {
