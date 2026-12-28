@@ -14,7 +14,16 @@ const wzContent = document.getElementById('wz-content');
 // flip, which onUnitsChanged forces by clearing this).
 let _wzKey = '';
 // (A screen that only watches is given no wizard by the host: it stayed black, with nothing in it.)
-function openSteerWizard() { if (!iHoldControl) { showToast(tr('View only: another screen has control')); return; } _wzKey = ''; wizard = null; wzGoneReset(); transport.send('wizard.open'); wzOverlay.classList.add('open'); }
+// The wizard takes AutoSteer off when it opens: never without asking while it steers (#1246).
+function openSteerWizard() {
+  if (!iHoldControl) { showToast(tr('View only: another screen has control')); return; }
+  if (lastTick && lastTick.op && lastTick.op.autoSteer) {
+    showConfirm(tr('Steer Wizard'), tr('The steer wizard takes AutoSteer off. Open it?'), openSteerWizardNow);
+    return;
+  }
+  openSteerWizardNow();
+}
+function openSteerWizardNow() { _wzKey = ''; wizard = null; wzGoneReset(); transport.send('wizard.open'); wzOverlay.classList.add('open'); }
 // Close on the closed message tells the host too (it stops saying so), from the screen in control.
 function wzClose(send) { if (send && (!_wzGone || iHoldControl)) transport.send('wizard.cancel'); wzOverlay.classList.remove('open'); wizard = null; _wzKey = ''; wzGoneReset(); }
 // The host closes the wizard when the screen in control goes away (its link quiet for 1.5 s, its

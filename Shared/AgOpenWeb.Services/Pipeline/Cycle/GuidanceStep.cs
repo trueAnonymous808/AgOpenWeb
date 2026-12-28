@@ -429,6 +429,9 @@ internal sealed class GuidanceStep
                     goalN = ytResult.Value.goalN;
                     youTurnCompleted = ytResult.Value.turnComplete;
                     hasGuidance = !youTurnCompleted;
+                    // Not the path's end: the tractor ran wide of the turn (too fast for the wheels).
+                    bool lost = ytResult.Value.turnLost && !isReverse
+                        && !IsPastTurnEnd(youTurnPath, driftedEasting, driftedNorthing, headingRad);
                     if (youTurnCompleted && uTurn.IsExecuting)
                     {
                         // Guidance ran off the end of the path before the state machine's
@@ -436,6 +439,8 @@ internal sealed class GuidanceStep
                         // from its U-turn guidance) so the next cycle follows the new pass
                         // instead of sitting in a turn with no steering (#163).
                         var completion = uTurn.CompleteFromGuidance(in tickCtx, _guidanceWorking);
+                        lost &= completion.TurnCompleted;   // called off (backed out of, or never joined): it stays on its pass
+                        if (lost) completion.TellOperator = false;   // told below, with AutoSteer going off
                         if (youTurnTickEffects == null) youTurnTickEffects = completion;
                         else
                         {
@@ -446,6 +451,16 @@ internal sealed class GuidanceStep
                                 youTurnTickEffects.TellOperator = true;
                             }
                         }
+                    }
+                    if (lost)
+                    {
+                        // The turn ends as above, but AutoSteer goes off with the reason. Left on, it steered to the
+                        // next pass from 20 to 35 m away, and across it. Reversing out of a turn is not this (#588).
+                        autoSteerEngaged = false;
+                        autoSteerDisengaged = true;
+                        disengageReason = GpsPipelineService.TurnLostReason;
+                        _trackGuidanceState = null; // as SetAutoSteerEngaged(false)
+                        _autoSteerService.UpdateGuidanceResults(0, NoLineDistance);
                     }
                     diagPathAnchorA = ytResult.Value.pointA;
                     diagPathAnchorB = ytResult.Value.pointB;
@@ -701,11 +716,6 @@ internal sealed class GuidanceStep
         double distAway = Models.Track.PassGeometry.Offset(track, passNumber, widthMinusOverlap, nudgeOffset,
             Models.Track.PassGeometry.ToolShift(config.Tool, isHeadingSameWay));
 
-        if (cycleCounter % 50 == 0)
-        {
-            Console.WriteLine($"[Guidance] pass={passNumber} distAway={distAway:F1} pivot=({driftedEasting:F1},{driftedNorthing:F1}) h={headingRad*180/Math.PI:F1}");
-        }
-
         Models.Track.Track currentTrack;
         string? statusMessage = null;
 
@@ -765,13 +775,6 @@ internal sealed class GuidanceStep
             // AgOpenGPS, whose empty pass sends the module its no-line distance (32000).
             if (offsetPoints.Count < 2)
                 return (0, 0, 0, 0, statusMessage, false, false);
-        }
-
-        if (cycleCounter % 50 == 0 && currentTrack.Points.Count >= 2)
-        {
-            var p0 = currentTrack.Points[0];
-            var pN = currentTrack.Points[^1];
-            Console.WriteLine($"[Guidance] track: ({p0.Easting:F1},{p0.Northing:F1})->({pN.Easting:F1},{pN.Northing:F1})");
         }
 
 
@@ -1073,7 +1076,7 @@ internal sealed class GuidanceStep
     /// pattern.
     /// </summary>
     private (double steerAngle, double xte, double goalE, double goalN, bool turnComplete,
-             int pointA, int pointB, int pathPointCount, bool antiTangentGuardFired)?
+             int pointA, int pointB, int pathPointCount, bool antiTangentGuardFired, bool turnLost)?
         CalculateYouTurnGuidance(Position currentPosition, List<Vec3> turnPath, bool isReverse, bool plannerTurn)
     {
         if (turnPath.Count == 0) return null;
@@ -1123,12 +1126,29 @@ internal sealed class GuidanceStep
         _turnProgress = output.Progress;
 
         if (output.IsTurnComplete)
-            return (0, 0, 0, 0, true, 0, 0, 0, false);
+            return (0, 0, 0, 0, true, 0, 0, 0, false, output.IsTurnLost);
 
         double byModel = _smart.Turn(turnPath, input.PivotPosition, speedKmh, isReverse, config.Vehicle.MaxSteerAngle);
         return (double.IsNaN(byModel) ? output.SteerAngle : byModel, output.DistanceFromCurrentLine,
             output.GoalPoint.Easting, output.GoalPoint.Northing, false,
-            output.PointA, output.PointB, turnPath.Count, output.AntiTangentGuardFired);
+            output.PointA, output.PointB, turnPath.Count, output.AntiTangentGuardFired, false);
+    }
+
+    /// <summary>The tractor is past the end of the turn's path and on the pass it leads to: within 1.5 m of the way the
+    /// path ends in and within 45° of it. More than 4 m from the path's last point there, the turn is driven, not lost
+    /// (a fix that came late).</summary>
+    internal static bool IsPastTurnEnd(IReadOnlyList<Vec3> path, double easting, double northing, double headingRad)
+    {
+        if (path.Count < 2) return false;
+        var end = path[^1];
+        double de = easting - end.Easting, dn = northing - end.Northing;
+        double we = end.Easting - path[^2].Easting, wn = end.Northing - path[^2].Northing;
+        double length = Math.Sqrt(we * we + wn * wn);
+        if (!(length > 0)) return false;
+        we /= length; wn /= length;
+        return de * we + dn * wn > 0
+            && Math.Abs(de * wn - dn * we) <= 1.5
+            && Math.Sin(headingRad) * we + Math.Cos(headingRad) * wn >= Math.Cos(Math.PI / 4);
     }
 
     // ══════════════════════════════════════════════════════════════════════

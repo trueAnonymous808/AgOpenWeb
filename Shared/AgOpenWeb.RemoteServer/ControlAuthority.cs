@@ -22,10 +22,21 @@ public sealed class ControlAuthority
     // heartbeats at ~2 Hz, so 1.5 s tolerates a missed beat without nuisance loss.
     private const long DeadmanMs = 1500;
 
+    // The seat kept for a screen that lost control by accident, at most this long (ms): the host frees it sooner,
+    // when the work it left on has ended (ControlLossGrace: a 10 s grace, a U-turn landing). A bound for a host
+    // that never does.
+    private const long KeptSeatMaxMs = 90_000;
+
     private readonly object _lock = new();
     private Guid? _holder;
     private string _holderName = "";
     private long _lastPresenceTicks;
+    // Each connection's screen (a browser tab, kept over a reload: control.screen), once it has said it.
+    private readonly Dictionary<Guid, string> _screens = new();
+    private string? _keptFor;
+    private string _keptName = "";
+    private bool _keptStandIn;
+    private long _keptAt;
 
     /// <summary>A screen that is in, or asks to be let in, with its name for the others.</summary>
     private readonly Dictionary<Guid, (string Name, long Seen)> _full = new();
@@ -57,6 +68,16 @@ public sealed class ControlAuthority
     /// <summary>Authority lost involuntarily (disconnect / deadman). The host runs
     /// its failsafe. Not raised on a voluntary Release.</summary>
     public event Action<string>? Revoked;
+
+    /// <summary>The seat kept for a screen was freed (<see cref="FreeKeptSeat"/>, or it lapsed): any screen may take
+    /// it now. Carries the state, to tell the screens; not a change of holder.</summary>
+    public event Action<ControlStateDto>? SeatFreed;
+
+    /// <summary>The screen the empty seat is kept for, or null.</summary>
+    public string? KeptFor
+    {
+        get { lock (_lock) return _keptFor; }
+    }
 
     /// <summary>The deadman revoked this connection's hold: no presence for this many ms.
     /// Raised before <see cref="Revoked"/>, for the log (the hub adds the link's state).</summary>
@@ -183,11 +204,20 @@ public sealed class ControlAuthority
         return true;
     }
 
-    private void Seat(Guid conn, string name)
+    /// <summary>Whether this screen may take the seat kept for one that went: that screen itself (<paramref name="again"/>),
+    /// the operator's browser in another tab, or a phone with full access, which stands in for it.</summary>
+    private bool MayPickUp(Guid conn, out bool again)
+    {
+        again = _screens.TryGetValue(conn, out var screen) && screen == _keptFor;
+        return again || _full.ContainsKey(conn)
+            || (_ownerKey.Length > 0 && _keys.TryGetValue(conn, out var key) && key == _ownerKey);
+    }
+
+    private void Seat(Guid conn, string name, bool standIn = false)
     {
         bool had = _full.Remove(conn);
         _asking.Remove(conn);
-        _standIn = had && _ownerKey.Length > 0 && !(_keys.TryGetValue(conn, out var k) && k == _ownerKey);
+        _standIn = standIn || had && _ownerKey.Length > 0 && !(_keys.TryGetValue(conn, out var k) && k == _ownerKey);
         _holder = conn;
         _holderName = name;
         _lastPresenceTicks = Environment.TickCount64;
@@ -210,15 +240,23 @@ public sealed class ControlAuthority
     }
 
     /// <summary>Take control. Granted if free or already held by this connection;
-    /// denied if another connection holds it (first-come, single authority).</summary>
+    /// denied if another connection holds it (first-come, single authority), or the empty seat is kept for
+    /// another screen (#1221: the work its screen left on goes on, and only that screen picks it up, or one
+    /// that may operate beside it: <see cref="MayPickUp"/>).</summary>
     public bool Acquire(Guid conn, string name)
     {
         ControlStateDto? snap = null;
         lock (_lock)
         {
             if (_holder.HasValue && _holder != conn) return false;
+            bool again = false;
+            if (_holder == null && _keptFor != null)
+            {
+                if (!MayPickUp(conn, out again)) return false;
+                _keptFor = null;
+            }
             if (_holder == conn) { _holderName = Clean(name); _lastPresenceTicks = Environment.TickCount64; }
-            else Seat(conn, Clean(name));
+            else Seat(conn, Clean(name), standIn: again && _keptStandIn);
             snap = State();
         }
         Changed?.Invoke(snap);
@@ -242,6 +280,30 @@ public sealed class ControlAuthority
         return true;
     }
 
+    /// <summary>The screen this connection belongs to (a browser tab; the same over its reloads and new links). The
+    /// seat kept for that screen goes to it: returns true when it took control so.</summary>
+    public bool SetScreen(Guid conn, string screen)
+    {
+        if (string.IsNullOrEmpty(screen)) return false;
+        lock (_lock)
+        {
+            _screens[conn] = screen;
+            if (_holder.HasValue || _keptFor != screen) return false;
+        }
+        return Acquire(conn, _keptName);
+    }
+
+    /// <summary>The work the lost screen left on has ended: free its seat for any screen.</summary>
+    public void FreeKeptSeat()
+    {
+        lock (_lock)
+        {
+            if (_keptFor == null) return;
+            _keptFor = null;
+        }
+        SeatFreed?.Invoke(Snapshot());
+    }
+
     /// <summary>Heartbeat — keeps a hold alive (deadman reset), or full access usable. No-op for observers.</summary>
     public void Refresh(Guid conn)
     {
@@ -261,7 +323,9 @@ public sealed class ControlAuthority
     /// <summary>Socket dropped. If it held control, fire the failsafe.</summary>
     public void Drop(Guid conn)
     {
-        if (ClearIfHolder(conn))
+        bool held = ClearIfHolder(conn, keep: true);
+        lock (_lock) _screens.Remove(conn);
+        if (held)
         {
             Revoked?.Invoke("client disconnected");
             Changed?.Invoke(Snapshot());
@@ -274,19 +338,21 @@ public sealed class ControlAuthority
     /// (deadman) and fires the failsafe. Returns true if it revoked one.</summary>
     public bool SweepStale()
     {
-        bool revoked;
+        bool revoked, lapsed;
         Guid holder = default;
         long silent = 0;
         bool hands;
         lock (_lock)
         {
-            hands = _handsOn is { } h && _full.TryGetValue(h, out var f)
-                && Environment.TickCount64 - f.Seen > DeadmanMs && LiftHands(h);
-            silent = Environment.TickCount64 - _lastPresenceTicks;
+            long now = Environment.TickCount64;
+            hands = _handsOn is { } h && _full.TryGetValue(h, out var f) && now - f.Seen > DeadmanMs && LiftHands(h);
+            silent = now - _lastPresenceTicks;
             revoked = _holder.HasValue && silent > DeadmanMs;
-            if (revoked) { holder = _holder!.Value; _holder = null; _holderName = ""; }
+            if (revoked) { holder = _holder!.Value; Keep(holder, now); _holder = null; _holderName = ""; }
+            lapsed = !revoked && _keptFor != null && now - _keptAt > KeptSeatMaxMs;
         }
         if (hands) HandsOff?.Invoke("the screen that moved it stopped answering");
+        if (lapsed) FreeKeptSeat();
         if (revoked)
         {
             DeadmanTripped?.Invoke(holder, silent);
@@ -296,13 +362,25 @@ public sealed class ControlAuthority
         return revoked;
     }
 
-    private bool ClearIfHolder(Guid conn)
+    /// <param name="keep">Lost by accident: the seat is kept for its screen.</param>
+    private bool ClearIfHolder(Guid conn, bool keep = false)
     {
         lock (_lock)
         {
             if (_holder != conn) return false;
+            if (keep) Keep(conn, Environment.TickCount64);
             _holder = null; _holderName = "";
             return true;
         }
+    }
+
+    /// <summary>Keep the seat for the screen of <paramref name="conn"/>, if it said which (under the lock). A connection
+    /// that never did leaves the seat to any screen.</summary>
+    private void Keep(Guid conn, long now)
+    {
+        _keptFor = _screens.TryGetValue(conn, out var screen) ? screen : null;
+        _keptName = _holderName;
+        _keptStandIn = _standIn;
+        _keptAt = now;
     }
 }
