@@ -576,7 +576,7 @@ public class AutoSteerService : IAutoSteerService
             // The motor at rest with AutoSteer on: nothing to judge, but the wheels may have just
             // reached the set point (a gap closed). Off or paused: not the steering's doing.
             else if (steering) _runaway.AddAtRest(RunawayClockS(), steerData.ActualSteerAngle, _state.SteerAngle);
-            else _runaway.NotSteering();
+            else _runaway.NotSteering(RunawayClockS(), steerData.ActualSteerAngle);
         }
         if (found is { } runaway) TellRunaway(runaway);
 

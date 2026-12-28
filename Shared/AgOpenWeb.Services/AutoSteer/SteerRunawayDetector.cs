@@ -27,6 +27,8 @@ namespace AgOpenWeb.Services.AutoSteer;
 /// set point, and on when it turns back, and are sound. So only what they do <see cref="AnswerS"/>
 /// after they were last asked to go that way counts as a movement away. A motor or WAS the wrong way
 /// round drives them away from every set point, and one that does so from the start is found at once.
+/// Engaged while a hand still turns the wheel, they go on that way for a moment too, and that counts as
+/// asked for (<see cref="NotSteering(double, double)"/>).
 /// </para>
 /// <para>
 /// It also keeps whether the steering has shown it turns the wheels the right way
@@ -70,6 +72,8 @@ public sealed class SteerRunawayDetector
     /// <summary>A gap this wide moves the wheels noticeably; a smaller one, as while they are held on the set
     /// point, does not explain a movement away.</summary>
     public const double AskedDeg = 1.0;
+    /// <summary>Wheels turning at least this fast (deg/s) as AutoSteer comes on were being turned.</summary>
+    public const double TurnedDegS = 3.0;
     /// <summary>The readings kept for the log (<see cref="LastTrace"/>).</summary>
     public const double LookBackS = 0.6;
     /// <summary>How near the set point the wheels must be for the time to count as steering well.</summary>
@@ -99,6 +103,8 @@ public sealed class SteerRunawayDetector
     private double _lastS = double.NaN;
     private bool _lastNear;
     private double _wellS;
+    private const double FreeEveryS = 0.15;   // (over less than that the sensor's noise looks like turning)
+    private double _freeS = double.NaN, _freeDeg, _freeBeforeS = double.NaN, _freeBeforeDeg;   // the wheels before the steering came on
     private double _askedRightS = double.NaN, _askedLeftS = double.NaN;   // when the wheels were last asked to go right, and left
     private int _gapSide;                 // the side of the set point the wheels were on when a gap opened, 0 none
     private double _gapFromDeg, _gapSeenS;
@@ -144,7 +150,31 @@ public sealed class SteerRunawayDetector
     /// (a hand, the tyres on the ground), so wheels found near the set point when it steers
     /// again have not shown which way it turns them. What the wheels did before still counts
     /// for <see cref="HasSteeredWell"/>.</summary>
-    public void NotSteering() { Reset(); _gapSide = 0; _askedRightS = _askedLeftS = double.NaN; }
+    public void NotSteering() { Reset(); _gapSide = 0; _askedRightS = _askedLeftS = double.NaN; _freeS = _freeBeforeS = double.NaN; }
+
+    /// <summary>The same with the wheels' angle at <paramref name="tS"/>: which way they are being turned when the steering
+    /// comes on.</summary>
+    public void NotSteering(double tS, double actualDeg)
+    {
+        double s = _freeS, before = _freeBeforeS;
+        NotSteering();
+        (_freeS, _freeBeforeS) = (s, before);
+        if (double.IsNaN(actualDeg)) { _freeS = _freeBeforeS = double.NaN; return; }
+        if (tS - _freeS < FreeEveryS) return;
+        (_freeBeforeS, _freeBeforeDeg) = (_freeS, _freeDeg);
+        (_freeS, _freeDeg) = (tS, actualDeg);
+    }
+
+    // The first reading with the steering on: the way the wheels were being turned until then is as good as asked for.
+    private void ComesOn(double tS, double actualDeg)
+    {
+        if (double.IsNaN(_freeS)) return;
+        bool longer = !double.IsNaN(_freeBeforeS) && tS - _freeS < FreeEveryS;   // (the last one too fresh to tell by: the one before it)
+        double since = tS - (longer ? _freeBeforeS : _freeS), moved = actualDeg - (longer ? _freeBeforeDeg : _freeDeg);
+        _freeS = _freeBeforeS = double.NaN;
+        if (since <= 0 || since > MaxGapS || Math.Abs(moved) < TurnedDegS * since) return;
+        if (moved > 0) _askedRightS = tS; else _askedLeftS = tS;
+    }
 
     /// <summary>
     /// AutoSteer on and the motor at rest (the module reports PWM 0) at <paramref name="tS"/>:
@@ -160,6 +190,7 @@ public sealed class SteerRunawayDetector
     {
         Reset();
         double err = actualDeg - setPointDeg;
+        ComesOn(tS, actualDeg);
         Asked(tS, err);
         if (Math.Abs(err) < WellErrorDeg) NoteGap(tS, actualDeg, err, near: true);
         else _gapSide = 0;   // away from the set point, or a reading that is no number
@@ -175,7 +206,7 @@ public sealed class SteerRunawayDetector
         _wellS = 0;
         _gapsClosed = 0;
         _gapSide = 0;
-        _askedRightS = _askedLeftS = double.NaN;
+        _askedRightS = _askedLeftS = _freeS = _freeBeforeS = double.NaN;
         Reset();
     }
 
@@ -198,6 +229,7 @@ public sealed class SteerRunawayDetector
         _lastS = tS;
         _lastNear = near;
         NoteGap(tS, actualDeg, err, near);
+        ComesOn(tS, actualDeg);
         Asked(tS, err);
         if (Math.Abs(err) < MinErrorDeg) return false;
         double side = Math.Sign(err);

@@ -3,12 +3,17 @@
   "windows-latest"
  ],
  "procs": 4,
- "shards": 1,
+ "shards": 18,
  "builds": {
   "new": ""
  },
- "runs": [],
- "units": [
-  "new"
+ "runs": [
+  {
+   "tag": "rv3",
+   "build": "new",
+   "seed": 123000,
+   "count": 72,
+   "env": "SEASON_REAL=1 SEASON_SAMEDAY=1 SEASON_GROUND=Good,Rough SEASON_ALL=1 SEASON_ROLLZERO=turned SEASON_S=1800 SEASON_FIELD=0 SEASON_METHOD=Auto SEASON_LEVEL=roughly SEASON_TUNE=0"
+  }
  ]
 }
