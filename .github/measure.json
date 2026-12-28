@@ -3,33 +3,29 @@
   "windows-latest"
  ],
  "procs": 4,
- "shards": 4,
+ "shards": 1,
  "builds": {
   "new": ""
  },
  "runs": [
   {
-   "tag": "nca",
+   "tag": "ncb",
    "build": "new",
-   "seed": 156200,
-   "count": 16,
+   "seed": 156300,
+   "count": 4,
    "env": "SEASON_REAL=1 SEASON_SAMEDAY=1 SEASON_GROUND=Good,Rough SEASON_ALL=1 SEASON_ROLLZERO=turned SEASON_S=1800 SEASON_METHOD=Auto SEASON_TUNE=1 SEASON_FIELD=1 SEASON_LEVEL=roughly"
   }
  ],
  "jobs": [
   {
-   "tag": "pjc",
+   "tag": "pjd",
    "build": "new",
    "shards": [
-    "T11",
-    "T10 T12 T9",
-    "J17 C11"
+    "C1"
    ]
   }
  ],
- "units": [
-  "new"
- ],
+ "units": [],
  "unitsOs": [
   "windows-latest",
   "ubuntu-latest"

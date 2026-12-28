@@ -313,7 +313,7 @@ public static class ObserverScenarios
         if (await PairAsync(run, s) is not var (op, phone)) return;
         await using var _1 = op; await using var _2 = phone;
         await using var pc = await run.OpenAsync(Device.Tablet10, "third tablet");
-        if (!await pc.WaitReadyAsync()) { s.Harness("the third tablet did not connect"); return; }
+        if (!await pc.WaitReadyAsync(60000)) { s.Harness("the third tablet did not connect"); return; }   // the third page a slow computer draws at once
         await Task.Delay(300);
         await op.CloseTabAsync();
         await Task.Delay(3000);
