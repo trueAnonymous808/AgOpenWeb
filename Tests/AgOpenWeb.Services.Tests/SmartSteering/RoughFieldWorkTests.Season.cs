@@ -359,7 +359,7 @@ public partial class RoughFieldWorkTests
         /// <summary>What the module reports, as AutoSteerService judges it.</summary>
         public void Module(double t, double angle, double setPoint, bool steers, bool drives)
         {
-            if (!steers) _runaway.NotSteering();
+            if (!steers) _runaway.NotSteering(t, angle);
             else if (!drives) _runaway.AddAtRest(t, angle, setPoint);
             else if (_runaway.Add(t, angle, setPoint)) Runaways.Add(FormattableString.Invariant($"{t:F1} s: {_runaway.LastTrace}"));
         }

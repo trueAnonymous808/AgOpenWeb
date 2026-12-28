@@ -127,6 +127,48 @@ public class SteerRunawayDetectorTests
     }
 
     [Test]
+    public void EngagedWhileAHandStillTurnsTheWheel_IsNoRunaway([Values(5, 15, 30)] double degS, [Values(1, -1)] int side)
+    {
+        // The hand turns away from the line as AutoSteer comes on; the motor takes over 0.3 s later and brings the wheels back.
+        var d = new SteerRunawayDetector();
+        double wheels = 0;
+        for (int i = 0; i < 40; i++) { wheels += side * degS * 0.02; d.NotSteering(i * 0.02, wheels); }
+        double set = wheels - side * 5;
+        bool hit = false;
+        for (int i = 40; i < 100; i++)
+        {
+            wheels += side * (i < 55 ? degS : -degS) * 0.02;
+            hit |= d.Add(i * 0.02, wheels, set, 80);
+        }
+        Assert.That(hit, Is.False);
+    }
+
+    [Test]
+    public void EngagedWithStillWheels_AReversedMotorIsFoundAtOnce_AndWithTurningOnesHalfASecondLater()
+    {
+        double Found(double handDegS)
+        {
+            var d = new SteerRunawayDetector();
+            double wheels = 0;
+            double Noise(int i) => i % 2 == 0 ? 0.1 : -0.1;
+            for (int i = 0; i < 40; i++) { wheels += handDegS * 0.02; d.NotSteering(i * 0.02, wheels + Noise(i / 3)); }
+            double set = wheels - 2;
+            for (int i = 40; i < 140; i++)
+            {
+                wheels += 20 * 0.02;
+                if (d.Add(i * 0.02, wheels + Noise(i / 3), set, 80)) return (i - 40) * 0.02;
+            }
+            return double.NaN;
+        }
+        Assert.Multiple(() =>
+        {
+            Assert.That(Found(0), Is.LessThan(0.15));
+            Assert.That(Found(20), Is.LessThan(SteerRunawayDetector.AnswerS + 0.15));
+            Assert.That(Found(-20), Is.LessThan(0.15), "turned the other way: that explains nothing");
+        });
+    }
+
+    [Test]
     public void TheMotorAtRestForAMoment_DoesNotForgetWhatTheWheelsWereAskedFor()
     {
         // Asked to go right, the motor at rest as the angles meet, the set point back to the left: the wheels still go right for a moment.
