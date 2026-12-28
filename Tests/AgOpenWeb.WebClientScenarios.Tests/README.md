@@ -183,12 +183,12 @@ pwsh Tests/AgOpenWeb.WebClientScenarios.Tests/bin/Debug/net10.0/playwright.ps1 i
 dotnet test Tests/AgOpenWeb.WebClientScenarios.Tests/ --logger "console;verbosity=detailed"
 ```
 
-About 25 minutes (the screens, the second screen and the link scenarios about 7, the flows about 17). Environment variables:
+About 45 minutes on a GitHub machine; the workflow shares the groups out over six of them. Environment variables:
 
 | Variable | Meaning |
 |---|---|
 | `AGOPENWEB_SCENARIO_REPORT` | where the Markdown report goes (default: the test's work folder); the screenshots go to `web-client-shots/` beside it |
-| `AGOPENWEB_SCENARIO_ONLY` | scenario codes, comma-separated (`S4,C9`), or a group letter (`C`) |
+| `AGOPENWEB_SCENARIO_ONLY` | scenario codes, comma-separated (`S4,C9`), or group letters (`C,N`) |
 | `AGOPENWEB_SCENARIO_EVIDENCE` | unset: a scenario with a finding keeps its evidence; `all`: every scenario; `0`: none |
 | `AGOPENWEB_SCENARIO_VERBOSE` | `1` prints every step |
 | `AGOPENWEB_CHROMIUM` | a Chromium or Chrome executable to use instead of Playwright's |
