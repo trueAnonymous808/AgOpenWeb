@@ -185,6 +185,10 @@ public static partial class RemoteServerWiring
                                     if (vt is not null && int.TryParse(arg, System.Globalization.NumberStyles.Integer, inv, out var et))
                                         vt.Escape(et);
                                     return;
+                                case "vt.ack": // arg = "t": the alarm shown, when it has no key of its own
+                                    if (vt is not null && int.TryParse(arg, System.Globalization.NumberStyles.Integer, inv, out var qt))
+                                        vt.Acknowledge(qt);
+                                    return;
                                 case "vt.activate": // arg = "t,NAME": the implement's NAME, 16 hex digits
                                 {
                                     var k = arg.Split(',');

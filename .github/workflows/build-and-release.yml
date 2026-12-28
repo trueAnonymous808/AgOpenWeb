@@ -177,6 +177,11 @@ jobs:
         if: env.CODE == 'true'
         run: dotnet test Tests/AgOpenWeb.RemoteServer.Tests/ --verbosity normal
 
+      # The ISOBUS terminal's own library, with an implement made up in the same process.
+      - name: Run Virtual Terminal Tests
+        if: env.CODE == 'true'
+        run: dotnet test Tests/AgOpenWeb.VirtualTerminal.Tests/ -p:DesktopOnly=true --verbosity normal
+
       - name: Run Guidance Algorithm Tests
         if: env.CODE == 'true'
         run: dotnet run --project TestRunner/TestRunner.csproj

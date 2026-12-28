@@ -157,7 +157,7 @@
 .vt-alarm { display: none; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 8px;
   background: #8e1b1b; color: #fff; font-size: 12px; font-weight: 600; }
 .vt-alarm.show { display: flex; }
-.vt-alarm button { border: 0; border-radius: 4px; padding: 3px 10px; background: #fff; color: #8e1b1b;
+.vt-alarm button { border: 0; border-radius: 4px; padding: 3px 10px; min-width: 64px; min-height: 36px; background: #fff; color: #8e1b1b;
   font-weight: 700; cursor: pointer; }
 .vt-edit { position: absolute; left: 4px; right: 4px; bottom: 4px; display: none; flex-direction: column; gap: 8px;
   padding: 10px; background: var(--panel); border-top: 1px solid var(--border-2); max-height: 70%; overflow: auto; }

@@ -324,7 +324,7 @@ const Vt = (() => {
     const maskCv = q('.vt-mask'), mctx = maskCv.getContext('2d');
     const keysEl = q('.vt-keys'), msgEl = q('.vt-msg'), editEl = q('.vt-edit'), wsSel = q('.vt-ws');
     const dot = q('.vt-dot'), nameEl = q('.vt-name'), identEl = q('.vt-ident');
-    const alarmEl = q('.vt-alarm'), alarmText = q('.vt-alarm-text');
+    const alarmEl = q('.vt-alarm'), alarmText = q('.vt-alarm-text'), alarmBtn = q('.vt-alarm-show');
     const sizeKey = 'vt.size' + (index ? '.' + index : '');
     let screen = null, edit = null, workingSets = null, alarms = [];
     let keyPage = 0, showGateway = false, selecting = null, sizeIx = 1, identTimer = null;
@@ -398,7 +398,7 @@ const Vt = (() => {
       selecting = null;
     }
 
-    function wsLabel(ws) { return tr('Implement') + ' ' + ws.address + (ws.state === 'transferring' ? ' (' + ws.progress + '%)' : ''); }
+    function wsLabel(ws) { return I18n.text(tr('Implement')) + ' ' + ws.address + (ws.state === 'transferring' ? ' (' + ws.progress + '%)' : ''); }
 
     function renderHeader() {
       nameEl.textContent = tr('VT {n}', { n: index + 1 }); // the same with one terminal or four
@@ -426,8 +426,16 @@ const Vt = (() => {
       }
       // Alarm from an implement that isn't shown.
       const away = alarms.find(a => !screen || a.ws !== screen.ws);
-      alarmEl.classList.toggle('show', !!away);
-      if (away) { alarmText.textContent = tr('Alarm') + ': ' + tr('Implement') + ' ' + away.address; alarmEl.dataset.ws = away.ws; }
+      // The alarm shown, when its page has no key to answer it with: the terminal's own ACK key.
+      const here = screen && alarms.find(a => a.ws === screen.ws && a.mask === screen.mask);
+      const keyless = here && !(screen.keys && screen.keys.keys.some(k => k)) && !screen.items.some(i => i.t === 'hit' && i.kind === 'button' && i.on);
+      const said = keyless ? here : away;
+      alarmEl.classList.toggle('show', !!said);
+      if (said) {
+        alarmText.textContent = I18n.text(tr('Alarm')) + ': ' + I18n.text(tr('Implement')) + ' ' + said.address;
+        alarmBtn.textContent = keyless ? tr('OK') : tr('Show');
+        alarmEl.dataset.ws = keyless ? '' : said.ws;
+      }
 
       const msg = statusMessage();
       msgEl.style.display = msg ? '' : 'none';
@@ -658,11 +666,16 @@ const Vt = (() => {
         const lo = (edit.min + edit.offset) * edit.scale, hi = (edit.max + edit.offset) * edit.scale;
         const sub = document.createElement('div'); sub.className = 'vt-sub';
         sub.textContent = Math.min(lo, hi).toFixed(edit.decimals) + ' … ' + Math.max(lo, hi).toFixed(edit.decimals);
+        // The field's value by its scale has to be what the terminal shows; else the scale is not the
+        // implement's, and any number sent would be a wrong one.
+        const now = (edit.value + edit.offset) * edit.scale, told = /e/i.test(edit.text) ? NaN : parseFloat(edit.text);
+        const sure = !!edit.scale && !(Math.abs(now - told) > Math.pow(10, -edit.decimals) + 1e-6 * Math.abs(now));
         const enter = () => {
           const shown = parseFloat(inp.value.replace(',', '.'));
-          if (!isFinite(shown) || !edit.scale) return;
+          if (!sure) { sub.textContent = tr('Value not accepted'); return; }
+          if (!isFinite(shown)) return;
           const raw = Math.round(shown / edit.scale) - edit.offset;
-          if (raw < edit.min || raw > edit.max) { sub.textContent = tr('Out of range') + ': ' + sub.textContent; return; }
+          if (raw < edit.min || raw > edit.max) { sub.textContent = I18n.text(tr('Out of range')) + ': ' + sub.textContent; return; }
           send('number', edit.o + ',' + raw);
         };
         inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') enter(); else if (ev.key === 'Escape') esc(); });
@@ -717,9 +730,10 @@ const Vt = (() => {
       try { localStorage.setItem(sizeKey, SIZES[sizeIx]); } catch (_) {}
     });
     wsSel.addEventListener('change', () => { if (iHoldControl) send('activate', wsSel.value); });
-    q('.vt-alarm-show').addEventListener('pointerdown', e => {
+    alarmBtn.addEventListener('pointerdown', e => {
       e.preventDefault();
-      if (iHoldControl && alarmEl.dataset.ws) send('activate', alarmEl.dataset.ws);
+      if (!iHoldControl) return;
+      if (alarmEl.dataset.ws) send('activate', alarmEl.dataset.ws); else send('ack');
     });
 
     return term;

@@ -8,6 +8,7 @@
     during restore, so a plain build needs nothing else. The package has every native library
     (desktop under runtimes/, Android in its .aar, iOS linked by its buildTransitive/ targets). To
     take a new SharpIsoTerm, change both properties to its release's.
+    The package is used with its numbers put right (WriteScalesInFull below).
     Working on SharpIsoTerm itself: build against a checkout of it instead (an absolute path),
       dotnet run -p:SharpIsoTermDir=$HOME/Code/SharpIsoTerm ...
     which needs its native libraries built (its native/build.sh).
@@ -40,9 +41,12 @@
     <SharpIsoTermSha256>e6eaaf3cb3a44bc26e47483994e7fd4ace2a7d7a9927ee7b1bf000c3f751e614</SharpIsoTermSha256>
     <SharpIsoTermFeed>$(MSBuildThisFileDirectory)../../nuget-local/</SharpIsoTermFeed>
     <SharpIsoTermPackage>$(SharpIsoTermFeed)SharpIsoTerm.$(SharpIsoTermVersion).nupkg</SharpIsoTermPackage>
+    <!-- The package with its numbers put right, under a version of its own. -->
+    <SharpIsoTermUsedVersion>$(SharpIsoTermVersion).1</SharpIsoTermUsedVersion>
+    <SharpIsoTermUsedPackage>$(SharpIsoTermFeed)SharpIsoTerm.$(SharpIsoTermUsedVersion).nupkg</SharpIsoTermUsedPackage>
   </PropertyGroup>
   <ItemGroup Condition="'$(SharpIsoTermDir)' == ''">
-    <PackageReference Include="SharpIsoTerm" Version="$(SharpIsoTermVersion)" />
+    <PackageReference Include="SharpIsoTerm" Version="$(SharpIsoTermUsedVersion)" />
   </ItemGroup>
   <ItemGroup Condition="'$(SharpIsoTermDir)' != ''">
     <!-- The desktop build takes only the library's desktop target (no mobile workloads needed). -->
@@ -56,7 +60,7 @@
        against its SHA-256; a file that does not match is deleted and the build stops. Each run
        downloads to a file of its own, so two restores side by side cannot mix theirs. -->
   <Target Name="FetchSharpIsoTerm" BeforeTargets="CollectPackageReferences"
-          Condition="'$(SharpIsoTermDir)' == '' And !Exists('$(SharpIsoTermPackage)')">
+          Condition="'$(SharpIsoTermDir)' == '' And !Exists('$(SharpIsoTermPackage)') And !Exists('$(SharpIsoTermUsedPackage)')">
     <PropertyGroup>
       <_SharpIsoTermPart>$(SharpIsoTermPackage).$([System.Guid]::NewGuid().ToString('N')).part</_SharpIsoTermPart>
     </PropertyGroup>
@@ -69,6 +73,78 @@
     <Error Condition="'$(_SharpIsoTermHash)' != '$(SharpIsoTermSha256)'"
            Text="SharpIsoTerm $(SharpIsoTermVersion): the downloaded package's SHA-256 is $(_SharpIsoTermHash), not $(SharpIsoTermSha256) as pinned in $(MSBuildThisFileFullPath)." />
     <Move SourceFiles="$(_SharpIsoTermPart)" DestinationFiles="$(SharpIsoTermPackage)" />
+  </Target>
+
+  <!-- SharpIsoTerm 0.1.4 (its main still) writes every number for the page with two decimals, an input
+       field's scale too: 0.025 arrives as 0.03, and the implement then gets 1333 for a rate of 40, not
+       1600; 0.001 arrives as 0. The format stands in each native library as the text "%.2f": it becomes
+       "%.9f" (the library strips the zeros at the end itself). One that does not hold it exactly as often
+       as it did when this was looked at stops the build. macOS's library is signed and stays as it is:
+       VirtualTerminalService takes no numbers there. To be dropped with the first SharpIsoTerm that
+       writes a scale in full (Tests: VirtualTerminalLibraryTests). -->
+  <UsingTask TaskName="WriteScalesInFull" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Package ParameterType="System.String" Required="true" />
+      <Version ParameterType="System.String" Required="true" />
+      <Used ParameterType="System.String" Required="true" />
+      <UsedVersion ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System" />
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.IO.Compression" />
+      <Using Namespace="System.Text" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        Func<byte[], string, string, int, string, byte[]> replace = (data, from, to, times, name) =>
+        {
+            byte[] a = Encoding.ASCII.GetBytes(from), b = Encoding.ASCII.GetBytes(to);
+            var result = new MemoryStream(data.Length + 16);
+            int found = 0;
+            for (int i = 0; i < data.Length;)
+            {
+                int k = 0;
+                while (k < a.Length && i + k < data.Length && data[i + k] == a[k]) k++;
+                if (k == a.Length) { result.Write(b, 0, b.Length); i += a.Length; found++; }
+                else result.WriteByte(data[i++]);
+            }
+            if (found != times) throw new InvalidDataException(name + " holds \"" + from + "\" " + found + " times, not " + times);
+            return result.ToArray();
+        };
+        Func<Stream, byte[]> all = s => { using (s) { var m = new MemoryStream(); s.CopyTo(m); return m.ToArray(); } };
+        Func<byte[], Func<string, byte[], byte[]>, byte[]> rewrite = (zip, change) =>
+        {
+            var made = new MemoryStream();
+            using (var from = new ZipArchive(new MemoryStream(zip), ZipArchiveMode.Read))
+            using (var to = new ZipArchive(made, ZipArchiveMode.Create, true))
+                foreach (var entry in from.Entries)
+                {
+                    byte[] data = change(entry.FullName, all(entry.Open()));
+                    var copy = to.CreateEntry(entry.FullName, CompressionLevel.Optimal);
+                    copy.LastWriteTime = entry.LastWriteTime;
+                    using (var s = copy.Open()) s.Write(data, 0, data.Length);
+                }
+            return made.ToArray();
+        };
+        int libraries = 0;
+        Func<string, byte[], int, byte[]> library = (name, data, times) => { libraries++; return replace(data, "%.2f\0", "%.9f\0", times, name); };
+        byte[] package = rewrite(File.ReadAllBytes(Package), (name, data) =>
+            name.EndsWith(".nuspec") ? replace(data, "<version>" + Version + "</version>", "<version>" + UsedVersion + "</version>", 1, name)
+            : name.EndsWith(".aar") ? rewrite(data, (n, d) => n.EndsWith(".so") ? library(n, d, 1) : d)
+            : name.Contains("/iossimulator/") ? library(name, data, 2)
+            : name.EndsWith(".so") || name.EndsWith("isoshim.dll") || name.EndsWith(".a") ? library(name, data, 1)
+            : data);
+        if (libraries != 8) throw new InvalidDataException("SharpIsoTerm " + Version + " has " + libraries + " libraries to put right, not 8");
+        File.WriteAllBytes(Used, package);
+      ]]></Code>
+    </Task>
+  </UsingTask>
+  <Target Name="CorrectSharpIsoTerm" BeforeTargets="CollectPackageReferences" AfterTargets="FetchSharpIsoTerm"
+          Condition="'$(SharpIsoTermDir)' == '' And !Exists('$(SharpIsoTermUsedPackage)')">
+    <PropertyGroup>
+      <_SharpIsoTermUsedPart>$(SharpIsoTermUsedPackage).$([System.Guid]::NewGuid().ToString('N')).part</_SharpIsoTermUsedPart>
+    </PropertyGroup>
+    <WriteScalesInFull Package="$(SharpIsoTermPackage)" Version="$(SharpIsoTermVersion)" Used="$(_SharpIsoTermUsedPart)" UsedVersion="$(SharpIsoTermUsedVersion)" />
+    <Move SourceFiles="$(_SharpIsoTermUsedPart)" DestinationFiles="$(SharpIsoTermUsedPackage)" />
   </Target>
 
 </Project>
