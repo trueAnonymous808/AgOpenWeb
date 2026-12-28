@@ -1,0 +1,51 @@
+name: Page comparison
+on:
+  push:
+    branches: [measure]
+permissions:
+  contents: read
+concurrency:
+  group: page-ab
+  cancel-in-progress: false
+jobs:
+  page:
+    name: ${{ matrix.v }} ${{ matrix.n }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        v: [released, merged, head, oldcamera]
+        n: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: The page to be compared
+        run: |
+          w=Shared/AgOpenWeb.RemoteServer/wwwroot
+          case ${{ matrix.v }} in
+            released) git checkout 5503366a -- $w ;;
+            merged) git checkout 3dda7048 -- $w ;;
+            oldcamera) git checkout 3dda7048 -- $w; git checkout 5503366a -- $w/js/projection.js ;;
+          esac
+          git diff --cached --stat | tail -12; lscpu | grep -E "Model name|^CPU\(s\)"
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.404
+      - run: dotnet build Tests/AgOpenWeb.WebClientScenarios.Tests/ --verbosity quiet
+      - run: pwsh Tests/AgOpenWeb.WebClientScenarios.Tests/bin/Debug/net10.0/playwright.ps1 install --with-deps chromium
+      - name: The tram line scenarios
+        env:
+          AGOPENWEB_SCENARIO_REPORT: ${{ runner.temp }}/ab/report.md
+          AGOPENWEB_SCENARIO_ONLY: R
+        run: dotnet test Tests/AgOpenWeb.WebClientScenarios.Tests/ --no-build --filter "Name=Web_client_scenarios" --verbosity quiet
+      - if: always()
+        run: lscpu | grep "Model name" > ${{ runner.temp }}/ab/cpu.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ab-${{ matrix.v }}-${{ matrix.n }}
+          path: |
+            ${{ runner.temp }}/ab/report.md
+            ${{ runner.temp }}/ab/cpu.txt

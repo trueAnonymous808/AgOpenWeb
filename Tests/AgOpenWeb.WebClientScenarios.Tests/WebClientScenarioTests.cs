@@ -13,6 +13,29 @@ namespace AgOpenWeb.WebClientScenarios.Tests;
 [TestFixture, Category("Scenario"), NonParallelizable]
 public class WebClientScenarioTests
 {
+    // In this order. The flows (Plans/HARNESS_IMPROVEMENT_PLAN.md 3.5) have a field of their own for each group.
+    private static readonly (string Group, Func<Run, Task> RunAsync)[] Groups =
+    [
+        (ScreenScenarios.Group, ScreenScenarios.RunAsync), (ObserverScenarios.Group, ObserverScenarios.RunAsync),
+        (ControlLostScenarios.Group, ControlLostScenarios.RunAsync), (TrackFlows.Group, TrackFlows.RunAsync),
+        (BoundaryFlows.Group, BoundaryFlows.RunAsync), (TramFlows.Group, TramFlows.RunAsync), (FieldFlows.Group, FieldFlows.RunAsync),
+        (SectionBarFlows.Group, SectionBarFlows.RunAsync), (UTurnFlows.Group, UTurnFlows.RunAsync),
+        (ProfileFlows.Group, ProfileFlows.RunAsync), (NavigationFlows.Group, NavigationFlows.RunAsync),
+    ];
+
+    /// <summary>The workflow shares the groups out over several machines: one that no machine has would be missed without a word.</summary>
+    [Test]
+    public void Every_group_is_run_by_one_machine_of_the_workflow()
+    {
+        var dir = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
+        while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, ".github", "workflows"))) dir = dir.Parent;
+        Assert.That(dir, Is.Not.Null, "the repository's folder");
+        var shared = File.ReadLines(Path.Combine(dir!.FullName, ".github", "workflows", "web-client-scenarios.yml"))
+            .Select(l => l.Trim()).Where(l => l.StartsWith("- groups: ", StringComparison.Ordinal))
+            .SelectMany(l => l["- groups: ".Length..].Trim('\'').Split(','));
+        Assert.That(shared, Is.EquivalentTo(Groups.Select(g => g.Group[..1])));
+    }
+
     [Test]
     [CancelAfter(3_300_000)]
     public async Task Web_client_scenarios()
@@ -29,18 +52,7 @@ public class WebClientScenarioTests
         var setUp = await rig.SetUpJobAsync();
         Assert.That(setUp, Is.Null, "set-up: " + setUp);
 
-        await ScreenScenarios.RunAsync(run);
-        await ObserverScenarios.RunAsync(run);
-        await ControlLostScenarios.RunAsync(run);
-        // The flows (Plans/HARNESS_IMPROVEMENT_PLAN.md 3.5), each group in a field of its own.
-        await TrackFlows.RunAsync(run);
-        await BoundaryFlows.RunAsync(run);
-        await TramFlows.RunAsync(run);
-        await FieldFlows.RunAsync(run);
-        await SectionBarFlows.RunAsync(run);
-        await UTurnFlows.RunAsync(run);
-        await ProfileFlows.RunAsync(run);
-        await NavigationFlows.RunAsync(run);
+        foreach (var g in Groups) await g.RunAsync(run); // (AGOPENWEB_SCENARIO_ONLY: Run.Wanted)
 
         string commit = Environment.GetEnvironmentVariable("GITHUB_SHA") is { Length: >= 7 } sha ? sha[..7] : "local";
         string header = "Commit " + commit + ", Chromium " + browsers.Version + " (headless). The backend runs in the test process with every service real; "
