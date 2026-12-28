@@ -82,6 +82,85 @@ public class SteerRunawayDetectorTests
         Assert.That(Feed(d, s.ToArray()), Is.False);
     }
 
+    // A steering loop: the motor turns the wheels at up to so many deg/s towards the set point (reversed: away from it), so late.
+    private static bool Engages(double dead, double rate, bool reversed, int seed, out double gone, double swings = 0)
+    {
+        var r = new Random(seed * 31 + 7);
+        var d = new SteerRunawayDetector();
+        double inertia = 0.03 + 0.12 * r.NextDouble(), gain = Math.Min(1.5 + 6.5 * r.NextDouble(), 1.2 / (dead + inertia));
+        double wheel = -25 + 50 * r.NextDouble(), start = wheel, set = -4 + 8 * r.NextDouble(), v = 0;
+        var asked = new Queue<double>(Enumerable.Repeat(0.0, (int)Math.Round(dead * 100)));
+        gone = 0;
+        for (int i = 0; i < 1000; i++)
+        {
+            if (i % 10 == 0) set += (r.NextDouble() - 0.5) - 0.02 * set;   // what the guidance asks for, ten times a second
+            if (swings > 0 && i % 10 == 0) set = swings * Math.Sin(i * 0.01 * 2 + seed) + (r.NextDouble() - 0.5) * swings / 2;
+            double err = set - wheel;
+            asked.Enqueue(Math.Abs(err) < 0.1 ? 0 : Math.Clamp(gain * err, -rate, rate) * (reversed ? -1 : 1));
+            double u = asked.Dequeue();
+            v += (u - v) * 0.01 / inertia;
+            wheel = Math.Clamp(wheel + v * 0.01, -40, 40);
+            gone = Math.Abs(wheel - start);
+            if (i % 3 != 0) continue;
+            if (u == 0) d.AddAtRest(i * 0.01, wheel, set);
+            else if (d.Add(i * 0.01, wheel, set)) return true;
+        }
+        return false;
+    }
+
+    [Test]
+    public void ASoundSteeringThatAnswersLate_OvershootsOnEngaging_AndIsNoRunaway(
+        [Values(0.1, 0.2, 0.3, 0.4)] double dead, [Values(10, 20, 30, 45)] double rate)
+    {
+        // The wheels anywhere, engaged: they come to the set point, 4 to 13 degrees past it, and back.
+        int alarms = Enumerable.Range(0, 200).Count(seed => Engages(dead, rate, false, seed, out _));
+        Assert.That(alarms, Is.Zero, "engages of 200 where AutoSteer was taken off on a sound tractor");
+    }
+
+    [Test]
+    public void ASoundSteeringThatFollowsASwingingSetPointLate_IsNoRunaway(
+        [Values(0.1, 0.2, 0.3, 0.4)] double dead, [Values(10, 20, 30, 45)] double rate)
+    {
+        // Rough ground: the guidance asks for ten degrees either way within a second and a half, and the wheels come after.
+        int alarms = Enumerable.Range(0, 200).Count(seed => Engages(dead, rate, false, seed, out _, swings: 10));
+        Assert.That(alarms, Is.Zero, "drives of 200 where AutoSteer was taken off on a sound tractor");
+    }
+
+    [Test]
+    public void TheMotorAtRestForAMoment_DoesNotForgetWhatTheWheelsWereAskedFor()
+    {
+        // Asked to go right, the motor at rest as the angles meet, the set point back to the left: the wheels still go right for a moment.
+        var d = new SteerRunawayDetector();
+        d.Add(0, -8, 0, 60);
+        d.AddAtRest(0.03, -7.2, -7.2);
+        bool hit = false;
+        for (int i = 2; i <= 11; i++) hit |= d.Add(i * 0.03, -8 + i * 0.8, -12, 60);
+        Assert.That(hit, Is.False);
+    }
+
+    [Test]
+    public void AReversedSteeringThatAnswersLate_IsFoundAsSoon(
+        [Values(0.1, 0.2, 0.3, 0.4)] double dead, [Values(10, 20, 30, 45)] double rate)
+    {
+        for (int seed = 0; seed < 200; seed++)
+        {
+            Assert.That(Engages(dead, rate, true, seed, out double gone), Is.True, $"seed {seed}");
+            Assert.That(gone, Is.LessThan(8), $"degrees the wheels went before it was found, seed {seed}");
+        }
+    }
+
+    [Test]
+    public void WheelsPushedAwayAfterTheyShowedTheRightWay_AreStillFound()
+    {
+        // Across the set point by themselves, and then on and on: the sensor came loose.
+        var d = new SteerRunawayDetector();
+        double at = double.NaN;
+        for (int i = 0; i < 300 && double.IsNaN(at); i++) if (d.Add(i * 0.01, -8 + 15 * i * 0.01, 0)) at = i * 0.01 - 8 / 15.0;
+        // Last asked to go that way a degree before the set point, at 15 deg/s; then the answer's time and the movement away.
+        double expected = SteerRunawayDetector.AnswerS + (SteerRunawayDetector.AwayDeg - SteerRunawayDetector.AskedDeg) / 15;
+        Assert.That(at, Is.EqualTo(expected).Within(0.03), "seconds after the crossing");
+    }
+
     [Test]
     public void ASetPointMovingAwayFromStillWheels_IsNoRunaway()
     {

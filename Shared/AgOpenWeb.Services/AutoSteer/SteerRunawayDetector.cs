@@ -18,10 +18,15 @@ namespace AgOpenWeb.Services.AutoSteer;
 /// Judged on the module's reported angle (PGN 253) against the set point sent (PGN 254), over
 /// the last <see cref="WindowS"/>: the wheels moved at least <see cref="AwayDeg"/> further from
 /// the set point, the gap grew as much, and the wheels were on the same side of the set point
-/// all the while, at least <see cref="MinErrorDeg"/> from it at the end. A runaway never crosses
-/// the set point; an overshoot does, so after a crossing the movement away has to last the whole
-/// window (an overshoot comes back before that). A set point that moves while the wheels stand
-/// still does not count.
+/// all the while, at least <see cref="MinErrorDeg"/> from it at the end. A set point that moves
+/// while the wheels stand still does not count.
+/// </para>
+/// <para>
+/// A steering answers late: the wheels turn the way they were asked to go a few tenths of a second
+/// ago (the way to the module and back, the motor's gears, the valve and the oil). They run past the
+/// set point, and on when it turns back, and are sound. So only what they do <see cref="AnswerS"/>
+/// after they were last asked to go that way counts as a movement away. A motor or WAS the wrong way
+/// round drives them away from every set point, and one that does so from the start is found at once.
 /// </para>
 /// <para>
 /// It also keeps whether the steering has shown it turns the wheels the right way
@@ -60,8 +65,12 @@ public sealed class SteerRunawayDetector
     public const double AwayDeg = 1.5;
     /// <summary>How far from the set point the wheels must be.</summary>
     public const double MinErrorDeg = 4.0;
-    /// <summary>A crossing of the set point this recent makes it an overshoot until the
-    /// movement away has lasted a whole <see cref="WindowS"/>.</summary>
+    /// <summary>The longest a sound steering goes on the way it was asked to go before.</summary>
+    public const double AnswerS = 0.5;
+    /// <summary>A gap this wide moves the wheels noticeably; a smaller one, as while they are held on the set
+    /// point, does not explain a movement away.</summary>
+    public const double AskedDeg = 1.0;
+    /// <summary>The readings kept for the log (<see cref="LastTrace"/>).</summary>
     public const double LookBackS = 0.6;
     /// <summary>How near the set point the wheels must be for the time to count as steering well.</summary>
     public const double WellErrorDeg = 2.0;
@@ -90,6 +99,7 @@ public sealed class SteerRunawayDetector
     private double _lastS = double.NaN;
     private bool _lastNear;
     private double _wellS;
+    private double _askedRightS = double.NaN, _askedLeftS = double.NaN;   // when the wheels were last asked to go right, and left
     private int _gapSide;                 // the side of the set point the wheels were on when a gap opened, 0 none
     private double _gapFromDeg, _gapSeenS;
     private int _gapsClosed;
@@ -134,7 +144,7 @@ public sealed class SteerRunawayDetector
     /// (a hand, the tyres on the ground), so wheels found near the set point when it steers
     /// again have not shown which way it turns them. What the wheels did before still counts
     /// for <see cref="HasSteeredWell"/>.</summary>
-    public void NotSteering() { Reset(); _gapSide = 0; }
+    public void NotSteering() { Reset(); _gapSide = 0; _askedRightS = _askedLeftS = double.NaN; }
 
     /// <summary>
     /// AutoSteer on and the motor at rest (the module reports PWM 0) at <paramref name="tS"/>:
@@ -150,6 +160,7 @@ public sealed class SteerRunawayDetector
     {
         Reset();
         double err = actualDeg - setPointDeg;
+        Asked(tS, err);
         if (Math.Abs(err) < WellErrorDeg) NoteGap(tS, actualDeg, err, near: true);
         else _gapSide = 0;   // away from the set point, or a reading that is no number
     }
@@ -164,6 +175,7 @@ public sealed class SteerRunawayDetector
         _wellS = 0;
         _gapsClosed = 0;
         _gapSide = 0;
+        _askedRightS = _askedLeftS = double.NaN;
         Reset();
     }
 
@@ -186,29 +198,18 @@ public sealed class SteerRunawayDetector
         _lastS = tS;
         _lastNear = near;
         NoteGap(tS, actualDeg, err, near);
+        Asked(tS, err);
         if (Math.Abs(err) < MinErrorDeg) return false;
         double side = Math.Sign(err);
 
-        // How far back the wheels have been on this side of the set point. A runaway never
-        // crosses it (it drives away from it); an overshoot comes from the other side, so after
-        // a crossing in the last LookBackS the movement away must last a whole window.
-        int same = 0;
-        bool crossed = false;
+        // From then on nothing asked for this movement any more; never asked for: from the first reading on.
+        double asked = side > 0 ? _askedRightS : _askedLeftS;
+        double from = double.IsNaN(asked) ? double.NegativeInfinity : asked + AnswerS;
         for (int k = 1; k < _count; k++)
         {
             int i = (_head - k + Capacity) % Capacity;
             double dt = tS - _t[i];
-            if (dt < 0 || dt > LookBackS) break;
-            if (Math.Sign(_actual[i] - _setPoint[i]) != side) { crossed = true; break; }
-            same = k;
-        }
-
-        for (int k = 1; k <= same; k++)
-        {
-            int i = (_head - k + Capacity) % Capacity;
-            double dt = tS - _t[i];
-            if (dt > WindowS && !crossed) break;
-            if (crossed && dt < WindowS) continue;
+            if (dt < 0 || dt > WindowS || _t[i] < from) break;
             double e = _actual[i] - _setPoint[i];
             double away = (actualDeg - _actual[i]) * side;
             double grew = Math.Abs(err) - Math.Abs(e);
@@ -226,6 +227,13 @@ public sealed class SteerRunawayDetector
             }
         }
         return false;
+    }
+
+    /// <summary>Which way the set point asks the wheels to go now, if it does.</summary>
+    private void Asked(double tS, double err)
+    {
+        if (err <= -AskedDeg) _askedRightS = tS;
+        else if (err >= AskedDeg) _askedLeftS = tS;
     }
 
     /// <summary>A gap of <see cref="GapDeg"/> or more opens (or stays open on the same side),
