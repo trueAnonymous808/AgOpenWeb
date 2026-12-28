@@ -332,13 +332,21 @@ autosteer.maxSteerAngle
   app      ContourStep.ContourParamsFor
   app      GuidanceStep.CalculateDisplayGuidance
   app      GuidanceStep.CalculateTrackGuidance
+  app      GuidanceStep.CalculateTrackGuidance  (via VehicleConfig.MinTurningRadius > ConfigurationStore.PassCornerRadius)
   app      GuidanceStep.CalculateYouTurnGuidance
+  app      GuidanceStep.GuideLines  (via VehicleConfig.MinTurningRadius > ConfigurationStore.PassCornerRadius)
   app      GuidanceStep.Run
+  app      GuidanceStep.Run  (via VehicleConfig.MinTurningRadius > ConfigurationStore.PassCornerRadius)
+  app      GuidanceStep.ToolPass  (via VehicleConfig.MinTurningRadius > ConfigurationStore.PassCornerRadius)
+  app      GuidanceStep.UpdateDisplayTrack  (via VehicleConfig.MinTurningRadius > ConfigurationStore.PassCornerRadius)
   app      MaxSteeringAngleStepViewModel.OnEntering
   app      PgnBuilder.BuildVehicleGeometryPgn
+  app      PlannerInputsFromApp.Build  (via VehicleConfig.MinTurningRadius > ConfigurationStore.PassCornerRadius)
   app      SmartSteeringStep.Finish
   app      SteerAutoTuner.SeenNow
   app      SteerAutoTuner.SimulationAccepts
+  app      TurnSettings (initializer)  (via VehicleConfig.MinTurningRadius > ConfigurationStore.PassCornerRadius)
+  app      UTurnPlannerLink.KeyOf  (via VehicleConfig.MinTurningRadius > ConfigurationStore.PassCornerRadius)
   page     SceneProjector.BuildAutoSteer
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
@@ -2067,12 +2075,20 @@ tool.turnOffDelay
 
 tool.type
   writes   ToolConfig.IsToolFrontFixed, ToolConfig.IsToolRearFixed, ToolConfig.IsToolTBT, ToolConfig.IsToolTrailing
+  app      GuidanceStep.CalculateTrackGuidance  (via ConfigurationStore.PassCornerRadius)
+  app      GuidanceStep.GuideLines  (via ConfigurationStore.PassCornerRadius)
+  app      GuidanceStep.Run  (via ConfigurationStore.PassCornerRadius)
+  app      GuidanceStep.ToolPass  (via ConfigurationStore.PassCornerRadius)
+  app      GuidanceStep.UpdateDisplayTrack  (via ConfigurationStore.PassCornerRadius)
   app      MainViewModel.SteeringGeometry
+  app      PlannerInputsFromApp.Build  (via ConfigurationStore.PassCornerRadius)
   app      ProfilePicker.Apply
   app      RemoteServerWiring.ApplyCheckedConfigSet
   app      RemoteServerWiring.ApplyCheckedConfigSet  (via ToolConfig.SetForVehicle)
   app      RigGeometry.Mount
   app      RigGeometry.TrailedToolCentre
+  app      TurnSettings (initializer)  (via ConfigurationStore.PassCornerRadius)
+  app      UTurnPlannerLink.KeyOf  (via ConfigurationStore.PassCornerRadius)
   report   DebugDumpService.BuildConfigSnapshot
   save     AgOpenGpsSettings, ProfileJsonServiceV1, ToolProfileJsonService, ToolProfileService
 
@@ -2237,17 +2253,20 @@ uturn.preview
 uturn.radius
   writes   GuidanceConfig.UTurnRadius
   app      ContourStep.ProcessContour
-  app      GuidanceStep.CalculateTrackGuidance
+  app      GuidanceStep.CalculateTrackGuidance  (via ConfigurationStore.PassCornerRadius)
   app      GuidanceStep.CalculateYouTurnGuidance
-  app      GuidanceStep.GuideLines
-  app      GuidanceStep.Run
-  app      GuidanceStep.ToolPass
-  app      GuidanceStep.UpdateDisplayTrack
+  app      GuidanceStep.GuideLines  (via ConfigurationStore.PassCornerRadius)
+  app      GuidanceStep.Run  (via ConfigurationStore.PassCornerRadius)
+  app      GuidanceStep.ToolPass  (via ConfigurationStore.PassCornerRadius)
+  app      GuidanceStep.UpdateDisplayTrack  (via ConfigurationStore.PassCornerRadius)
   app      MainViewModel.LoadDefaultVehicleProfile
   app      MainViewModel.RecalculateDubinsPreview
   app      MainViewModel.StartDrivingRecordedPath
   app      PlannerInputsFromApp.Build
+  app      PlannerInputsFromApp.Build  (via ConfigurationStore.PassCornerRadius)
+  app      TurnSettings (initializer)  (via ConfigurationStore.PassCornerRadius)
   app      UTurnPlannerLink.KeyOf
+  app      UTurnPlannerLink.KeyOf  (via ConfigurationStore.PassCornerRadius)
   app      UTurnStep.OpeningTurnRoom
   app      YouTurnCreationService.BuildCreationInput
   app      YouTurnCreationService.CreateManualArcPath
@@ -2507,11 +2526,17 @@ vehicle.wheelbase
   app      GpsPipelineService.RunCycle
   app      GuidanceStep.CalculateDisplayGuidance
   app      GuidanceStep.CalculateTrackGuidance
+  app      GuidanceStep.CalculateTrackGuidance  (via VehicleConfig.MinTurningRadius > ConfigurationStore.PassCornerRadius)
   app      GuidanceStep.CalculateYouTurnGuidance
+  app      GuidanceStep.GuideLines  (via VehicleConfig.MinTurningRadius > ConfigurationStore.PassCornerRadius)
   app      GuidanceStep.Run
+  app      GuidanceStep.Run  (via VehicleConfig.MinTurningRadius > ConfigurationStore.PassCornerRadius)
+  app      GuidanceStep.ToolPass  (via VehicleConfig.MinTurningRadius > ConfigurationStore.PassCornerRadius)
+  app      GuidanceStep.UpdateDisplayTrack  (via VehicleConfig.MinTurningRadius > ConfigurationStore.PassCornerRadius)
   app      MainViewModel.LoadDefaultVehicleProfile
   app      MainViewModel.SteeringGeometry
   app      PgnBuilder.BuildVehicleGeometryPgn
+  app      PlannerInputsFromApp.Build  (via VehicleConfig.MinTurningRadius > ConfigurationStore.PassCornerRadius)
   app      PoseStep.Locate
   app      PoseStep.WatchImu
   app      RigGeometry.FillFrontHitch
@@ -2520,6 +2545,8 @@ vehicle.wheelbase
   app      SteerAutoTuner.Learn
   app      SteerAutoTuner.SeenNow
   app      SteerAutoTuner.SimulationAccepts
+  app      TurnSettings (initializer)  (via VehicleConfig.MinTurningRadius > ConfigurationStore.PassCornerRadius)
+  app      UTurnPlannerLink.KeyOf  (via VehicleConfig.MinTurningRadius > ConfigurationStore.PassCornerRadius)
   app      VehicleDimensionsStepViewModel.OnEntering
   app      VehicleDimensionsStepViewModel.ReloadFromStore
   app      WorkWatchService.Health

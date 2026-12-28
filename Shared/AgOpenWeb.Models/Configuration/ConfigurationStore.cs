@@ -207,6 +207,18 @@ public class ConfigurationStore : SettingsObject
         }
     }
 
+    // How much wider than the tightest circle the wheels can take: some lock is left to steer with in the bend.
+    private const double CornerLock = 1.5;
+
+    /// <summary>
+    /// The tightest bend a curve's pass keeps (m). What the tractor can be steered round, so that a lap leaves as little of a
+    /// field's corners as it can; never wider than the U-turn radius. An implement drawn behind keeps the U-turn radius: its
+    /// drawbar takes no tighter bend.
+    /// </summary>
+    public double PassCornerRadius => Tool.IsToolTrailing || Tool.IsToolTBT
+        ? Guidance.UTurnRadius
+        : Math.Min(Guidance.UTurnRadius, CornerLock * Vehicle.MinTurningRadius);
+
     private double[] _sectionPositions = new double[ToolConfig.MaxSections + 1];
     public double[] SectionPositions
     {
