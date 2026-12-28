@@ -6,6 +6,7 @@ name: Steering measurements
 #   runs:    tag, build, seed (the first machine), count, env (as on the command line)
 #   jobs:    whole field jobs (Tests/AgOpenWeb.FieldJobScenarios.Tests): tag, build, shards (the jobs of each machine)
 #   units:   all unit tests of a build, the parts that do not depend on each other each on a machine of their own
+#   fit:     the build whose translated labels are measured on every screen
 #   shards:  machines used for one run; each works with as many processes side by side as "procs" says
 on:
   push:
@@ -34,6 +35,7 @@ jobs:
       shards: ${{ steps.plan.outputs.shards }}
       jobs: ${{ steps.plan.outputs.jobs }}
       units: ${{ steps.plan.outputs.units }}
+      fit: ${{ steps.plan.outputs.fit }}
     steps:
       - uses: actions/checkout@v5
       - id: plan
@@ -68,6 +70,7 @@ jobs:
               ["plan", S, R, all(N(".Planner."), X("PlannerWalkTests"), X("SmartSteering"), X(".Performance."), X("Turn"))],
               ["perf", S, D, N(".Performance.")],
               ["rs", "RemoteServer", D, ""], ["mo", "Models", D, ""], ["vm", "ViewModels", D, ""]];
+            console.log("fit=" + (p.fit ? p.builds[p.fit] || process.env.GITHUB_SHA : ""));
             console.log("units=" + JSON.stringify((p.units || []).flatMap(b => parts.map(([part, project, config, filter]) => ({ ref: p.builds[b], part, project, config, filter })))));
           ' >> "$GITHUB_OUTPUT"
 
@@ -204,3 +207,43 @@ jobs:
           name: units-${{ matrix.part }}
           path: out/
           retention-days: 7
+
+  fit:
+    needs: plan
+    if: needs.plan.outputs.fit != ''
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright/python:v1.64.0-noble
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.plan.outputs.fit }}
+      - uses: ./.github/actions/sharpisoterm-cache
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Playwright and Roboto
+        run: |
+          apt-get update -qq && apt-get install -y -qq fonts-roboto libicu74 curl
+          pip install playwright==1.64.0
+          mkdir -p ~/.config/fontconfig
+          cat > ~/.config/fontconfig/fonts.conf <<'EOF'
+          <?xml version="1.0"?>
+          <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+          <fontconfig>
+            <alias binding="strong"><family>system-ui</family><prefer><family>Roboto</family></prefer></alias>
+            <alias binding="strong"><family>sans-serif</family><prefer><family>Roboto</family></prefer></alias>
+          </fontconfig>
+          EOF
+          fc-cache -f
+      - run: dotnet build Platforms/AgOpenWeb.Desktop/AgOpenWeb.Desktop.csproj -p:DesktopOnly=true
+      - name: Measure
+        run: |
+          AGOPENWEB_DATA="$RUNNER_TEMP/aow" Platforms/AgOpenWeb.Desktop/bin/Debug/net10.0/AgOpenWeb.Desktop --headless > "$RUNNER_TEMP/app.log" 2>&1 &
+          for i in $(seq 60); do curl -sf -o /dev/null http://localhost:5174/ && break; sleep 1; done
+          python3 Tools/i18n-limits.py --check > fit.txt 2>&1 || true
+          tail -5 fit.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fit
+          path: fit.txt

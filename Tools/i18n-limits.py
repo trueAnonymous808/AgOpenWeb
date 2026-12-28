@@ -69,13 +69,15 @@ SAMPLE = ("Lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod
 # inside another tab's page (Tool's Type ... Switches, Machine's Module and Pin Config) has that
 # tab pressed first, and AutoSteer's right-hand tabs show only with the panel at Full width. A tab
 # that is still not on the screen fails the run, rather than measuring the page shown before it.
+# AgIO's windows name a tab's page in data-page; the USB stick's two tabs turn the same list round
+# and name none, so there the window itself has to be on the screen.
 PRESS_TAB_JS = r"""
 function pressTab(b) {
   const panel = b.closest('.ln-panel'), body = b.parentElement.closest('.cfg-body');
   if (body && body.id) pressTab(panel.querySelector(`.cfg-tab[data-tab="${body.id}"]`));
   if (b.closest('.as-right')) panel.classList.add('expanded');
   for (const type of ['pointerdown', 'pointerup']) b.dispatchEvent(new PointerEvent(type, {bubbles: true}));
-  const page = document.getElementById(b.dataset.tab);
+  const id = b.dataset.tab || b.dataset.page, page = id ? document.getElementById(id) : panel;
   if (!b.classList.contains('active') || !page || page.hidden || !page.getClientRects().length)
     throw new Error(`tab not shown: ${panel.id} / ${b.title || b.textContent.trim()}`);
 }"""
