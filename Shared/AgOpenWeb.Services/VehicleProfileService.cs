@@ -267,6 +267,7 @@ public class VehicleProfileService : IVehicleProfileService
         store.SectionPositions = sectionPositions;
 
         store.Ahrs.RollZero = 0.0;
+        store.Ahrs.RollZeroTurned = null;
         store.Ahrs.RollFilter = 0.0;
         store.Ahrs.IsRollInvert = false;
 

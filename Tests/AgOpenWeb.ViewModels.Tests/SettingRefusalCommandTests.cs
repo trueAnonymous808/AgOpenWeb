@@ -65,6 +65,23 @@ public class SettingRefusalCommandTests
         Assert.That(Snapshot(), Is.EqualTo(before), rule.Path + " kept its value");
     }
 
+    // The automatic tuning trusts a roll zero measured by turning round more than one set any other way.
+    [TestCase("roll.rollZero", "1.5", false)]
+    [TestCase("roll.rollZero", "0.62", true)]   // (the value that is there, sent again)
+    [TestCase("roll.setZero", "1", false)]
+    [TestCase("roll.isRollInvert", "1", false)]
+    [TestCase("roll.rollFilter", "0.2", true)]
+    [TestCase("roll.turnedZero", "NaN", true)]
+    [TestCase("roll.turnedZero", "45", true)]
+    public void A_roll_zero_measured_by_turning_round_is_known_until_another_is_set(string key, string value, bool still)
+    {
+        Assert.That(ConfigSet("roll.turnedZero", "0.4"), Is.Null);
+        Assert.That((_store.Ahrs.RollZero, _store.Ahrs.RollZeroTurned), Is.EqualTo((0.4, (double?)0.4)));
+        _store.Ahrs.RollZero = 0.62;            // the tuning moves it on
+        ConfigSet(key, value);
+        Assert.That(_store.Ahrs.RollZeroTurned, Is.EqualTo(still ? 0.4 : (double?)null));
+    }
+
     [Test]
     public void Config_set_takes_a_good_value()
     {

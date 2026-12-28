@@ -438,6 +438,9 @@ public partial class RoughFieldWorkTests
             if (season != null) season.LeanDeg = lean;
             lean += worn?.LeanDeg ?? 0;
             lean += season?.Humps?.Step(Math.Abs(v) * Dt) ?? 0;
+            var hole = season?.Drops;
+            hole?.Step(Math.Abs(v) * Dt);
+            lean += hole?.LeanDeg ?? 0;
             double rock = G() * (ground == null ? 0.3 * m.Push : 0);
 
             if (season != null) soft *= season.Softness;
@@ -481,7 +484,7 @@ public partial class RoughFieldWorkTests
                     bends = (v * Math.Sin(turning * D) + m.JointM * (turning - turningWas) * D / 0.01) / (m.JointM * (1 + Math.Cos(turning * D)));
                     e -= m.JointM * bends * Math.Cos(h) * 0.01; n += m.JointM * bends * Math.Sin(h) * 0.01;
                 }
-                h += (bends + push * Math.Min(1, Math.Abs(v)) + v * (worn?.PullPerM(soft) ?? 0)) * 0.01;
+                h += (bends + push * Math.Min(1, Math.Abs(v)) + v * ((worn?.PullPerM(soft) ?? 0) + (hole?.TurnPerM ?? 0))) * 0.01;
                 double slide = m.Slide * Math.Sin(lean * D) * Math.Abs(v) * (0.5 + soft) + (ground?.Crab ?? 0) * D * v;
                 e += (v * Math.Sin(h) + slide * Math.Cos(h)) * 0.01;
                 n += (v * Math.Cos(h) - slide * Math.Sin(h)) * 0.01;

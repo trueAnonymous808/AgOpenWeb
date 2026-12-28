@@ -98,6 +98,51 @@ public partial class RoughFieldWorkTests
     }
 
     /// <summary>
+    /// Potholes, washed-out gullies and dried tracks that are crossed: a wheel drops in, the tractor lies over for a metre or two and is
+    /// pulled to that side. On 85 km of the recordings of Dec 2026 driven straight the lean jumped out of its surroundings by over 2
+    /// degrees 0.56 times a km, over 3 0.13, over 4 0.05, half as high for 0.7 s, and the tractor turned by 2 degrees a second
+    /// that the wheels do not explain. Ten of the eleven biggest were on one of the four fields: one field in four is full of them,
+    /// on the others they are rare (over 2, 3, 4 degrees like this: 0.66, 0.17, 0.03 a km). SEASON_HOLES=2: every field full of them.
+    /// </summary>
+    internal sealed class Holes
+    {
+        private readonly Random _r;
+        private readonly double _aKm;
+        private double _next, _left, _long = 1, _deg, _turns;
+
+        /// <summary>The lean it adds (deg, + : the right side lower), and what it turns the tractor by (rad/m, + : to the right).</summary>
+        public double LeanDeg, TurnPerM;
+        public int Count;
+
+        public Holes(int seed, bool everyField)
+        {
+            _r = Season.Of(seed, 95);
+            bool full = _r.NextDouble() < 0.25 || everyField;
+            _aKm = full ? 2 + 6 * _r.NextDouble() : 0.3;
+            _next = Gap();
+        }
+
+        private double Gap() => -Math.Log(1 - _r.NextDouble()) / _aKm * 1000;
+
+        public void Step(double metres)
+        {
+            if (_left <= 0)
+            {
+                LeanDeg = TurnPerM = 0;
+                if ((_next -= metres) > 0) return;
+                _left = _long = 1 + 1.5 * _r.NextDouble();
+                _deg = (_r.Next(2) == 0 ? -1 : 1) * Math.Min(8, 1.5 - Math.Log(1 - _r.NextDouble()) / 1.35);
+                _turns = 0.1 + 0.4 * _r.NextDouble();   // (of its lean in every metre: a tractor turns more or less with it)
+                _next = Gap();
+                Count++;
+            }
+            _left -= metres;
+            LeanDeg = _deg * Math.Sin(Math.PI * Math.Clamp(_left / _long, 0, 1));
+            TurnPerM = LeanDeg * _turns * Math.PI / 180;
+        }
+    }
+
+    /// <summary>
     /// The way the corrections take. On the recordings they are 1.3 s old, now and then 4 to 12, on one morning half the time; once 4
     /// minutes. The receiver goes on with fixed RTK meanwhile: its place walks off slowly, and springs back with the next message.
     /// </summary>

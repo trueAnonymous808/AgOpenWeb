@@ -156,6 +156,7 @@ public static class VehicleProfileJsonService
         Ahrs = new AhrsDto
         {
             RollZero = store.Ahrs.RollZero,
+            RollZeroTurned = store.Ahrs.RollZeroTurned,
             RollFilter = store.Ahrs.RollFilter,
             IsRollInvert = store.Ahrs.IsRollInvert,
         },
@@ -235,6 +236,7 @@ public static class VehicleProfileJsonService
         var ahrs = dto.Ahrs;
         var da = new AhrsConfig();
         store.Ahrs.RollZero = ahrs?.RollZero ?? da.RollZero;
+        store.Ahrs.RollZeroTurned = ahrs?.RollZeroTurned;
         store.Ahrs.RollFilter = ahrs?.RollFilter ?? da.RollFilter;
         store.Ahrs.IsRollInvert = ahrs?.IsRollInvert ?? da.IsRollInvert;
 
@@ -449,6 +451,7 @@ public static class VehicleProfileJsonService
     internal class AhrsDto
     {
         public double? RollZero { get; set; }
+        public double? RollZeroTurned { get; set; }
         public double? RollFilter { get; set; }
         public bool? IsRollInvert { get; set; }
     }

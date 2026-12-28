@@ -35,7 +35,7 @@ public static class Readback
             "gps.isDualGps" => c.IsDualGps ? "1" : "0",
             "gps.dualHeadingOffset" => D(c.DualHeadingOffset),
             "roll.isRollInvert" => a.IsRollInvert ? "1" : "0",
-            "roll.rollZero" => D(a.RollZero),
+            "roll.rollZero" or "roll.turnedZero" => D(a.RollZero),
             "roll.rollFilter" => D(a.RollFilter),
             "tool.type" => t.IsToolFrontFixed ? "front" : t.IsToolRearFixed ? "rear" : t.IsToolTBT ? "tbt" : t.IsToolTrailing ? "trailing" : "none",
             "tool.numSections" => s.NumSections.ToString(i),

@@ -157,6 +157,7 @@ public static class SettingsSweep
         new("autosteer.sideHillCompensation", "0", "1", Probe.Slope, Effect.Steer, "Side hill compensation"),
         new("vehicle.antennaHeight", "3.1", "1.5", Probe.Slope, Effect.Steer, "Antenna height (roll correction)"),
         new("roll.rollZero", "0", "3", Probe.Slope, Effect.Steer, "Roll zero, °"),
+        new("roll.turnedZero", "0", "3", Probe.Slope, Effect.Steer, "Roll zero measured by turning round, °"),
         new("roll.isRollInvert", "0", "1", Probe.Slope, Effect.Steer, "Invert roll"),
         new("roll.rollFilter", "0", "0.8", Probe.Slope, Effect.Steer, "Roll filter"),
         new("roll.setZero", "", "", Probe.Slope, Effect.Steer, "Zero roll button", "roll.rollZero:3"),

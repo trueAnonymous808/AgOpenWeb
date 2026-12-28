@@ -260,6 +260,7 @@ public sealed class SteerAutoTuner
             _roll.Reset();
             _rollZeroGoal = double.NaN;
         }
+        _roll.TurnedZero = _store.Ahrs.RollZeroTurned;
         _roll.ZeroIs(_store.Ahrs.RollZero);
         _roll.AddSample(s.Easting, s.Northing, s.HeadingRad, s.RollDeg, straight && Math.Abs(s.OffLineM) < 0.1);
         bool fused = !double.IsNaN(s.GpsHeadingRad);

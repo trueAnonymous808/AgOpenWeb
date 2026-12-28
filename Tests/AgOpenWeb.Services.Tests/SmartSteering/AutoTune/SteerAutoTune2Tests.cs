@@ -59,7 +59,7 @@ namespace AgOpenWeb.Services.Tests.SmartSteering.AutoTune
         }
 
         // uneven ground: every pass leans a little its own way (furrows, tramlines), as on the Dec 2026 recordings
-        private static RollZeroTune Uneven(double zeroError, int passes, int seed, RollZeroTune tune = null, double fromEast = 0)
+        private static RollZeroTune Uneven(double zeroError, int passes, int seed, RollZeroTune tune = null, double fromEast = 0, double rough = 0.35)
         {
             tune = tune ?? new RollZeroTune();
             var rnd = new Random(seed);
@@ -70,7 +70,7 @@ namespace AgOpenWeb.Services.Tests.SmartSteering.AutoTune
                 tune.AddSample(0, 0, 0, 0, false);
                 for (double s = 0; s <= 200; s += 0.5)
                 {
-                    lean += -lean * 0.01 + (rnd.NextDouble() - 0.5) * 0.35;   // a lean that lasts for some 50 m
+                    lean += -lean * 0.01 + (rnd.NextDouble() - 0.5) * rough;   // a lean that lasts for some 50 m
                     tune.AddSample(east, north ? s : 200 - s, north ? 0 : Math.PI, lean + zeroError, true);
                 }
             }
@@ -116,6 +116,65 @@ namespace AgOpenWeb.Services.Tests.SmartSteering.AutoTune
             tune.ZeroIs(1);
             Assert.That(tune.Recommend(1, out double again), Is.EqualTo(TuneVerdict.RollZeroOff));
             Assert.That(again, Is.EqualTo(zero).Within(0.02));
+        }
+
+        // what so many zeros end up as after as many passes of uneven ground: how far off (rms, degrees), how many moved at all
+        private static (double Rms, int Moved) After(double zeroError, int passes, bool turned, double rough = 0.35)
+        {
+            double sum = 0;
+            int moved = 0, n = 40;
+            for (int seed = 1; seed <= n; seed++)
+            {
+                var tune = new RollZeroTune { TurnedZero = turned ? 0 : null };
+                tune.ZeroIs(0);
+                double zero = 0;
+                for (int done = 0; done < passes; done += 4)
+                {
+                    Uneven(zeroError - zero, 4, seed * 100 + done, tune, done * 6, rough);
+                    if (tune.Recommend(zero, out double next) == TuneVerdict.RollZeroOff) moved++;
+                    tune.ZeroIs(zero = next);
+                }
+                sum += (zero - zeroError) * (zero - zeroError) / n;
+            }
+            return (Math.Sqrt(sum), moved);
+        }
+
+        [Test]
+        public void RollZero_OneMeasuredByTurningRoundIsTrustedMore()
+        {
+            var (any, anyMoved) = After(0, 24, false, 1.2);   // (very uneven: there even a right zero is taken for a wrong one)
+            var (turned, turnedMoved) = After(0, 24, true, 1.2);
+            Assert.That(turnedMoved, Is.LessThan(anyMoved), "a right zero is moved more seldom");
+            Assert.That(turned, Is.LessThan(any));
+            // the box pushed over since: still found
+            Assert.That(After(1, 40, true).Rms, Is.LessThan(0.35));
+        }
+
+        [Test]
+        public void RollZero_GoesBackWhenTheNextKilometresSayOtherwise()
+        {
+            // two passes on ground that leans 1.2 degrees to the same side of the tractor both ways, then a field that does not
+            var tune = new RollZeroTune();
+            tune.ZeroIs(0);
+            Uneven(1.2, 4, 5, tune);
+            Assert.That(tune.Recommend(0, out double first), Is.EqualTo(TuneVerdict.RollZeroOff));
+            Assert.That(first, Is.GreaterThan(0.6));
+            tune.ZeroIs(first / 2);   // (it goes there bit by bit: not somebody else's zero)
+            tune.ZeroIs(first);
+            Uneven(-first, 40, 6, tune, 60);
+            Assert.That(tune.Recommend(first, out double then), Is.EqualTo(TuneVerdict.RollZeroOff));
+            Assert.That(Math.Abs(then), Is.LessThan(0.2));
+        }
+
+        [TestCase(0.3, 0.3, 0.4, 0, 0.2)]     // little and unsure: left nearly where it is
+        [TestCase(1.2, 0.3, 0.4, 0.9, 1.2)]   // much: most of it, never more than was measured
+        [TestCase(1.2, 0.3, 0.1, 0.8, 1.2)]
+        [TestCase(0.6, 0.3, 0.1, 0, 0.3)]     // a trusted zero against a middling error
+        [TestCase(40, 0.05, 0.4, 39, 40)]     // (no zero explains it: no NaN)
+        public void RollZero_WhatWasMeasuredIsWeighed(double measured, double unsure, double wrongShare, double from, double to)
+        {
+            Assert.That(RollZeroTune.Likeliest(measured, unsure, wrongShare), Is.InRange(from, to));
+            Assert.That(RollZeroTune.Likeliest(-measured, unsure, wrongShare), Is.InRange(-to, -from));
         }
 
         // ---- acquire ----

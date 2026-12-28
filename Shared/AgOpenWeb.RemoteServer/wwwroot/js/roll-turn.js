@@ -86,7 +86,7 @@ function rtNext() {
   if (rtReadings) return;
   if (rtResult) {
     if (!iHoldControl) { showToast(tr('View only: another screen has control')); return; }
-    cfgSend('roll.rollZero', rtResult.zero);
+    cfgSend('roll.turnedZero', rtResult.zero);
     saveProfile();
     showToast(rtTr(tr('Roll zero')) + ': ' + rtResult.zero.toFixed(2) + '°');
     rtAgain();

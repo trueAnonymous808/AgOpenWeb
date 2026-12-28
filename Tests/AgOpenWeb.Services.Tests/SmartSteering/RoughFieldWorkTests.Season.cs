@@ -105,6 +105,8 @@ public partial class RoughFieldWorkTests
         public Link? Corrections;
         /// <summary>The unevenness of the ground under the wheels (null: a plane that slopes).</summary>
         internal Uneven? Humps;
+        /// <summary>Potholes and tracks that are crossed (null: none).</summary>
+        internal Holes? Drops;
 
         /// <summary>One of the real things that go wrong, SEASON_...: as the environment says; with SEASON_ALL=1 all of them, but for those set to 0.</summary>
         public static string Real(string what, string all = "1") => Environment.GetEnvironmentVariable("SEASON_" + what) is { Length: > 0 } s ? s == "0" ? "" : s
@@ -235,9 +237,11 @@ public partial class RoughFieldWorkTests
             if (Real("LINK") == "1") Corrections = new Link(seed);
             if (Real("WORN") == "1") Wear = new Worn(seed);
             if (Real("UNEVEN") == "1") Humps = new Uneven(seed, Ground == Ground.Good);
+            if (Real("HOLES") is { Length: > 0 } holes) Drops = new Holes(seed, holes == "2");
             if (Real("SLIDE").Length > 0) SlideCmPerDeg = 0.4 + 1.2 * (_slideRnd = Of(seed, 79)).NextDouble();
             // the roll zero found by standing on one spot both ways round (1.5 cm of place at the antenna's height), not by eye
-            if (Environment.GetEnvironmentVariable("SEASON_ROLLZERO") == "turned") m.RollZero = (Of(seed, 81).NextDouble() - 0.5) * 2 * Math.Atan(0.0075 / m.AntennaHeight) / D;
+            string zeroed = Environment.GetEnvironmentVariable("SEASON_ROLLZERO") ?? "";
+            if (zeroed is "turned" or "frame") m.RollZero = (Of(seed, 81).NextDouble() - 0.5) * 2 * Math.Atan(0.0075 / m.AntennaHeight) / D;
             if (Real("IMULATE") == "1") ImuLateS = 0.02 + 0.08 * Of(seed, 80).NextDouble();
             m.Kmh = Kmh = 3 + 15 * _own.NextDouble();
             if (Ground == Ground.Good) { m.Push *= 0.25; m.Slope = Math.Min(m.Slope, 2); m.Slide *= 0.3; }
@@ -248,6 +252,9 @@ public partial class RoughFieldWorkTests
             if (Environment.GetEnvironmentVariable("SEASON_KIND") is { Length: > 0 } kind) (m.Imu, m.Dual) = (kind is "imu" or "dual", kind == "dual");
             BuildAs(m, Kind ?? Environment.GetEnvironmentVariable("SEASON_MACHINE") ?? "");
             SetUpAs(m, Environment.GetEnvironmentVariable("SEASON_LEVEL") ?? "");
+            // what the tractor always leans (tyres that do not hold the same air) is in whatever zero was read off it: turned round it
+            // leans to its same side ("frame": as if the lean were known and left out, which nobody can measure)
+            if (zeroed == "turned") m.RollZero -= Wear?.LeanDeg ?? 0;
             if (double.TryParse(Environment.GetEnvironmentVariable("SEASON_PLAY"), System.Globalization.CultureInfo.InvariantCulture, out double play)) m.Play = play;
             if (!Twin) return;
             // the machine the recordings were made with, by what they show of it (9 hours, Dec 2026)
@@ -326,6 +333,8 @@ public partial class RoughFieldWorkTests
         public double SideWrongM;
         /// <summary>So long he swings the tractor by hand at first, 20 degrees to either side every five seconds.</summary>
         public double SwingS;
+        /// <summary>So far to the right the tractor's own standing lean holds the antenna.</summary>
+        public double LeansAntennaM;
         public SteerDrive? Drive { get; private set; }
         private int _seed;
         /// <summary>tractor, combine, articulated or sprayer, with real figures; null: as the environment says.</summary>
@@ -346,6 +355,14 @@ public partial class RoughFieldWorkTests
         public void Settings(ConfigurationStore cfg, object machine, double width)
         {
             _cfg = cfg;
+            LeansAntennaM = ((Machine)machine).AntennaHeight * Math.Sin((Wear?.LeanDeg ?? 0) * D);
+            // (measured by turning round, and the program knows it; SEASON_TURNED=0: the same zero, set some other way)
+            if (Environment.GetEnvironmentVariable("SEASON_ROLLZERO") is "turned" or "frame" && Environment.GetEnvironmentVariable("SEASON_LEVEL") is null or "" or "precise"
+                && Environment.GetEnvironmentVariable("SEASON_TURNED") != "0") cfg.Ahrs.RollZeroTurned = cfg.Ahrs.RollZero;
+            // The antenna's place beside the middle taken from the same turning round: half of how far apart the two places come out. What the
+            // tractor always leans is in it, with 1.5 cm of the wheels beside the marks and of the fix. (+ : right, as the lean)
+            if (Environment.GetEnvironmentVariable("SEASON_OFFSET") == "turned")
+                cfg.Vehicle.AntennaOffset = Math.Round(((Machine)machine).AntennaHeight * Math.Sin((Wear?.LeanDeg ?? 0) * D) + (Of(_seed, 97).NextDouble() - 0.5) * 0.015, 2);
             if (Environment.GetEnvironmentVariable("SEASON_DRIVE") is { Length: > 0 } drive)
             {
                 // (the command's way to the module and back takes about this long; the drive has its own lateness)

@@ -10,41 +10,48 @@ namespace AgOpenWeb.Services.SmartSteering.AutoTune
 {
     /// <summary>
     /// Roll sensor zero from passes driven both ways over the same ground: the slope's roll changes sign with the
-    /// direction, an error of the zero does not. Per 10 m cell the mean roll one way and the other way are averaged:
-    /// what is left is the zero error. A zero 1° off puts a 3 m high antenna 5 cm to the side - gaps and overlaps
-    /// between passes the GPS itself cannot see.
-    /// Neighbouring cells of one pass lean the same way, so twenty of them are one opinion, not twenty: on the Dec 2026
-    /// recordings a judgement after 20 cells strayed up to 1.1° while the whole day said 0.1°. So the cells are taken in
-    /// blocks, and the zero moves only when the blocks agree on it far beyond their own scatter.
+    /// direction, an error of the zero does not. Every 10 m of a pass are taken with the nearest 10 m driven the other way:
+    /// half the sum of their rolls is the zero error. A zero 1° off puts a 3 m high antenna 5 cm to the side - gaps and
+    /// overlaps between passes the GPS itself cannot see.
+    /// On the Dec 2026 recordings it matters little how far apart the two passes are, up to 25 m (0.5° of scatter beside
+    /// each other, 0.6° at 25 m): wide implements learn it too. But what lies one after the other leans the same way: 400 m
+    /// in a row still stray 0.3° from the whole day, 2 km 0.25° (<see cref="Strays"/>). So what the passes say is weighed against
+    /// the zero somebody set: that one is right, or it is off by what a zero set by eye or a box pushed over is. The zero goes to
+    /// what is likeliest, and back again when the next kilometres say otherwise. A zero measured by turning round on one spot is
+    /// trusted more (<see cref="TurnedZero"/>).
     /// </summary>
     public class RollZeroTune
     {
-        public const double CellM = 10, SampleEveryM = 1;
-        public const int MinPerSide = 3, MaxCells = 20000;
-        public const int Block = 20, MinBlocks = 4, MinPairs = Block * MinBlocks;   // the normal judgement ...
-        public const double SureSe = 4, MinStepDeg = 0.2;
-        public const int BigBlock = 10, MinBigBlocks = 4;                           // ... and the quick one, of a big error
-        public const double BigSureSe = 5, BigStepDeg = 0.8;
-        private const int KeepPairs = 240;                                          // the last ones judged by: a box that was pushed over must not be outvoted by the hours before
+        public const double PieceM = 10, SampleEveryM = 1, ApartM = 25;
+        public const int MaxPieces = 20000;
+        public const int Block = 20;
+        public const int MinPairs = 40;
+        public const double MinStepDeg = 0.2;
+        public const double RightDeg = 0.1, WrongDeg = 0.65;            // how far a right zero is off, and a wrong one
+        public const double WrongShare = 0.4, TurnedWrongShare = 0.1;   // how many zeros are wrong: of those set anyhow, and of those measured by turning round
+        private const int KeepPairs = 300;                              // the last ones judged by: a box that was pushed over must not be outvoted by the hours before
 
-        private class Cell
-        {
-            public double RefHeading;
-            public double SumA, SumB;
-            public int CountA, CountB;
-            public bool Listed;
-            public double Error => (SumA / CountA + SumB / CountB) / 2;
-        }
+        // ten metres of a pass: its middle, the way driven, the mean roll
+        private struct Piece { public double E, N, SinH, CosH, Roll; }
 
-        private readonly Dictionary<long, Cell> cells = new Dictionary<long, Cell>();
-        private readonly List<Cell> both = new List<Cell>();   // the cells driven both ways, as they came
+        private readonly List<Piece> pieces = new List<Piece>();
+        private readonly Dictionary<long, List<int>> near = new Dictionary<long, List<int>>();   // which pieces lie in a square of ApartM
+        private readonly List<double> pairs = new List<double>();                                 // the zero errors, as they came
         private double zeroNow = double.NaN;
-        private double lastE = double.NaN, lastN, run;
+        private double setZero = double.NaN, goal = double.NaN;                                    // the zero as somebody set it, and where this one sent it since
+        private double startE = double.NaN, startN, lastE, lastN, sumE, sumN, sumRoll, sinceSample, along;
+        private int samples;
         private readonly object sync = new object();
+
+        /// <summary>How far so many pairs in a row stray from the whole day's, in the scatter of one pair: as on the recordings.</summary>
+        public static double Strays(int pairs) => 0.84 * Math.Pow(pairs / 10.0, -0.17);
+
+        /// <summary>The roll zero that was measured by turning round on one spot (degrees); null: none was, or another was set since.</summary>
+        public double? TurnedZero { get; set; }
 
         public void Reset()
         {
-            lock (sync) { cells.Clear(); both.Clear(); zeroNow = double.NaN; lastE = double.NaN; run = 0; }
+            lock (sync) { pieces.Clear(); near.Clear(); pairs.Clear(); zeroNow = setZero = goal = double.NaN; startE = double.NaN; }
         }
 
         /// <summary>
@@ -57,12 +64,13 @@ namespace AgOpenWeb.Services.SmartSteering.AutoTune
             {
                 if (rollZero == zeroNow) return;
                 double moved = double.IsNaN(zeroNow) ? 0 : rollZero - zeroNow;
+                bool onItsWay = moved * (goal - zeroNow) > 0 && Math.Abs(moved) <= Math.Abs(goal - zeroNow) + 1e-6;   // (it goes there bit by bit)
+                if (!onItsWay) { setZero = rollZero; goal = double.NaN; }
                 zeroNow = rollZero;
-                foreach (Cell c in cells.Values)
-                {
-                    c.SumA -= moved * c.CountA;
-                    c.SumB -= moved * c.CountB;
-                }
+                if (moved == 0) return;
+                for (int i = 0; i < pieces.Count; i++) { Piece p = pieces[i]; p.Roll -= moved; pieces[i] = p; }
+                for (int i = 0; i < pairs.Count; i++) pairs[i] -= moved;
+                sumRoll -= moved * samples;
             }
         }
 
@@ -72,73 +80,115 @@ namespace AgOpenWeb.Services.SmartSteering.AutoTune
             lock (sync)
             {
                 // no IMU (88888) or a reading no slope gives: not a roll to learn from
-                if (!onLine || !SideHillTune.RollValid(rollDeg)) { lastE = double.NaN; return; }
-                if (double.IsNaN(lastE)) { lastE = east; lastN = north; run = 0; return; }
-                run += Math.Sqrt((east - lastE) * (east - lastE) + (north - lastN) * (north - lastN));
+                if (!onLine || !SideHillTune.RollValid(rollDeg)) { startE = double.NaN; return; }
+                if (double.IsNaN(startE)) { Begin(east, north); return; }
+                double d = Math.Sqrt((east - lastE) * (east - lastE) + (north - lastN) * (north - lastN));
                 lastE = east;
                 lastN = north;
-                if (run < SampleEveryM) return;
-                run = 0;
-
-                long key = ((long)Math.Floor(east / CellM) << 32) ^ (uint)(int)Math.Floor(north / CellM);
-                Cell c;
-                if (!cells.TryGetValue(key, out c))
-                {
-                    if (cells.Count >= MaxCells) return;
-                    c = new Cell { RefHeading = heading };
-                    cells[key] = c;
-                }
-                double diff = Math.Abs(Math.IEEERemainder(heading - c.RefHeading, 2 * Math.PI)) * 180 / Math.PI;
-                if (diff < 30) { c.SumA += rollDeg; c.CountA++; }
-                else if (diff > 150) { c.SumB += rollDeg; c.CountB++; }
-                if (!c.Listed && c.CountA >= MinPerSide && c.CountB >= MinPerSide)
-                {
-                    c.Listed = true;
-                    both.Add(c);
-                    if (both.Count > KeepPairs) both.RemoveAt(0);
-                }
+                sinceSample += d;
+                if (sinceSample < SampleEveryM) return;
+                along += sinceSample;
+                sinceSample = 0;
+                sumE += east;
+                sumN += north;
+                sumRoll += rollDeg;
+                samples++;
+                if (along < PieceM) return;
+                double way = Math.Sqrt((east - startE) * (east - startE) + (north - startN) * (north - startN));
+                if (way > PieceM / 2 && way < 3 * PieceM && pieces.Count < MaxPieces)   // (else the fixes jumped)
+                    Add(new Piece { E = sumE / samples, N = sumN / samples, SinH = (east - startE) / way, CosH = (north - startN) / way, Roll = sumRoll / samples });
+                Begin(east, north);
             }
         }
 
-        /// <summary>The zero error (degrees, median over the cells driven both ways), its spread and how many cells.</summary>
+        private void Begin(double east, double north)
+        {
+            startE = lastE = east;
+            startN = lastN = north;
+            sumE = sumN = sumRoll = sinceSample = along = 0;
+            samples = 0;
+        }
+
+        // with the nearest piece driven the other way beside it: one more opinion
+        private void Add(Piece p)
+        {
+            int x = (int)Math.Floor(p.E / ApartM), y = (int)Math.Floor(p.N / ApartM), best = -1;
+            double least = ApartM;
+            for (int i = x - 1; i <= x + 1; i++)
+                for (int j = y - 1; j <= y + 1; j++)
+                {
+                    if (!near.TryGetValue(Key(i, j), out List<int> here)) continue;
+                    foreach (int k in here)
+                    {
+                        Piece q = pieces[k];
+                        if (p.SinH * q.SinH + p.CosH * q.CosH > -0.94) continue;   // within 20 degrees of straight against it
+                        double de = q.E - p.E, dn = q.N - p.N;
+                        double apart = Math.Abs(de * p.CosH - dn * p.SinH);
+                        if (Math.Abs(de * p.SinH + dn * p.CosH) > PieceM / 2 || apart > least) continue;
+                        least = apart;
+                        best = k;
+                    }
+                }
+            if (best >= 0)
+            {
+                pairs.Add((p.Roll + pieces[best].Roll) / 2);
+                if (pairs.Count > KeepPairs) pairs.RemoveAt(0);
+            }
+            if (!near.TryGetValue(Key(x, y), out List<int> mine)) near[Key(x, y)] = mine = new List<int>();
+            mine.Add(pieces.Count);
+            pieces.Add(p);
+        }
+
+        private static long Key(int x, int y) => ((long)x << 32) ^ (uint)y;
+
+        /// <summary>The zero error (degrees, median over the pairs), its spread and how many pairs.</summary>
         public void Measure(out double errorDeg, out double spreadDeg, out int pairs)
         {
             lock (sync)
             {
-                var errors = new List<double>();
-                foreach (Cell c in both) errors.Add(c.Error);
-                pairs = errors.Count;
+                pairs = this.pairs.Count;
                 errorDeg = 0;
                 spreadDeg = 0;
                 if (pairs == 0) return;
+                var errors = new List<double>(this.pairs);
                 errors.Sort();
-                errorDeg = errors[pairs / 2];
-                var dev = new List<double>();
-                foreach (double e in errors) dev.Add(Math.Abs(e - errorDeg));
-                dev.Sort();
-                spreadDeg = dev[pairs / 2];
+                double middle = errorDeg = errors[pairs / 2];
+                for (int i = 0; i < pairs; i++) errors[i] = Math.Abs(errors[i] - middle);
+                errors.Sort();
+                spreadDeg = errors[pairs / 2];
             }
         }
 
-        // the mean of the blocks' medians and its standard error; false: too few blocks
-        private bool Blocks(int size, int min, out double mean, out double error)
+        // how far the mean may be off: as the recordings say, or as the blocks differ here, whichever is more
+        private double Unsure(double middle)
         {
-            mean = error = 0;
-            int n = both.Count / size;
-            if (n < min) return false;
-            var medians = new double[n];
-            var one = new double[size];
+            double scatter = 0;
+            foreach (double e in pairs) scatter += (e - middle) * (e - middle) / pairs.Count;
+            double strays = Math.Max(0.05, Math.Sqrt(scatter) * Strays(pairs.Count));
+            int n = pairs.Count / Block;
+            if (n < 2) return strays;
+            double mean = 0, sq = 0;
+            var blocks = new double[n];
             for (int b = 0; b < n; b++)
             {
-                for (int i = 0; i < size; i++) one[i] = both[b * size + i].Error;
-                Array.Sort(one);
-                medians[b] = one[size / 2];
-                mean += medians[b] / n;
+                for (int i = 0; i < Block; i++) blocks[b] += pairs[b * Block + i] / Block;
+                mean += blocks[b] / n;
             }
-            double sq = 0;
-            foreach (double m in medians) sq += (m - mean) * (m - mean);
-            error = Math.Sqrt(sq / (n - 1) / n);
-            return true;
+            foreach (double m in blocks) sq += (m - mean) * (m - mean);
+            return Math.Max(strays, Math.Sqrt(sq / (n - 1) / n));
+        }
+
+        /// <summary>
+        /// The likeliest error of a zero that so many (wrongShare) are wrong of, when the passes say measured and may be off by
+        /// unsure: both what a right and what a wrong zero would make of it, by how well each explains it (all in degrees).
+        /// </summary>
+        public static double Likeliest(double measured, double unsure, double wrongShare)
+        {
+            double Fits(double off) => Math.Exp(-measured * measured / 2 / (off * off + unsure * unsure)) / Math.Sqrt(off * off + unsure * unsure);
+            double OfIt(double off) => off * off / (off * off + unsure * unsure);
+            double wrong = wrongShare * Fits(WrongDeg), right = (1 - wrongShare) * Fits(RightDeg);
+            double sure = wrong + right > 0 ? wrong / (wrong + right) : 1;   // (0 + 0: so far off that only a wrong one gives it)
+            return measured * (sure * OfIt(WrongDeg) + (1 - sure) * OfIt(RightDeg));
         }
 
         /// <summary>The roll zero to use: the zero error moves into the zero (the sensor reading has it taken off).</summary>
@@ -147,18 +197,14 @@ namespace AgOpenWeb.Services.SmartSteering.AutoTune
             newRollZero = rollZero;
             lock (sync)
             {
-                // (measured with zeroNow taken off, which may not be the zero asked about any more)
-                double since = double.IsNaN(zeroNow) ? 0 : rollZero - zeroNow;
-                bool enough = Blocks(Block, MinBlocks, out double error, out double se);
-                error -= since;
-                if (!(enough && Math.Abs(error) >= Math.Max(MinStepDeg, SureSe * se)))
-                {
-                    bool quick = Blocks(BigBlock, MinBigBlocks, out error, out se);
-                    error -= since;
-                    if (!(quick && Math.Abs(error) >= Math.Max(BigStepDeg, BigSureSe * se)))
-                        return enough ? TuneVerdict.Good : TuneVerdict.Collecting;
-                }
-                newRollZero = Math.Round(rollZero + error, 2);
+                int n = pairs.Count;
+                if (n < MinPairs) return TuneVerdict.Collecting;
+                double error = 0;
+                foreach (double e in pairs) error += e / n;
+                double from = TurnedZero ?? (double.IsNaN(setZero) ? rollZero : setZero);
+                double to = Math.Round(from + Likeliest((double.IsNaN(zeroNow) ? rollZero : zeroNow) + error - from, Unsure(error), TurnedZero.HasValue ? TurnedWrongShare : WrongShare), 2);
+                if (Math.Abs(to - rollZero) < MinStepDeg) return TuneVerdict.Good;
+                newRollZero = goal = to;
                 return TuneVerdict.RollZeroOff;
             }
         }

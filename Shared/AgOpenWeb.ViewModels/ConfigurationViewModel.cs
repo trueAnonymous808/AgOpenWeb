@@ -474,6 +474,7 @@ public partial class ConfigurationViewModel : ObservableObject
         SetRollZeroCommand = new RelayCommand(() =>
         {
             Ahrs.RollZero = 0;
+            Ahrs.RollZeroTurned = null;
             Config.MarkChanged();
         });
     }

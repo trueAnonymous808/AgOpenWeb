@@ -191,10 +191,22 @@ public static partial class RemoteServerWiring
             case "gps.rtkLostAction": if (I(out var ra)) con.RtkLostAction = ra; return;
             case "gps.rtkOffAfterS": if (D(out var ro)) con.RtkOffAfterS = ro; return;
             // --- Roll / AHRS (ConfigStore.Ahrs) ---
-            case "roll.rollZero": if (D(out var r1)) ahrs.RollZero = r1; return;
+            case "roll.rollZero":
+                if (!D(out var r1)) return;
+                if (Math.Abs(r1 - ahrs.RollZero) > 0.005) ahrs.RollZeroTurned = null;   // (typed in: no longer the one measured by turning round)
+                ahrs.RollZero = r1;
+                return;
+            case "roll.turnedZero":   // both ways on one spot (roll-turn.js)
+                if (!D(out var rt) || Math.Abs(rt) > 30) return;
+                ahrs.RollZero = rt;
+                ahrs.RollZeroTurned = rt;
+                return;
             case "roll.rollFilter": if (D(out var r2)) ahrs.RollFilter = r2; return;
-            case "roll.isRollInvert": ahrs.IsRollInvert = B(); return;
-            case "roll.setZero": ahrs.RollZero = 0; return; // mirror SetRollZeroCommand
+            case "roll.isRollInvert":
+                if (ahrs.IsRollInvert != B()) ahrs.RollZeroTurned = null;
+                ahrs.IsRollInvert = B();
+                return;
+            case "roll.setZero": ahrs.RollZero = 0; ahrs.RollZeroTurned = null; return; // mirror SetRollZeroCommand
             // --- Tool / Implement (ConfigStore.Tool + NumSections) ---
             case "tool.type": // front/rear/tbt/trailing; a harvester only takes front (#111)
                 tool.SetToolType(veh.Type == AgOpenWeb.Models.VehicleType.Harvester ? "front" : val); return;
