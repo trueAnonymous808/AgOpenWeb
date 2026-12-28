@@ -5,6 +5,7 @@ name: Steering measurements
 #   builds:  name -> commit ("" = this one)
 #   runs:    tag, build, seed (the first machine), count, env (as on the command line)
 #   jobs:    whole field jobs (Tests/AgOpenWeb.FieldJobScenarios.Tests): tag, build, shards (the jobs of each machine)
+#   units:   all unit tests of a build, the parts that do not depend on each other each on a machine of their own
 #   shards:  machines used for one run; each works with as many processes side by side as "procs" says
 on:
   push:
@@ -32,6 +33,7 @@ jobs:
       builds: ${{ steps.plan.outputs.builds }}
       shards: ${{ steps.plan.outputs.shards }}
       jobs: ${{ steps.plan.outputs.jobs }}
+      units: ${{ steps.plan.outputs.units }}
     steps:
       - uses: actions/checkout@v5
       - id: plan
@@ -50,6 +52,23 @@ jobs:
             console.log("shards=" + JSON.stringify(shards));
             const jobs = (p.jobs || []).flatMap(j => j.shards.map((list, i) => ({ tag: j.tag, ref: p.builds[j.build], n: i + 1, list, env: j.env || "" })));
             console.log("jobs=" + JSON.stringify(jobs));
+            const N = x => "FullyQualifiedName~" + x, X = x => "FullyQualifiedName!~" + x, all = (...a) => a.join("&"), any = (...a) => "(" + a.map(N).join("|") + ")", S = "Services", R = "Release", D = "Debug";
+            const some = ["Section", "Steer", "Tool", "Profile", "Smart", "Rtcm", "Polygon", "Coverage", "Track", "Udp"], tuned = ["tuner", "Machines_that", "box_that", "antenna"];
+            const other = ["SmartSteering", "Turn", "Pipeline", "CodePath", "Architecture", "Navigation", ".Performance.", ".Planner."].map(X).join("&");
+            const parts = [
+              ["smart", S, R, all(N("SmartSteering"), X("RoughFieldWork"))],
+              ["rough1", S, R, all(N("RoughFieldWork"), "(" + tuned.map(x => "Name~" + x).join("|") + ")")],
+              ["rough2", S, R, all(N("RoughFieldWork"), ...tuned.map(x => "Name!~" + x))],
+              ["turn", S, R, all(any("YouTurn", "Turn"), X("SmartSteering"), X(".Planner."))],
+              ["turnp", S, R, all(any("YouTurn", "Turn"), X("SmartSteering"), N(".Planner."))],
+              ["pipe", S, D, all(any("Pipeline", "CodePath", "Architecture", "Navigation"), X("SmartSteering"), X("Turn"))],
+              ["rest1", S, D, all(other, any(...some))],
+              ["rest2", S, D, all(other, ...some.map(X))],
+              ["walk", S, R, N("PlannerWalkTests")],
+              ["plan", S, R, all(N(".Planner."), X("PlannerWalkTests"), X("SmartSteering"), X(".Performance."), X("Turn"))],
+              ["perf", S, D, N(".Performance.")],
+              ["rs", "RemoteServer", D, ""], ["mo", "Models", D, ""], ["vm", "ViewModels", D, ""]];
+            console.log("units=" + JSON.stringify((p.units || []).flatMap(b => parts.map(([part, project, config, filter]) => ({ ref: p.builds[b], part, project, config, filter })))));
           ' >> "$GITHUB_OUTPUT"
 
   build:
@@ -150,5 +169,38 @@ jobs:
         if: always()
         with:
           name: field-${{ matrix.tag }}-${{ matrix.n }}
+          path: out/
+          retention-days: 7
+
+  units:
+    needs: plan
+    if: needs.plan.outputs.units != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.units) }}
+    name: units ${{ matrix.part }}
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.ref || github.sha }}
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: dotnet build Tests/AgOpenWeb.${{ matrix.project }}.Tests -c ${{ matrix.config }}
+      - name: Test
+        env:
+          FILTER: ${{ matrix.filter }}
+        run: |
+          mkdir -p out; bad=0
+          dotnet vstest Tests/AgOpenWeb.${{ matrix.project }}.Tests/bin/${{ matrix.config }}/net10.0/AgOpenWeb.${{ matrix.project }}.Tests.dll ${FILTER:+--TestCaseFilter:"$FILTER"} --logger:"console;verbosity=normal" > out/u_${{ matrix.part }}.txt 2>&1 || bad=1
+          grep -E '^Total tests|^     (Passed|Failed)|^  Failed ' out/u_${{ matrix.part }}.txt
+          exit $bad
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: units-${{ matrix.part }}
           path: out/
           retention-days: 7
