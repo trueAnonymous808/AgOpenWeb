@@ -227,8 +227,11 @@
 .bn-flysep { height: 1px; background: rgba(var(--ov),0.14); margin: 4px 6px; }
 /* Control role (#397) — Operator / Observer / Disconnected.
    Lives in the status bar, just left of the Modules aggregate; a tap opens what this screen may do. */
-#sb-role { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; min-height: 40px; padding: 0 6px;
+#sb-modbtn { white-space: nowrap; }
+#sb-role { flex: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; min-height: 40px; padding: 0 6px;
   background: transparent; border: 0; border-radius: 8px; cursor: pointer; color: var(--text-muted); font: 600 14px system-ui, sans-serif; }
+/* A small tablet's bar has no room to spare beside the line with the area done. */
+@media (max-width: 1100px) { #sb-role { padding: 0 1px; gap: 3px; } }
 #access { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-start; justify-content: center; }
 #access[hidden], #axask[hidden] { display: none; }
 #access .dlg-card { display: flex; box-sizing: border-box; gap: 8px; min-width: 0; width: min(420px, calc(100 * var(--vw) - 24px)); max-width: none;

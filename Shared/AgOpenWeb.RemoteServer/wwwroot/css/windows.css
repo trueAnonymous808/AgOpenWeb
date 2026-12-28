@@ -13,6 +13,9 @@
   & :is(input.fj-tx, .nio-tx) { font-family: system-ui, sans-serif; }
   & .fj-notes { padding: 10px 12px; font-size: 16px; }
   & :is(.cfg-act, .cfg-tab, .ln-segbtn, .cfg-tgl, .sa-tgl, .sw-b, .stk-all, .fb-act, .fb-tab, .rp-tab, .lang-btn, .log-filt, .fo-btn) { min-height: var(--row); height: auto; padding: 6px 12px; font-size: 16px; line-height: 1.2; }
+  /* Several side by side: a long word gets the room of the sides before it runs over them. */
+  & :is(.ac-row > .cfg-act, .fb-act, .log-filt, .sa-tgl) { padding-inline: 4px; overflow-wrap: anywhere; }
+  & #ac-port > .cfg-act { font-size: 15px; }
   & :is(.ln-savebtn, .fj-primary) { min-height: 58px; height: auto; margin-top: 16px; font-size: 18px; border-width: 2px; border-color: #2e9e4f; }
   /* The other buttons beside or under it stay quieter. */
   & :is(.cfg-actwide:not(.fj-primary), .wn-wide) { width: 100%; margin-top: 10px; }
@@ -67,7 +70,7 @@
 #dlg-tracks .trk-row { min-height: 50px; }
 #dlg-tracks .trk-name { font-size: 17px; }
 #dlg-tracks .trk-vis { width: 26px; height: 26px; }
-#dlg-tracks .trk-row, #dlg-tracks .trk-head { grid-template-columns: 34px minmax(0, 1fr) 80px 60px; }
+#dlg-tracks .trk-row, #dlg-tracks .trk-head { grid-template-columns: 34px minmax(0, 1fr) 80px 78px; }
 #dlg-tracks .trk-head span:first-child { grid-column: 1 / 3; }
 .dp-name { font-size: 17px; }
 #viewsettings :is(.vs-k, .vs-v) { font-size: 14px; }
@@ -111,6 +114,7 @@
 #smartwas .sw-status { font-size: 17px; }
 #smartwas .sw-cardtitle { font-size: 15px; color: var(--text); }
 #smartwas .sw-row { padding: 6px 0; }
+#smartwas .sw-btns { flex-wrap: wrap; }
 #smartwas .sw-row :is(.k, .v) { font-size: 16px; }
 #smartwas .sw-b:disabled { opacity: 0.45; }
 /* Beside these the map is tapped or watched while driving: they leave it room. */
@@ -146,4 +150,18 @@
   #stick .stk-list { height: auto; max-height: 40vh; }
   #stick .hub-foot { flex-direction: column; align-items: stretch; }
   #stick #stk-copy { width: 100%; }
+  /* A longer word (Öffentlich) comes under its small switch, a longer pair of buttons one under the other. */
+  .ln-panel :is(#agu-public, #agd-force) { flex-wrap: wrap; gap: 4px; padding-inline: 4px; }
+  .dlg-buttons { flex-wrap: wrap; }
+  .dlg-buttons > .dlg-btn { flex-basis: min-content; height: auto; }
+  #vehiclecfg .cfg-actwide, .ln-panel .cfg-subtabs > .cfg-tab { overflow-wrap: anywhere; hyphens: auto; }
+  #vehtoolhub .hub-foot { flex-wrap: wrap; }
+  body:is(.look-aog, *) #vehtoolhub .hub-foot > :is(.aog-imgbtn, #vth-load) { flex: 1 0 auto; }
+  body:is(.look-aog, *) #fieldops .fo-btn, #networkio .nio-m .nio-mod { overflow-wrap: anywhere; hyphens: auto; }
+  .sa-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sa-grid > :is(.sa-tgl, .sa-act, .sa-opt) { overflow-wrap: anywhere; hyphens: auto; height: auto; }
+  .look-aog .aog-cfgfoot { flex-wrap: wrap; row-gap: 4px; }
+  .look-aog .cf-names { flex: 1 0 auto; max-width: 100%; }
 }
+/* Tamil's words are long and may be parted anywhere. */
+:lang(ta) :is(button, #sb-roletext, .log-l, .ml-tiles span) { overflow-wrap: anywhere; }

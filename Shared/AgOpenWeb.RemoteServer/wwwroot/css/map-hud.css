@@ -387,6 +387,8 @@ body.maptap #ck { cursor: crosshair; }
 #bn-skipnum { font-size: 22px; font-weight: 700; }
 #bn-nudgeval { font-size: 14px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
 #bottomnav .bn-txt { font-size: 15px; font-weight: 700; white-space: nowrap; }
+/* "< Pass" and "Pass >": the two are as wide as the three buttons above them, and wider for a longer word. */
+#bottomnav .bn-flyrow > .bn-txt:is([data-cmd="track.snapLeft"], [data-cmd="track.snapRight"]) { width: auto; min-width: 86px; padding-inline: 6px; }
 .bn-snapdist { align-items: center; gap: 8px; font-size: 14px; }
 .bn-snapdist input { width: 72px; }
 #bottomnav.locked .bn-btn[data-t2] { opacity: 0.45; } /* dim Tier-2 when we lack control */

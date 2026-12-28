@@ -242,8 +242,11 @@ jobs:
           AGOPENWEB_DATA="$RUNNER_TEMP/aow" Platforms/AgOpenWeb.Desktop/bin/Debug/net10.0/AgOpenWeb.Desktop --headless > "$RUNNER_TEMP/app.log" 2>&1 &
           for i in $(seq 60); do curl -sf -o /dev/null http://localhost:5174/ && break; sleep 1; done
           python3 Tools/i18n-limits.py --check > fit.txt 2>&1 || true
+          cp Tools/i18n-fit-baseline.json before.json; python3 Tools/i18n-limits.py --write-baseline > /dev/null; cp Tools/i18n-fit-baseline.json new-baseline.json; python3 Tools/i18n-limits.py --check | tail -4
           tail -5 fit.txt
       - uses: actions/upload-artifact@v4
         with:
           name: fit
-          path: fit.txt
+          path: |
+            fit.txt
+            new-baseline.json
