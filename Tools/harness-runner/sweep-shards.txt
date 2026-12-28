@@ -16,5 +16,5 @@ sweep-zones=tool.isSectionsNotZones|tool.isMultiColoredSections|tool.singleCover
 sweep-module=Module|Approach|tool.numSections|None
 sweep-lookahead=tool.lookAheadOn|tool.turnOffDelay
 sweep-trailed=trailing)
-sweep-drive=Nudge|ManualTurn|Deadzone|Slope|SingleImu|SingleNoImu|Reverse|Slow|Fast|RtkDrop|FreeDrive
+sweep-drive=Nudge|ManualTurn|Deadzone|SideSlope|SingleImu|SingleNoImu|Reverse|Slow|maxSteerSpeed|RtkDrop|FreeDrive
 sweep-hitch=vehicle.threePointHitchLength|tool.workingPointFromHitch|vehicle.type

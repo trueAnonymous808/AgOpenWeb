@@ -154,13 +154,13 @@ public static class SettingsSweep
         new("autosteer.deadzoneDelay", "0", "5", Probe.Deadzone, Effect.Steer, "Deadzone delay, s", "autosteer.deadzoneHeading:2"),
 
         // --- On a 6° cross slope, roll bumping ±2° ---
-        new("autosteer.sideHillCompensation", "0", "1", Probe.Slope, Effect.Steer, "Side hill compensation"),
-        new("vehicle.antennaHeight", "3.1", "1.5", Probe.Slope, Effect.Steer, "Antenna height (roll correction)"),
-        new("roll.rollZero", "0", "3", Probe.Slope, Effect.Steer, "Roll zero, °"),
-        new("roll.turnedZero", "0", "3", Probe.Slope, Effect.Steer, "Roll zero measured by turning round, °"),
-        new("roll.isRollInvert", "0", "1", Probe.Slope, Effect.Steer, "Invert roll"),
-        new("roll.rollFilter", "0", "0.8", Probe.Slope, Effect.Steer, "Roll filter"),
-        new("roll.setZero", "", "", Probe.Slope, Effect.Steer, "Zero roll button", "roll.rollZero:3"),
+        new("autosteer.sideHillCompensation", "0", "1", Probe.SideSlope, Effect.Steer, "Side hill compensation"),
+        new("vehicle.antennaHeight", "3.1", "1.5", Probe.SideSlope, Effect.Steer, "Antenna height (roll correction)"),
+        new("roll.rollZero", "0", "3", Probe.SideSlope, Effect.Steer, "Roll zero, °"),
+        new("roll.turnedZero", "0", "3", Probe.SideSlope, Effect.Steer, "Roll zero measured by turning round, °"),
+        new("roll.isRollInvert", "0", "1", Probe.SideSlope, Effect.Steer, "Invert roll"),
+        new("roll.rollFilter", "0", "0.8", Probe.SideSlope, Effect.Steer, "Roll filter"),
+        new("roll.setZero", "", "", Probe.SideSlope, Effect.Steer, "Zero roll button", "roll.rollZero:3"),
 
         // --- Single antenna ---
         new("gps.headingFusionWeight", "0.3", "0.9", Probe.SingleImu, Effect.Steer, "Heading fusion (IMU vs GPS)", "gps.isDualGps:0"),
