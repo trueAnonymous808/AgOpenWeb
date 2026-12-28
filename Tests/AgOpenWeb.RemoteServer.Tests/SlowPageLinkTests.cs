@@ -52,6 +52,20 @@ public class SlowPageLinkTests
             """), Is.EqualTo("1 field.create 0"));
     }
 
+    /// <summary>A pause right after another, with the host heard between them: the link was proven sound, and the second
+    /// pause is spared as well (R6 on a slow machine: a typed name went nowhere, with nothing wrong with the link).</summary>
+    [Test]
+    public void A_second_pause_right_after_the_first_gives_no_sound_link_up()
+    {
+        Assert.That(RunNode(Link + """
+            now += 1300; watch(); now += 100; sock.onmessage(tickFrame());
+            now += 5300; watch(); now += 100; sock.onmessage(tickFrame());
+            now += 5300; watch(); now += 100; sock.onmessage(tickFrame()); now += 100; watch();
+            link.send('track.rename|0,East');
+            process.stdout.write(`${sock.readyState} ${sock.sent.at(-1)} ${said.length}`);
+            """), Is.EqualTo("1 track.rename|0,East 0"));
+    }
+
     [Test]
     public void A_dead_link_is_given_up_as_before([Values] bool afterAPause)
     {

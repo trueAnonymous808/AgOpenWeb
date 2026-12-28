@@ -638,7 +638,7 @@ window.RemoteTransport = {
         // Over the host's deadman (1.5 s), short of giving the link up: the host may have taken
         // control away though the page never lost the link.
         if (sawTick && gap > 1500) note(`no frame from the host for ${secs(gap)}`);
-        lastFrameAt = Date.now();
+        lastFrameAt = Date.now(); spared = false;
         if (quietSaid) { quietSaid = false; status('connected'); }
         const t0 = performance.now();
         let isTick = false;
@@ -681,10 +681,9 @@ window.RemoteTransport = {
         note(`its timers stopped for ${secs(late)} (${document.hidden ? 'hidden' : 'shown'}): the system paused the page`);
       if (stopped || !ws) return;
       // The page itself stood still (a weak tablet while its operator types): what the host sent meanwhile waits
-      // behind this timer, so its silence is judged the next time. Given up at once, the link was sound, and what
-      // the operator had just typed went nowhere.
-      spared = late > 1000 && !spared;
-      if (spared) return;
+      // behind this timer, so its silence is judged the next time, once until the host is heard again. Given up at
+      // once, the link was sound, and what the operator had just typed went nowhere.
+      if (late > 1000 && !spared) { spared = true; return; }
       const quiet = now - lastFrameAt;
       if (ws.readyState === WebSocket.OPEN ? quiet > (sawTick ? QUIET_MS : CONNECT_MS)
           : ws.readyState === WebSocket.CONNECTING && quiet > CONNECT_MS)
