@@ -116,7 +116,10 @@ internal sealed class ControlLossGrace
     {
         if (_reason == null) return;
         long gone = nowMs - _lostAt;
-        if (gone < GraceMs) return;
+        // Stopped meanwhile from the tractor (the steer switch, the wheel): there is nothing left to wait for, and the
+        // seat is not kept for the lost screen any longer.
+        bool stopped = _workOn() == null && !_turning();
+        if (!stopped && gone < GraceMs) return;
         if (_turning() && gone < GraceMs + TurnWaitMs) return;
         var reason = _reason;
         _reason = null;
