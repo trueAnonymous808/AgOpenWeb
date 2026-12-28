@@ -20,7 +20,7 @@ public enum Probe
     /// <summary>The weave with Stanley instead of Pure Pursuit.</summary>
     Stanley,
     /// <summary>The weave on a 6° cross slope, with the roll bumping ±2° as on rough ground.</summary>
-    Slope,
+    SideSlope,
     /// <summary>The weave from a single antenna with an IMU ($PANDA with the IMU's heading),
     /// the IMU's heading drifting 0.5°/s as a gyro does: how fast GPS pulls it back.</summary>
     SingleImu,
@@ -375,7 +375,7 @@ public sealed class SweepDriver
         double seconds = probe switch { Probe.Reverse or Probe.ReverseImu => 10, Probe.Fast => 6, Probe.FreeDrive => 20, Probe.Slow => 200, _ => 16 };
         bool dual = probe is not (Probe.SingleImu or Probe.SingleNoImu or Probe.ReverseImu);
         bool imu = probe != Probe.SingleNoImu;
-        double slope = probe == Probe.Slope ? 6 : 0;
+        double slope = probe == Probe.SideSlope ? 6 : 0;
         bool engage = probe != Probe.FreeDrive;
 
         // A gyro drifting (single antenna with an IMU): GPS pulls it back by the fusion weight.
