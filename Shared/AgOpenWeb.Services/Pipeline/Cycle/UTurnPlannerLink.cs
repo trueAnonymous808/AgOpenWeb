@@ -184,7 +184,7 @@ internal sealed class UTurnPlannerLink : IPlannerView
             track, track?.Points, track?.Points.Count ?? 0, track?.IsClosed ?? false, track?.NoPassOffset ?? false, nudge,
             workHeadland, workHeadland?.Count ?? 0,
             c.ActualToolWidth, c.Tool.Overlap, RigGeometry.Stamp(c.Vehicle, c.Tool), c.Tool.Width,
-            g.UTurnRadius, g.UTurnInset, g.MaxTurnLength, g.UTurnExtension);
+            g.UTurnRadius, c.PassCornerRadius, g.UTurnInset, g.MaxTurnLength, g.UTurnExtension);
     }
 
     // Everything the inputs are built from, compared by reference where the object is replaced when it changes.
@@ -194,7 +194,7 @@ internal sealed class UTurnPlannerLink : IPlannerView
         object? Track, object? TrackPoints, int TrackCount, bool TrackClosed, bool NoPassOffset, double Nudge,
         object? WorkHeadland, int WorkHeadlandCount,
         double ToolWidth, double Overlap, int RigStamp, double StoredToolWidth,
-        double Radius, double FromBoundary, double MaxTurnLength, double Extension)
+        double Radius, double CornerRadius, double FromBoundary, double MaxTurnLength, double Extension)
     {
         /// <summary>What differs from <paramref name="was"/>, for the log: why the planner is made again.</summary>
         public string ChangedFrom(InputsKey was)
