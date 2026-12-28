@@ -398,7 +398,9 @@ const Vt = (() => {
       selecting = null;
     }
 
-    function wsLabel(ws) { return I18n.text(tr('Implement')) + ' ' + ws.address + (ws.state === 'transferring' ? ' (' + ws.progress + '%)' : ''); }
+    // A task controller with pages of its own, by its NAME's function (services: ImplementFirst). "TC" in every language.
+    const isTc = ws => String(ws.name).padStart(16, '0').slice(4, 6).toLowerCase() === '82';
+    function wsLabel(ws) { return (isTc(ws) ? 'TC' : I18n.text(tr('Implement')) + ' ' + ws.address) + (ws.state === 'transferring' ? ' (' + ws.progress + '%)' : ''); }
 
     function renderHeader() {
       nameEl.textContent = tr('VT {n}', { n: index + 1 }); // the same with one terminal or four
@@ -413,7 +415,7 @@ const Vt = (() => {
       renderHeader();
       if (!term.open()) return;
       // Implement picker: shown with two or more implements on this terminal.
-      const list = (workingSets && workingSets.list || []).filter(w => w.selectable !== false);
+      const list = (workingSets && workingSets.list || []).filter(w => w.selectable !== false).sort((a, b) => isTc(a) - isTc(b));
       wsSel.style.display = list.length > 1 ? '' : 'none';
       if (list.length > 1) {
         wsSel.innerHTML = '';

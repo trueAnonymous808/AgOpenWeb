@@ -26,28 +26,67 @@ internal sealed class TerminalWithImplement : IDisposable
     private readonly List<string> _messages = [];
     public VirtualTerminalStack Stack { get; }
     public TerminalKeys Keys { get; }
+    public ImplementFirst First { get; }
     public long Now;
+    public ulong? Shown { get; private set; }
+    public IReadOnlyList<WorkingSetInfo> Connected { get; private set; } = [];
 
     public SharpIsoTerm.VirtualTerminal Terminal => Stack.Terminals[0];
     public List<KeyHeard> Heard { get { lock (_heard) return [.. _heard]; } }
     public void Forget() { lock (_heard) _heard.Clear(); }
 
-    public TerminalWithImplement(params float[] scales)
+    public TerminalWithImplement(params float[] scales) : this(1, -1, scales) { }
+
+    /// <summary><paramref name="implements"/> of them, the one that claims its address as number
+    /// <paramref name="controller"/> being a task controller to the terminal (-1: none).</summary>
+    public TerminalWithImplement(int implements, int controller, params float[] scales)
     {
+        List<uint> claimed = [];
+        uint second = uint.MaxValue;
         FrameSender send = (channel, id, data, extended) =>
         {
             if (channel == 0 && (id >> 16 & 0xFF) == 0xE6 && data.Length == 8 && data[0] <= 1)
                 lock (_heard)
                     _heard.Add(new KeyHeard(data[0] == 1, data[1], (ushort)(data[2] | data[3] << 8), (ushort)(data[4] | data[5] << 8), data[6]));
-            unsafe { fixed (byte* p = data) IsoShim.isoshim_receive(1 - channel, id, p, data.Length, extended ? 1 : 0); }
+            uint format = id >> 16 & 0xFF, to = id >> 8 & 0xFF, from = id & 0xFF;
+            if (channel == 1)
+            {
+                if (implements > 1 && format < 240 && to == Twin) { second = from; id -= 0x100; }
+                if (format == 0xEE && data.Length == 8)
+                    lock (claimed)
+                    {
+                        if (!claimed.Contains(from)) claimed.Add(from);
+                        if (claimed.IndexOf(from) == controller) { var told = data.ToArray(); told[5] = 130; data = told; }
+                    }
+                Receive(0, id, data, extended);
+                return;
+            }
+            // The library tells only the first of two implements in one process of a terminal. The second one sees a terminal of
+            // its own at the next address, which is the same one.
+            bool all = format >= 240 || to == 0xFF, twin = implements > 1 && from == Twin - 1;
+            if (!twin || all || to != second) Receive(1, id, data, extended);
+            if (!twin || !all && to != second) return;
+            var its = data.ToArray();
+            if (format == 0xEE) its[0] ^= 0x40;   // (an address claim: another serial number)
+            Receive(1, id + 1, its, extended);
         };
         Stack = new VirtualTerminalStack(new VirtualTerminalOptions { Send = send, Store = new MemoryPoolStore(), PhysicalKeys = 12 });
         Terminal.Message += json => { lock (_messages) _messages.Add(json); };
+        Terminal.WorkingSetsChanged += (shown, list) => { Shown = shown; Connected = list; };
         Keys = new TerminalKeys(Stack, send, _ => { }, () => Now);
+        First = new ImplementFirst(Stack, (t, name) => Stack.Terminals[t].ActivateAsync(name));
         Stack.Start();
         byte[] pool = Pool(scales);
-        On(() => { unsafe { fixed (byte* p = pool) return IsoShim.isoshim_test_implement(0, p, pool.Length); } });
+        for (int i = 0; i < implements; i++)
+            On(() => { unsafe { fixed (byte* p = pool) return IsoShim.isoshim_test_implement(0, p, pool.Length); } });
         Until(() => Screen(Work), "the implement's first page is shown");
+    }
+
+    private const uint Twin = 0x27;   // the address after the terminal's own
+
+    private static void Receive(int channel, uint id, ReadOnlySpan<byte> data, bool extended)
+    {
+        unsafe { fixed (byte* p = data) IsoShim.isoshim_receive(channel, id, p, data.Length, extended ? 1 : 0); }
     }
 
     public int On(Func<int> call) => Stack.InvokeAsync(call).GetAwaiter().GetResult();
