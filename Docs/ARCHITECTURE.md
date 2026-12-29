@@ -462,7 +462,8 @@ info, the network watcher and network info, the VT service). Every service is a 
 3. **Start.** `WebBackend.StartServices` starts them in a stated order: battery, AutoSteer, the GPS
    pipeline, the 100 Hz control loop, chart data, `RenderPose`, then the view model's own start
    once the UDP port is open. A service started before the view model subscribed would send its
-   first events to nobody.
+   first events to nobody. On Windows the desktop program then puts itself one step before the other
+   programs (`GuidanceFirst`), so that a busy computer does not hold the steering packets up.
 4. **Stop.** `WebBackend.StopServices`, when the web server stops: the reverse order.
 
 A new service takes its configuration and state by injection, not through

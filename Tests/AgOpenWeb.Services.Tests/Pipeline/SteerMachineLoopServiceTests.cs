@@ -8,6 +8,7 @@ using System.Diagnostics;
 using System.Threading;
 using AgOpenWeb.Models.Timing;
 using AgOpenWeb.Services.Pipeline;
+using AgOpenWeb.Services.Threading;
 
 namespace AgOpenWeb.Services.Tests.Pipeline;
 
@@ -81,6 +82,25 @@ public class ManualSteerMachineLoopTests
 [TestFixture]
 public class SteerMachineLoopServiceTests
 {
+    private ProcessPriorityClass _priority;
+
+    // The loop is timed as it runs in the program: before the others (GuidanceFirst). At the usual priority these tests
+    // measured what else the computer was doing.
+    [OneTimeSetUp]
+    public void BeforeTheOthers()
+    {
+        using var me = Process.GetCurrentProcess();
+        _priority = me.PriorityClass;
+        GuidanceFirst.Raise();
+    }
+
+    [OneTimeTearDown]
+    public void AsItWas()
+    {
+        using var me = Process.GetCurrentProcess();
+        if (OperatingSystem.IsWindows()) me.PriorityClass = _priority;
+    }
+
     [Test]
     public void Constructor_RejectsNonPositiveFrequency()
     {

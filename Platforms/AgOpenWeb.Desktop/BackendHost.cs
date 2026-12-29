@@ -127,6 +127,8 @@ internal sealed class BackendHost
 
         await host.StartAsync();
 
+        GuidanceFirst.Raise();   // (now that it runs: what it loads at the start need not go before the rest)
+
         _hostLoop = hostLoop;
         _host = host;
         _remoteServer = remoteServer;
