@@ -463,7 +463,8 @@ info, the network watcher and network info, the VT service). Every service is a 
    pipeline, the 100 Hz control loop, chart data, `RenderPose`, then the view model's own start
    once the UDP port is open. A service started before the view model subscribed would send its
    first events to nobody. On Windows the desktop program then puts itself one step before the other
-   programs (`GuidanceFirst`), so that a busy computer does not hold the steering packets up.
+   programs (`GuidanceFirst`), so that a busy computer does not hold the steering packets up. While it
+   takes the processors itself it goes with the others (`OwnLoad`): its page has to be able to answer.
 4. **Stop.** `WebBackend.StopServices`, when the web server stops: the reverse order.
 
 A new service takes its configuration and state by injection, not through

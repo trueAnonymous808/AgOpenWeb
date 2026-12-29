@@ -12,6 +12,7 @@ using AgOpenWeb.Services.Interfaces;
 using AgOpenWeb.Services.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace AgOpenWeb.Desktop;
 
@@ -127,7 +128,9 @@ internal sealed class BackendHost
 
         await host.StartAsync();
 
-        GuidanceFirst.Raise();   // (now that it runs: what it loads at the start need not go before the rest)
+        // (now that it runs: what it loads at the start need not go before the rest)
+        var log = sp.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(GuidanceFirst));
+        GuidanceFirst.Keep(line => log.LogWarning("{Line}", line));
 
         _hostLoop = hostLoop;
         _host = host;

@@ -5,6 +5,7 @@
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Threading;
 
 namespace AgOpenWeb.Services.Threading;
 
@@ -17,19 +18,55 @@ namespace AgOpenWeb.Services.Threading;
 /// </summary>
 public static class GuidanceFirst
 {
+    private static int _watched;
+
     /// <summary>One step above normal, for the whole program; whether it is there now. A priority somebody chose stays.</summary>
-    public static bool Raise()
+    public static bool Raise() => Move(ProcessPriorityClass.Normal, ProcessPriorityClass.AboveNormal)
+        is ProcessPriorityClass.AboveNormal or ProcessPriorityClass.High or ProcessPriorityClass.RealTime;
+
+    /// <summary><see cref="Raise"/> for as long as the program runs, but back among the others while it takes the processors
+    /// itself (<see cref="OwnLoad"/>). <paramref name="say"/> gets a line for the log at each change.</summary>
+    public static void Keep(Action<string> say)
     {
-        if (!OperatingSystem.IsWindows()) return false;
+        if (Move(ProcessPriorityClass.Normal, ProcessPriorityClass.AboveNormal) != ProcessPriorityClass.AboveNormal) return;
+        if (Interlocked.Exchange(ref _watched, 1) != 0) return;   // (stopped and started again in the launcher: one is enough)
+        // A thread of its own, before all others of the program: the pool may be what is taken.
+        new Thread(() => Watch(say)) { IsBackground = true, Name = "guidance-first", Priority = ThreadPriority.Highest }.Start();
+    }
+
+    private static void Watch(Action<string> say)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var load = new OwnLoad(Environment.ProcessorCount);
+        var clock = Stopwatch.StartNew();
+        var (then, taken) = (clock.Elapsed, Environment.CpuUsage.TotalTime);
+        while (true)
+        {
+            Thread.Sleep(TimeSpan.FromSeconds(OwnLoad.LookSeconds));
+            var (now, total) = (clock.Elapsed, Environment.CpuUsage.TotalTime);
+            bool was = load.Ahead, ahead = load.Step((now - then).TotalSeconds, (total - taken).TotalSeconds);
+            (then, taken) = (now, total);
+            if (ahead == was) continue;
+            if (ahead) Move(ProcessPriorityClass.Normal, ProcessPriorityClass.AboveNormal);
+            else Move(ProcessPriorityClass.AboveNormal, ProcessPriorityClass.Normal);
+            say(ahead ? "The program goes before the others again"
+                : "The program takes the processors itself: it goes with the others, so that its page can answer");
+        }
+    }
+
+    /// <summary>From one priority to the other, if it is at the first; the priority it has now, null where there is none to set.</summary>
+    private static ProcessPriorityClass? Move(ProcessPriorityClass from, ProcessPriorityClass to)
+    {
+        if (!OperatingSystem.IsWindows()) return null;
         try
         {
             using var program = Process.GetCurrentProcess();
-            if (program.PriorityClass == ProcessPriorityClass.Normal) program.PriorityClass = ProcessPriorityClass.AboveNormal;
-            return program.PriorityClass is ProcessPriorityClass.AboveNormal or ProcessPriorityClass.High or ProcessPriorityClass.RealTime;
+            if (program.PriorityClass == from) program.PriorityClass = to;
+            return program.PriorityClass;
         }
         catch (Exception e) when (e is Win32Exception or InvalidOperationException or NotSupportedException)
         {
-            return false;   // (as before, then)
+            return null;   // (as before, then)
         }
     }
 }
