@@ -64,8 +64,8 @@ public static class ReporterSettings
         (new[] { "Gps", "RtkLostAlarm" }, "gps.rtkLostAlarm"),
         (new[] { "Gps", "RtkLostAction" }, "gps.rtkLostAction"),
         (new[] { "Gps", "RtkOffAfterS" }, "gps.rtkOffAfterS"),
+        (new[] { "Ahrs", "IsRollInvert" }, "roll.isRollInvert"),   // before the zero: it takes the zero along
         (new[] { "Ahrs", "RollZero" }, "roll.rollZero"),
-        (new[] { "Ahrs", "IsRollInvert" }, "roll.isRollInvert"),
         (new[] { "AutoSteer", "WasOffset" }, "autosteer.wasOffset"),
         (new[] { "AutoSteer", "CountsPerDegree" }, "autosteer.countsPerDegree"),
         (new[] { "AutoSteer", "Ackermann" }, "autosteer.ackermann"),

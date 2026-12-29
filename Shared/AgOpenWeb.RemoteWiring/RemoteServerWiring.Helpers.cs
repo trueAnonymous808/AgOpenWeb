@@ -203,7 +203,7 @@ public static partial class RemoteServerWiring
                 return;
             case "roll.rollFilter": if (D(out var r2)) ahrs.RollFilter = r2; return;
             case "roll.isRollInvert":
-                if (ahrs.IsRollInvert != B()) ahrs.RollZeroTurned = ahrs.RollZeroLearnt = null;
+                if (ahrs.IsRollInvert != B()) AgOpenWeb.Services.AutoSteer.RollZeroSign.Turn(store);
                 ahrs.IsRollInvert = B();
                 return;
             case "roll.setZero": ahrs.RollZero = 0; ahrs.RollZeroTurned = null; return; // mirror SetRollZeroCommand

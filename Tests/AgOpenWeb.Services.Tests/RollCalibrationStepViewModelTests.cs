@@ -122,4 +122,25 @@ public class RollCalibrationStepViewModelTests
         Assert.That(step.RollZero, Is.EqualTo(1.5),
             "Zero-Roll at level must preserve the existing offset, not zero it");
     }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Inverting_the_roll_takes_its_zero_along(bool zeroedHere)
+    {
+        _store.Ahrs.IsRollInvert = false;
+        _store.Ahrs.RollZero = zeroedHere ? 0 : 1.5;
+        var step = NewStep();
+        if (zeroedHere)
+        {
+            GivenRoll(1.5);
+            ((ICommand)step.ZeroRollCommand).Execute(null);
+        }
+
+        step.IsRollInvert = true;
+
+        Assert.That((step.RollZero, _store.Ahrs.RollZero, _store.Ahrs.IsRollInvert), Is.EqualTo((-1.5, -1.5, true)));
+        Assert.That(step.ZeroDone, Is.EqualTo(zeroedHere), "inverting is no Zero Roll");
+        step.IsActive = false;
+        Assert.That((_store.Ahrs.RollZero, _store.Ahrs.IsRollInvert), Is.EqualTo((-1.5, true)), "leaving the step writes no old zero back");
+    }
 }

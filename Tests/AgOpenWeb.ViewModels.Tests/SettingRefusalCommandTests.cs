@@ -82,6 +82,25 @@ public class SettingRefusalCommandTests
         Assert.That(_store.Ahrs.RollZeroTurned, Is.EqualTo(still ? 0.4 : (double?)null));
     }
 
+    // The parser turns the roll round first and takes the zero off after it: with the old sign level ground read twice the zero.
+    [Test]
+    public void Inverting_the_roll_takes_its_zero_along_so_level_ground_still_reads_zero()
+    {
+        const double sensorOnLevelGround = 1.5;   // mounted askew
+        double Reads() => (_store.Ahrs.IsRollInvert ? -sensorOnLevelGround : sensorOnLevelGround) - _store.Ahrs.RollZero;
+        _store.Ahrs.RollZero = 1.5;
+        _store.SmartSteering.TuneBaseline = AgOpenWeb.Services.SmartSteering.AutoTune.SteerBaseline.From(_store).Save();
+        double StartingZero() => AgOpenWeb.Services.SmartSteering.AutoTune.SteerBaseline.Load(_store.SmartSteering.TuneBaseline)!.RollZero;
+
+        foreach (var (sent, zero) in new[] { ("0", 1.5), ("1", -1.5), ("1", -1.5), ("0", 1.5) })
+        {
+            Assert.That(ConfigSet("roll.isRollInvert", sent), Is.Null);
+            Assert.That((_store.Ahrs.IsRollInvert, _store.Ahrs.RollZero), Is.EqualTo((sent == "1", zero)));
+            Assert.That(Reads(), Is.Zero);
+            Assert.That(StartingZero(), Is.EqualTo(zero), "the automatic tuning's starting value, which it can go back to");
+        }
+    }
+
     [Test]
     public void Config_set_takes_a_good_value()
     {

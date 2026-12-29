@@ -1229,13 +1229,13 @@ machine.user4
   save     AgOpenGpsSettings, ToolProfileJsonService, ToolProfileService
 
 roll.isRollInvert
-  writes   AhrsConfig.IsRollInvert, AhrsConfig.RollZeroLearnt, AhrsConfig.RollZeroTurned
+  writes   AhrsConfig.IsRollInvert
   app      MainViewModel.SteeringGeometry
   app      NmeaParserServiceFast.ApplyAhrsRollCalibration
+  app      RollCalibrationStepViewModel.IsRollInvert
   app      RollCalibrationStepViewModel.OnEntering
-  app      SteerAutoTuner.Learn
+  app      RollZeroSign (initializer)
   app      SteerAutoTuner.SeenNow
-  app      SteerAutoTuner.TryApply
   page     SceneProjector.BuildConfig -> IsRollInvert
   page     SceneProjector.ConfigFingerprint
   routing  RemoteServerWiring.ApplyConfigSet
@@ -1254,9 +1254,11 @@ roll.rollZero
   writes   AhrsConfig.RollZero, AhrsConfig.RollZeroTurned
   app      MainViewModel.SteeringGeometry
   app      NmeaParserServiceFast.ApplyAhrsRollCalibration
+  app      RollCalibrationStepViewModel.IsRollInvert
   app      RollCalibrationStepViewModel.OnEntering
   app      RollCalibrationStepViewModel.RollZero
   app      RollCalibrationStepViewModel.ZeroRoll
+  app      RollZeroSign.Turn
   app      SteerAutoTuner.Finish
   app      SteerAutoTuner.Learn
   app      SteerAutoTuner.StepRollZero
@@ -1271,9 +1273,11 @@ roll.setZero
   writes   AhrsConfig.RollZero, AhrsConfig.RollZeroTurned
   app      MainViewModel.SteeringGeometry
   app      NmeaParserServiceFast.ApplyAhrsRollCalibration
+  app      RollCalibrationStepViewModel.IsRollInvert
   app      RollCalibrationStepViewModel.OnEntering
   app      RollCalibrationStepViewModel.RollZero
   app      RollCalibrationStepViewModel.ZeroRoll
+  app      RollZeroSign.Turn
   app      SteerAutoTuner.Finish
   app      SteerAutoTuner.Learn
   app      SteerAutoTuner.StepRollZero
@@ -1288,9 +1292,11 @@ roll.turnedZero
   writes   AhrsConfig.RollZero, AhrsConfig.RollZeroTurned
   app      MainViewModel.SteeringGeometry
   app      NmeaParserServiceFast.ApplyAhrsRollCalibration
+  app      RollCalibrationStepViewModel.IsRollInvert
   app      RollCalibrationStepViewModel.OnEntering
   app      RollCalibrationStepViewModel.RollZero
   app      RollCalibrationStepViewModel.ZeroRoll
+  app      RollZeroSign.Turn
   app      SteerAutoTuner.Finish
   app      SteerAutoTuner.Learn
   app      SteerAutoTuner.StepRollZero

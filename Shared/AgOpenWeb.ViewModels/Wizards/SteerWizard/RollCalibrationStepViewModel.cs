@@ -7,6 +7,7 @@ using System.Globalization;
 using System.Threading.Tasks;
 using System.Windows.Input;
 
+using AgOpenWeb.Services.AutoSteer;
 using AgOpenWeb.Services.Interfaces;
 
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -51,8 +52,11 @@ public class RollCalibrationStepViewModel : WizardStepViewModel
             // — without the live store-write, the gauge keeps showing
             // raw uncalibrated roll until the operator advances past
             // the step and OnLeaving fires.
-            if (SetProperty(ref _isRollInvert, value))
-                _configService.Store.Ahrs.IsRollInvert = value;
+            if (!SetProperty(ref _isRollInvert, value)) return;
+            var store = _configService.Store;
+            if (store.Ahrs.IsRollInvert != value) RollZeroSign.Turn(store);
+            store.Ahrs.IsRollInvert = value;
+            SetUntouched(() => RollZero = store.Ahrs.RollZero);   // (it went with the sign: no Zero Roll)
         }
     }
 
