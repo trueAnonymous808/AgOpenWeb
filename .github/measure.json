@@ -1,38 +1,19 @@
 {
  "os": [
-  "windows-latest"
+  "ubuntu-latest"
  ],
  "procs": 4,
  "shards": 1,
  "builds": {
   "new": ""
  },
- "runs": [
-  {
-   "tag": "ndf",
-   "build": "new",
-   "seed": 156440,
-   "count": 1,
-   "env": "SEASON_REAL=1 SEASON_SAMEDAY=1 SEASON_GROUND=Good SEASON_ALL=1 SEASON_ROLLZERO=turned SEASON_S=600 SEASON_METHOD=Auto SEASON_TUNE=1 SEASON_FIELD=1 SEASON_LEVEL=roughly"
-  }
- ],
- "jobs": [
-  {
-   "tag": "pnl",
-   "build": "new",
-   "shards": [
-    "P1",
-    "P2 J10",
-    "P3 P4 P5",
-    "P6 P7",
-    "J14 J18"
-   ]
-  }
- ],
+ "runs": [],
+ "jobs": [],
  "units": [
   "new"
  ],
  "unitsOs": [
-  "ubuntu-latest"
+  "ubuntu-latest",
+  "windows-latest"
  ]
 }

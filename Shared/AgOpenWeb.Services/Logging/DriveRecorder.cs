@@ -29,7 +29,7 @@ public sealed class DriveRecorder : IDisposable
     public const int MaxLines = 150_000;
 
     public const string Header = "t;east;north;fix;age;kmh;reverse;gpsHeading;imuHeading;imuRoll;dualHeading;wheel;aim;sent;offLineCm;steering;method;wheelbase;imuYawRate"
-        + ";routeOffCm;routeIndex;routeWork;routeToChangeM;toolEast;toolNorth;sections;smoothCm;smoothEastCm;smoothNorthCm;good;held;height;imuPitch";   // height: above the first fix written (m), not above the sea: that would say where it is
+        + ";routeOffCm;routeIndex;routeWork;routeToChangeM;toolEast;toolNorth;sections;smoothCm;smoothEastCm;smoothNorthCm;good;held;height;imuPitch;motorPwm";   // height: above the first fix written (m), not above the sea: that would say where it is
 
     private readonly ConfigurationStore _store;
     private readonly IGpsPipelineService _pipeline;
@@ -92,7 +92,7 @@ public sealed class DriveRecorder : IDisposable
             F(s.SpeedKmh, "0.00"), s.Reverse ? "1" : "0", F(Deg(double.IsNaN(s.GpsHeadingRad) ? s.HeadingRad : s.GpsHeadingRad), "0.000"),
             F(s.ImuHeadingDeg, "0.00"), F(s.RollDeg, "0.00"), "", F(s.WheelsDeg, "0.00"), guided ? F(r.Guidance!.SteerAngle, "0.00") : "",
             F(s.SentDeg, "0.00"), guided ? F(s.OffLineM * 100, "0.0") : "", s.Engaged ? "1" : "0", method, F(store.Vehicle.Wheelbase, "0.00"), "",
-            "", "", "", "", F(r.ToolEasting, "0.000"), F(r.ToolNorthing, "0.000"), "", "", "", "", s.GoodData ? "1" : "0", "", F(heightM, "0.000"), F(s.PitchDeg, "0.00"));
+            "", "", "", "", F(r.ToolEasting, "0.000"), F(r.ToolNorthing, "0.000"), "", "", "", "", s.GoodData ? "1" : "0", "", F(heightM, "0.000"), F(s.PitchDeg, "0.00"), F(s.MotorPwm, "0"));
     }
 
     private async Task WriteAsync()

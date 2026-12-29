@@ -90,6 +90,9 @@ public partial class RoughFieldWorkTests
         public Faults? Faults;
         /// <summary>How much it turned and steered on the line (deg/s, deg): to compare with recordings.</summary>
         public readonly List<double> Yaw = new(), Sent = new(), Shown = new();
+        /// <summary>How fast the wheels were moved on the line (deg/s, each fix's mean): what wears the motor.</summary>
+        public readonly List<double> WheelsDegS = new();
+        private double _angle = double.NaN, _travel, _travelAtHeld;
         public double Softness => Ground == Ground.Good ? 0.15 : 1;
         public readonly List<(double T, double Off, bool Bend)> Off = new();
         public SteerAutoTuner? Tuner;
@@ -359,6 +362,8 @@ public partial class RoughFieldWorkTests
         /// <summary>What the module reports, as AutoSteerService judges it.</summary>
         public void Module(double t, double angle, double setPoint, bool steers, bool drives)
         {
+            if (!double.IsNaN(_angle)) _travel += Math.Abs(angle - _angle);
+            _angle = angle;
             if (!steers) _runaway.NotSteering(t, angle);
             else if (!drives) _runaway.AddAtRest(t, angle, setPoint);
             else if (_runaway.Add(t, angle, setPoint)) Runaways.Add(FormattableString.Invariant($"{t:F1} s: {_runaway.LastTrace}"));
@@ -554,8 +559,12 @@ public partial class RoughFieldWorkTests
 
         public void Held(double t, double off, double shown, double sent, double h, IReadOnlyList<Vec3>? line, double e, double n)
         {
-            if (t - _heldT < 0.15) Yaw.Add(Math.IEEERemainder(h - _heldH, 2 * Math.PI) / D / (t - _heldT));
-            _heldT = t; _heldH = h; Sent.Add(sent);
+            if (t - _heldT < 0.15)
+            {
+                Yaw.Add(Math.IEEERemainder(h - _heldH, 2 * Math.PI) / D / (t - _heldT));
+                WheelsDegS.Add((_travel - _travelAtHeld) / (t - _heldT));
+            }
+            _heldT = t; _heldH = h; _travelAtHeld = _travel; Sent.Add(sent);
             if (t - _bendT > 0.95) { _bendT = t; _bend = line is { Count: > 4 } && TighterThan(200, line, e, n); }
             Off.Add((t, off, _bend));
             Shown.Add(shown);
@@ -863,6 +872,7 @@ public partial class RoughFieldWorkTests
                             text.Append(FormattableString.Invariant($"# implement {s} {ground} {(bend ? "bends" : "straight")} trailed {(r.Setup.Contains("trailed") ? 1 : 0)} slide {season.SlideCmPerDeg:F2} n {beside.Count} mean {beside.Average(o => o.Off) * 100:F2} p95 {Season.P95(beside.Select(o => o.Off)) * 100:F2} lean {beside.Average(o => Math.Abs(o.Lean)):F2} within5 {beside.Count(o => Math.Abs(o.Off) <= 0.05)}\n"));
                     foreach (var way in season.Landed.Where(w => w.Count > 0 && w[^1].Gone > 24))
                         text.Append(FormattableString.Invariant($"# landed {s} {ground} at {way[0].Off * 100:F0} most {way.Max(p => Math.Abs(p.Off)) * 100:F0} tool at {way[0].Tool * 100:F0} most {way.Max(p => Math.Abs(p.Tool)) * 100:F0} mean20 {way.Where(p => p.Gone <= 20).Average(p => Math.Abs(p.Tool)) * 100:F1} entry {(way.Any(p => p.In) ? Math.Abs(way.First(p => p.In).Tool) * 100 : -1):F0} from {(way.Any(p => p.In) ? way.First(p => p.In).Gone : -1):F1} tr {(season.Trailed ? 1 : 0)} settled {way.Where(p => Math.Abs(p.Tool) > 0.1).Select(p => p.Gone).DefaultIfEmpty(0).Max():F1}\n"));
+                    if (season.WheelsDegS.Count > 0) text.Append(FormattableString.Invariant($"# wheels {s} {ground} {season.WheelsDegS.Average():F2} deg/s\n"));
                     foreach (var a in season.Runaways) text.Append($"# runaway {s} {ground} {a}\n");
                     text.Append($"# zero {s} {ground}{season.Zeros}\n");
                     foreach (var f in r.Findings) text.Append($"! {s} {ground} {f.T:F0} s {f.What}: {f.Detail}\n");

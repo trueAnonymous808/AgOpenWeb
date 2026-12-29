@@ -27,6 +27,8 @@ public sealed record SteerSample
     public double RollDeg { get; init; } = double.NaN;
     /// <summary>The IMU's pitch as it reports it, degrees; NaN without an IMU. Only recorded.</summary>
     public double PitchDeg { get; init; } = double.NaN;
+    /// <summary>How hard the steering motor is driven as the module reports it (0 to 255); NaN without a module. Only recorded.</summary>
+    public double MotorPwm { get; init; } = double.NaN;
     /// <summary>The distance off the line (m, + right), as the tractor really runs.</summary>
     public double OffLineM { get; init; }
     /// <summary>The angle the module was steering to until this fix (degrees; a dead zone holds it); NaN: none.</summary>

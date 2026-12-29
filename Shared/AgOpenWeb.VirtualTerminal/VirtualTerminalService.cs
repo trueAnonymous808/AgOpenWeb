@@ -33,6 +33,7 @@ public sealed class VirtualTerminalService : IVirtualTerminalService, IDisposabl
     private AowLink? _link;
     private SlcanLink? _adapter;
     private TerminalKeys? _keys;
+    private ImplementFirst? _first;
     private int _session, _count = 1;
     private bool _disposed;
     private string _gateway = "", _adapterPort = "", _state = "off", _why = "", _gatewayName = "", _bus = "";
@@ -163,6 +164,9 @@ public sealed class VirtualTerminalService : IVirtualTerminalService, IDisposabl
 
     public void Activate(int terminal, ulong name)
     {
+        ImplementFirst? first;
+        lock (_gate) first = _first;
+        first?.Chosen(terminal, name);
         // A key goes to the implement that is shown: one still down belongs to the one shown until now.
         Keys()?.AbortAll(terminal);
         Call(terminal, vt => vt.ActivateAsync(name));
@@ -204,7 +208,7 @@ public sealed class VirtualTerminalService : IVirtualTerminalService, IDisposabl
             lock (_gate)
             {
                 oldStack = _stack; oldLink = _link; oldAdapter = _adapter; oldKeys = _keys;
-                _stack = null; _link = null; _adapter = null; _keys = null;
+                _stack = null; _link = null; _adapter = null; _keys = null; _first = null;
             }
             // Keys released first, then the link, then the terminals (the library's order).
             oldKeys?.AbortAll();
@@ -266,6 +270,12 @@ public sealed class VirtualTerminalService : IVirtualTerminalService, IDisposabl
         return stack;
     }
 
+    private ImplementFirst First(VirtualTerminalStack stack, TerminalKeys keys) => new(stack, (terminal, name) =>
+    {
+        keys.AbortAll(terminal);
+        Observe(stack.Terminals[terminal].ActivateAsync(name));
+    });
+
     // An slcan adapter on this device: no round trip or bus state to show; "connecting" while it
     // isn't there, with why (not plugged in, waiting for permission).
     private void ConnectAdapter(string adapter, int count)
@@ -278,6 +288,7 @@ public sealed class VirtualTerminalService : IVirtualTerminalService, IDisposabl
             var stack = NewStack(link.Send, count, packetsPerCts: 16);
             stack.Attach(link);
             var keys = new TerminalKeys(stack, link.Send, t => Observe(t));
+            var first = First(stack, keys);
             link.HandlerFailed += e => _log?.LogWarning(e, "VT adapter handler failed");
             link.Connected += _ => keys.OnLinkUp();
             link.Disconnected += (_, _) => keys.OnLinkDown();
@@ -286,7 +297,7 @@ public sealed class VirtualTerminalService : IVirtualTerminalService, IDisposabl
             link.OpenFailed += why => SetLink("connecting", why, null);
             stack.Start();
             link.Start();
-            lock (_gate) { _stack = stack; _adapter = link; _keys = keys; }
+            lock (_gate) { _stack = stack; _adapter = link; _keys = keys; _first = first; }
         }
         catch (Exception e)
         {
@@ -313,6 +324,7 @@ public sealed class VirtualTerminalService : IVirtualTerminalService, IDisposabl
             var stack = NewStack(link.Send, count);
             stack.Attach(link);
             var keys = new TerminalKeys(stack, link.Send, t => Observe(t));
+            var first = First(stack, keys);
             link.HandlerFailed += e => _log?.LogWarning(e, "VT link handler failed");
             link.Connected += _ => keys.OnLinkUp();
             link.Disconnected += (_, _) => keys.OnLinkDown();
@@ -335,7 +347,7 @@ public sealed class VirtualTerminalService : IVirtualTerminalService, IDisposabl
 
             stack.Start();
             link.Start();
-            lock (_gate) { _stack = stack; _link = link; _keys = keys; }
+            lock (_gate) { _stack = stack; _link = link; _keys = keys; _first = first; }
         }
         catch (Exception e)
         {

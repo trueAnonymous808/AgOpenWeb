@@ -2,6 +2,8 @@
 // Copyright (C) 2024-2026 AgOpenWeb Contributors
 // SPDX-License-Identifier: Apache-2.0
 
+using SharpIsoTerm;
+using SharpIsoTerm.Interop;
 using static AgOpenWeb.VirtualTerminal.Tests.TerminalWithImplement;
 
 namespace AgOpenWeb.VirtualTerminal.Tests;
@@ -28,5 +30,27 @@ public class VirtualTerminalLibraryTests
                 t.Terminal.EscapeAsync().GetAwaiter().GetResult();
             }
         });
+    }
+
+    // The task controller AgOpenWeb runs has pages of its own, and the library shows whose pages were ready first.
+    [TestCase(0)]
+    [TestCase(1)]
+    public void The_implement_is_shown_before_a_task_controllers_own_pages_unless_the_operator_chose_those(int controller)
+    {
+        using var t = new TerminalWithImplement(implements: 2, controller);
+        Until(() => t.Connected.Count(w => w.State == PoolState.Ready) == 2, "both are ready");
+        ulong tc = t.Connected.Single(w => ImplementFirst.IsTaskController(w.Name)).Name;
+        ulong implement = t.Connected.Single(w => w.Name != tc).Name;
+        Until(() => t.Shown == implement, "the implement is shown");
+        Thread.Sleep(300);
+        Assert.That(t.Shown, Is.EqualTo(implement), "and stays");
+
+        t.First.Chosen(0, tc);
+        t.Terminal.ActivateAsync(tc).GetAwaiter().GetResult();
+        Until(() => t.Shown == tc, "the one chosen is shown");
+        t.On(() => IsoShim.isoshim_test_show(0, Other));
+        t.On(() => IsoShim.isoshim_test_show(1, Other));
+        Thread.Sleep(300);
+        Assert.That(t.Shown, Is.EqualTo(tc), "and stays");
     }
 }
