@@ -35,7 +35,7 @@ public class DriveRecorderTests
     {
         FixQuality = 4,
         Altitude = 212.5 + t / 100,
-        Steer = new SteerSample { T = t, Easting = t, Northing = 2 * t, SpeedKmh = kmh, WheelsDeg = 1.5, PitchDeg = -0.8, Engaged = true, GoodData = true, Simulator = simulator },
+        Steer = new SteerSample { T = t, Easting = t, Northing = 2 * t, SpeedKmh = kmh, WheelsDeg = 1.5, PitchDeg = -0.8, MotorPwm = 87, Engaged = true, GoodData = true, Simulator = simulator },
     };
 
     private DriveRecorder Recorder(IGpsPipelineService pipeline)
@@ -62,7 +62,7 @@ public class DriveRecorderTests
         Assert.That(cells, Has.Length.EqualTo(DriveRecorder.Header.Split(';').Length));
         Assert.That((cells[0], cells[2], cells[3], cells[11], cells[15], cells[16]), Is.EqualTo(("4.000", "8.000", "4", "1.50", "1", "Pure pursuit")));
         // the height from the first fix on: how far above the sea it is would tell where the field lies
-        Assert.That((cells[^2], cells[^1], lines[^1].Split(';')[^2]), Is.EqualTo(("0.000", "-0.80", "0.059")));
+        Assert.That((cells[^3], cells[^2], cells[^1], lines[^1].Split(';')[^3]), Is.EqualTo(("0.000", "-0.80", "87", "0.059")));
     }
 
     [Test]

@@ -78,7 +78,7 @@ public class SmartSteeringPipelineTests
         double wheels = 0;
         var steer = Substitute.For<IAutoSteerService>();
         steer.LastSteerDataUtc.Returns(_ => DateTime.UtcNow);
-        steer.LastSteerData.Returns(_ => new SteerModuleData(wheels + sensorErrorDeg, 0, 0, false, false, false, false, 0));
+        steer.LastSteerData.Returns(_ => new SteerModuleData(wheels + sensorErrorDeg, 0, 0, false, false, false, false, 64));
         var fusion = Substitute.For<IGpsHeadingFusionService>();
         fusion.FuseHeading(default, default, default, default, default, default, default).ReturnsForAnyArgs(ci => ci.ArgAt<double>(0));
         var pipeline = new GpsPipelineService(gps, tool, new TrackGuidanceService(), new SectionControlService(tool, coverage, store),
@@ -412,6 +412,14 @@ public class SmartSteeringPipelineTests
             North(), new Vec3(1, -300, 0), 20);
         Assert.That(b.EverModel, Is.False);
         Assert.That(b.Angle, Is.EqualTo(a.Angle));
+    }
+
+    /// <summary>What a recording of the drive needs to tell a weak motor from a slow steering.</summary>
+    [Test]
+    public void How_hard_the_motor_is_driven_goes_with_the_fix()
+    {
+        var on = Drive(_ => { }, North(), new Vec3(0, -20, 0), 2);
+        Assert.That(on.Last!.Steer!.MotorPwm, Is.EqualTo(64));
     }
 
     [TestCase(SteerMethod.PurePursuit)]
