@@ -108,6 +108,13 @@ whose state a later file declares (`editDragIdx is not defined`). So `js/core.js
 and key on the window, in the capture phase, until `js/frame.js` sets `pageLoaded`
 (`InputWaitsForPageTests`). A script before `core.js` must not handle input.
 
+A tablet's WiFi may go while the page loads, so nothing on it is loaded only once
+(`BrokenLoadPageTests`). The script at the top of `index.html` sees to it: a picture that broke off
+is asked for again (`askAgain`; a picture made in a script needs `onerror = () => askAgain(img)`),
+and without one of its scripts or styles the page is loaded anew once the program answers. CanvasKit,
+the words of the language and the sounds are asked for again where they are loaded. The browser keeps
+`canvaskit.wasm`, named by its content (`CK_FILE` in `js/frame.js`): a new file there needs a new name.
+
 A new file goes in `js/` with a lower-case name, the licence header and its one-line purpose,
 and a `<script src="/js/<name>.js">` in `index.html` at its place in the order. CI fails if a
 file in `js/` or `css/` isn't loaded by `index.html`, or if `index.html` loads one that

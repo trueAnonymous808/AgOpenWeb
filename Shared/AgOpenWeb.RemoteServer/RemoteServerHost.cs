@@ -494,9 +494,11 @@ public sealed class RemoteServerHost
         server.MapGet("/manifest.webmanifest", () => SimpleWebServer.Response.Text(ReadAsset("manifest.webmanifest"), "application/manifest+json"));
 
         // CanvasKit (WASM Skia) — bundled locally for offline in-cab use. The wasm is
-        // served as application/wasm so the browser can streaming-compile it.
+        // served as application/wasm so the browser can streaming-compile it, and kept by the browser: 7 MB at every
+        // start over a tablet's WiFi. The page asks for it by its content (?v=, js/frame.js), so another one is never old.
         server.MapGet("/vendor/canvaskit.js", () => SimpleWebServer.Response.Text(ReadAsset("vendor.canvaskit.js"), "text/javascript"));
-        server.MapGet("/vendor/canvaskit.wasm", () => SimpleWebServer.Response.Bytes(ReadAssetBytes("vendor.canvaskit.wasm"), "application/wasm"));
+        server.MapGet("/vendor/canvaskit.wasm", () => SimpleWebServer.Response.Bytes(ReadAssetBytes("vendor.canvaskit.wasm"), "application/wasm",
+            new[] { ("Cache-Control", "public, max-age=31536000, immutable") }));
 
         // Right-nav toolbar icons (PNG/GIF), embedded from wwwroot/icons. Filename-only
         // (no path traversal); unknown names 404.

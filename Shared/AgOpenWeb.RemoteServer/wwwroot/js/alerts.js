@@ -172,7 +172,10 @@ const Sounds = (() => {
       .then(r => r.arrayBuffer())
       .then(b => new Promise((res, rej) => { const p = ctx.decodeAudioData(b, res, rej); if (p && p.then) p.then(res, rej); }))
       .then(buf => buffers.set(name, buf))
-      .catch(() => buffers.delete(name)); // fall back to the element path
+      .catch(e => { // fall back to the element path; what did not arrive (a TypeError) is asked for again
+        buffers.delete(name);
+        if (e instanceof TypeError) setTimeout(decodeInto, 3000, name);
+      });
   }
 
   function el(name) {

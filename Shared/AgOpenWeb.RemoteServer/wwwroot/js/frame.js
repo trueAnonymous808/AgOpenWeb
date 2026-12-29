@@ -225,16 +225,22 @@ function skFrame(ts) {
 // Start the connection and CanvasKit only now, with every script loaded: their callbacks reach into all of them.
 pageLoaded = true; // and the operator's input (core.js)
 transport.start();
-if (typeof CanvasKitInit === 'function') {
-  CanvasKitInit({ locateFile: f => '/vendor/' + f }).then(ck => {
+// CanvasKit is 7 MB: the browser keeps it, by this name (the beginning of the file's SHA-256: BrokenLoadPageTests). If its loading
+// breaks off, it is begun again: the map stayed black for good, with every button working.
+const CK_FILE = '?v=bd669c88';
+function loadCanvasKit(wait) {
+  CanvasKitInit({ locateFile: f => '/vendor/' + f + CK_FILE }).then(ck => {
     CK = ck;
     buildSkPaints();
     recreateSkSurface();
     ckStatus = skSurface ? 'ready (Skia WebGL)' : 'no WebGL surface';
+  }, e => {
+    ckStatus = 'load error: ' + e.message;
+    if (typeof WebAssembly === 'object') setTimeout(loadCanvasKit, wait, Math.min(wait * 2, 5000));
   }).catch(e => { ckStatus = 'load error: ' + e.message; });
-} else {
-  ckStatus = 'loader missing';
 }
+if (typeof CanvasKitInit === 'function') loadCanvasKit(500);
+else ckStatus = 'loader missing';
 // How this browser draws (alerts.js, for the bug report dump): once the frame rate has settled,
 // then every minute, so a reconnected or long-running page is current too.
 setTimeout(sendClientDiag, 10000);

@@ -133,16 +133,18 @@ const I18n = (() => {
     else observer.disconnect();
   }
 
-  async function fetchDict(code) {
+  async function fetchDict(code, seq) {
     // What "pt-BR" has no words for is shown in "pt".
     let words = null;
-    for (const c of code.includes('-') ? [code.split('-')[0], code] : [code]) {
+    for (const c of code.includes('-') ? [code.split('-')[0], code] : [code]) for (let left = 60; left > 0 && seq === loadSeq; left--) {
       try {
         const r = await fetch('/i18n/' + encodeURIComponent(c) + '.json', { cache: 'no-store' });
-        if (!r.ok) continue;
+        if (!r.ok) break;
+        const got = await r.json();
         words = words || {};
-        for (const [k, v] of Object.entries(await r.json())) if (v) words[k] = v;
-      } catch { /* offline or bad file: English */ }
+        for (const [k, v] of Object.entries(got)) if (v) words[k] = v;
+        break;
+      } catch { await new Promise(r => setTimeout(r, 1000)); } // it did not arrive: English, and asked for again for a minute
     }
     return words;
   }
@@ -152,7 +154,7 @@ const I18n = (() => {
     if (code === lang) return;
     lang = code;
     const seq = ++loadSeq;
-    const d = code === 'en' ? null : await fetchDict(code);
+    const d = code === 'en' ? null : await fetchDict(code, seq);
     if (seq !== loadSeq) return; // a newer choice won
     dict = d;
     try { localStorage.setItem('agopenweb.lang', code); } catch { /* private mode */ }

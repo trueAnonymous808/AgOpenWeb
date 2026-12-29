@@ -4,6 +4,31 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
   <title>AgOpenWeb Remote</title>
+  <script>
+    // What broke off while the page loaded (the tablet's WiFi gone for a moment) stayed missing until somebody loaded the
+    // page again. First on the page, so that it sees to every file after it.
+    // A picture is asked for again, more and more seldom.
+    function askAgain(img) {
+      const src = img.getAttribute('src'), n = img.asked = (img.asked || 0) + 1;
+      setTimeout(() => { if (img.getAttribute('src') === src) img.src = src; }, Math.min(500 * 2 ** n, 30000));
+    }
+    // Without one of its scripts or styles the page is dead in part (a menu that does not open): it is loaded anew, once the
+    // program answers (before, the browser's own error page would take its place), and not for ever: something may be keeping
+    // that one file out.
+    let anew = false;
+    function loadAnew() {
+      fetch('/', { cache: 'no-store' }).then(r => { if (r.ok) location.reload(); else throw r; }).catch(() => setTimeout(loadAnew, 1000));
+    }
+    function timesAnew(n) { try { if (n != null) sessionStorage.setItem('anew', n); return +sessionStorage.getItem('anew'); } catch { return 99; } }
+    addEventListener('error', e => {
+      const t = e.target;
+      if (t.tagName === 'IMG') { if ((t.getAttribute('src') || '').startsWith('/icons/')) askAgain(t); return; }
+      if (anew || document.readyState === 'complete' || !(t.tagName === 'SCRIPT' || t.rel === 'stylesheet')) return;
+      const n = timesAnew();
+      if (n < 10) { anew = true; timesAnew(n + 1); loadAnew(); }
+    }, true);
+    addEventListener('load', () => { if (!anew) timesAnew(0); });
+  </script>
   <!-- PWA: "Add to home screen" launches fullscreen (no browser tabs/URL bar). -->
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#0f1115">

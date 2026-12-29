@@ -266,6 +266,7 @@ let groundReadyNight = false, groundReadyDay = false;
 let skGroundNight = null, skGroundDay = null;
 groundImgNight.onload = () => { groundReadyNight = true; };
 groundImgDay.onload = () => { groundReadyDay = true; };
+groundImgNight.onerror = groundImgDay.onerror = e => askAgain(e.target);   // (index.html)
 groundImgNight.src = '/icons/GroundTextureDark.png';
 groundImgDay.src = '/icons/GroundTextureLight.png';
 
@@ -274,18 +275,21 @@ groundImgDay.src = '/icons/GroundTextureLight.png';
 const tractorImg = new Image();
 let tractorReady = false, skTractor = null;
 tractorImg.onload = () => { tractorReady = true; };
+tractorImg.onerror = () => askAgain(tractorImg);
 tractorImg.src = '/icons/TractorAoG.png';
 // Steerable front-wheel sprite (single wheel, drawn at both front-axle ends, rotated by
 // the live wheel angle) — FrontWheels.png.
 const frontWheelImg = new Image();
 let frontWheelReady = false, skFrontWheel = null;
 frontWheelImg.onload = () => { frontWheelReady = true; };
+frontWheelImg.onerror = () => askAgain(frontWheelImg);
 frontWheelImg.src = '/icons/FrontWheels.png';
 // Harvester + articulated body sprites (issue #88) — AgOpenGPS's AoG brand textures,
 // drawn with CVehicle's per-type layout in vehicleSk. Lazily turned into SkImages.
 function loadSprite(src) {
   const s = { img: new Image(), ready: false, sk: null };
   s.img.onload = () => { s.ready = true; };
+  s.img.onerror = () => askAgain(s.img);
   s.img.src = src;
   return s;
 }
@@ -380,6 +384,7 @@ const transport = RemoteTransport.create({
         imageryVer = s.imagery.version;
         const img = new Image();
         img.onload = () => { imageryImg = img; };
+        img.onerror = () => { if (imageryVer === s.imagery.version) askAgain(img); };
         img.src = '/backpic.png?v=' + s.imagery.version;
       }
     } else {
