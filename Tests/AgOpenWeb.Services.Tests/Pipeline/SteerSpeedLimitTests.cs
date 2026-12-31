@@ -34,6 +34,7 @@ public class SteerSpeedLimitTests
 {
     private GpsService _gpsService = null!;
     private GpsPipelineService _pipeline = null!;
+    private AutoSteerService _autoSteer = null!;
     private List<GpsCycleResult> _results = null!;
     private long _now;
 
@@ -55,7 +56,7 @@ public class SteerSpeedLimitTests
         var toolPosition = new ToolPositionService(config);
         var coverage = new CoverageMapService(config);
         var sectionControl = new SectionControlService(toolPosition, coverage, config);
-        var autoSteer = new AutoSteerService(new TrackGuidanceService(),
+        var autoSteer = _autoSteer = new AutoSteerService(new TrackGuidanceService(),
             Substitute.For<IUdpCommunicationService>(), _gpsService, config);
 
         var headingFusion = Substitute.For<IGpsHeadingFusionService>();
@@ -126,6 +127,22 @@ public class SteerSpeedLimitTests
         Drive(16);
         Assert.That(Last.AutoSteerDisengagedThisCycle, Is.True);
         Assert.That(Last.DisengageReason, Does.Contain("maximum"));
+    }
+
+    // The module was told only once the host loop had applied the cycle's result: held up by a save, it left the module
+    // steering up to a second after the limit had switched AutoSteer off.
+    [Test]
+    public void What_the_cycle_switches_off_is_off_in_the_next_pgn_without_the_host_loop()
+    {
+        _autoSteer.Start();
+        _autoSteer.Engage();
+        Engage(min: 0, max: 15);
+
+        Drive(10);
+        Assert.That(_autoSteer.IsEngaged, Is.True);
+        Drive(16);
+        Assert.That(_autoSteer.IsEngaged, Is.False);
+        _autoSteer.Stop();
     }
 
     [Test]

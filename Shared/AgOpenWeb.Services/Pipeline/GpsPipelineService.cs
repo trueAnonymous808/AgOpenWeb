@@ -849,6 +849,10 @@ public sealed class GpsPipelineService : IGpsPipelineService
             _autoSteerRules.IsOutOfBounds,
             toolInHeadland);
 
+        // What this cycle switched off is off in the next PGN 254. The host loop does it too once it applies the result, but
+        // held up by a save it left the module steering up to a second longer.
+        if (autoSteerDisengaged) _autoSteerService.Disengage();
+
         // ── Step 13: the PGNs ────────────────────────────────────────────
         SendPgns(data, pos, headingPlane, driftedEasting, driftedNorthing, headingRad, hasActiveField, driftE, driftN);
 
@@ -878,6 +882,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
             autoSteerDisengaged = true;
             disengageReason = "AutoSteer disengaged - RTK fix lost";
             lock (_stateLock) _autoSteerEngaged = false;
+            _autoSteerService.Disengage(); // in the next PGN 254, as above
         }
 
         // ── Step 15: the snapshot. The section arrays first ──────────────
