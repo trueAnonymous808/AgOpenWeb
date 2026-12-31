@@ -171,7 +171,7 @@ jobs:
 
       - name: Run ViewModels Tests
         if: env.CODE == 'true'
-        run: dotnet test Tests/AgOpenWeb.ViewModels.Tests/ -c Release --verbosity normal
+        run: dotnet test Tests/AgOpenWeb.ViewModels.Tests/ --verbosity normal
 
       - name: Run RemoteServer Tests
         if: env.CODE == 'true'
@@ -275,6 +275,10 @@ jobs:
 
       - name: Run host-loop budgets
         run: dotnet test Tests/AgOpenWeb.VehicleToolScenarios.Tests/ -c Release --filter "TestCategory=HotPath" --verbosity normal
+
+      # What only the optimised build has: an exception filter that writes over a lock's mark.
+      - name: Run the look for locks an exception filter keeps
+        run: dotnet test Tests/AgOpenWeb.ViewModels.Tests/ -c Release --filter "FullyQualifiedName~FilterKeepsNoLock" --verbosity normal
 
   # The simulated machines at work and the U-turn planner: an hour on one machine in Debug, so in Release
   # and shared out. What these filters take is what the Service Tests step above leaves out.

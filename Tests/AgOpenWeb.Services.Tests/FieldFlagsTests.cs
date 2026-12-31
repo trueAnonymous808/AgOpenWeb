@@ -56,12 +56,14 @@ public class FieldFlagsTests
         Assert.That(flags.Items[0].Name, Is.EqualTo("Stone"));
     }
 
+#if DEBUG
     [Test]
     public void A_write_off_the_host_loop_throws_in_a_debug_build()
     {
         var flags = new FieldFlags(new OtherThread());
         Assert.Throws<InvalidOperationException>(() => flags.Add(1, 2));
     }
+#endif
 
     /// <summary>A host loop the caller is not on.</summary>
     private sealed class OtherThread : AgOpenWeb.Services.Interfaces.IUiDispatcher
