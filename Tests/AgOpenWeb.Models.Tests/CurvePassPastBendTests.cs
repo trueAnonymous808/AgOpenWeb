@@ -104,13 +104,11 @@ public class CurvePassPastBendTests
         var driven = CurveProcessing.ExtendPass(CurveProcessing.CurvePass(curve, offset, minTurnRadius: radius));
         Assert.That(Length(driven), Is.EqualTo(Length(pass)).Within(6));
         Assert.That(driven.Max(p => FarFrom(pass, p)), Is.LessThan(1.0), "beside the pass only where it cuts a corner");
-        for (int i = 2; i < driven.Count; i++)
+        for (int i = 2; i < driven.Count - 2; i++)     // over four metres, as LimitTurnRadius measures it
         {
-            double a = Math.Atan2(driven[i - 1].Easting - driven[i - 2].Easting, driven[i - 1].Northing - driven[i - 2].Northing);
-            double b = Math.Atan2(driven[i].Easting - driven[i - 1].Easting, driven[i].Northing - driven[i - 1].Northing);
-            double turned = Math.Abs(Math.IEEERemainder(b - a, 2 * Math.PI));
-            double way = (GeometryMath.Distance(driven[i - 2], driven[i - 1]) + GeometryMath.Distance(driven[i - 1], driven[i])) / 2;
-            Assert.That(turned, Is.LessThan(way / radius * 1.3 + 0.02), $"bend at {i}");
+            var (p, q, r) = (driven[i - 2], driven[i], driven[i + 2]);
+            double turned = Math.Abs(Math.IEEERemainder(Math.Atan2(r.Easting - q.Easting, r.Northing - q.Northing) - Math.Atan2(q.Easting - p.Easting, q.Northing - p.Northing), 2 * Math.PI));
+            Assert.That(turned, Is.LessThan(GeometryMath.Distance(p, r) / 2 / radius * 1.1 + 0.005), $"bend at {i}");
         }
     }
 

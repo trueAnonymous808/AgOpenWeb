@@ -193,8 +193,9 @@ public class SteerSpeedLimitTests
     [Test]
     public void WhereThereIsNoPass_AutoSteerGoesOff_AfterASecond()
     {
-        // inside a bend of 10 m radius with a 6 m tool the second pass is not there (AgOpenGPS: CNoLineWatch)
-        var points = Enumerable.Range(0, 61).Select(i => new Vec3(10 * Math.Sin(i * 0.05), 10 * Math.Cos(i * 0.05), 0)).ToList();
+        // inside a bend of 10 m radius with a 6 m tool the second pass is not there (AgOpenGPS: CNoLineWatch); the bend goes
+        // round past 180 degrees, or the pass would be there further out, between the curve's run-ons as they part
+        var points = Enumerable.Range(0, 75).Select(i => new Vec3(10 * Math.Sin(i * 0.05), 10 * Math.Cos(i * 0.05), 0)).ToList();
         var bend = new AgOpenWeb.Models.Track.Track { Name = "Bend", Type = AgOpenWeb.Models.Track.TrackType.Curve, Points = CurveProcessing.CalculateHeadings(points), IsVisible = true, IsActive = true };
         int pass = CurveProcessing.CreateOffsetCurve(bend.Points, 12).Count == 0 ? 2 : -2;
         var clock = new AgOpenWeb.Models.Timing.TestClock();
