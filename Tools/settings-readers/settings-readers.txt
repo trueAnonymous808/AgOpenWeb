@@ -345,6 +345,7 @@ autosteer.maxSteerAngle
   app      PgnBuilder.BuildVehicleGeometryPgn
   app      PlannerInputsFromApp.Build  (via VehicleConfig.MinTurningRadius > ConfigurationStore.PassCornerRadius)
   app      SmartSteeringStep.Finish
+  app      SmartSteeringStep.StepBend
   app      SteerAutoTuner.SeenNow
   app      SteerAutoTuner.SimulationAccepts
   app      TurnSettings (initializer)  (via VehicleConfig.MinTurningRadius > ConfigurationStore.PassCornerRadius)

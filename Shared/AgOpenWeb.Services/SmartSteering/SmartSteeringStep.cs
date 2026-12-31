@@ -327,7 +327,7 @@ internal sealed class SmartSteeringStep
         if (!ShareUsed) { _bendExtraDeg = 0; return; }
         _bendTrim.Learn(_t, _turnShare.Turning(wheels + _offsetDeg, v * 3.6), _imuHeadingDeg, v, wheelbase, v * 3.6 > 3 && _moduleHere && _goodData);
         double want = Math.Atan(wheelbase * _curve.At(_path, v * (DeadTimeS + WheelLagS))) * 180 / Math.PI;
-        double now = _bendTrim.ExtraDeg(want);
+        double now = _bendTrim.ExtraDeg(want, Math.Abs(_turnShare.Turning(Math.Sign(want) * Math.Abs(_store.Vehicle.MaxSteerAngle), v * 3.6)));
         _bendExtraDeg = dt > 1 ? now : _bendExtraDeg + (now - _bendExtraDeg) * Math.Min(1, dt / 0.3);
     }
 

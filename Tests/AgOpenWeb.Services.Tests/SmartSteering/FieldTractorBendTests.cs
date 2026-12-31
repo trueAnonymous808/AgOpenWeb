@@ -206,6 +206,9 @@ namespace AgOpenWeb.Services.Tests.SmartSteering
             Assert.That(trim.ExtraDeg(10), Is.EqualTo(2.5).Within(0.2), "12.5 reckoned with make the 10 wanted (this one turns without the lag of a real one)");
             Assert.That(trim.ExtraDeg(-10), Is.EqualTo(0).Within(0.1));
             Assert.That(trim.ExtraDeg(0), Is.EqualTo(0));
+            // a kink no tractor can drive: never more on top than what is lost of its whole turning, or no angle is left to steer with
+            Assert.That(trim.ExtraDeg(65, 30), Is.EqualTo(6).Within(0.5));
+            Assert.That(trim.ExtraDeg(10, 30), Is.EqualTo(2.5).Within(0.2));
             // straight on, nothing measured: what was known stays
             for (int i = 0; i < 100; i++, t += 0.1) trim.Learn(t, 0.5, heading, 2, L, true);
             Assert.That(trim.ExtraDeg(10), Is.EqualTo(2.5).Within(0.2));

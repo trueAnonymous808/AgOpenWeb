@@ -64,11 +64,15 @@ namespace AgOpenWeb.Services.SmartSteering
             part[side] += (seen - part[side]) * Math.Min(1, dt / TauS);
         }
 
-        /// <summary>How much more turning (degrees) than the bend wants the model has to be asked for, so that the tractor makes it.</summary>
-        public double ExtraDeg(double wantDeg)
+        /// <summary>
+        /// How much more turning (degrees) than the bend wants the model has to be asked for, so that the tractor makes it. mostDeg:
+        /// the most turning there is to ask for. A kink in a contour wants 65 degrees: 30 more on top of that left the
+        /// steering no angle at all, the model failed and Pure Pursuit steered on.
+        /// </summary>
+        public double ExtraDeg(double wantDeg, double mostDeg = 90)
         {
             double p = part[wantDeg > 0 ? 0 : 1];
-            return wantDeg * p / (1 - p);
+            return Math.Max(-mostDeg, Math.Min(mostDeg, wantDeg / (1 - p))) * p;
         }
     }
 }
