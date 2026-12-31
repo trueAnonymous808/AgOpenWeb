@@ -365,9 +365,11 @@ public sealed class TurnSearch
         }
         var answer = own;
         bool settled = true;
-        // Along the obstacle's own outline first: taken while it is worth what a line kept is (KeptLineWorth,
-        // KeptLineGivesUp). Held to costing no more than the search's own, one pass in three at an obstacle kept its
-        // own line and the lines lay metres apart again. Where the search found nothing the outline is weighed against
+        // Along the obstacle's own outline first: taken while it costs no more than a line kept may (KeptLineWorth)
+        // and leaves no more of the pass unworked than the search's own. (With KeptLineGivesUp's two metres more,
+        // seven in ten of the ways round that differed left more of the pass than before.) Held to costing no more than the
+        // search's own, one pass in three at an obstacle kept its own line and the lines lay metres apart again.
+        // Where the search found nothing the outline is weighed against
         // what the lines of the other passes give (below): taken unweighed it left up to 31 m more of a pass unworked.
         bool onOutline = false;
         TurnAnswer? outline = null;
@@ -375,7 +377,7 @@ public sealed class TurnSearch
         {
             outline = AlongTheOutline(asked, from, to, cancel);
             if (cancel.IsCancellationRequested) return CalledOff();
-            if (outline != null && own.Path != null && Worth(outline, own))
+            if (outline != null && own.Path != null && Worth(outline, own) && Unworked(outline) <= Unworked(own))
             {
                 answer = outline with { Report = own.Report };
                 onOutline = true;

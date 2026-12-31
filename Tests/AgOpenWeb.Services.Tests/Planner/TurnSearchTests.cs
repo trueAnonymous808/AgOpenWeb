@@ -226,6 +226,38 @@ public class TurnSearchTests
         Assert.That(shares.Count(x => x.Share >= 0.75), Is.GreaterThanOrEqualTo(10), "of the thirteen ways round, on a line shared");
     }
 
+    [Test]
+    public void Going_along_an_obstacles_outline_leaves_no_more_of_the_field_unworked()
+    {
+        // The outline is every pass's line round the obstacle, and was taken with up to two metres more of a pass left
+        // unworked than the search's own way: 32 m more over this field.
+        double Unworked(bool round)
+        {
+            var plain = PlannerCorpus.Inputs(PlannerCorpus.Field("I01 blob"), 0, PlannerCorpus.Rigs.First(r => r.Name == "3m-r6"), false);
+            var planner = TurnPlanner.Make(plain with { Search = plain.Search with { RoundTheObstacle = round } });
+            var range = planner.PassRange!.Value;
+            double left = 0; int found = 0;
+            for (int pass = range.Lowest; pass <= range.Highest; pass++)
+            {
+                var st = planner.Stretches(pass).ToList();
+                for (int i = 0; i + 1 < st.Count; i++)
+                    foreach (var way in new[] { Along.WithTrack, Along.AgainstTrack })
+                    {
+                        var (from, to) = way == Along.WithTrack ? (st[i], st[i + 1]) : (st[i + 1], st[i]);
+                        if (!from.Allows(way) || !to.Allows(way) || from.EndAhead(way).Cause != EndCause.Obstacle) continue;
+                        var answer = planner.Turn(new TurnRequest(from.Id, way, to.Id, way));
+                        if (answer.Path == null) continue;
+                        found++;
+                        left += Math.Abs(from.Exit(way) - answer.LeavesAt) + Math.Abs(answer.LandsAt - to.Entry(way));
+                    }
+            }
+            Console.WriteLine(F($"{(round ? "along the outline" : "the search's own")}: {found} ways round, {left:F0} m of the passes left"));
+            Assert.That(found, Is.GreaterThanOrEqualTo(56));
+            return left;
+        }
+        Assert.That(Unworked(true), Is.LessThanOrEqualTo(Unworked(false) + 5));
+    }
+
     /// <summary>A field 700 by 1000 m with an AB line north along its west side and a long-tipped obstacle its passes
     /// cut on the slant: a 16 m trailed tool, radius 8 m, 2 m from the boundary.</summary>
     private static PlannerInputs LongTip() => new(
