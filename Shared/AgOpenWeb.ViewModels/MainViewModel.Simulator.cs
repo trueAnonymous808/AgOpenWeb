@@ -352,6 +352,7 @@ public partial class MainViewModel
         // Reinitialize simulator with new coordinates
         _simulatorService.Initialize(new AgOpenWeb.Models.Wgs84(latitude, longitude));
         _simulatorService.StepDistance = 0;
+        SimulatorSpeedKph = 0; // it stands there: the bar said the old speed until the next touch
 
         // Clear LocalPlane so it will be recreated with new origin on next GPS data update
         _simulatorLocalPlane = null;
