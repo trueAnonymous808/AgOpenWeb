@@ -42,7 +42,7 @@ public interface ISteerMachineLoopService
     /// Windows' default 15.6 ms timer granularity runs a requested 100 Hz loop at about 65 Hz,
     /// which stretches every seconds-based section delay by the same factor. 0 until a full
     /// second has been measured, always 0 for a hand-driven loop, and 0 again while the loop is
-    /// running but has stopped ticking (a subscriber that blocks or throws).
+    /// running but has stopped ticking (a subscriber that blocks).
     /// </summary>
     double MeasuredHz { get; }
 
@@ -54,7 +54,7 @@ public interface ISteerMachineLoopService
 
     /// <summary>
     /// True while the loop says it is running but has stopped ticking — a subscriber that blocks
-    /// or throws leaves it so, and nothing behind it is being steered or switched. Time counts
+    /// leaves it so (one that throws ends only its own tick), and nothing behind it is being steered or switched. Time counts
     /// from <see cref="Start"/>, so a loop whose task never got scheduled reads stalled too,
     /// rather than as healthy with no rate yet. This is also what tells "reports no rate because
     /// it is stuck" apart from "reports no rate because its first second has not passed":

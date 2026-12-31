@@ -147,6 +147,8 @@ public sealed class WebBackend
         sp.GetRequiredService<IBatteryService>().Start();
         sp.GetRequiredService<IAutoSteerService>().Start(); // Enable zero-copy GPS pipeline
         sp.GetRequiredService<IGpsPipelineService>().Start(); // the background GPS processing pipeline
+        if (sp.GetService<Services.Pipeline.ControlTick>() is { } tick && sp.GetService<IUiDispatcher>() is { } hostLoop)
+            tick.Failing += () => hostLoop.Post(() => vm.ReportFailure("The sections are off because of a fault in the program. Send a bug report, then close the program and start it again."));
         sp.GetService<ISteerMachineLoopService>()?.Start(); // the 100 Hz control loop (#313)
         // Chart data collection from the start, so a chart opened mid-session shows recent
         // history (rolling buffers of a few hundred points).

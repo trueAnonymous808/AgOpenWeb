@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using AgOpenWeb.Models.Timing;
 using AgOpenWeb.Services.Interfaces;
 using AgOpenWeb.Services.Threading;
+using Microsoft.Extensions.Logging;
 
 namespace AgOpenWeb.Services.Pipeline;
 
@@ -43,8 +44,13 @@ public sealed class SteerMachineLoopService : ISteerMachineLoopService, IDisposa
     private double _measuredHz;
     private double _worstTickMs;
 
-    public SteerMachineLoopService(double frequencyHz = 100.0)
+    private readonly ILogger<SteerMachineLoopService>? _logger;
+    private long _failedTicks;
+    private long _failureLoggedTs;
+
+    public SteerMachineLoopService(double frequencyHz = 100.0, ILogger<SteerMachineLoopService>? logger = null)
     {
+        _logger = logger;
         if (frequencyHz <= 0)
             throw new ArgumentOutOfRangeException(nameof(frequencyHz),
                 "FrequencyHz must be positive");
@@ -68,7 +74,7 @@ public sealed class SteerMachineLoopService : ISteerMachineLoopService, IDisposa
 
     /// <summary>
     /// True while the loop claims to be running but no tick has arrived for several periods. A
-    /// subscriber that blocks or throws leaves it exactly so, and a loop whose task was never
+    /// subscriber that blocks leaves it exactly so, and a loop whose task was never
     /// scheduled looks the same — both must not go on being reported as healthy. The last healthy
     /// rate must not then be shown as the current one either: a readout that says 100 Hz while
     /// nothing is being steered is worse than no readout. False when the loop is stopped: the rate
@@ -160,13 +166,25 @@ public sealed class SteerMachineLoopService : ISteerMachineLoopService, IDisposa
             {
                 var timestamp = Clock.Current.GetTimestamp();
                 Measure(timestamp);
-                Ticked?.Invoke(timestamp);
+                // A tick that fails is one tick. It ended the loop for good: no PGN 254, 239 or 229 until the program was
+                // started again, with AutoSteer still shown on.
+                try { Ticked?.Invoke(timestamp); }
+                catch (Exception ex) { TickFailed(ex, timestamp); }
             }
         }
         catch (OperationCanceledException)
         {
             // Normal shutdown path.
         }
+    }
+
+    // In the log once a second: at 100 Hz a lasting fault would fill it.
+    private void TickFailed(Exception ex, long timestamp)
+    {
+        _failedTicks++;
+        if (_failureLoggedTs != 0 && Clock.Current.ElapsedSeconds(_failureLoggedTs, timestamp) < 1.0) return;
+        _failureLoggedTs = timestamp;
+        _logger?.LogError(ex, "[Control loop] A tick failed ({Failed} since the start)", _failedTicks);
     }
 
     /// <summary>

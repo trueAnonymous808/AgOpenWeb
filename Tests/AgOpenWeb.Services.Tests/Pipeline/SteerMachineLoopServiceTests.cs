@@ -101,6 +101,26 @@ public class SteerMachineLoopServiceTests
         if (OperatingSystem.IsWindows()) me.PriorityClass = _priority;
     }
 
+    // One tick that failed ended the loop for good: no PGN 254, 239 or 229 until the program was started again.
+    [Test]
+    public void A_tick_that_fails_does_not_end_the_loop()
+    {
+        using var loop = new SteerMachineLoopService(frequencyHz: 50);
+        int ticks = 0;
+        using var five = new ManualResetEventSlim();
+        loop.Ticked += _ =>
+        {
+            int n = Interlocked.Increment(ref ticks);
+            if (n >= 5) five.Set();
+            if (n <= 2) throw new InvalidOperationException("a fault in the tick");
+        };
+
+        loop.Start();
+
+        Assert.That(five.Wait(TimeSpan.FromSeconds(5)), Is.True, $"the loop stopped after {ticks} tick(s)");
+        Assert.That(loop.IsStalled, Is.False);
+    }
+
     [Test]
     public void Constructor_RejectsNonPositiveFrequency()
     {

@@ -830,7 +830,7 @@ public class AutoSteerService : IAutoSteerService
     public void SetMachineState(ulong sectionBits, bool isInUTurn, byte hydLiftState = 0, bool outOfBounds = false,
         bool toolInHeadland = false)
     {
-        _state.SectionStates = sectionBits;
+        SetSectionBits(sectionBits);
         _state.IsInUTurn = isInUTurn;
         _state.HydLiftState = hydLiftState;
         _state.GeoStopState = outOfBounds ? (byte)1 : (byte)0; // PGN 239 byte 9 (#494)
@@ -840,7 +840,16 @@ public class AutoSteerService : IAutoSteerService
     // The tool wholly in the headland: no tram lights (AgOpenGPS OpenGL.Designer.cs zeroes tram.controlByte).
     private bool _toolInHeadland;
 
-    public void SetSectionBits(ulong sectionBits) => _state.SectionStates = sectionBits;
+    public void SetSectionBits(ulong sectionBits) => _state.SectionStates = _sectionsHeldOff ? 0 : sectionBits;
+
+    private volatile bool _sectionsHeldOff;
+
+    /// <inheritdoc/>
+    public void SetSectionsHeldOff(bool held)
+    {
+        _sectionsHeldOff = held;
+        if (held) _state.SectionStates = 0; // (each tick: the GPS cycle may have been writing them as it began)
+    }
 
     // How fast the implement's tips go, in tenths of m/s as PGN 229 carries them (bytes 13 and 14): the left
     // tip (the left edge of section 1) in the low byte, the right tip (the right edge of the last section) in the high

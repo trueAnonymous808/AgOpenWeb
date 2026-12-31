@@ -108,6 +108,49 @@ public class ControlTickTests
         _autoSteer.Received(1).SetSectionBits(Arg.Is<ulong>(b => (b & 0b100UL) != 0));
     }
 
+    // A fault in the sections' work stopped the PGNs too: the module steered on its last ones, and the sections stayed
+    // as they were. They go out all the same, and after half a second of it with every section off.
+    [Test]
+    public void A_fault_in_the_sections_sends_the_pgns_all_the_same_and_after_half_a_second_every_section_off()
+    {
+        var gps = new GpsService();
+        var sent = new List<byte[]>();
+        var udp = Substitute.For<IUdpCommunicationService>();
+        udp.When(u => u.SendToModules(Arg.Any<byte[]>())).Do(c => sent.Add((byte[])c.Arg<byte[]>().Clone()));
+        var autoSteer = new AutoSteerService(new TrackGuidanceService(), udp, gps, ConfigurationStore.Instance);
+        autoSteer.Start();
+        _estimator.GetLatestSnapshot().Returns(new PoseSnapshot(new Vec2(10, 20), 0.5, 3, 0, 0, 0));
+        _sections.GetSectionBits64().Returns(0b101UL);
+        var tick = new ControlTick(_tool, _sections, autoSteer, _estimator);
+        int told = 0;
+        tick.Failing += () => told++;
+        void Run(int ticks) { for (int i = 0; i < ticks; i++) try { tick.Run(i); } catch (InvalidOperationException) { } }
+        byte Sections() => sent.Last(p => p[3] == 254)[11];
+
+        Run(1);
+        Assert.That(Sections(), Is.EqualTo(0b101));
+
+        bool failing = true;
+        _sections.When(s => s.Update(Arg.Any<Vec3>(), Arg.Any<double>(), Arg.Any<double>(), Arg.Any<double>()))
+            .Do(_ => { if (failing) throw new InvalidOperationException("a fault"); });
+        sent.Clear();
+        Run(10);
+        Assert.That(sent.Count(p => p[3] == 254), Is.EqualTo(10), "PGN 254 of the failed ticks");
+        Assert.That(Sections(), Is.EqualTo(0b101), "a moment's fault leaves the sections as they were");
+        Assert.That(told, Is.Zero);
+
+        Run(50);
+        autoSteer.SetMachineState(0b101UL, isInUTurn: false); // the GPS cycle writes them as well
+        Run(1);
+        Assert.That(Sections(), Is.Zero, "the sections after half a second");
+        Assert.That(told, Is.EqualTo(1), "told once");
+
+        failing = false;
+        Run(1);
+        Assert.That(Sections(), Is.EqualTo(0b101), "the sections once the tick works again");
+        autoSteer.Stop();
+    }
+
 #if DEBUG
     [Test]
     public void A_tick_entered_while_one_runs_fails_in_debug_builds()

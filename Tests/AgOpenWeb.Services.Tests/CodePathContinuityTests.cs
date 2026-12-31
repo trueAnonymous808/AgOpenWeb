@@ -76,12 +76,15 @@ public class CodePathContinuityTests
     public void ControlTick_HandsSectionBitsToTheSender_BeforeItSends()
     {
         var src = File.ReadAllText(Path.Combine(RepoRoot(), "Shared", "AgOpenWeb.Services", "Pipeline", "ControlTick.cs"));
-        int start = src.IndexOf("void RunTick(", StringComparison.Ordinal);
-        Assert.That(start, Is.GreaterThan(0), "ControlTick.RunTick not found; update this test");
-        var body = src.Substring(start, src.IndexOf("\n    }", start, StringComparison.Ordinal) - start);
-        int set = body.IndexOf("_autoSteerService.SetSectionBits(", StringComparison.Ordinal);
-        int send = body.IndexOf("_autoSteerService.SendPgnsForControlTick(", StringComparison.Ordinal);
-        Assert.That(set >= 0 && send > set,
+        string Body(string method)
+        {
+            int start = src.IndexOf("void " + method + "(", StringComparison.Ordinal);
+            Assert.That(start, Is.GreaterThan(0), $"ControlTick.{method} not found; update this test");
+            return src.Substring(start, src.IndexOf("\n    }", start, StringComparison.Ordinal) - start);
+        }
+        int work = Body("RunTick").IndexOf("WorkOutSections(", StringComparison.Ordinal);
+        int send = Body("RunTick").IndexOf("_autoSteerService.SendPgnsForControlTick(", StringComparison.Ordinal);
+        Assert.That(work >= 0 && send > work && Body("WorkOutSections").Contains("_autoSteerService.SetSectionBits("),
             "The 100 Hz control tick must call IAutoSteerService.SetSectionBits before " +
             "SendPgnsForControlTick. Without it PGN 254/239/229 repeat the section bits of the " +
             "last GPS cycle, and a section edge waits up to one GPS period (#311).");

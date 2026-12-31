@@ -121,7 +121,35 @@ public sealed class ControlTick
 #endif
     }
 
+    /// <summary>The tool and the sections could not be worked out for half a second: every section is off now. Raised once,
+    /// on the loop's thread, until a tick works again.</summary>
+    public event Action? Failing;
+
+    // Half a second of ticks that failed one after another.
+    private const int FailedTicksToHoldOff = 50;
+    private int _failedInARow;
+
+    // The PGNs go out whatever became of the tool and the sections: without them the module steered on its last ones, with
+    // nobody looking whether the guidance still came (SendPgnsForControlTick does).
     private void RunTick(long timestampTicks)
+    {
+        try
+        {
+            WorkOutSections(timestampTicks);
+            _failedInARow = 0;
+        }
+        catch
+        {
+            _failedInARow++;
+            _autoSteerService.SetSectionsHeldOff(_failedInARow >= FailedTicksToHoldOff);
+            _autoSteerService.SendPgnsForControlTick();
+            if (_failedInARow == FailedTicksToHoldOff) Failing?.Invoke();
+            throw; // the loop writes it in the log
+        }
+        _autoSteerService.SendPgnsForControlTick();
+    }
+
+    private void WorkOutSections(long timestampTicks)
     {
         // Only run the section/tool pipeline once a GPS sample exists; before
         // then the estimator returns default(InterpolatedPose) which would
@@ -151,9 +179,10 @@ public sealed class ControlTick
         // Hand this tick's section bits to the sender (#311). The GPS cycle writes them
         // too, but only once per fix; an edge decided here, or a section button tapped
         // between fixes, must not wait for the next one.
-        _autoSteerService.SetSectionBits(_sectionControlService.GetSectionBits64());
+        ulong bits = _sectionControlService.GetSectionBits64();
+        if (_failedInARow > 0) _autoSteerService.SetSectionsHeldOff(false); // worked out again
+        _autoSteerService.SetSectionBits(bits);
         _autoSteerService.SetToolTipSpeeds(_tipSpeeds.LeftMps, _tipSpeeds.RightMps);
-        _autoSteerService.SendPgnsForControlTick();
     }
 
     // The implement's left and right tips' speed (PGN 229 bytes 13 and 14, as AgOpenGPS): the left edge of section 1
