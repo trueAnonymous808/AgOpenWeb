@@ -2038,6 +2038,8 @@
   "The field could not be saved: the storage is full.": "The field could not be saved: the storage is full.",
   "The field has no boundary": "The field has no boundary",
   "The field is created at this position.": "The field is created at this position.",
+  "The field was not opened and nothing in it changed: open it again.": "The field was not opened and nothing in it changed: open it again.",
+  "The field's file could not be read, it may be in use by another program.": "The field's file could not be read, it may be in use by another program.",
   "The field's lines could not be read.": "The field's lines could not be read.",
   "The file of the field {field} was damaged and there is no copy of it: its boundary and guidance lines are gone, the worked area is kept.": "The file of the field {field} was damaged and there is no copy of it: its boundary and guidance lines are gone, the worked area is kept.",
   "The file of the job {job} was damaged: its copy from before the last change is in use.": "The file of the job {job} was damaged: its copy from before the last change is in use.",

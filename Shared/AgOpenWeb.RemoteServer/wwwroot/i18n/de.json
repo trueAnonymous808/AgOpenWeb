@@ -611,6 +611,8 @@
   "Test Mode": "Testmodus",
   "Testing connection...": "Verbindung wird getestet...",
   "The field is created at this position.": "Das Feld wird an dieser Position angelegt.",
+  "The field was not opened and nothing in it changed: open it again.": "Das Feld wurde nicht geöffnet und nichts daran geändert: bitte noch einmal öffnen.",
+  "The field's file could not be read, it may be in use by another program.": "Die Datei des Feldes ließ sich nicht lesen, vielleicht wird sie gerade von einem anderen Programm benutzt.",
   "The field's lines could not be read.": "Die Linien des Feldes ließen sich nicht lesen.",
   "the operator": "der Bediener",
   "The simulator is supplying the position; no sentence is being received.": "Der Simulator liefert die Position; es wird kein Datensatz empfangen.",

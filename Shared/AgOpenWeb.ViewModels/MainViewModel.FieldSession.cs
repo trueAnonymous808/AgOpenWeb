@@ -21,8 +21,11 @@ public partial class MainViewModel
     {
         public string FieldPath { get; } = fieldPath;
         public string FieldName { get; } = fieldName;
-        /// <summary>The field as read from its folder; null when it could not be read.</summary>
+        /// <summary>The field as read from its folder; null when there was none.</summary>
         public Field? LoadedField { get; set; }
+        /// <summary>The field's file is there and could not be read: the field is not opened. Opened all the same, with no
+        /// origin and no boundary, its close would write that over the whole one.</summary>
+        public bool NotRead { get; set; }
         public Boundary? Boundary { get; set; }
         /// <summary>The field made active (the one read, or a new one when it could not be).</summary>
         public Field Field { get; set; } = null!;

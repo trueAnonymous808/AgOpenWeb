@@ -1940,6 +1940,8 @@
   "The field could not be saved: the storage is full.": "Fältet kunde inte sparas: lagringen är full.",
   "The field has no boundary": "Fältet har ingen gräns",
   "The field is created at this position.": "Fältet skapas vid denna position.",
+  "The field was not opened and nothing in it changed: open it again.": "Fältet öppnades inte och inget i det har ändrats: öppna det igen.",
+  "The field's file could not be read, it may be in use by another program.": "Fältets fil kunde inte läsas, den kanske används av ett annat program.",
   "The field's lines could not be read.": "Fältets linjer kunde inte läsas.",
   "The file of the field {field} was damaged and there is no copy of it: its boundary and guidance lines are gone, the worked area is kept.": "Filen för fältet {field} var skadad och det finns ingen kopia: gräns och styrlinjer är borta, den bearbetade ytan behålls.",
   "The file of the job {job} was damaged: its copy from before the last change is in use.": "Filen för jobbet {job} var skadad: kopian från före senaste ändringen används.",

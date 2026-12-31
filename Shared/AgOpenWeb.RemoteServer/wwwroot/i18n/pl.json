@@ -636,6 +636,8 @@
   "Testing connection...": "Sprawdzanie połączenia...",
   "Texture Moves": "Ruch tekstury",
   "The field is created at this position.": "Pole zostanie utworzone w tym miejscu.",
+  "The field was not opened and nothing in it changed: open it again.": "Pole nie zostało otwarte i nic się w nim nie zmieniło: otwórz je ponownie.",
+  "The field's file could not be read, it may be in use by another program.": "Nie udało się odczytać pliku pola, być może używa go inny program.",
   "The field's lines could not be read.": "Nie udało się odczytać linii pola.",
   "the operator": "operator",
   "Tilt toward horizon (3D)": "Pochylenie do horyzontu (3D)",

@@ -1943,6 +1943,8 @@
   "The field could not be saved: the storage is full.": "Peltoa ei voitu tallentaa: tallennustila on täynnä.",
   "The field has no boundary": "Pellolla ei ole rajaa",
   "The field is created at this position.": "Pelto luodaan tähän sijaintiin.",
+  "The field was not opened and nothing in it changed: open it again.": "Peltoa ei avattu eikä mitään siinä muutettu: avaa se uudelleen.",
+  "The field's file could not be read, it may be in use by another program.": "Pellon tiedostoa ei voitu lukea, toinen ohjelma saattaa käyttää sitä.",
   "The field's lines could not be read.": "Pellon ajolinjoja ei voitu lukea.",
   "The file of the field {field} was damaged and there is no copy of it: its boundary and guidance lines are gone, the worked area is kept.": "Pellon {field} tiedosto vioittui eikä siitä ole kopiota: sen raja ja ajolinjat ovat poissa, työstetty alue säilyy.",
   "The file of the job {job} was damaged: its copy from before the last change is in use.": "Tehtävän {job} tiedosto vioittui: käytössä on kopio ennen viimeistä muutosta.",

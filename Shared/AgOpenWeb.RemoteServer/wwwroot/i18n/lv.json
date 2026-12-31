@@ -718,6 +718,8 @@
   "Test Mode": "Testa režīms",
   "Testing connection...": "Notiek savienojuma pārbaude...",
   "The field is created at this position.": "Lauks tiek izveidots šajā pozīcijā.",
+  "The field was not opened and nothing in it changed: open it again.": "Lauks netika atvērts, un nekas tajā nav mainīts: atveriet to vēlreiz.",
+  "The field's file could not be read, it may be in use by another program.": "Lauka failu nevarēja nolasīt, iespējams, to izmanto cita programma.",
   "The field's lines could not be read.": "Lauka līnijas nevarēja nolasīt.",
   "the operator": "operators",
   "The simulator is supplying the position; no sentence is being received.": "Simulators nodrošina pozīciju; netiek saņemts neviens teikums.",

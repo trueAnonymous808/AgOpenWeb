@@ -51,6 +51,58 @@ public class FieldLinesNotReadTests
         ConfigurationStore.SetInstance(new ConfigurationStore());
     }
 
+    /// <summary>Held from before it was opened, the field opened with no origin and no boundary, and its close wrote the field
+    /// back at 0, 0. Tried on the packed program, with a field of 6.9 ha.</summary>
+    [Test]
+    public async Task A_field_whose_file_is_held_is_not_opened_and_stays_as_it_is()
+    {
+        var vm = new MainViewModelBuilder { FieldService = _fields }.Build();
+        var told = new List<string>();
+        vm.FailureReported += told.Add;
+        var file = Path.Combine(_dir, "field.geojson");
+        var before = File.ReadAllBytes(file);
+
+        using (new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            await vm.OpenFieldStartingNewJobAsync(_dir, "F", "Spraying", "");
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.IsFieldOpen, Is.False);
+            Assert.That(vm.State.Field.ActiveField, Is.Null);
+            Assert.That(told, Has.Some.Contains("may be in use by another program"));
+        });
+
+        await vm.CloseFieldAsync();
+        Assert.That(_fields.FlushWrites(TimeSpan.FromSeconds(10)), Is.True);
+        Assert.That(File.ReadAllBytes(file), Is.EqualTo(before), "nothing was written");
+
+        // Let go, it opens as ever.
+        await vm.OpenFieldAsync(_dir, "F");
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.IsFieldOpen, Is.True);
+            Assert.That(vm.State.Field.OriginLatitude, Is.EqualTo(52));
+            Assert.That(vm.SavedTracks.Select(t => t.Name), Is.EqualTo(new[] { "AB1" }));
+        });
+        await vm.CloseFieldAsync();
+    }
+
+    /// <summary>An AgOpenGPS file beside it that cannot be taken over: the field itself is whole, and its origin was lost the
+    /// same way.</summary>
+    [Test]
+    public async Task A_field_with_an_AgOpenGPS_file_that_cannot_be_read_beside_it_keeps_its_place()
+    {
+        var vm = new MainViewModelBuilder { FieldService = _fields }.Build();
+        var flags = Path.Combine(_dir, "Flags.txt");
+        File.WriteAllText(flags, "$Flags\n1\n");
+
+        using (new FileStream(flags, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            await vm.OpenFieldAsync(_dir, "F");
+        Assert.That(vm.IsFieldOpen, Is.True);
+        await vm.CloseFieldAsync();
+
+        Assert.That(GeoJsonFieldService.Load(_dir).field.Origin.Latitude, Is.EqualTo(52));
+    }
+
     [Test]
     public async Task Lines_that_could_not_be_read_are_not_deleted_by_the_close()
     {

@@ -716,6 +716,8 @@
   "Testing connection...": "Testuojamas ryšys...",
   "Texture Moves": "Tekstūra judanti",
   "The field is created at this position.": "Laukas bus sukurtas šioje pozicijoje.",
+  "The field was not opened and nothing in it changed: open it again.": "Laukas neatidarytas ir niekas jame nepakeista: atidarykite jį iš naujo.",
+  "The field's file could not be read, it may be in use by another program.": "Lauko failo perskaityti nepavyko, galbūt jį naudoja kita programa.",
   "The field's lines could not be read.": "Lauko linijų perskaityti nepavyko.",
   "the operator": "operatorius",
   "The simulator is supplying the position; no sentence is being received.": "Simuliatorius perduoda padėtį; jokie struktūriniai duomenys(pranešimai) negaunami.",

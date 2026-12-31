@@ -1017,6 +1017,8 @@
   "TBT": "TBT",
   "Test Connection": "Verbinding testen",
   "The field is created at this position.": "Het veld wordt op deze positie gemaakt.",
+  "The field was not opened and nothing in it changed: open it again.": "Het veld is niet geopend en er is niets aan veranderd: open het opnieuw.",
+  "The field's file could not be read, it may be in use by another program.": "Het bestand van het veld kon niet worden gelezen, misschien is het in gebruik door een ander programma.",
   "The field's lines could not be read.": "De lijnen van het veld konden niet worden gelezen.",
   "The implement's screens were refused.": "De schermen van het werktuig zijn geweigerd.",
   "The modules are on {m}.x, this device is on {h}.x. Send moves the modules to {h}.x.": "De modules zijn op {m}.x, dit apparaat is op {h}.x. Verzenden zet de modules op {h}.x.",

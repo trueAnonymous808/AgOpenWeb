@@ -1941,6 +1941,8 @@
   "The field could not be saved: the storage is full.": "Câmpul nu s-a putut salva: stocarea e plină.",
   "The field has no boundary": "Câmpul nu are limită",
   "The field is created at this position.": "Câmpul se creează în această poziție.",
+  "The field was not opened and nothing in it changed: open it again.": "Câmpul nu a fost deschis și nimic nu s-a schimbat în el: deschideți-l din nou.",
+  "The field's file could not be read, it may be in use by another program.": "Fișierul câmpului nu a putut fi citit, poate îl folosește alt program.",
   "The field's lines could not be read.": "Liniile câmpului nu au putut fi citite.",
   "The file of the field {field} was damaged and there is no copy of it: its boundary and guidance lines are gone, the worked area is kept.": "Fișierul câmpului {field} era deteriorat și nu există copie: limita și liniile de ghidare s-au pierdut, suprafața lucrată se păstrează.",
   "The file of the job {job} was damaged: its copy from before the last change is in use.": "Fișierul lucrării {job} era deteriorat: se folosește copia dinaintea ultimei modificări.",

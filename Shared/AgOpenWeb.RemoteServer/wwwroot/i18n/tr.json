@@ -1941,6 +1941,8 @@
   "The field could not be saved: the storage is full.": "Tarla kaydedilemedi: depolama dolu.",
   "The field has no boundary": "Tarlanın sınırı yok",
   "The field is created at this position.": "Tarla bu konumda oluşturulur.",
+  "The field was not opened and nothing in it changed: open it again.": "Tarla açılmadı ve içinde hiçbir şey değişmedi: yeniden açın.",
+  "The field's file could not be read, it may be in use by another program.": "Tarlanın dosyası okunamadı, başka bir program kullanıyor olabilir.",
   "The field's lines could not be read.": "Tarlanın çizgileri okunamadı.",
   "The file of the field {field} was damaged and there is no copy of it: its boundary and guidance lines are gone, the worked area is kept.": "{field} tarlasının dosyası hasarlıydı ve kopyası yok: sınırı ve kılavuz çizgileri gitti, işlenen alan korundu.",
   "The file of the job {job} was damaged: its copy from before the last change is in use.": "{job} işinin dosyası hasarlıydı: son değişiklikten önceki kopyası kullanılıyor.",

@@ -1408,7 +1408,16 @@ public partial class MainViewModel : ObservableObject
         {
             var opening = new FieldOpening(fieldPath, fieldName);
             foreach (var step in OpenSteps)
+            {
                 await step.Run(opening);
+                if (!opening.NotRead) continue;
+                _pendingNewJob = null;
+                _pendingResumeJob = null;
+                _pendingFieldOnly = false;
+                ClearFieldState();
+                ReportFailure("The field's file could not be read, it may be in use by another program. The field was not opened and nothing in it changed: open it again.");
+                break;
+            }
         }
         catch (Exception ex)
         {

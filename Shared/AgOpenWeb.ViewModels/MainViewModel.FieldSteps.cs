@@ -102,7 +102,7 @@ public partial class MainViewModel
         Field? loadedField = null;
         try
         {
-            var fieldInfo = loadedField = _fieldService.LoadField(fieldPath);
+            var fieldInfo = loadedField = ReadField(fieldPath);
 
             // Recovery: if the field has no origin or a zero origin, fall
             // back to field.origin — a separate file written at field-
@@ -135,9 +135,21 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "[Field] Could not load field {FieldName}", fieldName);
+            o.NotRead = loadedField == null && Services.GeoJson.GeoJsonFieldService.Exists(fieldPath);
         }
         o.LoadedField = loadedField;
         return Task.CompletedTask;
+    }
+
+    private Field ReadField(string fieldPath)
+    {
+        try { return _fieldService.LoadField(fieldPath); }
+        catch (Exception ex) when (Services.GeoJson.GeoJsonFieldService.Exists(fieldPath))
+        {
+            // An AgOpenGPS file beside it that can't be taken over: the field itself may be whole.
+            _logger.LogWarning(ex, "[Field] Read without the other files in {Folder}", Path.GetFileName(fieldPath));
+            return Services.GeoJson.GeoJsonFieldService.Load(fieldPath).field;
+        }
     }
 
     private Task OpenActiveField(FieldOpening o)

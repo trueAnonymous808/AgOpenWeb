@@ -660,6 +660,8 @@
   "Testing connection...": "Testando conexão...",
   "Texture Moves": "Mover texturas",
   "The field is created at this position.": "O campo foi criado nesta posição.",
+  "The field was not opened and nothing in it changed: open it again.": "O campo não foi aberto e nada nele mudou: abra-o novamente.",
+  "The field's file could not be read, it may be in use by another program.": "Não foi possível ler o ficheiro do campo, talvez esteja a ser usado por outro programa.",
   "The field's lines could not be read.": "Não foi possível ler as linhas do campo.",
   "the operator": "O operador",
   "Tilt toward horizon (3D)": "Inclinar em direção ao horizonte (3D)",

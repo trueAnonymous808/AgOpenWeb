@@ -661,6 +661,8 @@
   "Testing connection...": "Kapcsolat tesztelése...",
   "Texture Moves": "Mozgó mintázat",
   "The field is created at this position.": "A tábla ebben a pozícióban jön létre.",
+  "The field was not opened and nothing in it changed: open it again.": "A tábla nem nyílt meg, és semmi sem változott benne: nyisd meg újra.",
+  "The field's file could not be read, it may be in use by another program.": "A tábla fájlját nem sikerült beolvasni, lehet, hogy egy másik program használja.",
   "The field's lines could not be read.": "A tábla nyomvonalait nem sikerült beolvasni.",
   "the operator": "a kezelő",
   "Tilt toward horizon (3D)": "Döntés a horizont felé (3D)",
