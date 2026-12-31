@@ -191,7 +191,91 @@ public sealed class TurnSearch
         double step = _in.Search.StepLength;
         double start = notBefore != null ? back : end - dir * Math.Floor((end - back) * dir / step + 1e-9) * step;
         var asked = new Question(from.Id.Pass, way, start, end, to, landWay, null, from);
-        return notBefore == null && IsRound(from, way, to, landWay) ? Round(asked, from, to, maxPoses, cancel, knownLinesOnly) : Answer(asked, maxPoses, cancel);
+        if (notBefore == null && IsRound(from, way, to, landWay)) return Round(asked, from, to, maxPoses, cancel, knownLinesOnly);
+        if (AlongTheEdge(asked) is not { } along) return Answer(asked, maxPoses, cancel);
+        // The long way round (into a bay the search's turn crosses the mouth of): the search's turn is the turn where
+        // the one along the edge is more than EdgeTurnAtMost times as long. Only asked where it is that much longer
+        // than the plain turn, which no turn between the two passes is much shorter than.
+        if (along.Length <= EdgeTurnAtMost * along.PlainLength) return along;
+        var across = Answer(asked, maxPoses, cancel);
+        if (across.Report.Stop == SearchStop.Cancelled) return across;
+        return across.Path != null && along.Length > EdgeTurnAtMost * across.Length ? across : along with { Report = along.Report with { Poses = across.Report.Poses } };
+    }
+
+    // ── A wide turn: along the edge of the field ────────────────────────────────────────────────
+    // Onto a pass more than twice the radius away the turn is AgOpenGPS's wide turn (Plans/UTURN_WIDE_TURN_PLAN.md):
+    // a bend out of the pass, along the turn line with its corners rounded at the radius, and a bend into the other
+    // pass. The operator sets how far from the fence that is (with it at half the tram width a sprayer's wheels stay
+    // on the headland's tram line), and the search's shortest turn cut across where the line slants or bends. It is
+    // no shape of its own: the line is given to the search as a line kept (as a way round an obstacle follows the
+    // one beside it), and all the rules of a turn are asked of the whole. Where it breaks one (an obstacle, a bend
+    // tighter than the radius, longer than the longest turn) the search's turn is the turn, as before.
+    // Beside a hard fence the tractor cannot be on the turn line: the implement keeps the U-turn distance too. The
+    // line is then the nearest the rig can drive: further in by the implement's reach to the side, and, where the
+    // implement's end swings out in a corner, the first of a few lines further in that it fits on.
+
+    /// <summary>A bend onto the edge line or off it has no more straight in it than this, metres: it is the bend
+    /// alone, as near as the places it is tried between (half a metre apart) allow.</summary>
+    public const double EdgeJoinStraight = 1.0;
+
+    /// <summary>A turn along the edge is taken while it is no more than this many times as long as the search's
+    /// own turn.</summary>
+    public const double EdgeTurnAtMost = 1.5;
+
+    // And turns no further than the two headings differ and this, radians.
+    private const double EdgeJoinTurning = 0.15;
+    // The line is this much further in than the U-turn distance: a pose on the distance itself reads short of it.
+    private const double EdgeLineIn = 0.15;
+    // Beside a hard fence: the lines tried, this much further in than the implement's reach to the side.
+    private static readonly double[] HardEdgeIn = { EdgeLineIn, 1, 2, 4 };
+
+    private EdgeLine[]? _edges;
+
+    /// <summary>The line a wide turn of this planner runs along (the first tried, beside a hard fence).</summary>
+    internal EdgeLine EdgeLine => Edges()[0];
+
+    /// <summary>The lines a wide turn of this planner may run along, in the order tried (one, but beside a hard fence).</summary>
+    internal IReadOnlyList<EdgeLine> EdgeLines => Edges();
+
+    private EdgeLine[] Edges()
+    {
+        if (Volatile.Read(ref _edges) is { } made) return made;
+        var tool = _in.Rig.Tool;
+        double reach = tool.Width / 2 + Math.Abs(tool.Offset);
+        var lines = _in.Field.FenceIsHard
+            ? HardEdgeIn.Select(more => new EdgeLine(_in.Field.Fence, _fromBoundary + reach + more, _r)).ToArray()
+            : new[] { new EdgeLine(_in.Field.Fence, _fromBoundary + EdgeLineIn, _r) };
+        return Interlocked.CompareExchange(ref _edges, lines, null) ?? lines;
+    }
+
+    /// <summary>The wide turn the question has, along the edge of the field; null when it is not a wide turn or
+    /// has none (the search's turn is then the turn).</summary>
+    private TurnAnswer? AlongTheEdge(in Question asked)
+    {
+        if (!_in.Search.AlongTheEdge || asked.Way == asked.LandWay) return null;
+        int k = asked.Pass, k2 = asked.To.Id.Pass;
+        if (Math.Abs(_in.SteerOffset(k2, asked.LandWay) - _in.SteerOffset(k, asked.Way)) <= 2 * _r) return null;
+        int dir = (int)asked.Way, landDir = (int)asked.LandWay;
+        var leaving = new List<Vec2>();
+        for (double s = asked.EndAt; (s - asked.StartAt) * dir >= -1e-9; s -= dir * PointSpacing)
+        {
+            var p = _table.PointOn(k, s, asked.Way);
+            leaving.Add(new Vec2(p.Easting, p.Northing));
+        }
+        var landing = new List<Vec2>();
+        double enter = asked.To.Entry(asked.LandWay), exit = asked.To.Exit(asked.LandWay);
+        for (double s = enter; (exit - s) * landDir >= -1e-9 && (s - enter) * landDir <= LandBack[^1]; s += landDir * PointSpacing)
+        {
+            var p = _table.PointOn(k2, s, asked.LandWay);
+            landing.Add(new Vec2(p.Easting, p.Northing));
+        }
+        foreach (var edge in Edges())
+        {
+            if (edge.Between(leaving, landing, _longest) is not { Count: >= 4 } line) continue;
+            var along = Run(asked with { Kept = line, Edge = true }, _longest, 0, CancellationToken.None).Answer;
+            if (along.Path != null) return along;
+        }
+        return null;
     }
 
     // The question Find asks of an end with no place given.
@@ -214,6 +298,8 @@ public sealed class TurnSearch
         !IsRound(from, way, to, landWay) || _rounds.ContainsKey((from.Id, way, maxPoses ?? 0));
 
     // ── The ways round one obstacle, on one line ────────────────────────────────────────────────
+    // First the obstacle's own outline ("A way round: along the obstacle's outline", below); what follows is for a
+    // way round the outline gives nothing better for.
     // The passes an obstacle cuts are each taken round it, and each search finds its own line beside it: a few
     // metres apart, one cutting back sooner than the next (a bug report of 15 Dec 2026). A driver goes round by
     // the line already there. So the way round is asked of the pass beside this one whose gap at the obstacle is
@@ -279,11 +365,27 @@ public sealed class TurnSearch
         }
         var answer = own;
         bool settled = true;
+        // Along the obstacle's own outline first: taken while it is worth what a line kept is (KeptLineWorth,
+        // KeptLineGivesUp). Held to costing no more than the search's own, one pass in three at an obstacle kept its
+        // own line and the lines lay metres apart again. Where the search found nothing the outline is weighed against
+        // what the lines of the other passes give (below): taken unweighed it left up to 31 m more of a pass unworked.
+        bool onOutline = false;
+        TurnAnswer? outline = null;
+        if (_in.Search.RoundTheObstacle)
+        {
+            outline = AlongTheOutline(asked, from, to, cancel);
+            if (cancel.IsCancellationRequested) return CalledOff();
+            if (outline != null && own.Path != null && Worth(outline, own))
+            {
+                answer = outline with { Report = own.Report };
+                onOutline = true;
+            }
+        }
         TurnAnswer CalledOff() => TurnAnswer.Refused(new TurnRefusal(RefusalReason.Cancelled), own.Report with { Stop = SearchStop.Cancelled }) with { PlainLength = own.PlainLength };
         var (lo, hi) = way == Along.WithTrack ? (from, to) : (to, from);
         bool followed = false;
         // The line of the pass beside it; where that pass has no way round, of the one beside that, and so on.
-        for (var wider = WiderBeside(lo, hi); wider is { } w && w.Lo.Allows(way) && w.Hi.Allows(way); wider = WiderBeside(w.Lo, w.Hi))
+        for (var wider = onOutline ? null : WiderBeside(lo, hi); wider is { } w && w.Lo.Allows(way) && w.Hi.Allows(way); wider = WiderBeside(w.Lo, w.Hi))
         {
             var (wFrom, wTo) = way == Along.WithTrack ? (w.Lo, w.Hi) : (w.Hi, w.Lo);
             TurnAnswer? beside;
@@ -301,7 +403,7 @@ public sealed class TurnSearch
         }
         // The widest gap's line: the other way's, driven backwards, where it is the cheaper.
         var back = way == Along.WithTrack ? Along.AgainstTrack : Along.WithTrack;
-        if (!followed && settled && to.Allows(back) && from.Allows(back))
+        if (!onOutline && !followed && settled && to.Allows(back) && from.Allows(back))
         {
             var otherKey = (to.Id, back, maxPoses ?? 0);
             if (!_own.TryGetValue(otherKey, out var other))
@@ -343,8 +445,14 @@ public sealed class TurnSearch
             if (free.Report.Stop == SearchStop.Cancelled) return CalledOff();
             if (free.Path != null) answer = free.Length <= _longest ? free with { Report = own.Report } : answer with { Refusal = answer.Refusal with { Needed = free.Length } };
         }
+        if (!onOutline && outline != null && own.Path == null && (answer.Path == null || Worth(outline, answer)))
+            answer = outline with { Report = own.Report };
         if (settled && !cancel.IsCancellationRequested) _rounds.TryAdd(key, answer);
         return answer;
+
+        // A line offered is taken over a way round while it costs no more than KeptLineWorth times as much and leaves
+        // no more than KeptLineGivesUp more of the pass unworked.
+        bool Worth(TurnAnswer line, TurnAnswer than) => Cost(line) <= KeptLineWorth * Cost(than) && Unworked(line) <= Unworked(than) + KeptLineGivesUp;
 
         // What a way round costs: its metres in the body of the field, and the pass it leaves unworked at either end.
         double Unworked(TurnAnswer a) => Math.Abs(from.Exit(way) - a.LeavesAt) + Math.Abs(a.LandsAt - to.Entry(way));
@@ -355,6 +463,58 @@ public sealed class TurnSearch
             for (int i = 1; i < a.Path!.Count; i++) turned += Math.Abs(Math.IEEERemainder(a.Path[i].Heading - a.Path[i - 1].Heading, 2 * Math.PI));
             return _in.Search.BodyCost * a.Length + _in.Search.EarlyTurnCost * Unworked(a) + _in.Search.ExcessTurnCost * Math.Max(0, turned - 2 * Math.PI);
         }
+    }
+
+    // ── A way round: along the obstacle's outline ───────────────────────────────────────────────
+    // The line every pass an obstacle cuts can take is the obstacle's own: its outline moved out by what the implement
+    // needs (its reach to the side and the U-turn distance, as beside a hard fence), going round its corners at that
+    // distance and across where it draws back at the radius. Given to the search as a line kept, either way round the
+    // obstacle, the cheaper taken; all the rules of a turn are asked of the whole. Where the implement's end swings
+    // out at a corner the first of a few lines further out that it fits on. The search's own way round is one search's
+    // luck: the same field with the passes 0.4 m over gave a way round 70 m off an obstacle where it had kept within
+    // 30 m (391 m for 383 m), the passes beside followed it, and a pass the search found nothing for in its poses took
+    // the other way's line backwards and came back onto the pass 60 m late (#1309).
+
+    // The outline is taken within this of where the pass stops and of where it starts again, with this much more of
+    // it at either end for the bends onto it and off it, metres.
+    private const double OutlineWithin = 40, OutlineMore = 30;
+    private EdgeLine[][]? _outlines;
+
+    // The obstacles' outlines, each moved out by what the implement needs and by the same more as beside a hard fence,
+    // in the order tried.
+    private EdgeLine[][] Outlines()
+    {
+        if (Volatile.Read(ref _outlines) is { } made) return made;
+        var tool = _in.Rig.Tool;
+        double reach = tool.Width / 2 + Math.Abs(tool.Offset);
+        var lines = HardEdgeIn.Select(more => _in.Field.Obstacles.Select(o => new EdgeLine(o, _fromBoundary + reach + more, _r, outward: true)).ToArray()).ToArray();
+        return Interlocked.CompareExchange(ref _outlines, lines, null) ?? lines;
+    }
+
+    /// <summary>The way round along the obstacle's outline, the cheaper of the two ways round it; null when there is
+    /// none (or the question was called off).</summary>
+    private TurnAnswer? AlongTheOutline(in Question asked, Stretch from, Stretch to, CancellationToken cancel)
+    {
+        var way = asked.Way;
+        var a = _table.PointOn(asked.Pass, from.Exit(way), way); var b = _table.PointOn(asked.Pass, to.Entry(way), way);
+        Vec2 stops = new(a.Easting, a.Northing), starts = new(b.Easting, b.Northing);
+        foreach (var lines in Outlines())
+        {
+            TurnAnswer? best = null; double bestCost = 0;
+            foreach (var line in lines)
+                for (int step = 1; step >= -1; step -= 2)
+                {
+                    if (line.Around(stops, starts, step, OutlineWithin, OutlineMore, _longest) is not { Count: >= 4 } kept) continue;
+                    var joined = Run(asked with { Kept = kept }, _longest, 0, cancel).Answer;
+                    if (cancel.IsCancellationRequested) return null;
+                    if (joined.Path == null) continue;
+                    double cost = _in.Search.BodyCost * joined.Length
+                        + _in.Search.EarlyTurnCost * (Math.Abs(from.Exit(way) - joined.LeavesAt) + Math.Abs(joined.LandsAt - to.Entry(way)));
+                    if (best == null || cost < bestCost) { best = joined; bestCost = cost; }
+                }
+            if (best != null) return best;
+        }
+        return null;
     }
 
     /// <summary>The gap of a pass beside this one that lies by this gap and is wider (of two as wide, the lower
@@ -401,8 +561,9 @@ public sealed class TurnSearch
 
     /// <summary>One question: the pass driven from <paramref name="StartAt"/> to <paramref name="EndAt"/>, anywhere
     /// between which the turn may leave it, and where it lands (near <paramref name="LandNear"/>, or with none at the
-    /// end the stretch is entered at). With <paramref name="Kept"/>, no search: the way round along that line.</summary>
-    private readonly record struct Question(int Pass, Along Way, double StartAt, double EndAt, Stretch To, Along LandWay, double? LandNear, Stretch? From, IReadOnlyList<Vec3>? Kept = null);
+    /// end the stretch is entered at). With <paramref name="Kept"/>, no search: the way round along that line; with
+    /// <paramref name="Edge"/> that line is the edge of the field (a wide turn), joined by the bend alone.</summary>
+    private readonly record struct Question(int Pass, Along Way, double StartAt, double EndAt, Stretch To, Along LandWay, double? LandNear, Stretch? From, IReadOnlyList<Vec3>? Kept = null, bool Edge = false);
 
     private TurnAnswer Answer(in Question q, int? maxPoses, CancellationToken cancel)
     {
@@ -487,7 +648,16 @@ public sealed class TurnSearch
         if (asked.LandNear is { } nearTo) enter = landDir > 0 ? Math.Max(nearTo, enter) : Math.Min(nearTo, enter);
         var landings = new List<Landing>();
         double most = 0;
-        foreach (double back in LandBack)
+        // A wide turn along the edge lands where its bend off the line ends: the places are as near each other as
+        // the line's points (a pass that meets the line at a slant is joined well back from its end).
+        IEnumerable<double> backs = LandBack;
+        if (asked.Edge)
+        {
+            var fine = new List<double>();
+            for (double back = 0; back <= LandBack[^1]; back += PointSpacing) fine.Add(back);
+            backs = fine;
+        }
+        foreach (double back in backs)
         {
             double s = enter + landDir * back;
             if ((to.Exit(landWay) - s) * landDir < room) break;
@@ -707,8 +877,17 @@ public sealed class TurnSearch
                 double turned = Math.Abs(Math.IEEERemainder(kept[i].Th - kept[i - 1].Th, 2 * Math.PI));
                 tight[i] = tight[i - 1] + (turned > 1e-9 && along[i] - along[i - 1] < 0.95 * r * turned ? 1 : 0);
             }
+            // Along the edge of the field the bends are tried between places half as far apart and no further off than
+            // a bend reaches, and with no straight to speak of: the turn is on the line from the pass to the pass, and
+            // does not cut to it or from it across the field.
+            bool edge = asked.Edge;
+            int stride = edge ? 1 : 2;
+            double farthest = edge ? 2 * r + 2 : FarthestJoin;
+            bool Joins(in DubinsCurve.Parts parts, double fromTh, double toTh) =>
+                !edge || ((parts.Radii - parts.Turning) * r <= EdgeJoinStraight
+                    && parts.Turning <= Math.Abs(Math.IEEERemainder(toTh - fromTh, 2 * Math.PI)) + EdgeJoinTurning);
             var places = new List<(double S, double X, double Y, double Th)>();
-            for (double s = end1; (s - sStart) * dir >= -1e-9; s -= dir * ds)
+            for (double s = end1; (s - sStart) * dir >= -1e-9; s -= dir * (edge ? PointSpacing : ds))
             {
                 var q = On1(s);
                 if (Fits(q.X, q.Y, q.Th, _rig.Start(Pose(q.X, q.Y, q.Th)))) places.Add((s, q.X, q.Y, q.Th));
@@ -730,16 +909,16 @@ public sealed class TurnSearch
             }
             var onCost = new double[n]; var onCurve = new List<(double X, double Y, double Th)>?[n]; var onFrom = new int[n];
             var offCost = new double[n]; var offCurve = new List<(double X, double Y, double Th)>?[n]; var offTo = new int[n];
-            for (int i = 0; i < n; i += 2)
+            for (int i = 0; i < n; i += stride)
             {
                 var at = kept[i];
                 tries.Clear();
                 for (int pi = 0; pi < places.Count; pi++)
                 {
                     var from = places[pi];
-                    if (Sq(from.X - at.X) + Sq(from.Y - at.Y) > FarthestJoin * FarthestJoin) continue;
+                    if (Sq(from.X - at.X) + Sq(from.Y - at.Y) > farthest * farthest) continue;
                     for (int kind = 0; kind < DubinsCurve.Kinds; kind++)
-                        if (DubinsCurve.TryMake((DubinsCurve.Kind)kind, from.X, from.Y, from.Th, at.X, at.Y, at.Th, r, out var parts) && parts.Turning <= MostJoinTurning)
+                        if (DubinsCurve.TryMake((DubinsCurve.Kind)kind, from.X, from.Y, from.Th, at.X, at.Y, at.Th, r, out var parts) && parts.Turning <= MostJoinTurning && Joins(parts, from.Th, at.Th))
                             tries.Add((LeaveCost((end1 - from.S) * dir) + bodyCost * parts.Radii * r, parts, pi));
                 }
                 tries.Sort(static (p, q) => p.Cost.CompareTo(q.Cost));
@@ -753,9 +932,9 @@ public sealed class TurnSearch
                 for (int gi = 0; gi < landings.Count; gi++)
                 {
                     var g = landings[gi];
-                    if (Sq(g.X - at.X) + Sq(g.Y - at.Y) > FarthestJoin * FarthestJoin) continue;
+                    if (Sq(g.X - at.X) + Sq(g.Y - at.Y) > farthest * farthest) continue;
                     for (int kind = 0; kind < DubinsCurve.Kinds; kind++)
-                        if (DubinsCurve.TryMake((DubinsCurve.Kind)kind, at.X, at.Y, at.Th, g.X, g.Y, g.Th, r, out var parts) && parts.Turning <= MostJoinTurning)
+                        if (DubinsCurve.TryMake((DubinsCurve.Kind)kind, at.X, at.Y, at.Th, g.X, g.Y, g.Th, r, out var parts) && parts.Turning <= MostJoinTurning && Joins(parts, at.Th, g.Th))
                             tries.Add((LandCost(g.Back) + bodyCost * parts.Radii * r, parts, gi));
                 }
                 tries.Sort(static (p, q) => p.Cost.CompareTo(q.Cost));
@@ -772,14 +951,24 @@ public sealed class TurnSearch
             // (round an obstacle's corner the cheapest way off the line, 77 poses from its end, did not; a bug report of
             // 24 Dec 2026).
             var pairs = new List<(double Cost, int On, int Off)>();
-            for (int i = 0; i < n; i += 2)
+            for (int i = 0; i < n; i += stride)
             {
                 if (onCurve[i] == null) continue;
-                for (int j = i; j < n; j += 2)
+                for (int j = i; j < n; j += stride)
                     if (offCurve[j] != null && tight[j] == tight[i]) pairs.Add((onCost[i] + bodyCost * (along[j] - along[i]) + offCost[j], i, j));
             }
             if (pairs.Count == 0) return No(RefusalReason.NoTurnFits, SearchStop.NothingLeft, landings: landings.Count);
-            pairs.Sort(static (p, q) => p.Cost != q.Cost ? p.Cost.CompareTo(q.Cost) : p.On != q.On ? p.On.CompareTo(q.On) : p.Off.CompareTo(q.Off));
+            // Along the edge of the field the turn is on the line as long as it can be: onto it at the first place a
+            // bend reaches it, and off it at the last (the cheapest would be a bend from further back on the pass to a
+            // place further along the line, across the corner). One way for each place it can be joined at.
+            if (edge)
+            {
+                pairs.Sort(static (p, q) => p.On != q.On ? p.On.CompareTo(q.On) : q.Off.CompareTo(p.Off));
+                int kept1 = 0;
+                for (int t = 0; t < pairs.Count; t++) if (t == 0 || pairs[t].On != pairs[t - 1].On) pairs[kept1++] = pairs[t];
+                pairs.RemoveRange(kept1, pairs.Count - kept1);
+            }
+            else pairs.Sort(static (p, q) => p.Cost != q.Cost ? p.Cost.CompareTo(q.Cost) : p.On != q.On ? p.On.CompareTo(q.On) : p.Off.CompareTo(q.Off));
             RefusalReason? firstWhy = null;
             for (int t = 0; t < pairs.Count && t < PairsTried; t++)
             {
