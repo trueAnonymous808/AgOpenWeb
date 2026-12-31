@@ -136,6 +136,21 @@ folders or extend the `.editorconfig` glob list. UI display code is
 free to use `CurrentCulture` (be explicit about it though — pin one
 or the other, never the implicit default).
 
+## Exception filters
+
+A filter that has to choose between several exceptions asks a method:
+
+```csharp
+try { lock (gate) Save(); }
+catch (Exception ex) when (Refused(ex)) { ... }
+
+private static bool Refused(Exception ex) => ex is UnauthorizedAccessException or (IOException and not DirectoryNotFoundException);
+```
+
+Written out in the `when`, such a pattern can leave the lock taken for good in the optimised build: the filter runs before the
+lock is let go, and the compiler keeps the pattern's value where the lock had noted that it is taken. The next thread then waits
+for ever. `FilterKeepsNoLockTests` finds these in the compiled code; a debug build has none, so run it with `-c Release`.
+
 ## What Needs Doing
 
 Open work is tracked on the [AgOpenWeb project board](https://github.com/orgs/AgOpenGPS-Official/projects/16). Pick a card, comment on the linked issue to claim it, and open your PR against `develop`.
