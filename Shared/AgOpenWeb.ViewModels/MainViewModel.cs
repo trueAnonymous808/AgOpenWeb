@@ -1551,6 +1551,7 @@ public partial class MainViewModel : ObservableObject
                 await Task.Run(() => _coverageMapService.SaveToFile(savePath, taskName));
                 _logger.LogDebug($"[Coverage] Saved coverage to {savePath} job={taskName}");
             }
+            else if (_saveWatch is { } autosave) await Task.WhenAny(autosave.Running); // discarded: one still writing jobs/_unsaved would put it back
             if (activeJob != null || taskName == null)
                 _jobService.DiscardUnsavedCoverage(ActiveField.Name);
 

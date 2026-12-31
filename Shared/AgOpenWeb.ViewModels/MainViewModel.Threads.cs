@@ -35,7 +35,7 @@ namespace AgOpenWeb.ViewModels;
 ///
 /// <para><b>Raised on the host loop:</b> <c>OnAutoSteerToggleRequested</c> and
 /// <c>OnSectionMasterToggleRequested</c>, from the module communication service's
-/// <c>CheckSwitches</c>, which <c>UpdateModuleSwitches</c> calls in <c>ApplyGpsCycleResult</c>.
+/// <c>CheckSwitches</c>, which <c>UpdateModuleSwitches</c> calls in <c>ApplyGpsCycleResult</c> (with no position: <c>UpdateGpsLost</c>).
 /// The first toggles at once and reports the result (the steer switch → sections check that
 /// follows needs it), and would post from another thread; the second posts anyway, so its toggle
 /// runs after the cycle's result is applied.</para>

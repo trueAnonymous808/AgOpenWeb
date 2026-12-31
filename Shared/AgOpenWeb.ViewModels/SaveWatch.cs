@@ -18,6 +18,9 @@ public sealed class SaveWatch(Action<string> tell)
     private double _toldS = double.NegativeInfinity;
     private int _saving;
 
+    /// <summary>The last save, perhaps still writing.</summary>
+    public System.Threading.Tasks.Task Running { get; set; } = System.Threading.Tasks.Task.CompletedTask;
+
     /// <summary>False while a save still runs in the background: the next tick is skipped, not queued, or long saves would pile up.</summary>
     public bool Begin() => Interlocked.CompareExchange(ref _saving, 1, 0) == 0;
     public void End() => Interlocked.Exchange(ref _saving, 0);

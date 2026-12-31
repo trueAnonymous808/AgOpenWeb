@@ -264,6 +264,29 @@ public class LeavingAFieldKeepsCoverageTests
         Assert.That(clearedBeforeClose, Is.EqualTo(1), "the close finds nothing to keep");
     }
 
+    // An autosave still writing jobs/_unsaved put the discarded coverage back after its folder was deleted: the next open
+    // made a job of it.
+    [Test]
+    public async Task Discarded_while_an_autosave_writes_it_the_folder_goes_once_that_is_done()
+    {
+        var vm = FieldOnlyWithCoverage();
+        using var writing = new ManualResetEventSlim();
+        using var disk = new ManualResetEventSlim();
+        _b.CoverageMapService.When(c => c.SaveToFile(_dir, "_unsaved", Arg.Any<int>())).Do(_ => { writing.Set(); disk.Wait(10_000); });
+        var autosave = vm.TryAutosaveCoverageAsync();
+        Assert.That(writing.Wait(10_000), Is.True);
+
+        _b.CoverageMapService.PatchCount.Returns(0); // discarded
+        var close = vm.CloseFieldAsync();
+        await Task.Delay(300);
+        _b.JobService.DidNotReceive().DiscardUnsavedCoverage(Arg.Any<string>());
+
+        disk.Set();
+        await autosave;
+        await close;
+        _b.JobService.Received(1).DiscardUnsavedCoverage("North");
+    }
+
     [Test]
     public void Exit_RemovesUnsavedOnceTheCoverageIsInAJob()
     {

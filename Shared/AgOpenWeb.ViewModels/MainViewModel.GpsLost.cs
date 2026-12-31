@@ -61,6 +61,7 @@ public partial class MainViewModel
         }
 
         _gpsSilentSince ??= now;
+        UpdateModuleSwitches(); // the implement lifted: the GPS cycle, which looks at them otherwise, does not run now
         if (State.Connections.IsGpsLost || (now - _gpsSilentSince.Value).TotalMilliseconds < GpsLostAfterMs)
             return;
 

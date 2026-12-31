@@ -109,6 +109,34 @@ public class WorkSwitchTests
         Assert.That(On(), Is.False, "both switched off together");
     }
 
+    // The switches were looked at in the GPS cycle, and with no position there is none: sections put on by hand stayed on
+    // with the implement lifted, until the position came back.
+    [Test]
+    public void The_work_switch_is_followed_while_there_is_no_position()
+    {
+        var tool = ConfigurationStore.Instance.Tool;
+        tool.IsWorkSwitchEnabled = true;
+        tool.IsWorkSwitchActiveLow = true;
+        tool.IsWorkSwitchManualSections = true;
+        _vm.IsSimulatorEnabled = false;
+        var t = new DateTime(2026, 5, 1, 8, 0, 0);
+        void Look(bool closed)
+        {
+            _builder.AutoSteerService.LastSteerData.Returns(new SteerModuleData(
+                ActualSteerAngle: 0, ImuHeading: 0, ImuRoll: 0, WorkSwitchActive: closed,
+                SteerSwitchActive: true, RemoteButtonPressed: false, VwasFusionActive: false, PwmDisplay: 0));
+            _vm.UpdateGpsLost(false, t = t.AddMilliseconds(100));
+        }
+
+        Look(closed: false);
+        for (int i = 0; i < 30; i++) Look(closed: false); // lost, and told
+        Look(closed: true);
+        Assert.That(_vm.IsManualSectionMode, Is.True, "the implement down");
+
+        Look(closed: false);
+        Assert.That(_vm.IsManualSectionMode, Is.False, "the implement lifted");
+    }
+
     [Test]
     public void WorkSwitch_Disabled_DoesNothing()
     {

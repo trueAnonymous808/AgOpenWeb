@@ -94,10 +94,8 @@ public partial class MainViewModel
         var (savePath, asked) = (field.DirectoryPath, _coverageMapService.TimesCleared); // cleared by the time it runs: not saved
         try
         {
-            // Same call shape as the close-save path (MainViewModel.cs
-            // CloseFieldAsync). RLE compression can take seconds on a
-            // large field; the GPS cycle must not block on it.
-            await Task.Run(() => _coverageMapService.SaveToFile(savePath, taskName, asked));
+            // RLE compression can take seconds on a large field; the GPS cycle must not block on it.
+            await (watch.Running = Task.Run(() => _coverageMapService.SaveToFile(savePath, taskName, asked)));
             _logger.LogDebug("[Coverage] Autosaved coverage to {Path} job={Task}", savePath, taskName);
             watch.Worked();
         }
