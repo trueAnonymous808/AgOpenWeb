@@ -722,6 +722,7 @@
   "The field was not opened, the damaged file is kept in its folder.": "Laukas neatidarytas, sugadintas failas paliktas jo aplanke.",
   "The field's file could not be read, it may be in use by another program.": "Lauko failo perskaityti nepavyko, galbūt jį naudoja kita programa.",
   "The field's file was damaged and there is no copy of it.": "Lauko failas buvo sugadintas, o jo kopijos nėra.",
+  "The field's flags could not be read.": "Lauko vėliavėlių perskaityti nepavyko.",
   "The field's lines could not be read.": "Lauko linijų perskaityti nepavyko.",
   "the operator": "operatorius",
   "The simulator is supplying the position; no sentence is being received.": "Simuliatorius perduoda padėtį; jokie struktūriniai duomenys(pranešimai) negaunami.",

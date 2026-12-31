@@ -34,7 +34,9 @@ public partial class GeoJsonFieldService
         if (!File.Exists(path))
             return new();
         var geo = ProjectionOfField(fieldDirectory);
-        return ReadCollection(path).Features
+        GeoJsonFeatureCollection contours;
+        lock (FileLock) contours = ReadCollection(path);     // strips are added in place: never half of one
+        return contours.Features
             .Where(f => GetStringProp(f, FieldPropertyKeys.Role) == FeatureRoles.Contour)
             .Select(f => ReadLineStringCoords(f.Geometry))
             .Where(c => c is { Count: > 0 })

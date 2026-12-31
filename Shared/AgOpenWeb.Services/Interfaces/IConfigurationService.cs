@@ -109,6 +109,9 @@ public interface IConfigurationService
     /// <summary>Create (or reset) only the vehicle or only the tool profile (#111).</summary>
     void CreateProfile(string name, bool vehicle, bool tool);
 
+    /// <summary>The damaged profiles of the pair in use go back to the defaults; the one that was whole stays as it is.</summary>
+    void ResetDamagedToDefaults(Profile.ProfileLoadProbe damaged);
+
     /// <summary>
     /// Deletes a profile (vehicle JSON, paired tool JSON if any, legacy XML, AutoSteer sidecar).
     /// </summary>

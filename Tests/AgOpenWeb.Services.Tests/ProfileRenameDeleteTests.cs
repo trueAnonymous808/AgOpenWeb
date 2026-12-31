@@ -55,6 +55,42 @@ public class ProfileRenameDeleteTests
         try { Directory.Delete(_tempRoot, recursive: true); } catch { }
     }
 
+    /// <summary>"New From Defaults" after a damaged vehicle put the whole tool back to the defaults as well, and wrote a
+    /// default tool over the one that has the vehicle's name.</summary>
+    [TestCase(true, false)]
+    [TestCase(false, true)]
+    [TestCase(true, true)]
+    public void Only_the_damaged_profile_goes_back_to_the_defaults(bool vehicleDamaged, bool toolDamaged)
+    {
+        var config = new ConfigurationService(_vehicleService, _toolService, _settingsService, ConfigurationStore.Instance);
+        var store = config.Store;
+        double defaultWheelbase = 2.5, defaultHitch = new ToolConfig().TrailingHitchLength;
+        store.Tool.TrailingHitchLength = 7.5;
+        _toolService.Save("Deere", store);           // another tool, by the vehicle's name
+        store.Vehicle.Wheelbase = 3.3;
+        store.Tool.TrailingHitchLength = 4.4;
+        config.SaveProfilesAs("Deere", "Drill");
+        config.SaveProfilesAs("Deere", "Drill");     // (there is a copy of each)
+        if (vehicleDamaged) File.WriteAllText(Path.Combine(_vehiclesDir, "Deere.json"), "{ \"half");
+        if (toolDamaged) File.WriteAllText(Path.Combine(_toolsDir, "Drill.json"), "{ \"half");
+        Assert.That(config.LoadProfiles("Deere", "Drill"), Is.True);
+        Assert.That(config.LastRecovery?.Damaged.Count(), Is.EqualTo((vehicleDamaged ? 1 : 0) + (toolDamaged ? 1 : 0)));
+
+        config.ResetDamagedToDefaults(config.LastRecovery!);
+
+        for (int time = 0; time < 2; time++, config.LoadProfiles("Deere", "Drill"))
+            Assert.Multiple(() =>
+            {
+                Assert.That(store.Vehicle.Wheelbase, Is.EqualTo(vehicleDamaged ? defaultWheelbase : 3.3), "vehicle");
+                Assert.That(store.Tool.TrailingHitchLength, Is.EqualTo(toolDamaged ? defaultHitch : 4.4), "tool");
+                Assert.That(store.ActiveVehicleProfileName, Is.EqualTo("Deere"));
+                Assert.That(store.ActiveToolProfileName, Is.EqualTo("Drill"));
+                Assert.That(config.LastRecovery, Is.Null);
+            });
+        config.LoadProfiles("Deere", "Deere");
+        Assert.That(store.Tool.TrailingHitchLength, Is.EqualTo(7.5), "the other tool");
+    }
+
     // ── Vehicle service direct tests ───────────────────────────────────
 
     [Test]

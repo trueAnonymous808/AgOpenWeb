@@ -1928,6 +1928,7 @@
   "The field was not opened, the damaged file is kept in its folder.": "Jordet ble ikke åpnet, den skadde filen ligger fortsatt i mappen.",
   "The field's file could not be read, it may be in use by another program.": "Filen til skiftet kunne ikke leses, kanskje den brukes av et annet program.",
   "The field's file was damaged and there is no copy of it.": "Filen til jordet var skadet, og det finnes ingen kopi av den.",
+  "The field's flags could not be read.": "Flaggene til skiftet kunne ikke leses.",
   "The field's lines could not be read.": "Linjene til skiftet kunne ikke leses.",
   "The file of the field {field} was damaged and there is no copy of it: its boundary and guidance lines are gone, the worked area is kept.": "Filen for skiftet {field} var skadet og det finnes ingen kopi: grensen og føringslinjene er borte, det bearbeidede arealet er beholdt.",
   "The file of the job {job} was damaged: its copy from before the last change is in use.": "Filen for jobben {job} var skadet: kopien fra før siste endring er i bruk.",

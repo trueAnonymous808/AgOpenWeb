@@ -260,6 +260,15 @@ public class ConfigurationService(
         Store.HasUnsavedChanges = false;
     }
 
+    public void ResetDamagedToDefaults(ProfileLoadProbe damaged)
+    {
+        var vehicle = string.IsNullOrEmpty(Store.ActiveVehicleProfileName) ? "Default" : Store.ActiveVehicleProfileName;
+        var tool = string.IsNullOrEmpty(Store.ActiveToolProfileName) ? vehicle : Store.ActiveToolProfileName;
+        if (damaged.Damaged.Any(f => f.Kind == ProfileKind.Vehicle)) CreateProfile(vehicle, vehicle: true, tool: false);
+        if (damaged.Damaged.Any(f => f.Kind == ProfileKind.Tool)) CreateProfile(tool, vehicle: false, tool: true);
+        LoadProfiles(vehicle, tool);     // a new vehicle puts a new tool in the store too: the whole one comes back from its file
+    }
+
     /// <summary>
     /// Rename a vehicle profile. If the renamed profile is the active one,
     /// the store's ActiveVehicleProfileName/Path and AppSettings.LastUsedVehicleProfile

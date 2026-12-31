@@ -1023,6 +1023,7 @@
   "The field was not opened, the damaged file is kept in its folder.": "Het veld is niet geopend, het beschadigde bestand staat nog in de map ervan.",
   "The field's file could not be read, it may be in use by another program.": "Het bestand van het veld kon niet worden gelezen, misschien is het in gebruik door een ander programma.",
   "The field's file was damaged and there is no copy of it.": "Het bestand van het veld was beschadigd en er is geen kopie van.",
+  "The field's flags could not be read.": "De vlaggen van het veld konden niet worden gelezen.",
   "The field's lines could not be read.": "De lijnen van het veld konden niet worden gelezen.",
   "The implement's screens were refused.": "De schermen van het werktuig zijn geweigerd.",
   "The modules are on {m}.x, this device is on {h}.x. Send moves the modules to {h}.x.": "De modules zijn op {m}.x, dit apparaat is op {h}.x. Verzenden zet de modules op {h}.x.",

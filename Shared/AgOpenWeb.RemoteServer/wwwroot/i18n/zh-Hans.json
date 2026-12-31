@@ -1947,6 +1947,7 @@
   "The field was not opened, the damaged file is kept in its folder.": "田块未打开，损坏的文件保留在其文件夹中。",
   "The field's file could not be read, it may be in use by another program.": "无法读取田块的文件，可能有其他程序正在使用它。",
   "The field's file was damaged and there is no copy of it.": "田块的文件已损坏，且没有副本。",
+  "The field's flags could not be read.": "无法读取田块的标记点。",
   "The field's lines could not be read.": "无法读取田块的导航线。",
   "The file of the field {field} was damaged and there is no copy of it: its boundary and guidance lines are gone, the worked area is kept.": "田块 {field} 的文件已损坏且没有副本：其边界和导航线已丢失，已作业区域保留。",
   "The file of the job {job} was damaged: its copy from before the last change is in use.": "任务 {job} 的文件已损坏：现使用上次更改前的副本。",

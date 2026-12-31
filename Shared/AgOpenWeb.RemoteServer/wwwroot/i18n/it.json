@@ -1945,6 +1945,7 @@
   "The field was not opened, the damaged file is kept in its folder.": "Il campo non è stato aperto, il file danneggiato è conservato nella sua cartella.",
   "The field's file could not be read, it may be in use by another program.": "Impossibile leggere il file del campo, forse lo sta usando un altro programma.",
   "The field's file was damaged and there is no copy of it.": "Il file del campo era danneggiato e non ne esiste una copia.",
+  "The field's flags could not be read.": "Impossibile leggere i punti di interesse del campo.",
   "The field's lines could not be read.": "Impossibile leggere le linee del campo.",
   "The file of the field {field} was damaged and there is no copy of it: its boundary and guidance lines are gone, the worked area is kept.": "Il file del campo {field} era danneggiato e non ce n'è copia: confine e linee di guida sono persi, l'area lavorata resta.",
   "The file of the job {job} was damaged: its copy from before the last change is in use.": "Il file del lavoro {job} era danneggiato: è in uso la copia precedente all'ultima modifica.",

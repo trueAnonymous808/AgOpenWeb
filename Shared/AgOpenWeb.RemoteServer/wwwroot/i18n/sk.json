@@ -1928,6 +1928,7 @@
   "The field was not opened, the damaged file is kept in its folder.": "Pole nebolo otvorené, poškodený súbor zostal v jeho priečinku.",
   "The field's file could not be read, it may be in use by another program.": "Súbor poľa sa nepodarilo prečítať, možno ho používa iný program.",
   "The field's file was damaged and there is no copy of it.": "Súbor poľa bol poškodený a neexistuje jeho kópia.",
+  "The field's flags could not be read.": "Vlajky poľa sa nepodarilo prečítať.",
   "The field's lines could not be read.": "Línie poľa sa nepodarilo prečítať.",
   "The file of the field {field} was damaged and there is no copy of it: its boundary and guidance lines are gone, the worked area is kept.": "Súbor poľa {field} bol poškodený a nemá kópiu: hranica a navádzacie línie sú stratené, obrobená plocha zostala.",
   "The file of the job {job} was damaged: its copy from before the last change is in use.": "Súbor úlohy {job} bol poškodený: používa sa jeho kópia spred poslednej zmeny.",

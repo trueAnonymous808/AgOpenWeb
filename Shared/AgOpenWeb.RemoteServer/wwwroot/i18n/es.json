@@ -184,6 +184,7 @@
   "The field was not opened, the damaged file is kept in its folder.": "La parcela no se abrió, el archivo dañado se conserva en su carpeta.",
   "The field's file could not be read, it may be in use by another program.": "No se pudo leer el archivo de la parcela, puede que lo esté usando otro programa.",
   "The field's file was damaged and there is no copy of it.": "El archivo de la parcela estaba dañado y no hay ninguna copia.",
+  "The field's flags could not be read.": "No se pudieron leer las banderas de la parcela.",
   "The field's lines could not be read.": "No se pudieron leer las líneas de la parcela.",
   "the operator": "el operario",
   "Title": "Título",

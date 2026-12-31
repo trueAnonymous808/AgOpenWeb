@@ -666,6 +666,7 @@
   "The field was not opened, the damaged file is kept in its folder.": "O campo não foi aberto, o ficheiro danificado ficou guardado na sua pasta.",
   "The field's file could not be read, it may be in use by another program.": "Não foi possível ler o ficheiro do campo, talvez esteja a ser usado por outro programa.",
   "The field's file was damaged and there is no copy of it.": "O ficheiro do campo estava danificado e não há nenhuma cópia.",
+  "The field's flags could not be read.": "Não foi possível ler as bandeiras do campo.",
   "The field's lines could not be read.": "Não foi possível ler as linhas do campo.",
   "the operator": "O operador",
   "Tilt toward horizon (3D)": "Inclinar em direção ao horizonte (3D)",

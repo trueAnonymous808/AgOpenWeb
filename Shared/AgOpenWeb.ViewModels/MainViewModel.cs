@@ -2233,6 +2233,7 @@ public partial class MainViewModel : ObservableObject
                 catch (Exception ex)
                 {
                     _logger.LogWarning(ex, "[Flags] Failed to load flags");
+                    if (_sessionData.FlagsNotRead) ReportFailure("The field's flags could not be read. They are still in its file: close the field and open it again.");
                 }
             }
             _sessionData.Flags.Replace(loaded);

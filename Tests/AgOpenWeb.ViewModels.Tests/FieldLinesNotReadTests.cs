@@ -156,6 +156,7 @@ public class FieldLinesNotReadTests
             Assert.That(GeoJsonFieldService.LoadTracks(_dir).Select(t => t.Name), Is.EqualTo(new[] { "AB1" }), "the lines in the file");
             Assert.That(GeoJsonFieldService.LoadFlags(_dir).Select(f => Math.Round(f.Easting)), Is.EqualTo(new[] { 1.0 }), "the flags in the file");
             Assert.That(told, Has.Some.Contains("lines could not be read"));
+            Assert.That(told, Has.Some.Contains("flags could not be read"));
         });
 
         // Opened again, they are there and are saved as ever.

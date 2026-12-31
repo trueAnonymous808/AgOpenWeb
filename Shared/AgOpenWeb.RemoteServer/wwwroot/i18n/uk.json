@@ -1947,6 +1947,7 @@
   "The field was not opened, the damaged file is kept in its folder.": "Поле не відкрито, пошкоджений файл збережено в його папці.",
   "The field's file could not be read, it may be in use by another program.": "Не вдалося прочитати файл поля, можливо, його використовує інша програма.",
   "The field's file was damaged and there is no copy of it.": "Файл поля був пошкоджений, і його копії немає.",
+  "The field's flags could not be read.": "Не вдалося прочитати прапори поля.",
   "The field's lines could not be read.": "Не вдалося прочитати лінії поля.",
   "The file of the field {field} was damaged and there is no copy of it: its boundary and guidance lines are gone, the worked area is kept.": "Файл поля {field} був пошкоджений, копії немає: його межа та лінії ведення втрачені, оброблену площу збережено.",
   "The file of the job {job} was damaged: its copy from before the last change is in use.": "Файл завдання {job} був пошкоджений: використовується його копія до останньої зміни.",
