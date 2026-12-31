@@ -114,6 +114,24 @@ public class IlqrSteeringTests
         }
     }
 
+    // The plan counts with the motor's full speed; asked only for as far as that gets it in a step, a motor softer than believed
+    // drove at a part of it: recorded routes 24 cm off instead of 4.
+    [Test]
+    public void Where_the_plan_needs_the_full_speed_a_softer_motor_gets_an_angle_that_drives_it()
+    {
+        const double Rad = Math.PI / 180;
+        var plan = Plan(5);
+        double reach = 5 * Rad * 0.1 / (1 - Math.Exp(-0.23));
+        foreach (int side in new[] { -1, 1 })
+        {
+            plan.Forget();
+            plan.WheelsRad = 0;
+            double first = plan.Solve(side * 1.5, side * 0.3, 0, 0), second = plan.Solve(side * 1.5, side * 0.3, 0, first);
+            Assert.That(first * -side, Is.InRange(0.8 * reach, 1.55 * reach), "no jerk");
+            Assert.That(second * -side, Is.GreaterThan(1.6 * reach));
+        }
+    }
+
     [Test]
     public void It_stays_within_the_steering_limit()
     {

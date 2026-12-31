@@ -66,11 +66,17 @@ public sealed class IlqrSteering
         return sum;
     }
 
+    // The furthest from the wheels an angle asked drives the motor faster: what is asked beyond it changes nothing, and planned with
+    // it the plan did not see any more what its angles did; it stayed with the first one that went from stop to stop.
+    private double _reach;
+    private double Within(double wheels, double asked) => Math.Clamp(asked, wheels - _reach, wheels + _reach);
+
     private void Run(double[,] x, double[] w)
     {
         for (int i = 0; i < N; i++)
         {
-            double e = x[i, 0], h = x[i, 1], d = x[i, 2], u = x[i, 3] + w[i];
+            double e = x[i, 0], h = x[i, 1], d = x[i, 2], u = Within(d, x[i, 3] + w[i]);
+            w[i] = u - x[i, 3];
             Move(ref e, ref h, ref d, u, Curvature[i], StepS);
             x[i + 1, 0] = e; x[i + 1, 1] = h; x[i + 1, 2] = d; x[i + 1, 3] = u;
         }
@@ -89,7 +95,8 @@ public sealed class IlqrSteering
             Array.Clear(_w, N - on, on);
         }
         else Array.Clear(_w);
-        _x[0, 0] = off; _x[0, 1] = heading; _x[0, 2] = wheels; _x[0, 3] = lastAsked;
+        _reach = RateRadS * StepS / (1 - Math.Exp(-AnswerPerS * StepS));
+        _x[0, 0] = off; _x[0, 1] = heading; _x[0, 2] = wheels; _x[0, 3] = Within(wheels, lastAsked);
         for (int j = 0; j < 4; j++) _xNew[0, j] = _x[0, j];
         Run(_x, _w);
         double cost = Cost(_x, _w);
@@ -104,8 +111,8 @@ public sealed class IlqrSteering
                 {
                     double w = _w[i] + a * _k[i];
                     for (int j = 0; j < 4; j++) w += _kx[i, j] * (_xNew[i, j] - _x[i, j]);
-                    _wNew[i] = w;
-                    double e = _xNew[i, 0], h = _xNew[i, 1], d = _xNew[i, 2], u = _xNew[i, 3] + w;
+                    double e = _xNew[i, 0], h = _xNew[i, 1], d = _xNew[i, 2], u = Within(d, _xNew[i, 3] + w);
+                    _wNew[i] = u - _xNew[i, 3];
                     Move(ref e, ref h, ref d, u, Curvature[i], StepS);
                     _xNew[i + 1, 0] = e; _xNew[i + 1, 1] = h; _xNew[i + 1, 2] = d; _xNew[i + 1, 3] = u;
                 }
@@ -120,11 +127,19 @@ public sealed class IlqrSteering
             if (!better) break;
         }
         _warm = true;
-        double asked = lastAsked, left = gone / StepS;
+        double asked = _x[0, 3], left = gone / StepS;
         for (int i = 0; i < N && left > 1e-9; i++, left--) asked += _w[i] * Math.Min(1, left);
+        // At full speed: the angle at which the plan lets the motor off it. Asked for only as far as the next step gets, a motor softer
+        // than believed went at half its speed, and recorded routes were driven 24 cm off instead of 4.
+        int way = Math.Sign(_x[1, 3] - wheels), full = 0;
+        while (full < N && way * (_x[full + 1, 3] - _x[full, 2]) > 0.999 * _reach) full++;
+        if (full > 0) asked = _x[full, 3];
+        double most = Math.Max(MinAheadRad, Ahead * RateRadS * StepS / (1 - Math.Exp(-MotorPerS * StepS)));
+        // From full speed one way to full speed the other in two steps: in one it jerked the steering wheel and gained nothing. (Smaller
+        // steps begin the way back so late that a steering of 5 degrees a second ran 6 cm over the line.)
+        asked = Math.Clamp(asked, lastAsked - 0.75 * most, lastAsked + 0.75 * most);
         asked = Math.Clamp(asked, -LimitRad, LimitRad);
-        double full = Math.Max(MinAheadRad, Ahead * RateRadS * StepS / (1 - Math.Exp(-MotorPerS * StepS)));
-        return Math.Clamp(asked, WheelsRad - full, WheelsRad + full);
+        return Math.Clamp(asked, WheelsRad - most, WheelsRad + most);
     }
 
     private void Backward(double keep)
@@ -140,9 +155,7 @@ public sealed class IlqrSteering
             _vx[3] += 2 * WeightAngle * (u1 - Wanted[i]) + (over > 0 ? 2000 * over * Math.Sign(u1) : 0);
             _vxx[3, 3] += 2 * WeightAngle + (over > 0 ? 2000 : 0);
 
-            double part = 1 - Math.Exp(-AnswerPerS * dt), go = part * (u1 - _x[i, 2]);
-            // (held back by its speed, more asked for changes nothing now; a small slope stays, or it would never let go)
-            double pu = Math.Abs(go) > RateRadS * dt ? 0.1 * part : part, pd = 1 - pu;
+            double pu = 1 - Math.Exp(-AnswerPerS * dt), pd = 1 - pu;   // (never asked for more than its full speed: Within)
             double middle = (_x[i, 2] + _x[i + 1, 2]) / 2, c = Math.Cos(middle), g = v * dt / (WheelbaseM * c * c);
             double hm = (_x[i, 1] + h1) / 2, s = v * dt * Math.Cos(hm);
             double hd = g * (1 + pd) / 2, hu = g * pu / 2;       // the heading by the wheels where they stood, and by the angle asked
@@ -182,10 +195,17 @@ public sealed class IlqrSteering
             }
             _k[i] = -qu / quu;
             for (int a = 0; a < 4; a++) _kx[i, a] = -_qux[a] / quu;
+            double least = _x[i, 2] - _reach - u1, most = _x[i, 2] + _reach - u1;
+            if (_k[i] < least || _k[i] > most)
+            {
+                // at the motor's full speed: the angle asked goes with the wheels, whatever else changes
+                _k[i] = Math.Clamp(_k[i], least, most);
+                _kx[i, 0] = _kx[i, 1] = 0; _kx[i, 2] = 1; _kx[i, 3] = -1;
+            }
             for (int a = 0; a < 4; a++)
             {
-                _vx[a] = _qx[a] + _qux[a] * _k[i];
-                for (int b = 0; b < 4; b++) _vxx[a, b] = _qxx[a, b] + _qux[a] * _kx[i, b];
+                _vx[a] = _qx[a] + _qux[a] * _k[i] + _kx[i, a] * (qu + quu * _k[i]);
+                for (int b = 0; b < 4; b++) _vxx[a, b] = _qxx[a, b] + _qux[a] * _kx[i, b] + _kx[i, a] * _qux[b] + _kx[i, a] * quu * _kx[i, b];
             }
         }
     }

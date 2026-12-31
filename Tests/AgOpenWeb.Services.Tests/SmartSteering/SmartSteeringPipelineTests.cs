@@ -46,7 +46,7 @@ public class SmartSteeringPipelineTests
 
     private sealed class Run
     {
-        public readonly List<double> Off = new(), Angle = new(), ByMpc = new();
+        public readonly List<double> Off = new(), Angle = new(), ByMpc = new(), Told = new();   // Told: the distance off the line the program works out
         public bool EverModel;
         public double SlideMs;
         public GpsCycleResult? Last;
@@ -121,6 +121,7 @@ public class SmartSteeringPipelineTests
             run.SlideMs = pipeline.Guidance.Smart.SlideMs;
             run.Last = result;
             double angle = result!.Guidance!.HasGuidance ? result.Guidance.SteerAngle : 0;
+            run.Told.Add(result.Guidance.CrossTrackError);
             run.EverModel |= pipeline.Guidance.Smart.LastByModel;
             run.Angle.Add(angle);
             run.ByMpc.Add(pipeline.Guidance.Smart.MpcShare);
@@ -201,6 +202,56 @@ public class SmartSteeringPipelineTests
         Assert.That(run.ByMpc.Skip(30).Take(20).Max(), Is.EqualTo(0), "on the straight before it");
         Assert.That(run.ByMpc.Skip(170).Average(), Is.EqualTo(byMpc).Within(0.05), "in the bend");
         Assert.That(run.WorstAfter(5), Is.LessThan(0.3));
+    }
+
+    // a line with bends (degrees, + right; radius; straight on after it) one after another, from 40 m of straight on
+    private static List<Vec3> Corners(params (double Deg, double R, double Then)[] bends)
+    {
+        var line = new List<Vec3>();
+        double e = 0, n = -60, h = 0;
+        void Go(double way, double k)
+        {
+            for (double s = 0; s < way; s += 0.5)
+            {
+                line.Add(new Vec3(e, n, h));
+                h += k * 0.25;
+                (e, n) = (e + Math.Sin(h) * 0.5, n + Math.Cos(h) * 0.5);
+                h += k * 0.25;
+            }
+        }
+        Go(60, 0);
+        foreach (var (deg, r, then) in bends) { Go(Math.Abs(deg) * Math.PI / 180 * r, Math.Sign(deg) / r); Go(then, 0); }
+        return line;
+    }
+
+    /// <summary>
+    /// From one bend straight into the other the wheels take seconds. Once iLQR's plan asked for more than the motor's full speed,
+    /// it did not see any more what its angles did, and on some lines it went from stop to stop, 2.9 m out. Each on eight lines,
+    /// half of them recorded with 2 cm of noise, at 5.7 to 10.6 km/h.
+    /// </summary>
+    [TestCase(SteerMethod.Ilqr, 20, 13, 40, 0.35)]
+    [TestCase(SteerMethod.Ilqr, 25, 6, 40, 0.50)]
+    public void From_one_bend_into_the_other_it_stays_near_the_line(SteerMethod method, double rateDegS, double radius, double deg, double mostM)
+    {
+        var bends = radius == 13 ? new[] { (-deg, radius, 0.0), (2 * deg, radius, 0.0), (-deg, radius, 40.0) }
+            : radius == 6 ? new[] { (-deg, radius, 2.0), (65.0, 5.2, 40.0) } : new[] { (-deg, radius, 0.0), (deg, radius, 40.0) };
+        var worst = new List<double>();
+        for (int seed = 1; seed <= 8; seed++)
+        {
+            var rnd = new Random(seed);
+            double kmh = 5 + seed * 0.7, noise = seed % 2 * 0.04;
+            var line = Corners(bends);
+            var points = line.Where((_, i) => (i + seed) % 2 == 0).Select(q => new Vec3(q.Easting - Half * Math.Cos(q.Heading) + (rnd.NextDouble() - 0.5) * noise,
+                q.Northing + Half * Math.Sin(q.Heading) + (rnd.NextDouble() - 0.5) * noise, q.Heading)).ToList();
+            var run = Drive(s =>
+                {
+                    s.SmartSteering.Method = method;
+                    s.SmartSteering.Learnt = new SteerLearnt { GearDelayS = 0.2, GearRightDegS = rateDegS, GearLeftDegS = rateDegS, GearAnswerPerS = 8, MotorDelayS = 0.2, MotorAnswerPerS = 12 };
+                }, new TrackModel { Name = "corners", Type = AgOpenWeb.Models.Track.TrackType.Curve, Points = points },
+                new Vec3(0, -55, 0), ((line.Count - 1) * 0.5 - 25) / (kmh / 3.6), kmh, rateDegS: rateDegS);
+            worst.Add(run.Told.Skip(30).Max(Math.Abs));
+        }
+        Assert.That(worst.Max(), Is.LessThan(mostM), string.Join(" ", worst.Select(w => w.ToString("F2"))));
     }
 
     // the fixes on which the angle asked for moved by more than half a degree a second
