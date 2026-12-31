@@ -174,7 +174,7 @@ const Sounds = (() => {
       .then(buf => buffers.set(name, buf))
       .catch(e => { // fall back to the element path; what did not arrive (a TypeError) is asked for again
         buffers.delete(name);
-        if (e instanceof TypeError) setTimeout(decodeInto, 3000, name);
+        if (e instanceof TypeError) setTimeout(decodeInto, 3000, name); else el(name);
       });
   }
 
@@ -183,8 +183,9 @@ const Sounds = (() => {
     if (!a) { a = new Audio('/sounds/' + name + '.wav'); a.preload = 'auto'; cache.set(name, a); }
     return a;
   }
-  // Preload every distinct file so the first real alert isn't delayed by a fetch.
-  for (const n of new Set(FILES)) { el(n); decodeInto(n); }
+  // Preload every distinct file so the first real alert isn't delayed by a fetch. One way only: an element beside
+  // the decoded sound fetched it a second time, 1.1 MB at every start of the page.
+  for (const n of new Set(FILES)) { if (ensureCtx()) decodeInto(n); else el(n); }
 
   function unlock() {
     if (unlocked) return;
@@ -192,7 +193,7 @@ const Sounds = (() => {
     // A context created before any gesture starts suspended; resume it on the first one.
     const ctx = ensureCtx();
     if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
-    for (const n of new Set(FILES)) decodeInto(n);
+    for (const n of new Set(FILES)) { if (!buffers.get(n)) el(n); decodeInto(n); } // (not decoded yet: the element stands in)
     // Nudge each element into a "played once" state so later programmatic play()
     // (not tied to a gesture) is allowed by the autoplay policy. Do it MUTED: the pause
     // lands asynchronously in .then(), so an unmuted prime plays a burst of every alert

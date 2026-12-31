@@ -57,11 +57,35 @@ public class AlertSoundUnlockPageTests
             """), Is.EqualTo("resumed=1 primed=all listening=0 again=0"));
     }
 
+    /// <summary>Each sound came twice at every start of the page, once to be decoded and once for an element that is never
+    /// played while there is a decoded one.</summary>
+    [Test]
+    public void Each_sound_is_fetched_once()
+    {
+        Assert.That(Run("""
+            for (const f of files) f.arrived();
+            setTimeout(() => {
+              dispatch(map, 'pointerdown');
+              out(`files=${files.length} twice=${files.length - new Set(files.map(f => f.url)).size} elements=${audios.length}`);
+            }, 0);
+            """), Is.EqualTo("files=11 twice=0 elements=0"));
+    }
+
+    [Test]
+    public void A_sound_that_cannot_be_decoded_is_played_by_an_element()
+    {
+        Assert.That(Run("""
+            files[0].arrived('no such format');
+            setTimeout(() => out(audios.map(a => a.src).join()), 0);
+            """), Is.EqualTo("/sounds/Alarm10.wav"));
+    }
+
     private static string Run(string body)
     {
         var script = new StringBuilder("""
             const log = { resumed: 0, primed: 0 };
             const audios = [];
+            const files = [];   // what was fetched; arrived() brings one, whole or not to be decoded
             // An event target as the DOM keeps one: a listener is one type, function and phase, a
             // capture flag given as true or as { capture: true }.
             const phase = o => typeof o === 'boolean' ? o : !!(o && o.capture);
@@ -96,9 +120,9 @@ public class AlertSoundUnlockPageTests
             window.AudioContext = class {
               constructor() { this.state = 'suspended'; }
               resume() { log.resumed++; this.state = 'running'; return Promise.resolve(); }
-              decodeAudioData() { return new Promise(() => {}); }
+              decodeAudioData(b) { return b.wrong ? Promise.reject(new Error(b.wrong)) : Promise.resolve({}); }
             };
-            globalThis.fetch = () => new Promise(() => {});
+            globalThis.fetch = url => new Promise(res => files.push({ url, arrived: wrong => res({ arrayBuffer: () => ({ wrong }) }) }));
             globalThis.Audio = class {
               constructor(src) { this.src = src; this.muted = false; audios.push(this); }
               play() { if (this.muted) log.primed++; return new Promise(() => {}); }

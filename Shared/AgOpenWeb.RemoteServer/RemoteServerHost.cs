@@ -522,7 +522,7 @@ public sealed class RemoteServerHost
         {
             if (file.Contains('/') || file.Contains('\\') || file.Contains(".."))
                 return SimpleWebServer.Response.NotFound;
-            try { return SimpleWebServer.Response.Bytes(ReadAssetBytes("sounds." + file), "audio/wav"); }
+            try { return SimpleWebServer.Response.Bytes(ReadAssetBytes("sounds." + file), "audio/wav", new[] { ("Cache-Control", "public, max-age=604800") }); } // a week
             catch (FileNotFoundException) { return SimpleWebServer.Response.NotFound; }
         });
 
