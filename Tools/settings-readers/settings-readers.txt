@@ -2522,7 +2522,7 @@ vehicle.trackWidth
   page     SceneProjector.BuildTick
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
-  js       trackWidth: ground-look.js, machines.js, map-draw.js, wizards.js; shown in index.html
+  js       trackWidth: ground-look.js, machines.js, map-draw.js, wizards.js; shown in config-panels.js, index.html
   save     ConfigurationService, ProfileJsonServiceV1, VehicleProfileJsonService
 
 vehicle.type
@@ -2583,6 +2583,6 @@ vehicle.wheelbase
   page     SceneProjector.BuildConfig -> Wheelbase
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
-  js       wheelbase: app-menu.js, machines.js, map-draw.js, wizards.js; shown in index.html
+  js       wheelbase: app-menu.js, machines.js, map-draw.js, wizards.js; shown in config-panels.js, index.html
   save     ConfigurationService, ProfileJsonServiceV1, VehicleProfileJsonService
 
