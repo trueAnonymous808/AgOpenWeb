@@ -20,6 +20,7 @@ namespace AgOpenWeb.Services.Tests.SmartSteering
         private sealed class Run
         {
             public double E, N, Heading, Wheel, PlantOffset, ModelOffset, RateDegS = Rate, DeadS = DeadTime;
+            public double GroundSlows = 1;   // the share of the planned speed the wheels turn with
             public bool AsComingOn;   // planned with what the steering plans with while it comes onto a line
             public readonly List<double[]> Sent = new List<double[]>();   // t, angle
             public double Last;
@@ -50,6 +51,7 @@ namespace AgOpenWeb.Services.Tests.SmartSteering
                             WheelDeg = Wheel,
                             MaxDeg = 35,
                             RateDegS = RateDegS,
+                            MeanRateShare = GroundSlows,
                             BiasDeg = ModelOffset,
                             LastDeg = Last,
                             Pending = pending
@@ -69,7 +71,7 @@ namespace AgOpenWeb.Services.Tests.SmartSteering
                     }
                     // the wheels answer what was sent the dead time ago, at their speed
                     double target = AskedAt(T - DeadS);
-                    double move = target - Wheel, max = RateDegS * plantDt;
+                    double move = target - Wheel, max = RateDegS * GroundSlows * plantDt;
                     Wheel += Math.Max(-max, Math.Min(max, move));
                     Heading += Speed * Math.Tan((Wheel + PlantOffset) * Math.PI / 180) / Wheelbase * plantDt;
                     E += Speed * Math.Sin(Heading) * plantDt;
@@ -111,6 +113,23 @@ namespace AgOpenWeb.Services.Tests.SmartSteering
             run.Drive(20, Straight, r => furthestOver = Math.Min(furthestOver, r.E));
             Assert.That(Math.Abs(run.E), Is.LessThan(0.03), "still off the line");
             Assert.That(furthestOver, Is.GreaterThan(-0.15), "swung over to the other side");
+        }
+
+        /// <summary>
+        /// A slow steering, and the ground holds the wheels back on top: with little more room than they need at the speed measured,
+        /// it turned back too late and swung 0.5 to 2.6 m over the line, as combines did.
+        /// </summary>
+        [TestCase(0.65, 8)]
+        [TestCase(0.65, 10)]
+        [TestCase(0.65, 14)]
+        [TestCase(0.75, 14)]
+        public void WheelsHeldBackByTheGround_DoNotCarryItOverTheLine(double slows, double fromM)
+        {
+            var run = new Run { E = -fromM, RateDegS = 9, GroundSlows = slows, AsComingOn = true };
+            double furthestOver = 0;
+            run.Drive(30, Straight, r => furthestOver = Math.Max(furthestOver, r.E));
+            Assert.That(furthestOver, Is.LessThan(0.15), "carried over the line");
+            Assert.That(Math.Abs(run.E), Is.LessThan(0.1), "still off the line");
         }
 
         [Test]

@@ -64,6 +64,11 @@ namespace AgOpenWeb.Services.SmartSteering
         /// to go each second. The two belong together, unlike the figures above, each read off by itself. NaN: not known.
         /// </summary>
         public double MotorDeadS { get; private set; }
+        /// <summary>
+        /// How fast the wheels turn over a whole swing, as a share of the turning speed above (which is its upper quarter): soft
+        /// and uneven ground holds them back for moments. NaN: not known.
+        /// </summary>
+        public double MeanRateShare { get; private set; } = double.NaN;
         public double MotorAnswerPerS { get; private set; } = double.NaN;
         public const double AnswerFromDeg = 2, AnswerToDeg = 5;   // above the play and the dead zone, below the motor's limit
         public int Moving { get; private set; }
@@ -83,7 +88,7 @@ namespace AgOpenWeb.Services.SmartSteering
             s.Clear();
             lastT = -1e9;
             fresh = 0;
-            DelayS = MaxRateDegS = BacklashDeg = MaxRateRightDegS = MaxRateLeftDegS = RightMeasuredDegS = LeftMeasuredDegS = RightSeenDegS = LeftSeenDegS = AnswerPerS = MotorAnswerPerS = double.NaN;
+            DelayS = MaxRateDegS = BacklashDeg = MaxRateRightDegS = MaxRateLeftDegS = RightMeasuredDegS = LeftMeasuredDegS = RightSeenDegS = LeftSeenDegS = MeanRateShare = AnswerPerS = MotorAnswerPerS = double.NaN;
             Moving = 0;
         }
 
@@ -129,6 +134,7 @@ namespace AgOpenWeb.Services.SmartSteering
                 if (Joined(i, 2) && Math.Abs(s[i][1] - s[i - 2][1]) / (2 * StepS) > 0.5) Moving++;
             FitMotor(n);
             SeenSpeeds(n);
+            MeanSpeed(n);
             if (Moving < MinMoving) return;
 
             // the dead time: the shift at which the wheels' movement matches the asked angle's movement best (the
@@ -226,6 +232,7 @@ namespace AgOpenWeb.Services.SmartSteering
             FitMotor(s.Count);
             EarlySpeeds();
             SeenSpeeds(s.Count);
+            MeanSpeed(s.Count);
         }
 
         // the tenth fastest third of a second (a jump of the signal alone does not make ten)
@@ -265,6 +272,23 @@ namespace AgOpenWeb.Services.SmartSteering
             left.Sort();
             RightMeasuredDegS = right.Count >= 10 ? right[right.Count * 3 / 4] : double.NaN;
             LeftMeasuredDegS = left.Count >= 10 ? left[left.Count * 3 / 4] : double.NaN;
+        }
+
+        private const int MinMeanSamples = 30;
+        // while they are well behind the angle asked: the motor at its limit
+        private void MeanSpeed(int n)
+        {
+            var speeds = new List<double>();
+            for (int i = EarlyDeadSteps + 1; i < n; i++)
+            {
+                if (!Joined(i, EarlyDeadSteps + 1)) continue;
+                double move = (s[i][2] - s[i - 1][2]) / StepS, gap = s[i - EarlyDeadSteps][1] - s[i][2];
+                if (Math.Abs(gap) > BehindDeg && Math.Sign(move) == Math.Sign(gap) && Math.Abs(move) > MovingDegS) speeds.Add(Math.Abs(move));
+            }
+            MeanRateShare = double.NaN;
+            if (speeds.Count < MinMeanSamples) return;
+            speeds.Sort();
+            MeanRateShare = Math.Clamp(speeds.Average() / speeds[speeds.Count * 3 / 4], 0.5, 1);
         }
 
         // The motor's dead time, how firmly it goes for the angle still to go, and its top speed, all three at once: let run free

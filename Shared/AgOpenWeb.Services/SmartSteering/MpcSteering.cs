@@ -360,6 +360,7 @@ namespace AgOpenWeb.Services.SmartSteering
             public double MaxRightDeg, MaxLeftDeg;   // the most it can really turn each way, when known apart (0: MaxDeg)
             /// <summary>How much of the turning at full lock to count on for the way back, by side (0 or 1: all of it).</summary>
             public double SureRight, SureLeft;
+            public double MeanRateShare;       // how fast the wheels turn over a whole swing, as a share of the turning speed (0: all of it)
             public double RateRightDegS, RateLeftDegS;   // the turning speed each way, when measured apart (0: RateDegS)
             public double AnswerPerS;          // near the angle asked the wheels slow down: deg/s per degree still to go (0: not known, full speed to the end)
             public double BiasDeg;             // learnt: the angle the tractor drives straight with
@@ -513,6 +514,7 @@ namespace AgOpenWeb.Services.SmartSteering
             int lookBackAt = KeepWayBack > 0 ? pending + (int)Math.Round(WayBackCheckS / dt) : -1;
             double maxRight = Math.Max(5, st.MaxRightDeg > 0 ? st.MaxRightDeg : st.MaxDeg);
             double maxLeft = Math.Max(5, st.MaxLeftDeg > 0 ? st.MaxLeftDeg : st.MaxDeg);
+            double mean = st.MeanRateShare > 0 ? st.MeanRateShare : 1;
             double sureRight = st.SureRight > 0 ? st.SureRight : 1, sureLeft = st.SureLeft > 0 ? st.SureLeft : 1;
             double x = st.East, y = st.North, h = st.HeadingRad, d = st.WheelDeg;
             double v = st.SpeedMs, rate = Math.Max(1, st.RateDegS) * dt;
@@ -556,8 +558,8 @@ namespace AgOpenWeb.Services.SmartSteering
                 {
                     double bend = BendAt(seg);
                     double room = side > 0
-                        ? WayBackRoomM(Math.Abs(psi), d + st.BiasDeg, (maxRight + st.BiasDeg) * sureRight, rateRight / dt, v, st.WheelbaseM, bend)
-                        : WayBackRoomM(Math.Abs(psi), -d - st.BiasDeg, (maxLeft - st.BiasDeg) * sureLeft, rateLeft / dt, v, st.WheelbaseM, -bend);
+                        ? WayBackRoomM(Math.Abs(psi), d + st.BiasDeg, (maxRight + st.BiasDeg) * sureRight, rateRight / dt * mean, v, st.WheelbaseM, bend)
+                        : WayBackRoomM(Math.Abs(psi), -d - st.BiasDeg, (maxLeft - st.BiasDeg) * sureLeft, rateLeft / dt * mean, v, st.WheelbaseM, -bend);
                     double missing = room - Math.Abs(side);
                     if (missing > 0) cost += KeepWayBack * WayBackWeight * missing * missing;
                 }

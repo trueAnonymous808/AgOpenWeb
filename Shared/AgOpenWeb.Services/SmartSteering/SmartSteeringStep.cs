@@ -174,6 +174,13 @@ internal sealed class SmartSteeringStep
         return double.IsNaN(sideDegS) ? TurnRateDegS : Math.Clamp(sideDegS, 5, 60);
     }
 
+    /// <summary>
+    /// The share of that speed the wheels keep up over a whole swing. As good as never known the first time onto a line: with
+    /// less room for the way back then, combines on uneven ground ran over it by a metre and more.
+    /// </summary>
+    public double MeanRateShare => _simulator ? 1 : double.IsNaN(_gear.MeanRateShare) ? UnknownMeanShare : _gear.MeanRateShare;
+    private const double UnknownMeanShare = 0.6;
+
     private double WheelbaseM => _simulator ? SimWheelbaseM : _store.Vehicle.Wheelbase;
 
     /// <summary>The start of a fix, before the guidance: the clock, the wheels' angle, another profile's figures.</summary>
@@ -906,6 +913,7 @@ internal sealed class SmartSteeringStep
             SureRight = ShareUsed ? _turnShare.Sure(maxDeg, v * 3.6) : 1,
             SureLeft = ShareUsed ? _turnShare.Sure(-maxDeg, v * 3.6) : 1,
             RateDegS = RateToModel(PlanRateDegS(double.NaN), v),
+            MeanRateShare = MeanRateShare,
             RateRightDegS = RateToModel(PlanRateDegS(_gearKept.RightDegS), v),
             RateLeftDegS = RateToModel(PlanRateDegS(_gearKept.LeftDegS), v),
             AnswerPerS = motor ? _motorAnswerPerS : _simulator ? 0 : MpcSteering.EntryAnswer(_gearKept.AnswerPerS, off, headingOff),

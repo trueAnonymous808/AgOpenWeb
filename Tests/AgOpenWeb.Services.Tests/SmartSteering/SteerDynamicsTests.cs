@@ -40,6 +40,38 @@ namespace AgOpenWeb.Services.Tests.SmartSteering
             return d;
         }
 
+        // from side to side, the motor at its limit all the way; the ground lets the wheels turn with these shares of its speed
+        private static SteerDynamics Swung(double rateDegS, params double[] shares)
+        {
+            var d = new SteerDynamics();
+            var rnd = new Random(5);
+            double wheels = 0, share = 1;
+            var asked = new List<double> { 0, 0, 0 };
+            for (int i = 0; i < 900; i++)
+            {
+                asked.Add(i / 60 % 2 == 0 ? 20 : -20);
+                if (i % 5 == 0) share = shares[rnd.Next(shares.Length)];
+                double most = rateDegS * share * 0.1;
+                wheels += Math.Clamp(asked[^4] - wheels, -most, most);
+                d.AddSample(i * 0.1, asked[^1], wheels, true);
+            }
+            d.AnalyzeEarly();
+            return d;
+        }
+
+        [Test]
+        public void WheelsHeldBackForMoments_AreKnownToBeSlowerOverAWholeSwing()
+        {
+            Assert.That(Swung(8, 1).MeanRateShare, Is.GreaterThan(0.95), "an even ground");
+            var uneven = Swung(8, 0.3, 0.6, 1, 1.4);
+            Assert.That(uneven.RightMeasuredDegS, Is.GreaterThan(9.5), "the turning speed is the upper quarter");
+            Assert.That(uneven.MeanRateShare * uneven.RightMeasuredDegS, Is.EqualTo(8 * 0.825).Within(0.8), "and over a whole swing they turn slower");
+        }
+
+        [Test]
+        public void TheMeanSpeed_IsNotKnownFromSmallMoves() =>
+            Assert.That(Motor(0.3, 4, 20, 0.3).MeanRateShare, Is.NaN);
+
         // a motor driven by the error (dead time, how firmly it goes, its top speed, the play), holding a line with small moves
         private static SteerDynamics Motor(double dead, double gain, double rate, double play)
         {
