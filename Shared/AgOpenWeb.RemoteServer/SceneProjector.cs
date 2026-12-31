@@ -729,8 +729,9 @@ public sealed class SceneProjector : System.IDisposable
             foreach (var name in _fields.GetAvailableFields(root))
             {
                 if (name == active) continue;
-                if (_fields.PeekTracks(System.IO.Path.Combine(root, name)).Count > 0)
-                    importFields.Add(name);
+                // Held by another program, or damaged: left out, and read again when a panel with the list opens.
+                try { if (_fields.PeekTracks(System.IO.Path.Combine(root, name)).Count > 0) importFields.Add(name); }
+                catch { }
             }
         return new FieldToolsDto(importFields);
     }

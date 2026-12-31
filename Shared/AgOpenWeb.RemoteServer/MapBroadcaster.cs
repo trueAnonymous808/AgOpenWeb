@@ -111,18 +111,27 @@ public sealed class MapBroadcaster : IAsyncDisposable
             WireCodec.EncodeScene(_currentScene),
             WireCodec.EncodeStatus(_projector.BuildStatus()),
             WireCodec.EncodeConfig(_projector.BuildConfig()),
-            WireCodec.EncodeProfiles(_projector.BuildProfiles()),
-            WireCodec.EncodeNtripProfiles(_projector.BuildNtripProfiles()),
             WireCodec.EncodeWebCards(_projector.BuildWebCards()),
-            WireCodec.EncodeFieldOps(_projector.BuildFieldOps()),
-            WireCodec.EncodeAgShare(_projector.BuildAgShare()),
             WireCodec.EncodeAppInfo(_projector.BuildAppInfo()),
-            WireCodec.EncodeFieldTools(_projector.BuildFieldTools()),
             WireCodec.EncodeRecordedPath(RecordedPathProvider?.Invoke() ?? EmptyRecordedPath),
             WireCodec.EncodeBoundary(BoundaryProvider?.Invoke() ?? EmptyBoundary),
             WireCodec.EncodeControlState(_authority.Snapshot()),
             WireCodec.EncodePrompt(PromptProvider?.Invoke() ?? PromptDto.None),
         };
+        // The lists read from the disk. One that can't be made is left out until it changes or its panel opens: it ended
+        // the link, and the page came back and lost it again every 1.5 s, with no control.
+        foreach (var make in new Func<byte[]>[]
+        {
+            () => WireCodec.EncodeProfiles(_projector.BuildProfiles()),
+            () => WireCodec.EncodeNtripProfiles(_projector.BuildNtripProfiles()),
+            () => WireCodec.EncodeFieldOps(_projector.BuildFieldOps()),
+            () => WireCodec.EncodeAgShare(_projector.BuildAgShare()),
+            () => WireCodec.EncodeFieldTools(_projector.BuildFieldTools()),
+        })
+        {
+            try { frames.Add(make()); }
+            catch (Exception ex) { _ws.Log?.Invoke($"[Browser] a list is left out: {ex.GetType().Name}: {ex.Message}"); }
+        }
         if (RoadNavProvider?.Invoke() is { } nav)
         {
             frames.Add(WireCodec.EncodeRoadNav(true, nav.Route));
