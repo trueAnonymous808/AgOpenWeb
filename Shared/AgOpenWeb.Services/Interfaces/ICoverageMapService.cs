@@ -274,6 +274,13 @@ public interface ICoverageMapService
     void SaveToFile(string fieldDirectory, string taskName);
 
     /// <summary>
+    /// The same for a save that runs later than it is asked for (the autosave): nothing is written once the worked area it
+    /// was asked for has been cleared (<see cref="TimesCleared"/>, read when asking). The field may be closed by then and
+    /// another job's area in memory.
+    /// </summary>
+    void SaveToFile(string fieldDirectory, string taskName, int timesCleared);
+
+    /// <summary>
     /// Load coverage from the owning job's folder.
     /// </summary>
     void LoadFromFile(string fieldDirectory, string taskName);

@@ -1400,12 +1400,10 @@ public class CoverageMapService : ICoverageMapService
             _coverageGeneration++;
             RequireFullSave(detection: true, display: true);
             // Clear display pixel buffer and detection bits in lockstep
-            if (_displayPixels != null)
-                Array.Clear(_displayPixels, 0, _displayPixels.Length);
+            EmptyGrid(detection: true, display: true);
+            if (_readView != null) PublishReadView();
             ExpandDirtyAll();
             _newCellsServer.Clear();
-            if (_detectionBits != null)
-                Array.Clear(_detectionBits, 0, _detectionBits.Length);
             _cellCountPerZone.Clear();
             System.Threading.Interlocked.Exchange(ref _coveredCells, 0);
 
@@ -1440,6 +1438,26 @@ public class CoverageMapService : ICoverageMapService
             AreaAdded = 0,
             IsFullReload = true
         });
+    }
+
+    // The grid's arrays emptied. In place where it can be: they are tens of MB (see SetFieldBoundsCore). But a save reads
+    // them tile by tile with _coverageLock let go, for as long as the disk takes; emptied under it, the tiles it had not
+    // come to were taken for empty, and an empty tile's file is deleted. It keeps them then, and the map goes on with new
+    // ones: nobody waits for the disk. No save can start in between (it takes _saveLock first). Caller holds _coverageLock.
+    private void EmptyGrid(bool detection, bool display)
+    {
+        bool noSave = System.Threading.Monitor.TryEnter(_saveLock);
+        try
+        {
+            if (detection && _detectionBits is { } bits)
+                if (noSave) Array.Clear(bits); else _detectionBits = new byte[bits.LongLength];
+            if (display && _displayPixels is { } pixels)
+                if (noSave) Array.Clear(pixels); else _displayPixels = new ushort[pixels.LongLength];
+        }
+        finally
+        {
+            if (noSave) System.Threading.Monitor.Exit(_saveLock);
+        }
     }
 
     /// <summary>
@@ -1546,7 +1564,7 @@ public class CoverageMapService : ICoverageMapService
         // arrays into the new ones, and a resize that leaves the size as it was (the box moved
         // by less than a cell) would clear the very array it copies from.
         if (!_inExpansion && _detectionBits != null && _detectionBits.LongLength == totalBytes)
-            Array.Clear(_detectionBits, 0, _detectionBits.Length);
+            EmptyGrid(detection: true, display: false);
         else
             _detectionBits = new byte[totalBytes];
         // A grown grid is still empty here: it is put before the readers once the worked area is in it.
@@ -1562,7 +1580,7 @@ public class CoverageMapService : ICoverageMapService
         SetDisplayGrid(_displayCellSize);
         long totalDisplayPixels = (long)_displayWidth * _displayHeight;
         if (!_inExpansion && _displayPixels != null && _displayPixels.LongLength == totalDisplayPixels)
-            Array.Clear(_displayPixels, 0, _displayPixels.Length);
+            EmptyGrid(detection: false, display: true);
         else
             _displayPixels = new ushort[totalDisplayPixels];
         _dirtyValid = false;
@@ -1689,7 +1707,7 @@ public class CoverageMapService : ICoverageMapService
             RequireFullSave(detection: false, display: true);
             long total = (long)_displayWidth * _displayHeight;
             if (_displayPixels != null && _displayPixels.LongLength == total)
-                Array.Clear(_displayPixels, 0, _displayPixels.Length);
+                EmptyGrid(detection: false, display: true);
             else
                 _displayPixels = new ushort[total];
             _dirtyValid = false;
@@ -2020,7 +2038,11 @@ public class CoverageMapService : ICoverageMapService
         double MinE, double MaxE, double MinN, double MaxN,
         bool DetectFull, bool DisplayFull, HashSet<long> DetectKeys, HashSet<long> DisplayKeys);
 
-    public void SaveToFile(string fieldDirectory)
+    public void SaveToFile(string fieldDirectory) => Save(fieldDirectory, null);
+
+    // timesCleared: the worked area the save was asked for. Cleared since, what is in memory is another job's or nothing,
+    // and it would take that one's place on the disk. Looked at where what is saved is taken, not before.
+    private void Save(string fieldDirectory, int? timesCleared)
     {
         lock (_saveLock)
         {
@@ -2034,7 +2056,7 @@ public class CoverageMapService : ICoverageMapService
             byte[]? trail = null;
             lock (_coverageLock)
             {
-                if (!_fieldBoundsSet)
+                if (!_fieldBoundsSet || (timesCleared is { } asked && asked != TimesCleared))
                     return;
                 // A different job folder, or one whose tiles we didn't write: write all of it.
                 bool newTarget = dir != _savedDirectory || !store.ManifestExists;
@@ -2226,6 +2248,11 @@ public class CoverageMapService : ICoverageMapService
     }
 
     public void LoadFromFile(string fieldDirectory)
+    {
+        lock (_saveLock) Load(fieldDirectory); // a job is not read while it is being written
+    }
+
+    private void Load(string fieldDirectory)
     {
         string dir = Path.GetFullPath(fieldDirectory);
         var store = new CoverageTileStore(dir);
@@ -2457,11 +2484,15 @@ public class CoverageMapService : ICoverageMapService
         return (setBits > 0, displayTiles > 0);
     }
 
-    public void SaveToFile(string fieldDirectory, string taskName)
+    public void SaveToFile(string fieldDirectory, string taskName) => SaveJob(fieldDirectory, taskName, null);
+
+    public void SaveToFile(string fieldDirectory, string taskName, int timesCleared) => SaveJob(fieldDirectory, taskName, timesCleared);
+
+    private void SaveJob(string fieldDirectory, string taskName, int? timesCleared)
     {
         var jobDir = ResolveJobDirectory(fieldDirectory, taskName);
         Directory.CreateDirectory(jobDir);
-        SaveToFile(jobDir);
+        Save(jobDir, timesCleared);
     }
 
     public void LoadFromFile(string fieldDirectory, string taskName) =>

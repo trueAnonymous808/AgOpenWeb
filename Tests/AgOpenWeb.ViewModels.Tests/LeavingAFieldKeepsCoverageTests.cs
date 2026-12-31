@@ -117,7 +117,7 @@ public class LeavingAFieldKeepsCoverageTests
         var told = new List<string>();
         vm.FailureReported += told.Add;
         bool full = true;
-        _b.CoverageMapService.When(c => c.SaveToFile(_dir, "Spraying")).Do(_ => { if (full) throw DiskFull(); });
+        _b.CoverageMapService.When(c => c.SaveToFile(_dir, "Spraying", Arg.Any<int>())).Do(_ => { if (full) throw DiskFull(); });
 
         await vm.TryAutosaveCoverageAsync();
         await vm.TryAutosaveCoverageAsync();
@@ -200,7 +200,7 @@ public class LeavingAFieldKeepsCoverageTests
 
         await vm.TryAutosaveCoverageAsync();
 
-        _b.CoverageMapService.Received(1).SaveToFile(_dir, "_unsaved");
+        _b.CoverageMapService.Received(1).SaveToFile(_dir, "_unsaved", Arg.Any<int>());
     }
 
     [Test]
@@ -210,7 +210,7 @@ public class LeavingAFieldKeepsCoverageTests
 
         await vm.TryAutosaveCoverageAsync();
 
-        _b.CoverageMapService.DidNotReceive().SaveToFile(Arg.Any<string>(), Arg.Any<string>());
+        _b.CoverageMapService.DidNotReceiveWithAnyArgs().SaveToFile("", "", 0);
     }
 
     [Test]
@@ -219,10 +219,11 @@ public class LeavingAFieldKeepsCoverageTests
         var vm = FieldOnlyWithCoverage();
         _activeJob = new Job { FieldName = "North", TaskName = "Spraying" };
 
+        _b.CoverageMapService.TimesCleared.Returns(7); // the area it is asked for: closed meanwhile, it writes nothing
         await vm.TryAutosaveCoverageAsync();
 
-        _b.CoverageMapService.Received(1).SaveToFile(_dir, "Spraying");
-        _b.CoverageMapService.DidNotReceive().SaveToFile(_dir, "_unsaved");
+        _b.CoverageMapService.Received(1).SaveToFile(_dir, "Spraying", 7);
+        _b.CoverageMapService.DidNotReceive().SaveToFile(_dir, "_unsaved", Arg.Any<int>());
     }
 
     // A close that comes with no job and coverage still painted (no prompt on its way) keeps it in
