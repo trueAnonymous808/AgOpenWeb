@@ -83,6 +83,27 @@ public class DebugDumpContentTests
     }
 
     [Test]
+    public void Dump_tells_the_steering_method_and_the_steering_gear_as_measured()
+    {
+        var store = new ConfigurationStore();
+        store.SmartSteering.Method = SteerMethod.Mpc;
+        store.SmartSteering.Learnt = new SteerLearnt { GearDelayS = 0.35, GearRightDegS = 14, GearLeftDegS = 11, HiddenPlayDeg = 0.8 };
+
+        using var cfg = JsonDocument.Parse(MakeDump(new AppSettings(), store)["configuration.json"]);
+        var steering = cfg.RootElement.GetProperty("SmartSteering");
+        var gear = steering.GetProperty("Learnt");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(steering.GetProperty("Method").GetString(), Is.EqualTo("Mpc"));
+            Assert.That(gear.GetProperty("GearDelayS").GetDouble(), Is.EqualTo(0.35));
+            Assert.That(gear.GetProperty("GearRightDegS").GetDouble(), Is.EqualTo(14));
+            Assert.That(gear.GetProperty("GearLeftDegS").GetDouble(), Is.EqualTo(11));
+            Assert.That(gear.GetProperty("HiddenPlayDeg").GetDouble(), Is.EqualTo(0.8));
+        });
+    }
+
+    [Test]
     public void Dump_never_contains_credentials()
     {
         var store = new ConfigurationStore();

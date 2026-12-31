@@ -66,6 +66,10 @@ public sealed class TakeOver : IAsyncDisposable
         return -1;
     }
 
+    private string GearText() => _dump.Gear is { } g
+        ? F($"steering gear as measured there ({g.RightDegS:0}/{g.LeftDegS:0} deg/s right/left, dead time {g.DeadS:0.00} s, lag {g.LagS:0.00} s)")
+        : "a typical steering motor";
+
     public async Task DriveAsync()
     {
         var rig = _base.Rig;
@@ -80,7 +84,7 @@ public sealed class TakeOver : IAsyncDisposable
         var t = new ToolSpec("reporter's implement", type, store.ActualToolWidth, Math.Max(1, store.NumSections), store.Tool.Offset,
             type is "front" or "rear" ? AgOpenWeb.Models.Tool.RigGeometry.AxleToWorkingPoint(store.Vehicle, store.Tool) : Math.Abs(store.Tool.TrailingHitchLength),
             store.Tool.TrailingToolToPivotLength, Math.Abs(store.Tool.TankTrailingHitchLength), store.Tool.Overlap);
-        Truth = new TruthMachine(v, t, 0);
+        Truth = new TruthMachine(v, t, 0, new SystemSpec(Gear: _dump.Gear));
         double speedKmh = Math.Clamp(Median(rows.Where(r => r.AutoSteer && r.Speed > 0.5).Select(r => r.Speed * 3.6).ToList()), 6, 12);
         Truth.SpeedKmh = speedKmh;
         bool dualLike = store.Connections.IsDualGps || _dump.IsSimulator || rows.Any(r => r.Sentence == "PAOGI");
@@ -114,7 +118,7 @@ public sealed class TakeOver : IAsyncDisposable
         if (!await rig.ReadAsync(() => rig.Vm.IsAutoSteerEngaged)) await rig.SendAsync("autosteer.toggle");
         if (_base.SectionsAuto && !await rig.ReadAsync(() => rig.Vm.IsSectionMasterOn)) await rig.SendAsync("section.master");
         bool engaged0 = await rig.ReadAsync(() => rig.Vm.IsAutoSteerEngaged);
-        _s.Step(F($"take-over at t {r0.T:0.0} s on pass {r0.PathsAway}: a machine with the reporter's geometry ({type} implement {t.Width:0.##} m, wheelbase {v.Wheelbase:0.##} m) at {speedKmh:0} km/h, AutoSteer {(engaged0 ? "on" : "did NOT engage")}, U-turns {(await rig.ReadAsync(() => rig.Vm.IsYouTurnEnabled) ? "on" : "did NOT switch on")}{(_base.UTurnsUsed ? "" : " (the reporter's were off: switched on for the take-over)")}"));
+        _s.Step(F($"take-over at t {r0.T:0.0} s on pass {r0.PathsAway}: a machine with the reporter's geometry ({type} implement {t.Width:0.##} m, wheelbase {v.Wheelbase:0.##} m, {GearText()}) at {speedKmh:0} km/h, AutoSteer {(engaged0 ? "on" : "did NOT engage")}, U-turns {(await rig.ReadAsync(() => rig.Vm.IsYouTurnEnabled) ? "on" : "did NOT switch on")}{(_base.UTurnsUsed ? "" : " (the reporter's were off: switched on for the take-over)")}"));
         if (!engaged0) { _s.Problem(Severity.Bug, Kind.AppDefect, "TAKEOVER-NO-AUTOSTEER", "AutoSteer did not engage at the take-over: " + string.Join(" | ", _base.Collect().Take(3))); return; }
 
         lock (_base.Sounds) _base.Sounds.Clear();
@@ -217,7 +221,7 @@ public sealed class TakeOver : IAsyncDisposable
         }
         ReplayJudge.Alarms(_s, _base.Sounds, "take-over", 0);
         if (PaceMs > 0) _s.Row.Metrics.Add(("GPS feed lateness (take-over)", F($"max {maxLate:0} ms, {lateFixes} fixes more than {Scenario.LateMs:0} ms late")));
-        _s.Row.Metrics.Add(("Take-over", F($"{fix * FixSeconds:0} s driven, {turnsDone} U-turn{(turnsDone == 1 ? "" : "s")}") + (turnLines.Count > 0 ? ": " + string.Join("; ", turnLines) : "")));
+        _s.Row.Metrics.Add(("Take-over", F($"{fix * FixSeconds:0} s driven, {turnsDone} U-turn{(turnsDone == 1 ? "" : "s")}, {GearText()}") + (turnLines.Count > 0 ? ": " + string.Join("; ", turnLines) : "")));
         foreach (var l in said.Where(l => !l.Contains("status:", StringComparison.Ordinal)).Take(12)) _s.Step("take-over " + l);
         if (_base.Exceptions.Count > 0) _s.Problem(Severity.Bug, Kind.AppDefect, "EXCEPTION", "an exception on the host loop (take-over): " + _base.Exceptions[0].Split('\n')[0]);
     }

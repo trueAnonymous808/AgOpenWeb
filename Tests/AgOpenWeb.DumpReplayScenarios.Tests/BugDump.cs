@@ -27,6 +27,8 @@ public sealed class GpsRow
     public double SentenceHeading;
     public bool ImuValid, Reverse, DualMissing;
     public double DiffAge;
+    /// <summary>What the wheel sensor read (degrees); null: no steer module, or an older dump.</summary>
+    public double? Wheel;
     public bool HasSentenceColumns;
 }
 
@@ -129,6 +131,20 @@ public sealed class BugDump
         }
     }
 
+    /// <summary>The reporter's steering gear as AgOpenWeb measured it (configuration.json, SmartSteering.Learnt); null when it had not yet, or the dump is older.</summary>
+    public SteerGear? Gear
+    {
+        get
+        {
+            double Of(string name) => Get(Config, "SmartSteering", "Learnt", name) is { ValueKind: JsonValueKind.Number } n ? n.GetDouble() : 0;
+            double right = Of("GearRightDegS"), left = Of("GearLeftDegS");
+            // The motor's own two figures belong together; the other two were each read off by themselves.
+            bool pair = Of("MotorDelayS") > 0 && Of("MotorAnswerPerS") > 0;
+            double answer = Of(pair ? "MotorAnswerPerS" : "GearAnswerPerS"), dead = Of(pair ? "MotorDelayS" : "GearDelayS");
+            return right > 0 && left > 0 && answer > 0 && dead > 0 ? new SteerGear(right, left, 1 / answer, dead) : null;
+        }
+    }
+
     public static string? Str(JsonElement? root, params string[] path)
     {
         var e = Get(root, path);
@@ -185,6 +201,7 @@ public sealed class BugDump
                 Sentence = S("sentence"), SentenceHeading = D("sentence_heading"),
                 ImuValid = B("imu_valid"), Reverse = B("reverse"), DualMissing = B("dual_missing"),
                 DiffAge = D("diff_age"),
+                Wheel = Dn("wheel_angle"),
                 HasSentenceColumns = col.ContainsKey("sentence"),
             });
         }

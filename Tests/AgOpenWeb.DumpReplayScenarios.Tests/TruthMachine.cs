@@ -4,6 +4,10 @@
 
 namespace AgOpenWeb.DumpReplayScenarios.Tests;
 
+/// <summary>A steering gear: the wheels' speed to the right and to the left (deg/s), the lag they close in on the angle asked with (s)
+/// and the dead time before they move at all (s).</summary>
+public readonly record struct SteerGear(double RightDegS, double LeftDegS, double LagS, double DeadS);
+
 /// <summary>
 /// The guidance hardware on the machine, as the Boards simulator offers it (GPS: UM982 dual,
 /// ZED-X20P, ZED-F9P, two F9Ps; IMU: TM171, BNO085, BNO085 RVC, none; steering motor: Keya,
@@ -20,7 +24,8 @@ public sealed record SystemSpec(
     double HeadingErrorDeg = 0,     // the receiver's heading minus the true heading
     bool RollInverted = false,      // the roll sensor reads the wrong way round
     double RollBiasDeg = 0,         // what it reads on level ground
-    double ImuHeadingOffsetDeg = 37) // an IMU's yaw is not true north; AgOpenWeb learns the offset
+    double ImuHeadingOffsetDeg = 37, // an IMU's yaw is not true north; AgOpenWeb learns the offset
+    SteerGear? Gear = null)          // the steering gear as measured on the tractor; null: the motor's typical one
 {
     public bool Dual => Gps is "um982" or "dualf9p";
     public bool HasImu => Imu != "none";
@@ -28,14 +33,14 @@ public sealed record SystemSpec(
 
     public string Label => Gps.ToUpperInvariant() + (Dual ? " dual" : "") + " + " + (HasImu ? Imu.ToUpperInvariant() : "no IMU") + " + " + Motor;
 
-    /// <summary>Steering speed at the wheels (deg/s) and lag (s) of the motor (assumed, typical).</summary>
-    public (double Rate, double Lag) Steering => Motor switch
+    /// <summary>The steering gear: as measured, else speed and lag typical of the motor (assumed).</summary>
+    public SteerGear Steering => Gear ?? Motor switch
     {
-        "keya" => (45, 0.10),
-        "cytron" => (30, 0.15),
-        "ibt2" => (30, 0.15),
-        "danfoss" => (25, 0.25),
-        _ => (35, 0.12),
+        "keya" => new(45, 45, 0.10, 0),
+        "cytron" => new(30, 30, 0.15, 0),
+        "ibt2" => new(30, 30, 0.15, 0),
+        "danfoss" => new(25, 25, 0.25, 0),
+        _ => new(35, 35, 0.12, 0),
     };
 }
 
@@ -62,7 +67,9 @@ public sealed class TruthMachine
     public double ToolAxE, ToolAxN, TankAxE, TankAxN;
 
     public readonly SystemSpec Sys;
-    private readonly double _steerRate, _steerLag;
+    private readonly SteerGear _gear;
+    private readonly Queue<(double At, double Deg)> _onTheWay = new();   // angles sent that the dead time still holds back
+    private double _clock, _acting;
 
     public TruthMachine(VehicleSpec v, ToolSpec t, double slopeDeg, SystemSpec? sys = null)
     {
@@ -70,7 +77,7 @@ public sealed class TruthMachine
         T = t;
         SlopeDeg = slopeDeg;
         Sys = sys ?? new SystemSpec();
-        (_steerRate, _steerLag) = Sys.Steering;
+        _gear = Sys.Steering;
     }
 
     /// <summary>Roll the tractor stands at: + = tilted right (the right wheels lower).</summary>
@@ -104,10 +111,12 @@ public sealed class TruthMachine
         double v = SpeedKmh / 3.6;
         for (int i = 0; i < sub; i++)
         {
-            double cmd = Math.Clamp(commandDeg, -V.MaxSteerAngle, V.MaxSteerAngle);
-            double want = Steer + (cmd - Steer) * Math.Min(1, h / _steerLag);
-            double maxStep = _steerRate * h;
-            Steer += Math.Clamp(want - Steer, -maxStep, maxStep);
+            _onTheWay.Enqueue((_clock + _gear.DeadS, commandDeg));
+            while (_onTheWay.TryPeek(out var next) && next.At <= _clock + 1e-9) { _acting = next.Deg; _onTheWay.Dequeue(); }
+            _clock += h;
+            double cmd = Math.Clamp(_acting, -V.MaxSteerAngle, V.MaxSteerAngle);
+            double want = Steer + (cmd - Steer) * Math.Min(1, h / _gear.LagS);
+            Steer += Math.Clamp(want - Steer, -_gear.LeftDegS * h, _gear.RightDegS * h);
             Heading += v / V.Wheelbase * Math.Tan(Steer * Math.PI / 180) * h;
             Heading = (Heading % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
             var (de, dn) = Dir;

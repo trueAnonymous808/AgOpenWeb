@@ -107,6 +107,9 @@ public sealed class GpsDataRecorder
             IsReverse = result.IsReverse,
             IsDualHeadingMissing = result.IsDualHeadingMissing,
             DifferentialAge = result.DifferentialAge,
+            WheelAngle = result.Steer is { ModuleHere: true } s ? s.WheelsDeg : double.NaN,
+            SentAngle = result.Steer?.SentDeg ?? double.NaN,
+            MotorPwm = result.Steer?.MotorPwm ?? double.NaN,
         };
 
         lock (_lock)
@@ -150,7 +153,10 @@ public sealed class GpsDataRecorder
             // heading on PAOGI, IMU heading on PANDA), and the fusion's verdicts.
             "sentence,sentence_heading,imu_valid,reverse,dual_missing," +
             // Age of the RTK corrections as the receiver reports it (GGA field 13), seconds.
-            "diff_age");
+            "diff_age," +
+            // The steering gear: what the wheel sensor reads, the angle the module was steering to until this fix
+            // (degrees) and how hard its motor is driven (0-255); steer_angle is only what guidance asks for. Blank: none.
+            "wheel_angle,sent_angle,motor_pwm");
 
         var ci = CultureInfo.InvariantCulture;
         foreach (var r in snapshot)
@@ -215,10 +221,15 @@ public sealed class GpsDataRecorder
             sb.Append(r.ImuValid ? "1" : "0"); sb.Append(',');
             sb.Append(r.IsReverse ? "1" : "0"); sb.Append(',');
             sb.Append(r.IsDualHeadingMissing ? "1" : "0"); sb.Append(',');
-            sb.AppendLine(r.DifferentialAge.ToString("F1", ci));
+            sb.Append(r.DifferentialAge.ToString("F1", ci)); sb.Append(',');
+            sb.Append(Or(r.WheelAngle, "F2")); sb.Append(',');
+            sb.Append(Or(r.SentAngle, "F2")); sb.Append(',');
+            sb.AppendLine(Or(r.MotorPwm, "F0"));
         }
 
         return sb.ToString();
+
+        string Or(double v, string format) => double.IsFinite(v) ? v.ToString(format, ci) : "";
     }
 
     /// <summary>
@@ -264,5 +275,6 @@ public sealed class GpsDataRecorder
         public double SentenceHeading;
         public bool ImuValid, IsReverse, IsDualHeadingMissing;
         public double DifferentialAge;
+        public double WheelAngle, SentAngle, MotorPwm;   // NaN: none
     }
 }

@@ -489,6 +489,7 @@ public sealed class DumpReplay : IAsyncDisposable
             }
             Clock = r.T;
             Rig.Gps.MarkRealGpsParsed();
+            if (r.Wheel is { } wheel) Steer.Wheels(wheel);   // (an older dump does not tell: straight ahead)
             Rig.Feed(GpsFor(r));
             int ticks = (int)Math.Clamp(Math.Round(dt * 100), 1, 300);
             Rig.TickLoop(ticks);

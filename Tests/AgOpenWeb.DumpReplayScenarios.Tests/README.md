@@ -54,7 +54,8 @@ reporter's receiver gave. The log holds the pivot after AgOpenWeb's antenna tran
 fused heading; the harness turns it back into the antenna position (the inverse of
 `AntennaToPivotTransform`, with the reporter's antenna height, offset and roll) and feeds it to
 the GPS service with the receiver's own heading, roll, fix, correction age and sentence type,
-one step after the NMEA parser. The 100 Hz control loop is ticked between fixes, and the rows
+one step after the NMEA parser; the emulated steer module says the wheel angle the reporter's
+sensor read (`wheel_angle`; dumps of older builds lack it: straight ahead). The 100 Hz control loop is ticked between fixes, and the rows
 are paced by the wall clock (AgOpenWeb's GPS-lost, guidance and hello watchdogs run on it).
 The operator does what the reporter did: AutoSteer on and off when theirs went (`autosteer.toggle`),
 the sections to Auto on the first engage when a job with coverage was being worked, the manual
@@ -83,7 +84,8 @@ reporter drove; it can't say where AgOpenWeb would have taken them. So AgOpenWeb
 with the same set-up, the reporter's own fixes are fed for 5 s up to a moment on a line about
 25 s before their first headland (else the first moment with AutoSteer on), and from there a
 simulated machine with the reporter's geometry (the field job harness's `TruthMachine`: a
-bicycle model steered by a motor with its lag, the implement on its linkage) carries on at the
+bicycle model steered by a motor with its lag, the implement on its linkage; the steering gear as
+AgOpenWeb measured it on their tractor when the dump tells, else a typical motor) carries on at the
 reporter's median speed, kept between 6 and 12 km/h, steered by the angle AgOpenWeb sends, with
 AutoSteer and U-turns on (U-turns are switched on even when the reporter had them off: the
 take-over drives toward the headland, and without them its run off the field would be the
@@ -198,6 +200,6 @@ run beside this one, a field job or a path job run fails at once.
 - The GPS log holds the filtered roll, so the replay runs with the roll filter off (above); the
   roll is the reporter's, not their receiver's raw one. A dual receiver's heading is taken from `$PAOGI` rows, or from the receiver's own
   sentences when the profile says dual and no IMU heading is there.
-- The take-over's machine has the reporter's measured geometry but not their steering motor,
-  their ground or their hand on the wheel: it shows where this build would steer a machine of
+- The take-over's machine has the reporter's measured geometry, and their steering gear only when
+  AgOpenWeb had measured it (its report says which), but not their ground or their hand on the wheel: it shows where this build would steer a machine of
   that shape from that place, not what the reporter's tractor would have done.

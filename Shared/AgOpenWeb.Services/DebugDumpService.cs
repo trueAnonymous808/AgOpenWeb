@@ -516,6 +516,21 @@ public class DebugDumpService
             },
             Ahrs = store.Ahrs,
             AutoSteer = store.AutoSteer,
+            // How it was steered, and the steering gear as measured on this tractor (Learnt: dead time, turning speeds,
+            // answer, play; 0 = not measured yet): a weave or a wide turn is judged by these.
+            SmartSteering = new
+            {
+                Method = store.SmartSteering.Method.ToString(),
+                store.SmartSteering.Calm,
+                store.SmartSteering.HorizonS,
+                store.SmartSteering.AdaptiveLookAhead,
+                store.SmartSteering.AutoTune,
+                store.SmartSteering.RollShiftS,
+                store.SmartSteering.RollGain,
+                store.SmartSteering.WasLinMiddle,
+                store.SmartSteering.WasLinBig,
+                store.SmartSteering.Learnt
+            },
             NumSections = store.NumSections,
             // Pass spacing and coverage width come from these, not Tool.Width.
             SectionWidthsCm = store.Tool.SectionWidths.Take(Math.Max(0, store.NumSections)).ToArray(),

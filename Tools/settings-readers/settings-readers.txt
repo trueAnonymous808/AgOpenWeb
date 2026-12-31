@@ -50,6 +50,7 @@ autosteer.adaptiveLookAhead
   app      SteerAutoTuner.SeenNow
   page     SceneProjector.BuildAutoSteer -> AdaptiveLookAhead
   page     SceneProjector.ConfigFingerprint
+  report   DebugDumpService.BuildConfigSnapshot
   js       adaptiveLookAhead: used by no script; shown in config-panels.js, index.html
   save     VehicleProfileJsonService
 
@@ -494,6 +495,7 @@ autosteer.rollGain
   app      SteerBaseline.From
   page     SceneProjector.BuildAutoSteer -> RollGain
   page     SceneProjector.ConfigFingerprint
+  report   DebugDumpService.BuildConfigSnapshot
   js       rollGain: used by no script; shown in index.html
   save     VehicleProfileJsonService
 
@@ -505,6 +507,7 @@ autosteer.rollShift
   app      SteerBaseline.From
   page     SceneProjector.BuildAutoSteer -> RollShift
   page     SceneProjector.ConfigFingerprint
+  report   DebugDumpService.BuildConfigSnapshot
   js       rollShift: used by no script; shown in index.html
   save     VehicleProfileJsonService
 
@@ -544,6 +547,7 @@ autosteer.smartCalm
   app      SteerAutoTuner.SeenNow
   page     SceneProjector.BuildAutoSteer -> SmartCalm
   page     SceneProjector.ConfigFingerprint
+  report   DebugDumpService.BuildConfigSnapshot
   js       smartCalm: used by no script; shown in index.html
   save     VehicleProfileJsonService
 
@@ -556,6 +560,7 @@ autosteer.smartForget
   app      WorkWatchService.Health
   page     SceneProjector.BuildAutoSteer
   page     SceneProjector.ConfigFingerprint
+  report   DebugDumpService.BuildConfigSnapshot
   save     VehicleProfileJsonService
 
 autosteer.smartHorizon
@@ -566,6 +571,7 @@ autosteer.smartHorizon
   app      SteerAutoTuner.SeenNow
   page     SceneProjector.BuildAutoSteer -> SmartHorizon
   page     SceneProjector.ConfigFingerprint
+  report   DebugDumpService.BuildConfigSnapshot
   js       smartHorizon: used by no script; shown in index.html
   save     VehicleProfileJsonService
 
@@ -651,6 +657,7 @@ autosteer.steerMethod
   page     SceneProjector.ConfigFingerprint  (via GuidanceConfig.IsStanley)
   page     SceneProjector.SteerMethodNumber
   page     SceneProjector.SteerMethodNumber  (via GuidanceConfig.IsStanley)
+  report   DebugDumpService.BuildConfigSnapshot
   js       isStanleyMode: wizards.js; shown in config-panels.js
   save     ProfileJsonServiceV1, VehicleProfileJsonService
 
@@ -705,6 +712,7 @@ autosteer.wasLinBig
   app      SteerBaseline.From
   page     SceneProjector.BuildAutoSteer -> WasLinBig
   page     SceneProjector.ConfigFingerprint
+  report   DebugDumpService.BuildConfigSnapshot
   js       wasLinBig: used by no script; shown in index.html
   save     VehicleProfileJsonService
 
@@ -717,6 +725,7 @@ autosteer.wasLinMiddle
   app      SteerBaseline.From
   page     SceneProjector.BuildAutoSteer -> WasLinMiddle
   page     SceneProjector.ConfigFingerprint
+  report   DebugDumpService.BuildConfigSnapshot
   js       wasLinMiddle: used by no script; shown in index.html
   save     VehicleProfileJsonService
 

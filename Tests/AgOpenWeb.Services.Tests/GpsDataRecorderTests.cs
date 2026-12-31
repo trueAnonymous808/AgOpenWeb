@@ -213,17 +213,17 @@ public class GpsDataRecorderTests
         var row = LastDataLineFields(rec);
         Assert.Multiple(() =>
         {
-            Assert.That(header[^6..^1], Is.EqualTo(new[] { "sentence", "sentence_heading", "imu_valid", "reverse", "dual_missing" }));
+            Assert.That(header[27..32], Is.EqualTo(new[] { "sentence", "sentence_heading", "imu_valid", "reverse", "dual_missing" }));
             Assert.That(header[26], Is.EqualTo("anti_tangent_guard_fired"), "existing columns keep their positions");
             Assert.That(row.Length, Is.EqualTo(header.Length));
-            Assert.That(row[^6..^1], Is.EqualTo(new[] { "PAOGI", "50.25", "0", "1", "0" }));
+            Assert.That(row[27..32], Is.EqualTo(new[] { "PAOGI", "50.25", "0", "1", "0" }));
         });
     }
 
-    /// <summary>The receiver's differential age is the last column: it shows, beside the fix
+    /// <summary>The receiver's differential age follows them: it shows, beside the fix
     /// quality, whether corrections were reaching the receiver (RTCM forwarding plan).</summary>
     [Test]
-    public void Differential_age_is_the_last_column()
+    public void Differential_age_follows_the_heading_inputs()
     {
         var rec = new GpsDataRecorder();
         rec.Record(MakeResult(0, 0, 0, null) with { DifferentialAge = 2.46 });
@@ -232,9 +232,37 @@ public class GpsDataRecorderTests
         var row = LastDataLineFields(rec);
         Assert.Multiple(() =>
         {
-            Assert.That(header[^1], Is.EqualTo("diff_age"));
-            Assert.That(row[^1], Is.EqualTo("2.5"));
+            Assert.That(header[32], Is.EqualTo("diff_age"));
+            Assert.That(row[32], Is.EqualTo("2.5"));
         });
+    }
+
+    /// <summary>What the wheels did beside what was asked of them: without it neither the steering gear nor
+    /// one steering method against another can be worked out from a dump.</summary>
+    [Test]
+    public void The_wheel_sensor_the_angle_sent_and_the_motor_are_the_last_columns()
+    {
+        var rec = new GpsDataRecorder();
+        rec.Record(MakeResult(0, 0, 0, null) with { Steer = new SteerSample { ModuleHere = true, WheelsDeg = -3.456, SentDeg = 4.2, MotorPwm = 87 } });
+
+        var header = rec.ExportCsv().Split('\n')[0].TrimEnd('\r').Split(',');
+        var row = LastDataLineFields(rec);
+        Assert.Multiple(() =>
+        {
+            Assert.That(header[33..], Is.EqualTo(new[] { "wheel_angle", "sent_angle", "motor_pwm" }));
+            Assert.That(row[33..], Is.EqualTo(new[] { "-3.46", "4.20", "87" }));
+        });
+    }
+
+    /// <summary>No steer module: a wheel angle of 0 would say the wheels stand straight.</summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Without_a_steer_module_its_columns_are_blank(bool withSample)
+    {
+        var rec = new GpsDataRecorder();
+        rec.Record(MakeResult(0, 0, 0, null) with { Steer = withSample ? new SteerSample { WheelsDeg = 0 } : null });
+
+        Assert.That(LastDataLineFields(rec)[33..], Is.EqualTo(new[] { "", "", "" }));
     }
 
     /// <summary>Fixes fed at a steady rate for a time, on a clock of the test's own; the first and last rows' times and the row count.</summary>
