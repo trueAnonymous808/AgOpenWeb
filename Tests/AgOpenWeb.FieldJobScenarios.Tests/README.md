@@ -171,6 +171,13 @@ AGOPENWEB_SCENARIO_TURNS=2 AGOPENWEB_SCENARIO_ONLY=J1 AGOPENWEB_SCENARIO_OPERATO
   dotnet test Tests/AgOpenWeb.FieldJobScenarios.Tests/ -c Release --filter "FullyQualifiedName~FieldJobScenarioTests"
 ```
 
+`AGOPENWEB_SCENARIO_GEAR="right,left,lag,dead"` (deg/s, deg/s, s, s) puts every job on another
+steering gear than the motor's typical one: `10,10,0.5,0.35` is a slow motor. Typical ones turn the
+wheels 25 to 45 deg/s, and what a slow one does wrong is not seen with them. The bug report of a
+tractor holds its own figures (`configuration.json`, `SmartSteering.Learnt`). An operator told
+"Too fast for the U-turn" slows down to the speed said and picks up again on the next pass
+(`JobSpec.HeedsSpeed`).
+
 `AGOPENWEB_SCENARIO_TURNS=N` stops each job as its (N+1)th U-turn starts (N turns and the pass after
 them worked); `AGOPENWEB_SCENARIO_MINUTES=N` after N simulated minutes (the lap and pivot jobs, which
 have no U-turns). The job ends as an early end does: the report says "a short run", and the checks

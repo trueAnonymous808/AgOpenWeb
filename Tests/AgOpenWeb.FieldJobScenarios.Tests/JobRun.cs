@@ -43,6 +43,8 @@ public sealed record JobSpec(
     /// in every U-turn and refuses a turn that would cross it).</summary>
     public bool HardBoundary { get; init; }
     public double SpeedKmh { get; init; } = 9;
+    /// <summary>The operator slows down when AgOpenWeb says "Too fast for the U-turn" (or for a bend of the line), and picks up again once it is behind.</summary>
+    public bool HeedsSpeed { get; init; } = true;
     /// <summary>Extra settings the operator types (config.set key:value), after the machine's.</summary>
     public IReadOnlyList<string> Extra { get; init; } = Array.Empty<string>();
     /// <summary>What a careless operator does while the job runs: called once per fix.</summary>
@@ -578,6 +580,7 @@ public sealed class JobRun : IAsyncDisposable
         for (int i = 0; i < fixes; i++)
         {
             SimMs += 100;
+            Truth.ByHand = steer != null;
             Truth.Advance(FixSeconds, steer?.Invoke() ?? 0);
             Module.TickNow(); Module.TickNow();
             SendFix();
@@ -702,6 +705,21 @@ public sealed class JobRun : IAsyncDisposable
                 Math.Atan2(Along.E * dir, Along.N * dir), k);
     }
 
+    private static readonly System.Text.RegularExpressions.Regex TooFast = new(@"Too fast for the U-turn.*kmh=([\d.]+)");
+    private double _slowTo = double.NaN, _slowSaid;   // the speed told (km/h; NaN: none), and when
+    private int _slowTurn;                            // the turn it was told for
+    private bool _pickingUp;
+
+    // The careful operator's foot: down to the speed told for the turn within a few seconds, and up again once the next pass is taken up.
+    private void HeedSpeed()
+    {
+        if (!double.IsNaN(_slowTo) && ((!InTurn && TurnsStarted >= _slowTurn && LegM > 5) || (TurnsStarted < _slowTurn && Seconds - _slowSaid > 60)))
+            (_slowTo, _pickingUp) = (double.NaN, true);
+        if (Truth.SpeedKmh <= 0) _pickingUp = false;   // (somebody stopped or reverses: theirs)
+        else if (Truth.SpeedKmh > _slowTo) Truth.SpeedKmh = Math.Max(_slowTo, Truth.SpeedKmh - 0.25);
+        else if (_pickingUp && (Truth.SpeedKmh = Math.Min(Spec.SpeedKmh, Truth.SpeedKmh + 0.15)) >= Spec.SpeedKmh) _pickingUp = false;
+    }
+
     public async Task<bool> DriveAsync()
     {
         SimTime?.Step();
@@ -771,6 +789,8 @@ public sealed class JobRun : IAsyncDisposable
             }
             Fix++;
             SimMs += 100;
+            HeedSpeed();
+            Truth.ByHand = HandSteer != null;
             Truth.Advance(FixSeconds, cmd);
             Module.TickNow(); Module.TickNow();   // the module's 50 ms loop, twice per 100 ms fix
             _pivotHistory[Fix % _pivotHistory.Length] = (Truth.E, Truth.N);
@@ -1009,6 +1029,11 @@ public sealed class JobRun : IAsyncDisposable
                 foreach (var e in Collect())
                 {
                     Said.Add(F($"{Seconds:0.0} s: {e}"));
+                    if (Spec.HeedsSpeed && TooFast.Match(e) is { Success: true } told)
+                    {
+                        _slowTo = double.Parse(told.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+                        (_slowTurn, _slowSaid) = (TurnsStarted + (InTurn ? 0 : 1), Seconds);
+                    }
                     // AgOpenWeb says it only while it plans a turn, never during one: read once a second,
                     // a message from just before a turn started is stale and is not the end.
                     // "No U-turn onto the next pass: ... - take over manually at the end of this pass" (IsNoRoom): the field goes on
