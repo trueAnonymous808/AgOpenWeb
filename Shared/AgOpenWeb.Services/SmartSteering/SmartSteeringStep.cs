@@ -179,7 +179,7 @@ internal sealed class SmartSteeringStep
     /// less room for the way back then, combines on uneven ground ran over it by a metre and more.
     /// </summary>
     public double MeanRateShare => _simulator ? 1 : double.IsNaN(_gear.MeanRateShare) ? UnknownMeanShare : _gear.MeanRateShare;
-    private const double UnknownMeanShare = 0.6;
+    private const double UnknownMeanShare = 0.6, StraightM = 150;   // no longer straight: a bend of this radius
 
     private double WheelbaseM => _simulator ? SimWheelbaseM : _store.Vehicle.Wheelbase;
 
@@ -913,7 +913,8 @@ internal sealed class SmartSteeringStep
             SureRight = ShareUsed ? _turnShare.Sure(maxDeg, v * 3.6) : 1,
             SureLeft = ShareUsed ? _turnShare.Sure(-maxDeg, v * 3.6) : 1,
             RateDegS = RateToModel(PlanRateDegS(double.NaN), v),
-            MeanRateShare = MeanRateShare,
+            // (only onto a straight: in a bend, and where the pass goes over into the U-turn, it would be held back from turning)
+            MeanRateShare = 1 - (1 - MeanRateShare) * Math.Max(0, 1 - StraightM * Math.Abs(AdaptiveLookAhead.TightestCurvature(_path, v * 3 + 5))),
             RateRightDegS = RateToModel(PlanRateDegS(_gearKept.RightDegS), v),
             RateLeftDegS = RateToModel(PlanRateDegS(_gearKept.LeftDegS), v),
             AnswerPerS = motor ? _motorAnswerPerS : _simulator ? 0 : MpcSteering.EntryAnswer(_gearKept.AnswerPerS, off, headingOff),
