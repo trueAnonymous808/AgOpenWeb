@@ -19,7 +19,8 @@ namespace AgOpenWeb.Services.Tests.SmartSteering
         // a tractor with a dead time and a turning speed limit, steered by MPC every 0.1 s along a path
         private sealed class Run
         {
-            public double E, N, Heading, Wheel, PlantOffset, ModelOffset;
+            public double E, N, Heading, Wheel, PlantOffset, ModelOffset, RateDegS = Rate, DeadS = DeadTime;
+            public bool AsComingOn;   // planned with what the steering plans with while it comes onto a line
             public readonly List<double[]> Sent = new List<double[]>();   // t, angle
             public double Last;
             public double T;
@@ -36,9 +37,9 @@ namespace AgOpenWeb.Services.Tests.SmartSteering
                     if (T >= nextControl - 1e-9)
                     {
                         nextControl += controlDt;
-                        int steps = (int)Math.Round(DeadTime / mpc.StepS);
+                        int steps = (int)Math.Round(DeadS / mpc.StepS);
                         var pending = new double[steps];
-                        for (int k = 0; k < steps; k++) pending[k] = AskedAt(T - DeadTime + k * mpc.StepS);
+                        for (int k = 0; k < steps; k++) pending[k] = AskedAt(T - DeadS + k * mpc.StepS);
                         var st = new MpcSteering.State
                         {
                             East = E,
@@ -48,18 +49,27 @@ namespace AgOpenWeb.Services.Tests.SmartSteering
                             WheelbaseM = Wheelbase,
                             WheelDeg = Wheel,
                             MaxDeg = 35,
-                            RateDegS = Rate,
+                            RateDegS = RateDegS,
                             BiasDeg = ModelOffset,
                             LastDeg = Last,
                             Pending = pending
                         };
-                        Last = mpc.Solve(st, pathAhead(E, N));
+                        var path = pathAhead(E, N);
+                        if (AsComingOn)
+                        {
+                            double head = Math.Atan2(path[1].Easting - path[0].Easting, path[1].Northing - path[0].Northing);
+                            double off = Math.Sqrt((E - path[0].Easting) * (E - path[0].Easting) + (N - path[0].Northing) * (N - path[0].Northing)), headingOff = PathAhead.Wrap(Heading - head);
+                            mpc.HorizonS = MpcSteering.EntryHorizonS(3, DeadS, RateDegS, off, headingOff);
+                            mpc.WeightHeading = MpcSteering.EntryWeightHeading(off, headingOff);
+                            mpc.KeepWayBack = MpcSteering.EntryShare(off, headingOff);
+                        }
+                        Last = mpc.Solve(st, path);
                         Sent.Add(new[] { T, Last });
                         each?.Invoke(this);
                     }
                     // the wheels answer what was sent the dead time ago, at their speed
-                    double target = AskedAt(T - DeadTime);
-                    double move = target - Wheel, max = Rate * plantDt;
+                    double target = AskedAt(T - DeadS);
+                    double move = target - Wheel, max = RateDegS * plantDt;
                     Wheel += Math.Max(-max, Math.Min(max, move));
                     Heading += Speed * Math.Tan((Wheel + PlantOffset) * Math.PI / 180) / Wheelbase * plantDt;
                     E += Speed * Math.Sin(Heading) * plantDt;
@@ -80,9 +90,9 @@ namespace AgOpenWeb.Services.Tests.SmartSteering
         private static List<Vec2> Straight(double e, double n) => new List<Vec2> { new Vec2(0, n), new Vec2(0, n + 40) };
 
         // a circle to the right, radius 30, through (0, 0) heading north, from the closest point on
-        private static List<Vec2> Circle(double e, double n)
+        private static List<Vec2> Circle(double e, double n) => Circle(30, e, n);
+        private static List<Vec2> Circle(double r, double e, double n)
         {
-            const double r = 30;
             double theta = Math.Atan2(n, r - e);
             var path = new List<Vec2>();
             for (int k = 0; k <= 40; k++)
@@ -115,6 +125,22 @@ namespace AgOpenWeb.Services.Tests.SmartSteering
                 worst = Math.Max(worst, off);
             });
             Assert.That(worst, Is.LessThan(0.05));
+        }
+
+        /// <summary>
+        /// The innermost circle under a pivot, with wheels that turn slowly: the way back from it was reckoned as from a straight
+        /// line, and the tractor went round 80 cm outside for as long as the lap lasted, the wheels sent to and fro all the time.
+        /// </summary>
+        [TestCase(14, 0.8)]
+        [TestCase(14, -0.8)]
+        [TestCase(11, 0.6)]
+        public void ItComesOntoATightCircle_WithASlowSteering(double r, double outsideM)
+        {
+            var run = new Run { E = -outsideM, RateDegS = 8, DeadS = 0.5, AsComingOn = true, Wheel = Math.Atan(Wheelbase / r) * 180 / Math.PI };
+            run.Drive(25, (e, n) => Circle(r, e, n));
+            double worst = 0;
+            run.Drive(25, (e, n) => Circle(r, e, n), x => worst = Math.Max(worst, Math.Abs(Math.Sqrt((x.E - r) * (x.E - r) + x.N * x.N) - r)));
+            Assert.That(worst, Is.LessThan(0.1));
         }
 
         // a bend tighter than the tractor can turn: 90 degrees to the right with a radius of 6 m, straight on after it

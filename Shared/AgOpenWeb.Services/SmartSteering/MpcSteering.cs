@@ -311,13 +311,35 @@ namespace AgOpenWeb.Services.SmartSteering
 
         // How much room beside the line (m) the way back needs: the wheels over to the other side, then the arc. psi: turned
         // towards the line (rad, > 0); wheelDeg: the wheels now, + the way back; maxDeg, rateDegS: what they can do that way.
-        private static double WayBackRoomM(double psi, double wheelDeg, double maxDeg, double rateDegS, double speedMs, double wheelbaseM)
+        // bend: how the line bends there (1/m, + the way back). Outside a circle it bends away: turned back sooner, and the wheels
+        // on the circle's own angle turn the tractor no further towards it. Reckoned as a straight line, a tractor with a slow
+        // steering went round a circle of 14 m for as long as it lasted 80 cm outside, the wheels sent to and fro by 12 degrees.
+        private static double WayBackRoomM(double psi, double wheelDeg, double maxDeg, double rateDegS, double speedMs, double wheelbaseM, double bend)
         {
             maxDeg = Math.Max(3, maxDeg);
             double overS = Math.Max(0, maxDeg - wheelDeg) / rateDegS, radius = wheelbaseM / Math.Tan(maxDeg * Math.PI / 180);
-            // still turned towards the line, the wheels turn it on until they are straight
+            if (bend != 0)
+            {
+                radius = 1 / Math.Max(0.2 / radius, 1 / radius - bend);
+                wheelDeg -= Math.Atan(wheelbaseM * bend) * 180 / Math.PI;
+            }
+            // still turned towards the line, the wheels turn it on until they are straight (or as the line bends)
             if (wheelDeg < 0) psi = Math.Min(Math.PI / 2, psi + speedMs / wheelbaseM * wheelDeg * wheelDeg / 2 / rateDegS * Math.PI / 180);
             return WayBackRoom * (radius * (1 - Math.Cos(psi)) + speedMs * Math.Sin(psi) * overS / 2);
+        }
+
+        // how the path bends beside this segment (1/m, + to the right), over some metres: its points have the receiver's noise in them
+        private double BendAt(int seg)
+        {
+            const double Over = 4;
+            int from = seg, to = seg;
+            double gone = 0;
+            while (gone < Over && (from > 0 || to < segCount - 1))
+            {
+                if (to < segCount - 1) { gone += (segLen[to] + segLen[to + 1]) / 2; to++; }
+                if (from > 0 && gone < Over) { gone += (segLen[from] + segLen[from - 1]) / 2; from--; }
+            }
+            return gone < 0.5 * Over ? 0 : PathAhead.Wrap(segHead[to] - segHead[from]) / gone;
         }
 
         /// <summary>A coarser search (about a third of the work), for a slow computer.</summary>
@@ -532,9 +554,10 @@ namespace AgOpenWeb.Services.SmartSteering
                 cost += (side * side + WeightHeading * psi * psi) * dt;
                 if (k == lookBackAt && side * psi < 0)
                 {
+                    double bend = BendAt(seg);
                     double room = side > 0
-                        ? WayBackRoomM(Math.Abs(psi), d + st.BiasDeg, (maxRight + st.BiasDeg) * sureRight, rateRight / dt, v, st.WheelbaseM)
-                        : WayBackRoomM(Math.Abs(psi), -d - st.BiasDeg, (maxLeft - st.BiasDeg) * sureLeft, rateLeft / dt, v, st.WheelbaseM);
+                        ? WayBackRoomM(Math.Abs(psi), d + st.BiasDeg, (maxRight + st.BiasDeg) * sureRight, rateRight / dt, v, st.WheelbaseM, bend)
+                        : WayBackRoomM(Math.Abs(psi), -d - st.BiasDeg, (maxLeft - st.BiasDeg) * sureLeft, rateLeft / dt, v, st.WheelbaseM, -bend);
                     double missing = room - Math.Abs(side);
                     if (missing > 0) cost += KeepWayBack * WayBackWeight * missing * missing;
                 }

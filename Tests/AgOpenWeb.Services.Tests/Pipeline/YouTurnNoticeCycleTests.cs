@@ -7,6 +7,7 @@ using AgOpenWeb.Models;
 using AgOpenWeb.Models.Base;
 using AgOpenWeb.Models.Configuration;
 using AgOpenWeb.Models.State;
+using AgOpenWeb.Models.Timing;
 using AgOpenWeb.Services;
 using AgOpenWeb.Services.AutoSteer;
 using AgOpenWeb.Services.Coverage;
@@ -89,6 +90,7 @@ public class YouTurnNoticeCycleTests
     [TearDown]
     public void TearDown()
     {
+        Clock.Reset();
         _pipeline.Stop();
         _gpsService.Stop();
     }
@@ -114,5 +116,40 @@ public class YouTurnNoticeCycleTests
 
         _gpsService.UpdateGpsData(ValidFix());
         Assert.That(_results[^1].YouTurnNotice, Is.Null, "said once");
+    }
+
+    /// <summary>
+    /// A played route has no track to show, and the line the warning looks along was taken from that: 15 m before a corner
+    /// that takes the tractor over the fence nothing was said.
+    /// </summary>
+    [Test]
+    public void ARoutesCornerThatLeadsOutOfTheField_IsToldBeforeIt()
+    {
+        var clock = new TestClock();
+        Clock.Set(clock);
+        BoundaryPolygon field = new() { Points = new List<BoundaryPoint> { new(-60, -60, 0), new(60, -60, 0), new(60, 40, 0), new(-60, 40, 0) } };
+        _pipeline.SetBoundary(new Boundary { OuterBoundary = field });
+        var route = new List<Vec3>();
+        for (int n = -20; n < 39; n++) route.Add(new Vec3(0, n, 0));
+        for (int e = 0; e < 50; e++) route.Add(new Vec3(e, 39, System.Math.PI / 2));   // 1 m inside the fence
+        _pipeline.SetRecordedPathGuidance(null, route, 0);
+        _pipeline.SetAutoSteerEngaged(true);
+        var plane = new LocalPlane(new Wgs84(43.7128, -74.006), new SharedFieldProperties());
+
+        string? said = null;
+        double at = double.NaN;
+        for (double n = 0; n < 39 && said == null; n += 0.5)
+        {
+            clock.AdvanceSeconds(0.5 / 4);
+            var w = plane.ConvertGeoCoordToWgs84(new GeoCoord(n, 0));
+            _gpsService.UpdateGpsData(new GpsData
+            {
+                CurrentPosition = new Position { Latitude = w.Latitude, Longitude = w.Longitude, Heading = 0, Speed = 4 },
+                FixQuality = 4, IsValid = true,
+            });
+            (said, at) = (_results[^1].YouTurnNotice, n);
+        }
+        Assert.That(said, Does.Contain("leave the field"));
+        Assert.That(at, Is.LessThan(34), "with metres left");
     }
 }

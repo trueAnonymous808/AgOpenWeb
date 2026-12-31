@@ -142,6 +142,8 @@ internal sealed class GuidanceStep
     /// leaves one fix without a line and goes on after it.</summary>
     public const int ContourLostFixes = 3;
     private readonly List<Vec3> _along = new();   // the contour's line or the route, in the way it is driven
+    /// <summary>A played route: its next metres from the tractor on, as steered along in this cycle; null: none is.</summary>
+    public IReadOnlyList<Vec3>? RouteAhead { get; private set; }
     private List<Vec3>? _contourLine;
     private List<Vec3> _contourSmooth = new();
     private int _contourLostFixes;
@@ -246,6 +248,7 @@ internal sealed class GuidanceStep
         hasGoal = false;
         youTurnCompleted = false;
         statusMessage = null;
+        RouteAhead = null;
         displayTrack = null;
         baseTrack = null;
         guideLines = null;
@@ -395,7 +398,9 @@ internal sealed class GuidanceStep
                 hasGoal = !_configStore.Guidance.IsStanley;
                 if (autoSteerEngaged)
                 {
-                    double byModel = recordedPath.Ahead(_along, 40)
+                    bool ahead = recordedPath.Ahead(_along, 40);
+                    if (ahead) RouteAhead = _along;
+                    double byModel = ahead
                         ? _smart.Along(_along, new Vec3(driftedEasting, driftedNorthing, headingRad), pos.Speed * 3.6, isReverse, cfgRp.MaxSteerAngle, rollDeg: roll) : double.NaN;
                     steerAngle = _smart.Finish(double.IsFinite(byModel) ? byModel : rp.SteerAngleDegrees, pos.Speed * 3.6, isReverse, roll, PursuitOf.RecordedPath);
                     hasGuidance = true;
