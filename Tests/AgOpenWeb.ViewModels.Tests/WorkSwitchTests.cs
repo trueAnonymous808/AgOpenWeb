@@ -87,6 +87,28 @@ public class WorkSwitchTests
         Assert.That(_vm.IsSectionMasterOn, Is.False);
     }
 
+    // Both switches drive the sections and move in the same PGN 253: each saw the button as it was before, and the two
+    // toggles cancelled each other.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Work_and_steer_switch_moving_together_work_the_sections_once(bool manual)
+    {
+        var tool = ConfigurationStore.Instance.Tool;
+        tool.IsWorkSwitchEnabled = tool.IsSteerSwitchEnabled = true;
+        tool.IsWorkSwitchActiveLow = true;
+        tool.IsWorkSwitchManualSections = tool.IsSteerSwitchManualSections = manual;
+        bool On() => manual ? _vm.IsManualSectionMode : _vm.IsSectionMasterOn;
+
+        Module(workClosed: false, moduleSteering: false);
+        Assert.That(On(), Is.False);
+
+        Module(workClosed: true, moduleSteering: true);
+        Assert.That(On(), Is.True, "both switched on together");
+
+        Module(workClosed: false, moduleSteering: false);
+        Assert.That(On(), Is.False, "both switched off together");
+    }
+
     [Test]
     public void WorkSwitch_Disabled_DoesNothing()
     {
