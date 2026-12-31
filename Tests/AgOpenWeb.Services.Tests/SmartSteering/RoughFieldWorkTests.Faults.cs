@@ -36,6 +36,7 @@ public partial class RoughFieldWorkTests
         private readonly Fault[] _order;
         private int _next;
         private double _from = -99, _to = -99, _judged = -99, _most, _step, _last, _before, _back, _side, _heldHeading, _heldRoll, _heldReading;
+        private Position _heldPlace = new();
         private bool _on, _judging, _once;
         private string? _off;
         private Fault _what;
@@ -91,7 +92,7 @@ public partial class RoughFieldWorkTests
         public GpsData Gps(double t, GpsData d, double headingDeg)
         {
             if (!Now(t)) return d;
-            if (double.IsNaN(_heldHeading)) { _heldHeading = d.ImuHeading; _heldRoll = d.ImuRoll; }
+            if (double.IsNaN(_heldHeading)) { _heldHeading = d.ImuHeading; _heldRoll = d.ImuRoll; _heldPlace = d.CurrentPosition; }
             double rad = headingDeg * Math.PI / 180, m = 1.0 / 111_195;
             Position Beside(double by) => d.CurrentPosition with
             {
@@ -111,7 +112,11 @@ public partial class RoughFieldWorkTests
                 case Fault.GpsWrongFix: d.CurrentPosition = Beside(0.6 * _side); return d;
                 case Fault.GpsFloat: d.CurrentPosition = Beside(0.3 * _side); d.FixQuality = 5; return d;
                 case Fault.GpsSingle: d.CurrentPosition = Beside(1.5 * _side); d.FixQuality = 1; d.DifferentialAge = 0; d.Hdop = 1.5; return d;
-                case Fault.GpsInvalid: d.FixQuality = 0; d.IsValid = false; return d;
+                // (no satellites: the sentence goes on with no position in it, or with the last one, as the box's program does it)
+                case Fault.GpsInvalid:
+                    d.FixQuality = 0; d.IsValid = false; d.SatellitesInUse = 0;
+                    d.CurrentPosition = _side > 0 ? new Position() : _heldPlace;
+                    return d;
                 case Fault.GpsNowhereOnce when once: d.CurrentPosition = d.CurrentPosition with { Latitude = 0, Longitude = 0 }; return d;
                 case Fault.SpeedZeroOnce when once: d.CurrentPosition = d.CurrentPosition with { Speed = 0 }; return d;
                 case Fault.SpeedWildOnce when once: d.CurrentPosition = d.CurrentPosition with { Speed = 25 }; return d;
@@ -144,7 +149,7 @@ public partial class RoughFieldWorkTests
     public void A_box_that_fails_takes_the_tractor_nowhere(int seed)
     {
         Clock.Set(_clock = new TestClock());
-        var season = new Season { Ground = Ground.Good, WithImu = true, Faults = new Faults(seed, Fault.SensorFrozen, Fault.SensorGone, Fault.SpeedWildOnce, Fault.RollSpikeOnce, Fault.GpsJumpOnce) };
+        var season = new Season { Ground = Ground.Good, WithImu = true, Faults = new Faults(seed, Fault.SensorFrozen, Fault.SensorGone, Fault.SpeedWildOnce, Fault.RollSpikeOnce, Fault.GpsJumpOnce, Fault.GpsInvalid) };
         Work(seed, 700, null, SteerMethod.Hybrid, Job.Lines, season);
         foreach (var o in season.Faults.Seen)
         {

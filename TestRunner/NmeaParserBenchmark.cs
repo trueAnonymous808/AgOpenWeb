@@ -94,6 +94,7 @@ public class MockGpsService : AgOpenWeb.Services.Interfaces.IGpsService
     public void MarkGpsReceived() { }
     public void MarkRealGpsParsed() { }
     public bool IsGpsLive => false;
+    public bool HasNoPosition => false;
     public bool IsGpsDataOk() => true;
     public bool IsImuDataOk() => true;
 }

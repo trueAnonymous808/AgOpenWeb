@@ -60,6 +60,9 @@ public interface IGpsService
     /// </summary>
     void MarkRealGpsParsed();
 
+    /// <summary>A receiver is heard, but says no position: it sees no satellites (<see cref="GpsData.HasPosition"/>).</summary>
+    bool HasNoPosition { get; }
+
     /// <summary>
     /// True when real (parsed-from-NMEA) GPS data has arrived recently. Used to
     /// keep the internal simulator and a live GPS source mutually exclusive.

@@ -104,7 +104,7 @@ public sealed class WebBackend
     public static void WireAgIo(IServiceProvider sp, AgOpenWeb.RemoteServer.RemoteServerHost server, MainViewModel vm)
     {
         sp.GetRequiredService<AgOpenWeb.Services.Configurator.ModuleConfigurator>().Working =
-            () => vm.State.Operation.IsAutoSteerEngaged || (vm.State.Connections.IsGpsDataOk && vm.State.Vehicle.Speed > 0.5);
+            () => vm.State.Operation.IsAutoSteerEngaged || (vm.State.Connections.IsGpsConnected && vm.State.Vehicle.Speed > 0.5);
         server.AgIoOnlyLooks = AgIoRemote.OnlyLooks;
         server.AgIoHandler = sp.GetRequiredService<AgIoRemote>().Handle;
     }

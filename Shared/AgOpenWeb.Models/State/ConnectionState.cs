@@ -59,6 +59,14 @@ public class ConnectionState : ObservableObject
         set => SetProperty(ref _isReceiverLost, value);
     }
 
+    private bool _isReceiverWithoutPosition;
+    /// <summary>A receiver is heard, but says no position: it sees no satellites. Its light stays on, there is no fix.</summary>
+    public bool IsReceiverWithoutPosition
+    {
+        get => _isReceiverWithoutPosition;
+        set => SetProperty(ref _isReceiverWithoutPosition, value);
+    }
+
     private bool _isGpsLost;
     public bool IsGpsLost
     {

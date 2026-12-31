@@ -555,6 +555,7 @@ public sealed class SceneProjector : System.IDisposable
             DataQualityProvider?.Invoke(),
             gpsLost ? null : c.RtkLost,
             c.IsReceiverLost,
+            c.IsReceiverWithoutPosition,
             // The control loop's delivered rate (dev overlay TICK, the dump).
             loopHz, loopTargetHz, loopWorstMs, loopStalled);
     }

@@ -58,6 +58,9 @@ namespace AgOpenWeb.Services.SmartSteering
         // kept: only the solver (a gap in GPS time = a break) decides whether the next movement covers it
         public const double StaleWaitS = 1.5;
         private int steps, extSteps;
+        // nothing heard for longer than this: where the tractor went meanwhile is not known, and there is nothing to carry
+        // on from. (Carried on as if it were a second, a position 2 s later in float was 2.4 m back at 8 km/h, and stayed so.)
+        public const double MaxGapS = 1.5;
 
         /// <summary>
         /// The movement (east, north metres) since the previous fix from TDCP, before Step. waiting: no new epoch came
@@ -291,12 +294,20 @@ namespace AgOpenWeb.Services.SmartSteering
         {
             outE = rawE;
             outN = rawN;
+            // (a measured movement covers the time since its last epoch, however long)
+            bool gap = t - (Now == Phase.Bridging ? prevT : lastGoodT) > MaxGapS && !(UseExternal && extValid && anchorKnown);
             if (rtkGood)
             {
-                if (Now == Phase.Bridging)
+                if (Now == Phase.Bridging && gap)
+                {
+                    LastErrorAtEndCm = double.NaN;   // the way in the gap is in it: it says nothing of the bridge
+                    LastBridgeS = Seconds;
+                    anchorKnown = false;
+                }
+                else if (Now == Phase.Bridging)
                 {
                     // how far the bridge was off when RTK came back: carried on to this moment first
-                    double dtEnd = Math.Max(0, Math.Min(1, t - prevT));
+                    double dtEnd = Math.Max(0, Math.Min(MaxGapS, t - prevT));
                     drE += speedMs * dtEnd * Math.Sin(heading);
                     drN += speedMs * dtEnd * Math.Cos(heading);
                     LastErrorAtEndCm = Math.Sqrt((rawE - drE) * (rawE - drE) + (rawN - drN) * (rawN - drN)) * 100;
@@ -330,6 +341,13 @@ namespace AgOpenWeb.Services.SmartSteering
             {
                 extValid = extWaiting = false;
                 anchorKnown = false;   // a position nobody follows: no anchor
+                return;
+            }
+            if (gap)
+            {
+                if (Now == Phase.Bridging) LastBridgeS = Seconds;
+                Now = Phase.Expired;
+                extValid = extWaiting = anchorKnown = false;
                 return;
             }
             bool waitingFresh = extWaiting && t - anchorT <= StaleWaitS;
@@ -373,7 +391,7 @@ namespace AgOpenWeb.Services.SmartSteering
                 bySteer.Start();
             }
 
-            double dt = Math.Max(0, Math.Min(1, t - prevT));
+            double dt = Math.Max(0, Math.Min(MaxGapS, t - prevT));
             prevT = t;
             Seconds = t - startT;
 

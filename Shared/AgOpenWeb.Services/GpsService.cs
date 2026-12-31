@@ -49,6 +49,12 @@ public class GpsService : IGpsService
     /// </summary>
     public void MarkRealGpsParsed() => _lastRealGpsParseTime = Clock.Current.Now;
 
+    private DateTime _lastWithoutPosition = DateTime.MinValue;
+
+    /// <inheritdoc/>
+    public bool HasNoPosition => !CurrentData.HasPosition
+        && (Clock.Current.Now - _lastWithoutPosition).TotalMilliseconds < GPS_LIVE_TIMEOUT_MS;
+
     /// <summary>
     /// True when real (parsed-from-NMEA) GPS data has arrived recently. Used to
     /// gate the internal simulator so the two can't drive the pipeline at once.
@@ -79,7 +85,9 @@ public class GpsService : IGpsService
     public void UpdateGpsData(GpsData newData)
     {
         CurrentData = newData;
-        _lastGpsDataReceived = Clock.Current.Now;
+        // With no position in it, it is no fix: "GPS data lost" comes as with nothing heard.
+        if (newData.HasPosition) _lastGpsDataReceived = Clock.Current.Now;
+        else _lastWithoutPosition = Clock.Current.Now;
         IsConnected = newData.IsValid;
         GpsDataUpdated?.Invoke(this, CurrentData);
     }

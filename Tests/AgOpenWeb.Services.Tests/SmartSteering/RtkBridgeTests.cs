@@ -69,6 +69,27 @@ namespace AgOpenWeb.Services.Tests.SmartSteering
             Assert.That(worst, Is.LessThan(0.05));
         }
 
+        // Nothing is heard for a while, then the receiver is back without RTK, or with it: the bridge does not go on as if it had
+        // been a moment, and the way driven meanwhile is not counted as its error.
+        [TestCase(0, 1.0, true)]
+        [TestCase(0, 2.0, false)]
+        [TestCase(5, 1.0, true)]
+        [TestCase(5, 2.0, false)]
+        [TestCase(5, 20.0, false)]
+        public void Bridge_DoesNotGoOnOverASilence(double lostS, double silentS, bool goesOn)
+        {
+            RtkBridge bridge = Run(90, lostS, 0, true, out _);
+            double t = endT + silentS - Dt, n = endN + Speed * (silentS - Dt);
+            bridge.Step(t, false, 5, 0.5, n - 0.3, Speed, 0, 355, 0, 3, out double e, out double north);
+            Assert.That(bridge.Active, Is.EqualTo(goesOn));
+            Assert.That((e, north), Is.EqualTo(goesOn ? (0.0, n) : (0.5, n - 0.3)).Within(0.05));
+
+            bridge = Run(90, 5, 0, true, out _);
+            bridge.Step(endT + silentS - Dt, true, 4, 0, endN + Speed * (silentS - Dt), Speed, 0, 355, 0, 3, out e, out north);
+            Assert.That(bridge.Active, Is.False);
+            Assert.That(bridge.LastErrorAtEndCm, goesOn ? Is.LessThan(5) : Is.NaN);
+        }
+
         [Test]
         public void Bridge_EndsAfterItsTime()
         {

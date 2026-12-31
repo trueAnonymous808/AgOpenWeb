@@ -752,6 +752,7 @@ public partial class MainViewModel : ObservableObject
                     || _udpService.IsModuleDataOk(ModuleType.Machine);
                 var imuOk = _udpService.IsModuleHelloOk(ModuleType.IMU);
                 var gpsOk = _gpsService.IsGpsDataOk();
+                var blind = !gpsOk && _gpsService.HasNoPosition;   // (heard, without a position)
 
                 DropBenchChoiceWhenSteerModuleGoesSilent(steerOk);
                 UpdateMachineModuleLost(machineOk);
@@ -768,7 +769,8 @@ public partial class MainViewModel : ObservableObject
                 State.Connections.IsAutoSteerDataOk = steerOk;
                 State.Connections.IsMachineDataOk = machineOk;
                 State.Connections.IsImuDataOk = imuOk;
-                State.Connections.IsGpsDataOk = gpsOk;
+                State.Connections.IsGpsDataOk = gpsOk || blind;
+                State.Connections.IsReceiverWithoutPosition = blind;
                 State.Connections.IsGpsConnected = gpsOk;
                 State.Connections.AutoSteerIpAddress = _udpService.GetModuleIpAddress(ModuleType.AutoSteer);
                 State.Connections.MachineIpAddress = _udpService.GetModuleIpAddress(ModuleType.Machine);
@@ -783,7 +785,7 @@ public partial class MainViewModel : ObservableObject
                 IsAutoSteerDataOk = steerOk;
                 IsMachineDataOk = machineOk;
                 IsImuDataOk = imuOk;
-                IsGpsDataOk = gpsOk;
+                IsGpsDataOk = gpsOk || blind;
 
                 UpdateGpsLost(gpsOk, Clock.Current.Now);
 

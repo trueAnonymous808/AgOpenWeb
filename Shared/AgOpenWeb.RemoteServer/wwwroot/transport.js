@@ -251,7 +251,7 @@ window.RemoteTransport = {
             systemData.incompleteEpochs = i32();
           }
           // GPS data lost (append-only): the host's debounced flag.
-          const gpsFlags = u8(), gpsLost = !!(gpsFlags & 1), receiverLost = !!(gpsFlags & 2);
+          const gpsFlags = u8(), gpsLost = !!(gpsFlags & 1), receiverLost = !!(gpsFlags & 2), noSatellites = !!(gpsFlags & 4);
           // ISOBUS task controller (append-only, #312); null while none is heard.
           // reported = the implement's own section states, one boolean per section.
           let isobus = null;
@@ -305,7 +305,7 @@ window.RemoteTransport = {
             gpsIp, moduleSubnet, hostIps, ntripConnected, ntripStatus, ntripBytes, ntripDestination, ntripUnicast, rtcmBroadcast, ntripEnabled, ntripTestStatus,
             simPanelVisible, driftEasting, driftNorthing, unsavedCoveragePrompt,
             devOverlay, gpsToPgnLatencyMs, gpsSentence, dualHeadingMissing, ntripRtcm, systemData,
-            gpsLost, receiverLost, isobus, fieldData, sendCorrectedPosition, scanReplySubnet, ntripSession, dataQuality, rtkLost,
+            gpsLost, receiverLost, noSatellites, isobus, fieldData, sendCorrectedPosition, scanReplySubnet, ntripSession, dataQuality, rtkLost,
             controlLoopHz, controlLoopTargetHz, controlLoopWorstMs, controlLoopStalled,
           });
           break;

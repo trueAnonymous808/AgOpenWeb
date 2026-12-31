@@ -353,6 +353,8 @@ public record StatusDto(
     AgOpenWeb.Models.State.RtkLost? RtkLost = null,
     // GpsLost, and it was a receiver that went silent (not the simulator turned off): the client warns.
     bool ReceiverLost = false,
+    // The receiver is heard, but says no position: it sees no satellites. Why it is lost.
+    bool ReceiverWithoutPosition = false,
     // The control loop's delivered rate over its last measured second (Hz), the rate it asks for,
     // and the worst gap between ticks in that second (ms); 0 = not measured yet (or no timer).
     // Windows' default 15.6 ms timer granularity runs a requested 100 Hz at ~65 Hz, which

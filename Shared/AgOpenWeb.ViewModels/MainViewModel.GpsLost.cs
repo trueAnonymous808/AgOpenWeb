@@ -66,7 +66,8 @@ public partial class MainViewModel
 
         State.Connections.IsGpsLost = true;
         State.Connections.IsReceiverLost = _receiverHeard;
-        _logger.LogWarning("GPS data lost; autosteer and sections off");
+        string why = _gpsService.HasNoPosition ? "the receiver sees no satellites" : "GPS data lost";
+        _logger.LogWarning("GPS data lost ({Why}); autosteer and sections off", why);
 
         if (IsAutoSteerEngaged)
         {
@@ -74,7 +75,7 @@ public partial class MainViewModel
             _autoSteerService.Disengage();
             SyncGuidanceStateToPipeline();
             _audioService.Play(SoundEffect.AutoSteerOff);
-            LogAutoSteerOff("GPS data lost");
+            LogAutoSteerOff(why);
         }
 
         if (SwitchAllSectionsOff())
