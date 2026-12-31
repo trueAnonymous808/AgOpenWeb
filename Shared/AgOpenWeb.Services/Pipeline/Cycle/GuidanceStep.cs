@@ -87,6 +87,9 @@ internal sealed class GuidanceStep
     // Previous along-track travel direction; a change forces a global nearest
     // re-acquire so a stranded local index can recover (#422).
     private bool _lastHeadingSameWay = true;
+    // The way along the line, held while AutoSteer steers along it (WayAlong).
+    private Models.Track.Track? _wayOf;                 // the line it is held on; null: it is judged anew
+    private double _wayE, _wayN, _againstM;             // the last fix; driven against it since (m)
     private double _simulatorSteerAngle;
 
     // Cached offset-display-track. UpdateDisplayTrack used to allocate a fresh
@@ -127,12 +130,17 @@ internal sealed class GuidanceStep
         _guidanceWorking.NudgeOffset = nudgeOffset;
         // Reset guidance state when track changes so we do a global search
         _trackGuidanceState = null;
+        _wayOf = null;
         _fieldSettle.LineMoved();
         _lastCrossTrackError = 0; // a new line has no previous XTE for the look-ahead (#110)
     }
 
     /// <summary>AutoSteer switched off on the host loop, taken at the cycle's start: the next engage searches the line afresh.</summary>
-    public void ForgetSteering() => _trackGuidanceState = null;
+    public void ForgetSteering()
+    {
+        _trackGuidanceState = null;
+        _wayOf = null;
+    }
 
     /// <summary>The track this cycle's pass and nudge belong to (#107), and this cycle's contour and reversing.</summary>
     public void Stamp(Models.Track.Track? track) => _guidanceWorking.ActiveTrack = track;
@@ -265,8 +273,10 @@ internal sealed class GuidanceStep
             // steers with a tool offset (#446), so it is known before any line is placed. Held
             // through a U-turn: the turn was planned for the old direction, and the next cycle
             // after it completes takes the new one.
-            if (!isInYouTurn)
-                _guidanceWorking.IsHeadingSameWay = IsHeadingSameWayOn(track!, driftedEasting, driftedNorthing, headingRad);
+            if (isInYouTurn) _wayOf = null;
+            else
+                _guidanceWorking.IsHeadingSameWay = WayAlong(track!, driftedEasting, driftedNorthing, headingRad,
+                    autoSteerEngaged && !contourOn && recordedPath == null);
             double toolShift = Models.Track.PassGeometry.ToolShift(config2.Tool, _guidanceWorking.IsHeadingSameWay),
                 otherShift = Models.Track.PassGeometry.ToolShift(config2.Tool, !_guidanceWorking.IsHeadingSameWay);
             double widthMinusOverlap = config2.ActualToolWidth - config2.Tool.Overlap;
@@ -794,6 +804,7 @@ internal sealed class GuidanceStep
             StanleyDistanceErrorGain = config.Guidance.StanleyDistanceErrorGain,
             StanleyIntegralGain = config.Guidance.StanleyIntegralGainAB,
             IsHeadingSameWay = isHeadingSameWay,
+            WayHeld = _wayOf != null ? isHeadingSameWay : null,
             Wheelbase = config.Vehicle.Wheelbase,
             MaxSteerAngle = config.Vehicle.MaxSteerAngle,
             GoalPointDistance = lookAhead,
@@ -1204,6 +1215,32 @@ internal sealed class GuidanceStep
     // ══════════════════════════════════════════════════════════════════════
     // Geometry helpers (pure math, no UI)
     // ══════════════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Driving along the track's own direction? Held while AutoSteer steers along it, until it is switched off, another line is
+    /// chosen or a U-turn is driven. Judged at every fix it turned over in the corners of a lap: moved to the next lap beside a
+    /// pointed corner, the tractor came to it at 97 degrees, and AutoSteer took it round the field the other way.
+    /// </summary>
+    private bool WayAlong(Models.Track.Track track, double easting, double northing, double headingRad, bool steering)
+    {
+        bool same = IsHeadingSameWayOn(track, easting, northing, headingRad), held = _guidanceWorking.IsHeadingSameWay;
+        double moved = Math.Sqrt((easting - _wayE) * (easting - _wayE) + (northing - _wayN) * (northing - _wayN));
+        (_wayE, _wayN) = (easting, northing);
+        if (!steering || !ReferenceEquals(track, _wayOf))
+        {
+            _wayOf = steering ? track : null;
+            _againstM = 0;
+            return same;
+        }
+        // Turned round by hand with AutoSteer left on, where no motor steers: that is a new way, but not a corner's few metres.
+        bool against = same != held && track.Points.Count > 1
+            && Math.Abs(Math.Cos(headingRad - HeadingAt(track, easting, northing))) > Math.Cos(Math.PI / 4);
+        _againstM = against ? _againstM + moved : 0;
+        if (_againstM < TurnedRoundM) return held;
+        _againstM = 0;
+        return same;
+    }
+    private const double TurnedRoundM = 20;
 
     /// <summary>Driving along the track's own direction (A→B) where the tractor is? An AB line by
     /// its A→B heading, a curve by its nearest segment.</summary>

@@ -112,6 +112,12 @@ public class TrackGuidanceInput
     public bool IsHeadingSameWay { get; set; }
 
     /// <summary>
+    /// The way along the track AutoSteer keeps to, however the tractor stands to it (true: as the track runs). Null: the
+    /// service judges it by the segment it finds.
+    /// </summary>
+    public bool? WayHeld { get; set; }
+
+    /// <summary>
     /// Current location index in track points (for curve tracking optimization).
     /// Start at 0 for new track or after U-turn.
     /// </summary>

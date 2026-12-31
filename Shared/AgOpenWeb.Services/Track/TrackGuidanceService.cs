@@ -143,10 +143,10 @@ public class TrackGuidanceService : ITrackGuidanceService
         // from the instantaneous nearest point let a momentarily-behind point flip
         // the direction mid-curve, which steered the vehicle away and spun it (#422).
         // Mirrors AgOpenGPS CABCurve's throttled isHeadingSameWay.
-        bool isHeadingSameWay =
-            (input.IsAutoSteerOn && !input.FindGlobalNearest && input.PreviousState != null)
+        bool isHeadingSameWay = input.WayHeld ??
+            ((input.IsAutoSteerOn && !input.FindGlobalNearest && input.PreviousState != null)
                 ? input.PreviousState.IsHeadingSameWay
-                : computedSameWay;
+                : computedSameWay);
         output.State.IsHeadingSameWay = isHeadingSameWay;
 
         // Now determine effective heading direction using the locally calculated value
@@ -294,9 +294,7 @@ public class TrackGuidanceService : ITrackGuidanceService
         output.CrossTrackError = output.DistanceFromLinePivot;
 
         // Calculate heading error
-        double lineHeadingRef = ptA.Heading;
-        double steerHeadingError = input.PivotPosition.Heading - lineHeadingRef;
-        steerHeadingError = NormalizeHeadingError(steerHeadingError);
+        double steerHeadingError = HeadingError(input.PivotPosition.Heading, ptA.Heading, isHeadingSameWay, input.IsReverse);
         output.HeadingErrorDegrees = GeometryMath.ToDegrees(steerHeadingError);
 
         // Prepare transmission values
@@ -363,8 +361,9 @@ public class TrackGuidanceService : ITrackGuidanceService
         double steerErr = Math.Atan2(
             steerClosestEast - output.ClosestPointPivot.Easting,
             steerClosestNorth - output.ClosestPointPivot.Northing);
-        double steerHeadingError = input.SteerPosition.Heading - steerErr;
-        steerHeadingError = NormalizeHeadingError(steerHeadingError);
+        // (from the one to the other: against the line where the tractor stands across it)
+        if (dxSteer * Math.Sin(steerErr) + dzSteer * Math.Cos(steerErr) < 0) steerErr += Math.PI;
+        double steerHeadingError = HeadingError(input.SteerPosition.Heading, steerErr, isHeadingSameWay, input.IsReverse);
 
         if (!isHeadingSameWay)
         {
@@ -886,6 +885,14 @@ public class TrackGuidanceService : ITrackGuidanceService
 
         return t >= 0 && t <= 1;
     }
+
+    /// <summary>
+    /// How far the tractor is turned out of the way it drives along the line, a quarter turn at most. Folded into the nearer
+    /// way, as backing up still is, a tractor that comes across the line at 97 degrees was steered along it the wrong way.
+    /// </summary>
+    private double HeadingError(double heading, double lineHeading, bool sameWay, bool isReverse) =>
+        isReverse ? NormalizeHeadingError(heading - lineHeading)
+            : Math.Clamp(Math.IEEERemainder(heading - lineHeading - (sameWay ? 0 : Math.PI), TwoPI), -PIBy2, PIBy2);
 
     /// <summary>
     /// Normalize heading error to [-PI, PI] range.

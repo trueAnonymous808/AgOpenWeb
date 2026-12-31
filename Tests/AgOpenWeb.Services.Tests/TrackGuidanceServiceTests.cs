@@ -57,6 +57,36 @@ public class TrackGuidanceServiceTests
 
     #endregion
 
+    #region The way held
+
+    /// <summary>Across the line at 100 degrees and on it: it turns into the way AutoSteer keeps, not into the nearer one.</summary>
+    [Test]
+    public void Across_the_line_it_turns_into_the_way_held([Values] bool stanley, [Values] bool sameWay, [Values(80, 100)] double headingDeg)
+    {
+        double h = headingDeg * Math.PI / 180;
+        var output = _service.CalculateGuidance(new TrackGuidanceInput
+        {
+            Track = TrackModel.FromABLine("AB", new Vec3(0, 0, 0), new Vec3(0, 100, 0)),
+            PivotPosition = new Vec3(0, 50, h),
+            SteerPosition = new Vec3(2.5 * Math.Sin(h), 50 + 2.5 * Math.Cos(h), h),
+            UseStanley = stanley,
+            StanleyHeadingErrorGain = 1,
+            StanleyDistanceErrorGain = 0.8,
+            Wheelbase = 2.5,
+            MaxSteerAngle = 35,
+            GoalPointDistance = 5,
+            FixHeading = h,
+            AvgSpeed = 10,
+            IsAutoSteerOn = true,
+            WayHeld = sameWay,
+            FindGlobalNearest = true
+        });
+        Assert.That(output.SteerAngle, sameWay ? Is.LessThan(-10) : Is.GreaterThan(10));
+        Assert.That(output.State.IsHeadingSameWay, Is.EqualTo(sameWay));
+    }
+
+    #endregion
+
     #region Curve Pure Pursuit
 
     [Test]

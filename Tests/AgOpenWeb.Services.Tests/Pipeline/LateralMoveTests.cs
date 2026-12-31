@@ -188,6 +188,59 @@ public class LateralMoveTests
         Assert.That(g.CurrentLineLabel, Is.EqualTo(label));
     }
 
+    private GuidanceSnapshot At(double northMetres, double headingDeg)
+    {
+        _gpsService.UpdateGpsData(new GpsData
+        {
+            CurrentPosition = new Position { Latitude = 43.7128 + northMetres / 111111.0, Longitude = -74.006, Heading = headingDeg, Speed = 2 },
+            FixQuality = 4,
+            IsValid = true,
+        });
+        return _results[^1].Guidance!;
+    }
+
+    // Moved to the next lap beside a pointed corner, the tractor came to it at 97 degrees. That was taken for the other way
+    // along the line: AutoSteer took the tractor round the field the wrong way, and the next tap moved it a pass back.
+    [Test]
+    public void AutoSteer_keeps_its_way_along_the_line_however_the_tractor_stands_to_it()
+    {
+        var track = Models.Track.Track.FromABLine("AB", new Vec3(0, -100, 0), new Vec3(0, 100, 0));
+        _pipeline.SetActiveTrack(track, passNumber: 3, nudgeOffset: 0);
+        _pipeline.SetAutoSteerEngaged(true);
+        At(0, 0);
+        _intents.RequestGuidanceSnap(left: false);
+        var across = At(0.2, 97);
+        _intents.RequestGuidanceSnap(left: false);
+        var again = At(0.4, 97);
+        _pipeline.SetAutoSteerEngaged(false);
+        var byHand = At(0.6, 97);
+        _pipeline.SetAutoSteerEngaged(true);
+        var anew = At(0.8, 97);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((across.IsHeadingSameWay, across.HowManyPathsAway), Is.EqualTo((true, 4)));
+            Assert.That((again.IsHeadingSameWay, again.HowManyPathsAway), Is.EqualTo((true, 5)), "to the right is the same side as before");
+            Assert.That(byHand.IsHeadingSameWay, Is.False, "steered by hand it is the way the tractor stands");
+            Assert.That(anew.IsHeadingSameWay, Is.False, "and so where AutoSteer is switched on");
+        });
+    }
+
+    // AutoSteer on with no motor that steers: the driver turns round at the headland by hand and comes back along the line.
+    [Test]
+    public void Turned_round_by_hand_with_AutoSteer_on_the_way_is_the_new_one()
+    {
+        var track = Models.Track.Track.FromABLine("AB", new Vec3(0, -100, 0), new Vec3(0, 100, 0));
+        _pipeline.SetActiveTrack(track, passNumber: 0, nudgeOffset: 0);
+        _pipeline.SetAutoSteerEngaged(true);
+        for (int i = 0; i < 10; i++) At(i, 0);
+        GuidanceSnapshot g = null!;
+        for (int i = 0; i < 10; i++) g = At(10 - i, 180);
+        Assert.That(g.IsHeadingSameWay, Is.True, "a few metres: a corner has them too");
+        for (int i = 0; i < 20; i++) g = At(-i, 180);
+        Assert.That(g.IsHeadingSameWay, Is.False);
+    }
+
     private GuidanceSnapshot FreeDriveAt(double eastMetres)
     {
         double lon = -74.006 + eastMetres / (111320.0 * Math.Cos(43.7128 * Math.PI / 180));
