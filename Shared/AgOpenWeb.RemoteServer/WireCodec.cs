@@ -25,7 +25,7 @@ public static class WireCodec
         ControlState = 6, Hello = 7, Config = 8, Profiles = 9, Wizard = 10, NtripProfiles = 11,
         FieldOps = 12, AgShare = 13, AppInfo = 14, FieldTools = 15, RecordedPath = 16, Boundary = 17,
         Sound = 18, Pong = 19, CoverageEdge = 20, ViewPrefs = 21, Prompt = 22, Toast = 23, DrivePick = 24, HardwareMessage = 25,
-        Vt = 26, VtImage = 27, NtripMountpoints = 28, WebCards = 29, RoadNav = 30, WorkTrail = 31, CoverageRuns = 32;
+        Vt = 26, VtImage = 27, NtripMountpoints = 28, WebCards = 29, RoadNav = 30, WorkTrail = 31, CoverageRuns = 32, DirectionMarks = 33;
 
     // The buffer the biggest frames are written in (the Scene at every U-turn laid out, App Info at every line logged),
     // kept from one frame to the next: a new one each time, doubled as it grew, left behind up to three times the frame.
@@ -49,6 +49,16 @@ public static class WireCodec
     {
         trail[0] = WorkTrail;
         return trail;
+    }
+
+    /// <summary>All the direction markers of the worked area (<see cref="ICoverageMapService.GetDirectionMarks"/>).</summary>
+    public static byte[] EncodeDirectionMarks(float[] marks)
+    {
+        var frame = new byte[5 + marks.Length * 4];
+        frame[0] = DirectionMarks;
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(frame.AsSpan(1), marks.Length);
+        Buffer.BlockCopy(marks, 0, frame, 5, marks.Length * 4);
+        return frame;
     }
 
     /// <summary>Road navigation: its state, or (<paramref name="route"/>) the line of the route, as JSON.</summary>
@@ -488,7 +498,7 @@ public static class WireCodec
         // Screen & Alerts (Display) tab.
         var d = c.Display;
         void DB(bool b) => w.Write((byte)(b ? 1 : 0));
-        DB(d.GridVisible); DB(d.FieldTextureVisible); DB(d.FieldTextureMoveable); DB(d.RealisticWork); DB(d.SvennArrowVisible);
+        DB(d.GridVisible); DB(d.FieldTextureVisible); DB(d.FieldTextureMoveable); DB(d.RealisticWork); DB(d.DirectionMarkersVisible); DB(d.SvennArrowVisible);
         DB(d.HeadlandDistanceVisible); DB(d.LineSmoothEnabled); DB(d.AutoDayNight); DB(d.HardwareMessagesEnabled);
         DB(d.ExtraGuidelines);
         w.Write(d.ExtraGuidelinesCount); // i32

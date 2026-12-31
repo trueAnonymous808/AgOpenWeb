@@ -15,6 +15,7 @@ function renderSkia(canvas, rp) {
   drawImagerySk(canvas); // imagery overlays the ground where present
   drawCoverageSk(canvas);
   drawCoverageEdgeSk(canvas); // crisp vector perimeter over the raster (server-fed)
+  drawDirectionMarksSk(canvas); // which way it was driven (Screen & Alerts › Direction Markers)
   drawGridSk(canvas);
   drawRoadRouteSk(canvas);
   const outOfBounds = !!(tick && tick.op && tick.op.outOfBounds); // #494

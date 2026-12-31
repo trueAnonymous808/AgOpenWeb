@@ -496,7 +496,7 @@ public record AutoSteerConfigDto(
 /// buttons, alert sounds, plus the App-Settings device flags (keyboard / start
 /// fullscreen / elevation log). ResolutionLabel mirrors DisplayResolutionLabel.</summary>
 public record DisplayConfigDto(
-    bool GridVisible, bool FieldTextureVisible, bool FieldTextureMoveable, bool RealisticWork, bool SvennArrowVisible,
+    bool GridVisible, bool FieldTextureVisible, bool FieldTextureMoveable, bool RealisticWork, bool DirectionMarkersVisible, bool SvennArrowVisible,
     bool HeadlandDistanceVisible, bool LineSmoothEnabled, bool AutoDayNight, bool HardwareMessagesEnabled,
     bool ExtraGuidelines, int ExtraGuidelinesCount, string ResolutionLabel,
     bool UTurnButtonVisible, bool LateralButtonVisible,

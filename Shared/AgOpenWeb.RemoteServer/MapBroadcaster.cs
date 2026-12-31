@@ -77,7 +77,7 @@ public sealed class MapBroadcaster : IAsyncDisposable
     public Func<(double Pitch, double Zoom, int CameraMode)?>? ViewPrefsProvider { get; set; }
     private volatile bool _coverageInitSent;
     private double _lastCellSize;
-    private byte[]? _lastEdge;
+    private byte[]? _lastEdge, _lastMarks;
     // Last coverage grid announced to clients (origin + dims). A change here with the SAME cell
     // size is a bounds-EXPANSION: the added ground is empty, so we send a new init only and the
     // client re-anchors its existing coverage — no rescan, no resend. A cell-size change or a
@@ -152,6 +152,7 @@ public sealed class MapBroadcaster : IAsyncDisposable
             if (_coverageProjector.Snapshot() is { } snap)
                 frames.Add(WireCodec.EncodeCoverageRuns(snap));
             frames.Add(WireCodec.EncodeWorkTrail(_coverage.GetWorkTrail(1)));
+            frames.Add(WireCodec.EncodeDirectionMarks(_coverage.GetDirectionMarks()));
             frames.Add(WireCodec.EncodeCoverageEdge(_coverage.GetCoveragePerimeter()));
         }
         return frames;
@@ -460,7 +461,7 @@ public sealed class MapBroadcaster : IAsyncDisposable
                 _coverageInitSent = false;
                 _coverageReload = false;
                 _lastCellSize = 0;
-                _lastEdge = null;   // (the page drops its own)
+                _lastEdge = _lastMarks = null;   // (the page drops its own)
                 _coverageProjector.ResetSent();
                 await _ws.BroadcastAsync(WireCodec.EncodeCoverageClear(), ct).ConfigureAwait(false);
             }
@@ -480,6 +481,9 @@ public sealed class MapBroadcaster : IAsyncDisposable
                 var edge = WireCodec.EncodeCoverageEdge(_coverage.GetCoveragePerimeter());
                 if (_lastEdge is null || !edge.AsSpan().SequenceEqual(_lastEdge))
                     await _ws.BroadcastAsync(_lastEdge = edge, ct).ConfigureAwait(false);
+                var marks = WireCodec.EncodeDirectionMarks(_coverage.GetDirectionMarks());
+                if (_lastMarks is null || !marks.AsSpan().SequenceEqual(_lastMarks))
+                    await _ws.BroadcastAsync(_lastMarks = marks, ct).ConfigureAwait(false);
             }
         }
 

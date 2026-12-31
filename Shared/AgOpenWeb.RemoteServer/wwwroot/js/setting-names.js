@@ -154,6 +154,7 @@ const SETTING_NAMES = {
   user4: tr('User 4'),
   pinAssignments: tr('Pin assignments'),
   realisticWork: tr('Realistic Work'),
+  directionMarkersVisible: tr('Direction Markers'),
   startFullscreen: tr('Start Fullscreen'),
   steerResponseHold: tr('Steer response hold'),
   integralGain: tr('Integral gain'),

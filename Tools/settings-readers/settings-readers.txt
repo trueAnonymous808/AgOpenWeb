@@ -859,6 +859,13 @@ display.autoSteerSound
   js       autoSteerSound: used by no script; shown in index.html
   save     ConfigurationService
 
+display.directionMarkersVisible
+  writes   DisplayConfig.DirectionMarkersVisible
+  page     SceneProjector.BuildDisplay -> DirectionMarkersVisible
+  page     SceneProjector.ConfigFingerprint
+  js       directionMarkersVisible: map-layers.js; shown in index.html
+  save     ConfigurationService
+
 display.elevationLogEnabled
   writes   DisplayConfig.ElevationLogEnabled
   app      MainViewModel.HandleGpsUiUpdates
@@ -2159,7 +2166,7 @@ tram.display
   page     SceneProjector.BuildConfig -> Display
   page     SceneProjector.BuildTick
   page     SceneProjector.ConfigFingerprint
-  js       display: aog-windows.js, app-menu.js, bars.js, card-pane.js, core.js, fields.js, ground-look.js, hud-tools.js, map-draw.js, map-input.js, osk.js, overlays.js, road-nav.js, roll-turn.js, screen-view.js, track-gap.js, tracks.js, vt.js, web-cards.js, wizards.js; shown in config-panels.js, index.html, settings-panels.js
+  js       display: aog-windows.js, app-menu.js, bars.js, card-pane.js, core.js, fields.js, ground-look.js, hud-tools.js, map-draw.js, map-input.js, map-layers.js, osk.js, overlays.js, road-nav.js, roll-turn.js, screen-view.js, track-gap.js, tracks.js, vt.js, web-cards.js, wizards.js; shown in config-panels.js, index.html, settings-panels.js
   save     ProfileJsonServiceV1, ToolProfileJsonService, ToolProfileService
 
 tram.line

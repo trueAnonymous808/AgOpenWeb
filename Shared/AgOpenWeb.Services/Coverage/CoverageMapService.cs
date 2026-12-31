@@ -233,6 +233,12 @@ public class CoverageMapService : ICoverageMapService
         return WorkTrail.Encode(strips, head);
     }
 
+    /// <inheritdoc/>
+    public float[] GetDirectionMarks()
+    {
+        lock (_coverageLock) return _trail.Marks();
+    }
+
     // How far the left edge of a section is from the implement's middle, by the sections' widths.
     private double LeftOfMiddle(int zone)
     {

@@ -971,7 +971,7 @@ public sealed class SceneProjector : System.IDisposable
         var rm = d.DisplayResolutionMultiplier;
         string res = AgOpenWeb.Models.Configuration.DisplayConfig.QualityLabel(rm);
         return new DisplayConfigDto(
-            d.GridVisible, d.FieldTextureVisible, d.FieldTextureMoveable, d.RealisticWork, d.SvennArrowVisible,
+            d.GridVisible, d.FieldTextureVisible, d.FieldTextureMoveable, d.RealisticWork, d.DirectionMarkersVisible, d.SvennArrowVisible,
             d.HeadlandDistanceVisible, d.LineSmoothEnabled, d.AutoDayNight, d.HardwareMessagesEnabled,
             d.ExtraGuidelines, d.ExtraGuidelinesCount, res,
             d.UTurnButtonVisible, d.LateralButtonVisible,
@@ -1056,7 +1056,8 @@ public sealed class SceneProjector : System.IDisposable
             | (dp.UTurnButtonVisible ? 512 : 0) | (dp.LateralButtonVisible ? 1024 : 0) | (dp.AutoSteerSound ? 2048 : 0)
             | (dp.UTurnSound ? 4096 : 0) | (dp.HydraulicSound ? 8192 : 0) | (dp.SectionsSound ? 16384 : 0)
             | (dp.KeyboardEnabled ? 32768 : 0) | (dp.StartFullscreen ? 65536 : 0) | (dp.ElevationLogEnabled ? 131072 : 0)
-            | (dp.ImageryVisible ? 262144 : 0) | (dp.RealisticWork ? 524288 : 0);
+            | (dp.ImageryVisible ? 262144 : 0) | (dp.RealisticWork ? 524288 : 0)
+            | (dp.DirectionMarkersVisible ? 1048576 : 0);
         h = h * 31 + db;
         h = h * 31 + dp.ExtraGuidelinesCount * 7 + dp.DisplayResolutionMultiplier.GetHashCode();
         h = h * 31 + dp.UiScale;

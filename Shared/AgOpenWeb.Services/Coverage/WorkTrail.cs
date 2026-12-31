@@ -34,6 +34,7 @@ internal sealed class WorkTrail
     private const double MinStep = 0.3;        // m: nearer pairs give no direction
     private const double Checked = 0.1;        // m between the places looked at for that
     private const double Seam = 0.25;          // m between sections that still are one strip
+    private const double MarkEvery = 60, FirstMark = 15;   // m along a strip between its direction markers, and to its first one
     private const int MaxPairs = 1_000_000;    // 16 MB; what is driven after that has rows along the track
 
     private sealed class Line
@@ -43,19 +44,24 @@ internal sealed class WorkTrail
         public (Vec2 L, Vec2 R) From, Last;    // the last pair kept, and the newest one
         public readonly List<(Vec2 L, Vec2 R)> Since = new();
         public bool Open => Since.Count > 0;
+        public double ToMark = FirstMark;      // m to the next direction marker
     }
 
     private readonly List<Line> _lines = new();
     private Dictionary<(int First, int End), Line> _open = new(), _before = new();
     private readonly List<(int Zone, Vec2 L, Vec2 R)> _now = new();
     private int _pairs;
+    private readonly List<float> _marks = new();
+
+    /// <summary>The direction markers: e, n of the strip's middle, the way it was driven (rad from north) and the strip's width.</summary>
+    public float[] Marks() => _marks.ToArray();
 
     /// <summary>Something was driven since the last <see cref="Write"/>.</summary>
     public bool Changed { get; private set; }
 
     public void Clear()
     {
-        _lines.Clear(); _open.Clear(); _before.Clear(); _now.Clear();
+        _lines.Clear(); _open.Clear(); _before.Clear(); _now.Clear(); _marks.Clear();
         _pairs = 0;
         Changed = true;
     }
@@ -120,7 +126,23 @@ internal sealed class WorkTrail
         line.Pairs.Add((float)l.Easting); line.Pairs.Add((float)l.Northing);
         line.Pairs.Add((float)r.Easting); line.Pairs.Add((float)r.Northing);
         _pairs++;
+        Mark(line, line.Pairs.Count - 8);
         Changed = true;
+    }
+
+    // The markers between a pair (its place in the list) and the next one.
+    private void Mark(Line line, int at)
+    {
+        if (at < 0) return;
+        var p = line.Pairs;
+        double e = (p[at] + p[at + 2]) / 2, n = (p[at + 1] + p[at + 3]) / 2;
+        double de = (p[at + 4] + p[at + 6]) / 2 - e, dn = (p[at + 5] + p[at + 7]) / 2 - n, way = Math.Sqrt(de * de + dn * dn);
+        for (; way > 0 && line.ToMark <= way; line.ToMark += MarkEvery)
+        {
+            double t = line.ToMark / way, width = Math.Abs((p[at + 6] - p[at + 4]) * dn - (p[at + 7] - p[at + 5]) * de) / way;
+            _marks.Add((float)(e + t * de)); _marks.Add((float)(n + t * dn)); _marks.Add((float)Math.Atan2(de, dn)); _marks.Add((float)width);
+        }
+        line.ToMark -= way;
     }
 
     /// <summary>All strips as they are now, those being driven up to the newest place.</summary>
@@ -197,6 +219,7 @@ internal sealed class WorkTrail
                 if (!Array.TrueForAll(pairs, float.IsFinite)) break;
                 var line = new Line { Left = left };
                 line.Pairs.AddRange(pairs);
+                for (int at = 0; at + 8 <= pairs.Length; at += 4) Mark(line, at);
                 _lines.Add(line);
                 _pairs += n;
             }

@@ -101,6 +101,51 @@ public class WorkTrailTests
         foreach (var s in strips) Assert.That(s.Left, Is.EqualTo(-3).Within(1e-4));
     }
 
+    /// <summary>The direction markers: 15 m into a strip, then every 60 m, in its middle, along the way it was driven, as wide as it is.</summary>
+    [Test]
+    public void The_direction_markers_stand_along_the_way_driven_and_come_back_with_the_job()
+    {
+        var map = new CoverageMapService(_store);
+        map.SetFieldBounds(-100, 100, -100, 200);
+        Drive(map, _ => true);
+        var marks = map.GetDirectionMarks();
+        Assert.That(marks, Is.EqualTo(new[] { 0f, 15, 0, 6, 0, 75, 0, 6 }).Within(0.3f), "north, on the line, 6 m wide");
+        map.SaveToFile(_job);
+
+        var again = new CoverageMapService(_store);
+        again.SetFieldBounds(-100, 100, -100, 200);
+        again.LoadFromFile(_job);
+        Assert.That(again.GetDirectionMarks(), Is.EqualTo(marks).Within(0.01f));
+
+        map.ClearAll();
+        Assert.That(map.GetDirectionMarks(), Is.Empty);
+    }
+
+    [Test]
+    public void In_a_bend_a_direction_marker_points_the_way_it_goes_there()
+    {
+        var map = new CoverageMapService(_store);
+        map.SetFieldBounds(-100, 100, -100, 200);
+        for (double a = 0; a < 3; a += 0.005)   // round a circle of 40 m about (40, 0), 120 m
+        {
+            Vec2 At(double x) => new(40 - (40 - x) * Math.Cos(a), (40 - x) * Math.Sin(a));
+            if (a == 0) map.StartMapping(0, At(-3), At(0)); else map.AddCoveragePoint(0, At(-3), At(0));
+            map.FlushCoverageUpdate();
+        }
+        map.StopMapping(0);
+        map.FlushCoverageUpdate();
+        var marks = map.GetDirectionMarks();
+        Assert.That(marks.Length, Is.EqualTo(2 * 4));
+        for (int i = 0; i < 8; i += 4)
+        {
+            double a = Math.Atan2(marks[i + 1], 40 - marks[i]), off = Math.Sqrt(Math.Pow(marks[i] - 40, 2) + Math.Pow(marks[i + 1], 2));
+            Assert.That(a * 41.5, Is.EqualTo(15 + 15 * i).Within(0.5), "so far along the strip's middle");
+            Assert.That(off, Is.EqualTo(41.5).Within(0.1), "in the strip's middle");
+            Assert.That(marks[i + 2], Is.EqualTo(a).Within(0.05), "along the way");
+            Assert.That(marks[i + 3], Is.EqualTo(3).Within(0.05), "its width");
+        }
+    }
+
     [Test]
     public void It_is_there_again_when_the_job_is_opened_and_gone_with_the_coverage()
     {

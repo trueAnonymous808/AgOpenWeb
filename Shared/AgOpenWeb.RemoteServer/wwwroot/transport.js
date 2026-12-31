@@ -81,7 +81,7 @@ window.RemoteTransport = {
     window.addEventListener('offline', () => note('the device is offline'));
     window.addEventListener('online', () => note('the device is online'));
 
-    const TYPE = { SCENE: 1, TICK: 2, COVERAGE_INIT: 3, COVERAGE_CELLS: 4, STATUS: 5, CONTROL_STATE: 6, HELLO: 7, CONFIG: 8, PROFILES: 9, WIZARD: 10, NTRIP_PROFILES: 11, FIELD_OPS: 12, AGSHARE: 13, APP_INFO: 14, FIELD_TOOLS: 15, RECORDED_PATH: 16, BOUNDARY: 17, SOUND: 18, PONG: 19, COVERAGE_EDGE: 20, VIEW_PREFS: 21, PROMPT: 22, TOAST: 23, DRIVE_PICK: 24, HW_MSG: 25, VT: 26, VT_IMAGE: 27, NTRIP_MOUNTPOINTS: 28, WEB_CARDS: 29, ROAD_NAV: 30, WORK_TRAIL: 31, COVERAGE_RUNS: 32 };
+    const TYPE = { SCENE: 1, TICK: 2, COVERAGE_INIT: 3, COVERAGE_CELLS: 4, STATUS: 5, CONTROL_STATE: 6, HELLO: 7, CONFIG: 8, PROFILES: 9, WIZARD: 10, NTRIP_PROFILES: 11, FIELD_OPS: 12, AGSHARE: 13, APP_INFO: 14, FIELD_TOOLS: 15, RECORDED_PATH: 16, BOUNDARY: 17, SOUND: 18, PONG: 19, COVERAGE_EDGE: 20, VIEW_PREFS: 21, PROMPT: 22, TOAST: 23, DRIVE_PICK: 24, HW_MSG: 25, VT: 26, VT_IMAGE: 27, NTRIP_MOUNTPOINTS: 28, WEB_CARDS: 29, ROAD_NAV: 30, WORK_TRAIL: 31, COVERAGE_RUNS: 32, DIRECTION_MARKS: 33 };
     const td = new TextDecoder();
 
     function decode(buffer) {
@@ -443,7 +443,7 @@ window.RemoteTransport = {
             user1: i32(), user2: i32(), user3: i32(), user4: i32(), pinAssignments: rdI32(),
           };
           const display = {
-            gridVisible: !!u8(), fieldTextureVisible: !!u8(), fieldTextureMoveable: !!u8(), realisticWork: !!u8(), svennArrowVisible: !!u8(),
+            gridVisible: !!u8(), fieldTextureVisible: !!u8(), fieldTextureMoveable: !!u8(), realisticWork: !!u8(), directionMarkersVisible: !!u8(), svennArrowVisible: !!u8(),
             headlandDistanceVisible: !!u8(), lineSmoothEnabled: !!u8(), autoDayNight: !!u8(), hardwareMessagesEnabled: !!u8(),
             extraGuidelines: !!u8(), extraGuidelinesCount: i32(), resolutionLabel: str(),
             uTurnButtonVisible: !!u8(), lateralButtonVisible: !!u8(),
@@ -534,6 +534,11 @@ window.RemoteTransport = {
           const strips = [];
           for (let k = i32(); k > 0; k--) { const left = f32(), n = i32(); strips.push({ left, pairs: new Float32Array(buffer.slice(o, o + n * 16)) }); o += n * 16; }
           handlers.onWorkTrail && handlers.onWorkTrail(strips);
+          break;
+        }
+        case TYPE.DIRECTION_MARKS: {
+          const n = i32();
+          handlers.onDirectionMarks && handlers.onDirectionMarks(new Float32Array(buffer.slice(o, o + n * 4)));
           break;
         }
         case TYPE.COVERAGE_RUNS: {

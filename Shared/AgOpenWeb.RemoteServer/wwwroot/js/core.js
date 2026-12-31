@@ -254,6 +254,7 @@ applyUnits();   // fill the static labels now (metric default) — the first Sta
 let cov = null;        // { cellSize, originE, originN, width, height, canvas, cctx }
 let covCells = 0;
 let coverageEdges = null;   // crisp worked-area perimeter polylines (server-fed, field-local m)
+let dirMarks = null;        // the worked area's direction markers: e, n, way driven (rad), width of the strip
 let covEdgeRgb = 0x98fb98;  // last coverage colour seen → the perimeter stroke matches the fill
 const EDGE_OFF = new URLSearchParams(location.search).has('noedge'); // ?noedge → A/B the edge off
 
@@ -448,7 +449,7 @@ const transport = RemoteTransport.create({
         if (cov.surface) cov.surface.delete();
         if (cov.covPaint) cov.covPaint.delete();
       }
-      cov = null; covCells = 0; coverageEdges = null;
+      cov = null; covCells = 0; coverageEdges = null; dirMarks = null;
       GroundLook.reset();
       return;
     }
@@ -490,6 +491,7 @@ const transport = RemoteTransport.create({
     cov.pending.push({ cells: msg.runs, stride: 4, t: performance.now() });
   },
   onWorkTrail(strips) { GroundLook.trail(strips); },
+  onDirectionMarks(marks) { dirMarks = marks; },
   onCoverageEdge(polylines) { coverageEdges = polylines; }, // crisp worked-area perimeter (~2 Hz)
   onStatusBar(s) { statusBar = s; syncUnits(); if (typeof applySimBarVisible === 'function') applySimBarVisible(); syncUnsavedCov(); syncDualHeadingWarning(s); syncGpsLost(s); syncRtkLost(s); },
   onConfig(c) { config = c; configDirty = true; applyTheme(c && c.display && c.display.isDayMode); applyUiScale(c && c.display && c.display.uiScale); },

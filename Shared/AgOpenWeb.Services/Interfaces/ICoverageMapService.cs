@@ -245,6 +245,12 @@ public interface ICoverageMapService
     byte[] GetWorkTrail(int head) => new byte[head + 4];
 
     /// <summary>
+    /// The worked area's direction markers, four numbers each: where (field-local e, n), which way it was driven there
+    /// (rad from north), and how wide the strip is.
+    /// </summary>
+    float[] GetDirectionMarks() => System.Array.Empty<float>();
+
+    /// <summary>
     /// Save coverage to the field root (legacy / pre-#349 layout). New
     /// callers should pass a task name so coverage lives under the
     /// owning job; this overload is kept until <c>MainViewModel</c> is
