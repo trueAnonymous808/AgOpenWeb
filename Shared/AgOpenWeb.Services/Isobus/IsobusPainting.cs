@@ -17,7 +17,9 @@ namespace AgOpenWeb.Services.Isobus;
 /// <list type="bullet">
 /// <item><b>Manual</b>: every section as the implement reports it.</item>
 /// <item><b>Automatic</b>: the program's own sections, whose painting has the valves' delays in it, but for one whose report
-/// has been another than what was commanded for <see cref="Lag"/>: that one as reported, until the two agree again.</item>
+/// is another than what was commanded: that one as reported, until the two agree again. For <see cref="Lag"/> after a new
+/// command such a report is the answer that has yet to come. Without one it is the implement's own doing: waited for all the
+/// same, 29.5 m² behind one lifted by its own work switch were painted and not sprayed.</item>
 /// <item><b>Gone</b> (its cable or the CAN adapter pulled): the task controller drops it once it has heard nothing of it for 6 s,
 /// and one that keeps to ISO 11783-10 has stopped by itself by then, as it has heard no task controller for as long. Nothing is
 /// painted, as with a lost machine module (<see cref="ISectionControlService.HoldPainting"/>), until it is back or the operator
@@ -33,7 +35,7 @@ namespace AgOpenWeb.Services.Isobus;
 /// </summary>
 public sealed class IsobusPainting
 {
-    /// <summary>How long a report may be behind the command: the way there and back is some 0.3 s, a valve needs a while.</summary>
+    /// <summary>How long a report may be behind a new command: the way there and back is some 0.3 s, a valve needs a while.</summary>
     public static readonly TimeSpan Lag = TimeSpan.FromSeconds(1);
     /// <summary>The task controller answering and without an implement for so long, it is gone (each further second painted 31 m²).</summary>
     public static readonly TimeSpan GoneAfter = TimeSpan.FromSeconds(0.3);
@@ -49,6 +51,8 @@ public sealed class IsobusPainting
     public readonly record struct Decision(ImplementSections? Sections, bool Hold, string? Tell, bool Alarm);
 
     private readonly DateTime?[] _differs = new DateTime?[64];   // since when a section's report is not what was commanded
+    private readonly DateTime[] _anew = new DateTime[64];        // when it was commanded something else last
+    private ulong _commanded;
     private DateTime? _seen;        // when an implement was there last; null: none was, or the operator goes on without it
     private bool _gone, _held;      // told so; nothing is painted
     private bool _silent, _released;   // since then: the task controller did not answer; the operator had all sections off
@@ -65,6 +69,8 @@ public sealed class IsobusPainting
         _seen = now;
         _gone = _held = _silent = _released = false;
         _last = null;
+        for (int i = 0; i < 64 && !first; i++) if (((commanded ^ _commanded) >> i & 1) != 0) _anew[i] = now;
+        _commanded = commanded;
         string? tell = back ? OperatorText.Say("The ISOBUS implement is back: the map paints again").Wire : null;
         if (status.SectionCount != sections || sections > 64)
         {
@@ -88,7 +94,7 @@ public sealed class IsobusPainting
             // What it did before the program commanded it is no answer that is late.
             if (!status.SectionControlEnabled || first) _differs[i] = DateTime.MinValue;
             var since = _differs[i] ??= now;
-            if (now - since >= Lag) follow |= bit;
+            if (since == DateTime.MinValue || now - _anew[i] >= Lag) follow |= bit;
             if (status.SectionControlEnabled && since != DateTime.MinValue && now - since >= TellAfter && (commanded & bit) != 0) shut |= bit;
         }
         bool alarm = false;

@@ -52,15 +52,31 @@ public class IsobusPaintingTests
     [Test]
     public void A_valve_that_stays_shut_is_not_painted_and_the_operator_is_told_once()
     {
-        Run(5, All, All);
+        Run(5, 0, 0);
         var d = Run(0.9, 0xFB, All);
-        Assert.That(d.Sections, Is.Null);
+        Assert.That(d.Sections, Is.Null, "just commanded: its answer may be on the way");
         d = Run(0.3, 0xFB, All);
         Assert.That(d.Sections, Is.EqualTo(new ImplementSections(0b100, 0)), "the third alone goes by the report");
         Run(30, 0xFB, All);
         Assert.That(_told, Is.EqualTo(new[] { OperatorText.Say("The ISOBUS implement keeps section {n} shut: the map does not paint it", OperatorText.Words("n", "3")).Wire }));
         Assert.That(_alarms, Is.EqualTo(1));
         Assert.That(Run(0.1, All, All).Sections, Is.Null, "open again: at once");
+    }
+
+    // Lifted by its own work switch, a sprayer in automatic shut all its valves at once and said so. The commands were minutes
+    // old, and the map painted for another second: 29.5 m² (trial with a real ISOBUS client, 2026-12-31).
+    [Test]
+    public void Shut_by_the_implement_itself_with_no_new_command_it_is_painted_no_longer_from_the_report_on()
+    {
+        Run(5, All, All);
+        Assert.That(Run(0.1, 0, All).Sections, Is.EqualTo(new ImplementSections(All, 0)));
+        Assert.That(Run(2, 0, All).Sections, Is.EqualTo(new ImplementSections(All, 0)));
+        Assert.That(Run(0.1, All, All).Sections, Is.Null, "lowered again: at once");
+
+        // The sections commanded anew have their time to answer, the others none.
+        Run(5, 0x0F, 0x0F);
+        Assert.That(Run(0.5, 0x0E, All).Sections, Is.EqualTo(new ImplementSections(0x01, 0)));
+        Assert.That(Run(0.6, 0x0E, All).Sections, Is.EqualTo(new ImplementSections(0xF1, 0)));
     }
 
     [Test]
