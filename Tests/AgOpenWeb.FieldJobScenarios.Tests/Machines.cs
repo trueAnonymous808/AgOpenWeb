@@ -157,7 +157,7 @@ public static class Machines
     public static readonly SystemSpec VineyardSys = new("f9p", "bno", "cytron");
     public static readonly SystemSpec BigSys = new("dualf9p", "bno", "danfoss");
     public static readonly SystemSpec ArticulatedSys = new("x20p", "tm171", "danfoss");
-    public static readonly SystemSpec CombineSys = new("um982", "none", "danfoss");
+    public static readonly SystemSpec CombineSys = new("f9p", "tm171", "danfoss");     // one antenna and the IMU of the AiO box
 
     /// <summary>Every vehicle with the implements it would pull (the careful operator's matrix).</summary>
     /// <summary>Renato's no-till seed drill: 19 sections of 42 cm (7.98 m), trailed, a Seeder_ESP32
