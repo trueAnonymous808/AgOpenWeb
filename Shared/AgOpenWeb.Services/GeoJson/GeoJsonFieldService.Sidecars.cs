@@ -132,7 +132,7 @@ public partial class GeoJsonFieldService
     /// </summary>
     private static GeoJsonFeatureCollection SavedContours(string path)
     {
-        string text = File.ReadAllText(path);
+        string text = AtomicJsonFile.ReadText(path);
         var saved = new GeoJsonFeatureCollection();
         // A strip has three closing brackets, so the last whole one is found within a few of them.
         for (int at = text.LastIndexOf('}'), tries = 0; at > 0 && tries < 12; at = text.LastIndexOf('}', at - 1), tries++)

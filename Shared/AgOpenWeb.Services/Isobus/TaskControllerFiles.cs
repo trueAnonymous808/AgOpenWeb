@@ -100,8 +100,12 @@ internal sealed class TaskControllerFiles
             var found = Parse(await web.GetStringAsync(Releases).ConfigureAwait(false));
             lock (_lock) _newest = found;
         }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException or KeyNotFoundException) { }
+        catch (Exception e) when (NotAnswered(e)) { }
     });
+
+    // (a method: written out in the filter it could keep _lock locked, FilterKeepsNoLockTests)
+    private static bool NotAnswered(Exception e) =>
+        e is HttpRequestException or TaskCanceledException or JsonException or KeyNotFoundException;
 
     /// <summary>Downloads and installs the newest release. <paramref name="stop"/> is called once the download is found whole,
     /// before any file changes; <paramref name="after"/> at the end, whatever came of it.</summary>

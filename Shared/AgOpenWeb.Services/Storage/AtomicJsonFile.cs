@@ -157,7 +157,7 @@ public static class AtomicJsonFile
             // (known-good) primary into the backup in the same operation.
             lock (Gate(path)) File.Replace(tmp, path, bak, ignoreMetadataErrors: true);
         }
-        catch (Exception ex) when (ex is PlatformNotSupportedException or IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (NotReplaced(ex))
         {
             // Some filesystems (certain Android/exFAT mounts) reject Replace.
             // Fall back to a manual rotate: keep the current file as backup,
@@ -202,8 +202,7 @@ public static class AtomicJsonFile
                 lock (Gate(path)) File.Move(written, path, overwrite: true);
                 return;
             }
-            catch (Exception ex) when (ex is UnauthorizedAccessException
-                                       or (IOException and not FileNotFoundException and not DirectoryNotFoundException))
+            catch (Exception ex) when (ex is not FileNotFoundException && Refused(ex))
             {
                 if (attempt < HeldFileWaitsMs.Length)
                 {
@@ -229,13 +228,18 @@ public static class AtomicJsonFile
         for (int attempt = 0; ; attempt++)
         {
             try { lock (Gate(path)) return File.ReadAllText(path); }
-            catch (Exception ex) when (attempt < HeldFileWaitsMs.Length
-                && ex is UnauthorizedAccessException or (IOException and not DirectoryNotFoundException))
+            catch (Exception ex) when (attempt < HeldFileWaitsMs.Length && Refused(ex))
             {
                 Thread.Sleep(HeldFileWaitsMs[attempt]);
             }
         }
     }
+
+    // Methods, and not patterns written out in the filters above: those would keep the gate locked for good (the compiler
+    // gives a filter's value the place of the lock's "taken"; FilterKeepsNoLockTests).
+    private static bool Refused(Exception ex) => ex is UnauthorizedAccessException or (IOException and not DirectoryNotFoundException);
+
+    private static bool NotReplaced(Exception ex) => ex is PlatformNotSupportedException or IOException or UnauthorizedAccessException;
 
     /// <summary>Plain stream copy — deliberately NOT File.Copy, whose reflink/FICLONE ioctl is
     /// denied by some Android SELinux policies.</summary>

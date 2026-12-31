@@ -232,13 +232,17 @@ public sealed class TaskControllerProcess : IDisposable
             Remember(true);
             return true;
         }
-        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (NotStarted(ex))
         {
             Log(ex.Message);
             _logger?.LogWarning(ex, "AOG-TaskController could not be started");
             return false;
         }
     }
+
+    // (a method: written out in the filter it could keep _sync locked, FilterKeepsNoLockTests)
+    private static bool NotStarted(Exception ex) =>
+        ex is Win32Exception or InvalidOperationException or IOException or UnauthorizedAccessException;
 
     // It answers to <subnet>.255 only, 192.168.5 as it comes, so on any other network it was never heard. It runs on this
     // device: 127.0.0 always reaches the program, with a network or without. The rest of its settings are the operator's.
