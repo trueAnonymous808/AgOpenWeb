@@ -135,7 +135,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "[Field] Could not load field {FieldName}", fieldName);
-            o.NotRead = loadedField == null && Services.GeoJson.GeoJsonFieldService.Exists(fieldPath);
+            o.NotRead = loadedField == null ? Services.FieldService.WhyNotRead(fieldPath) : null;
         }
         o.LoadedField = loadedField;
         return Task.CompletedTask;

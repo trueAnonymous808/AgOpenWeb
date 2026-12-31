@@ -86,6 +86,32 @@ public class FieldLinesNotReadTests
         await vm.CloseFieldAsync();
     }
 
+    /// <summary>Damaged, with no copy of it and no field.origin beside it, it opened empty without a word where the field before it
+    /// was (or at 0, 0), and its close wrote that place down.</summary>
+    [Test]
+    public async Task A_damaged_field_with_no_copy_is_not_opened_somewhere_else()
+    {
+        var vm = new MainViewModelBuilder { FieldService = _fields }.Build();
+        var told = new List<string>();
+        vm.FailureReported += told.Add;
+        foreach (var other in Directory.GetFiles(_dir)) File.Delete(other);
+        File.WriteAllText(Path.Combine(_dir, "field.geojson"), "{\"type\":\"FeatureColl");
+
+        for (int time = 1; time <= 2; time++)
+        {
+            told.Clear();
+            await vm.OpenFieldAsync(_dir, "F");
+            Assert.Multiple(() =>
+            {
+                Assert.That(vm.IsFieldOpen, Is.False, $"opened, time {time}");
+                Assert.That(told, Has.Some.Contains("was damaged and there is no copy"), $"told, time {time}");
+            });
+            await vm.CloseFieldAsync();
+            Assert.That(_fields.FlushWrites(TimeSpan.FromSeconds(10)), Is.True);
+            Assert.That(Directory.GetFiles(_dir).Select(Path.GetFileName), Has.One.Items.And.All.StartsWith("field.geojson.corrupt."), $"files, time {time}");
+        }
+    }
+
     /// <summary>An AgOpenGPS file beside it that cannot be taken over: the field itself is whole, and its origin was lost the
     /// same way.</summary>
     [Test]

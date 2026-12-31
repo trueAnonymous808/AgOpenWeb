@@ -280,6 +280,25 @@ public class FieldService : IFieldService
             ? new Position { Latitude = lat, Longitude = lon } : null;
     }
 
+    private const string DamagedPrefix = "field.geojson.corrupt.";
+
+    /// <summary>What to tell of a field that could not be read; null when there is no file of it at all (a field just begun).</summary>
+    public static OperatorText? WhyNotRead(string fieldDirectory)
+    {
+        if (GeoJsonFieldService.Exists(fieldDirectory))
+            return OperatorText.Say("The field's file could not be read, it may be in use by another program.")
+                .ThenSay("The field was not opened and nothing in it changed: open it again.");
+        // Damaged, with no copy and nothing that tells its place: opened empty it took the place of the field before it, or 0, 0,
+        // and its close wrote that down as the field's own.
+        try
+        {
+            if (!Directory.EnumerateFiles(fieldDirectory, DamagedPrefix + "*").Any()) return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+        return OperatorText.Say("The field's file was damaged and there is no copy of it.")
+            .ThenSay("The field was not opened, the damaged file is kept in its folder.");
+    }
+
     private Field ReadGeoJsonField(string fieldDirectory)
     {
         if (!GeoJsonFieldService.Exists(fieldDirectory))
@@ -299,7 +318,7 @@ public class FieldService : IFieldService
             try
             {
                 if (ex is not (IOException or UnauthorizedAccessException))
-                    File.Move(path, Path.Combine(fieldDirectory, $"field.geojson.corrupt.{DateTime.UtcNow:yyyyMMdd_HHmmss}"));
+                    File.Move(path, Path.Combine(fieldDirectory, $"{DamagedPrefix}{DateTime.UtcNow:yyyyMMdd_HHmmss}"));
             }
             catch
             {
