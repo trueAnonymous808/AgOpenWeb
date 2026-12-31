@@ -1916,6 +1916,7 @@
   "Testing motor response...": "Testar motorns svar...",
   "Text": "Text",
   "Texture Moves": "Textur följer",
+  "That is between the tractor's rear wheels: measure from the rear axle to where the implement works the ground.": "Det är mellan traktorns bakhjul: mät från bakaxeln till där redskapet bearbetar jorden.",
   "That point is more than 100 km from the field: check the latitude and longitude": "Punkten ligger mer än 100 km från fältet: kontrollera latitud och longitud",
   "That's the limit (0–200), so the real value is off the scale — check the steer angle sensor and the circle, then test again.": "Det är gränsen (0–200), så det verkliga värdet ligger utanför skalan – kontrollera styrvinkelgivaren och cirkeln och testa igen.",
   "That's the limit (1–255), so the real value is off the scale — check the steer angle sensor and the circle, then test again.": "Det är gränsen (1–255), så det verkliga värdet ligger utanför skalan – kontrollera styrvinkelgivaren och cirkeln och testa igen.",

@@ -1937,6 +1937,7 @@
   "Testing motor response...": "Проверка отклика мотора...",
   "Text": "Текст",
   "Texture Moves": "Движ. текстуры",
+  "That is between the tractor's rear wheels: measure from the rear axle to where the implement works the ground.": "Это между задними колёсами трактора: измерьте от задней оси до места, где орудие обрабатывает почву.",
   "That point is more than 100 km from the field: check the latitude and longitude": "Эта точка дальше 100 км от поля: проверьте широту и долготу",
   "That's the limit (0–200), so the real value is off the scale — check the steer angle sensor and the circle, then test again.": "Это предел (0–200), значит настоящее значение вне шкалы — проверьте датчик угла колёс и круг, затем повторите тест.",
   "That's the limit (1–255), so the real value is off the scale — check the steer angle sensor and the circle, then test again.": "Это предел (1–255), значит настоящее значение вне шкалы — проверьте датчик угла колёс и круг, затем повторите тест.",

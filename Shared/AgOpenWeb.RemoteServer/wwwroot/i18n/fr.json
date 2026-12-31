@@ -1917,6 +1917,7 @@
   "Testing motor response...": "Test de la réponse moteur...",
   "Text": "Texte",
   "Texture Moves": "Texture mobile",
+  "That is between the tractor's rear wheels: measure from the rear axle to where the implement works the ground.": "C'est entre les roues arrière du tracteur : mesurez de l'essieu arrière à l'endroit où l'outil travaille le sol.",
   "That point is more than 100 km from the field: check the latitude and longitude": "Ce point est à plus de 100 km du champ : vérifiez la latitude et la longitude",
   "That's the limit (0–200), so the real value is off the scale — check the steer angle sensor and the circle, then test again.": "C’est la limite (0–200), la vraie valeur est donc hors échelle : vérifiez le capteur d’angle de roue et le cercle, puis retestez.",
   "That's the limit (1–255), so the real value is off the scale — check the steer angle sensor and the circle, then test again.": "C’est la limite (1–255), la vraie valeur est donc hors échelle : vérifiez le capteur d’angle de roue et le cercle, puis retestez.",

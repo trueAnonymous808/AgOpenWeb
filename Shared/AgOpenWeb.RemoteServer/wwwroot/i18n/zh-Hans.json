@@ -1916,6 +1916,7 @@
   "Testing motor response...": "正在测试电机响应...",
   "Text": "文本",
   "Texture Moves": "纹理移动",
+  "That is between the tractor's rear wheels: measure from the rear axle to where the implement works the ground.": "这在拖拉机后轮之间：请从后桥量到农具作业土壤的位置。",
   "That point is more than 100 km from the field: check the latitude and longitude": "该点距田块超过 100 km：请检查纬度和经度",
   "That's the limit (0–200), so the real value is off the scale — check the steer angle sensor and the circle, then test again.": "这是极限值（0–200），真实值超出量程 — 请检查转向角传感器和圆，然后重新测试。",
   "That's the limit (1–255), so the real value is off the scale — check the steer angle sensor and the circle, then test again.": "这是极限值（1–255），真实值超出量程 — 请检查转向角传感器和圆，然后重新测试。",

@@ -1916,6 +1916,7 @@
   "Testing motor response...": "Testiranje odziva motora...",
   "Text": "Tekst",
   "Texture Moves": "Pokretna tekstura",
+  "That is between the tractor's rear wheels: measure from the rear axle to where the implement works the ground.": "То је између задњих точкова трактора: мерите од задње осовине до места где прикључак обрађује земљу.",
   "That point is more than 100 km from the field: check the latitude and longitude": "Ta tačka je više od 100 km od parcele: proverite geo. širinu i dužinu",
   "That's the limit (0–200), so the real value is off the scale — check the steer angle sensor and the circle, then test again.": "To je granica (0–200), pa je prava vrednost van skale — proverite senzor ugla točkova i krug, pa testirajte ponovo.",
   "That's the limit (1–255), so the real value is off the scale — check the steer angle sensor and the circle, then test again.": "To je granica (1–255), pa je prava vrednost van skale — proverite senzor ugla točkova i krug, pa testirajte ponovo.",

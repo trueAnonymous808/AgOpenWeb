@@ -1915,6 +1915,7 @@
   "Testing motor response...": "மோட்டார் பதிலைச் சோதிக்கிறது...",
   "Text": "உரை",
   "Texture Moves": "படம் நகரும்",
+  "That is between the tractor's rear wheels: measure from the rear axle to where the implement works the ground.": "அது டிராக்டரின் பின் சக்கரங்களுக்கு இடையில் உள்ளது: பின் அச்சிலிருந்து கருவி மண்ணில் வேலை செய்யும் இடம் வரை அளவிடவும்.",
   "That point is more than 100 km from the field: check the latitude and longitude": "அந்தப் புள்ளி வயலிலிருந்து 100 km-க்கு மேல் உள்ளது: அகலாங்கு, நெட்டாங்கு சரிபார்க்கவும்",
   "That's the limit (0–200), so the real value is off the scale — check the steer angle sensor and the circle, then test again.": "அது வரம்பு (0–200), எனவே உண்மை மதிப்பு அளவுக்கு வெளியே — ஸ்டீயர் கோண சென்சாரையும் வட்டத்தையும் சரிபார்த்து, மீண்டும் சோதிக்கவும்.",
   "That's the limit (1–255), so the real value is off the scale — check the steer angle sensor and the circle, then test again.": "அது வரம்பு (1–255), எனவே உண்மை மதிப்பு அளவுக்கு வெளியே — ஸ்டீயர் கோண சென்சாரையும் வட்டத்தையும் சரிபார்த்து, மீண்டும் சோதிக்கவும்.",

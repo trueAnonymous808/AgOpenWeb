@@ -1939,6 +1939,7 @@
   "Testing motor response...": "Testuje se odezva motoru...",
   "Text": "Text",
   "Texture Moves": "Pohyb textury",
+  "That is between the tractor's rear wheels: measure from the rear axle to where the implement works the ground.": "To je mezi zadními koly traktoru: měřte od zadní nápravy k místu, kde nářadí zpracovává půdu.",
   "That point is more than 100 km from the field: check the latitude and longitude": "Tento bod je od pole dál než 100 km: zkontrolujte zeměpisnou šířku a délku",
   "That's the limit (0–200), so the real value is off the scale — check the steer angle sensor and the circle, then test again.": "To je mez (0–200), takže skutečná hodnota je mimo rozsah — zkontrolujte snímač úhlu řízení a kruh a test opakujte.",
   "That's the limit (1–255), so the real value is off the scale — check the steer angle sensor and the circle, then test again.": "To je mez (1–255), takže skutečná hodnota je mimo rozsah — zkontrolujte snímač úhlu řízení a kruh a test opakujte.",

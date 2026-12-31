@@ -1917,6 +1917,7 @@
   "Testing motor response...": "Motor tepkisi test ediliyor...",
   "Text": "Metin",
   "Texture Moves": "Doku hareketi",
+  "That is between the tractor's rear wheels: measure from the rear axle to where the implement works the ground.": "Bu, traktörün arka tekerleklerinin arasında kalıyor: arka akstan ekipmanın toprağı işlediği yere kadar ölçün.",
   "That point is more than 100 km from the field: check the latitude and longitude": "Bu nokta tarladan 100 km'den uzak: enlem ve boylamı kontrol edin",
   "That's the limit (0–200), so the real value is off the scale — check the steer angle sensor and the circle, then test again.": "Bu sınır değeridir (0–200), yani gerçek değer ölçek dışında — direksiyon açı sensörünü ve daireyi kontrol edip yeniden test edin.",
   "That's the limit (1–255), so the real value is off the scale — check the steer angle sensor and the circle, then test again.": "Bu sınır değeridir (1–255), yani gerçek değer ölçek dışında — direksiyon açı sensörünü ve daireyi kontrol edip yeniden test edin.",

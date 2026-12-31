@@ -1917,6 +1917,7 @@
   "Testing motor response...": "Đang thử phản ứng mô-tơ...",
   "Text": "Chữ",
   "Texture Moves": "Họa tiết động",
+  "That is between the tractor's rear wheels: measure from the rear axle to where the implement works the ground.": "Vị trí đó nằm giữa hai bánh sau của máy kéo: hãy đo từ trục sau đến nơi nông cụ làm đất.",
   "That point is more than 100 km from the field: check the latitude and longitude": "Điểm đó cách ruộng hơn 100 km: kiểm tra vĩ độ và kinh độ",
   "That's the limit (0–200), so the real value is off the scale — check the steer angle sensor and the circle, then test again.": "Đó là giới hạn (0–200), nên giá trị thật nằm ngoài thang — kiểm tra cảm biến góc lái và vòng tròn, rồi thử lại.",
   "That's the limit (1–255), so the real value is off the scale — check the steer angle sensor and the circle, then test again.": "Đó là giới hạn (1–255), nên giá trị thật nằm ngoài thang — kiểm tra cảm biến góc lái và vòng tròn, rồi thử lại.",

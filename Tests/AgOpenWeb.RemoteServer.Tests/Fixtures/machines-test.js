@@ -24,7 +24,7 @@ let s2w = () => ({ e: 5, n: 7 }), renderPose = () => pose, renderTool = () => to
 const solid = { solid: 1, tool: 1 }, ScreenView = { opacity: part => solid[part], drawn: (part, canvas, draw) => { if (solid[part] < 1) calls.push(part); draw(); } }; // (js/screen-view.js: as solid as it is)
 let [drawGroundTextureSk, drawTramLinesSk, drawHitchSk, toolFootprintSk, vehicleSk, svennArrowSk] = ['ground', 'tram', 'hitch', 'foot', 'vehicle', 'arrow'].map(n => () => { calls.push(n); });
 const canvas = { getSaveCount: () => 1, restoreToCount() {}, drawPath() {}, drawRect() { calls.push('sky'); }, drawVertices() { calls.push('solid'); } };
-eval(fs.readFileSync(process.argv[2], 'utf8').replace(/  return \{ choose, get implement\(\) \{ return looks\[1\]; \} \};\s*\}\)\(\);\s*$/, 'globalThis.made = { item, tree, ordered, tractor, harvester, articulated, bar, wheel, tool, MAKES, KINDS, looks: (v, t, type, front, own = []) => { profiles = { activeVehicle: v, activeTool: t }; config = { vehicle: { type, look: own[0] }, tool: { type: front ? 0 : 1, look: own[1] } }; choose(); return looks.join(); } }; })();'));
+eval(fs.readFileSync(process.argv[2], 'utf8').replace(/  return \{ choose, get implement\(\) \{ return looks\[1\]; \} \};\s*\}\)\(\);\s*$/, 'globalThis.made = { item, tree, ordered, tractor, harvester, articulated, bar, wheel, tool, clear, MAKES, KINDS, looks: (v, t, type, front, own = []) => { profiles = { activeVehicle: v, activeTool: t }; config = { vehicle: { type, look: own[0] }, tool: { type: front ? 0 : 1, look: own[1] } }; choose(); return looks.join(); } }; })();'));
 const draw = () => { calls = []; mesh = null; shadows = []; perspM = buildScreenMatrix(); perspMInv = invert(perspM); drawTramLinesSk(canvas); drawHitchSk(canvas); toolFootprintSk(canvas); vehicleSk(canvas, pose); svennArrowSk(canvas, pose); return calls.join(); };
 const set = (type, mount, h) => { pose = { e: 5, n: 7, heading: h }; config = { vehicle: { type, trackWidth: 1.9, wheelbase: 2.7 }, tool: { type: mount } };
   const d = mount ? -5 : 5; toolAt = { e: 5 + Math.sin(h) * d, n: 7 + Math.cos(h) * d, heading: h }; tick = { vehicleSteerAngle: 12, hitchE: 5 - Math.sin(h), hitchN: 7 - Math.cos(h), sections: [1, 2, 0, 5] };
@@ -54,6 +54,22 @@ for (const kind of made.KINDS) for (let mount = 0; mount < 4; mount++) for (cons
 }
 for (const side of [1, -1]) if (inside(made.tool(1, [{ left: -1.2, right: 1.2 }], Object.assign([[0, 255, 0]], { [-1]: [9, 9, 9] }), [0, 5], [[-0.4, 5, 0.8], [0.4, 5, 0.8]], 0, 'plough', side))) bad.push('inside out: plough ' + side);
 if (inside([made.bar([0, 0, 1], [1, 3, 1], 0.2, [0, 0, 0]), made.bar([0, 0, 1], [-2, -3, 1], 0.2, [0, 0, 0])])) bad.push('inside out: bar');
+// No implement stands inside the machine, however short its length was given (that of the hitch alone, say), and one that is far enough away
+// stays where it is; the feeder house of a combine goes up to its header.
+const boxes = pieces => pieces.flatMap(p => p.parts || p).map(p => p.box), lap = (a, b) => [0, 2, 4].every(i => Math.min(a[i + 1], b[i + 1]) - Math.max(a[i], b[i]) > 0.02), bodies = {};
+for (const [type, name] of ['tractor', 'harvester', 'articulated'].entries()) for (const [tw, wb] of [[1.5, 2.2], [2.1, 3.2]]) for (const mount of [0, 1]) for (const kind of made.KINDS) for (const at of [1, 1.8, 9]) {
+  const spans = [0, 1, 2, 3].map(i => ({ left: i - 2, right: i - 1 })), grey = { [-1]: [9, 9, 9] }, way = mount ? -1 : 1, y = way * (at + (mount ? 0 : wb * (type === 0))), more = made.clear(mount, type, tw, wb, spans, kind, 1, y);
+  const held = boxes(made.tool(mount, spans, grey, [0, 0], [], 0, kind)).map(b => [b[0], b[1], b[2] + y + way * more, b[3] + y + way * more, b[4], b[5]]), body = bodies[name + wb] ||= boxes(made[name](tw, wb, 0, 0).flatMap(g => g.pieces));
+  if (held.some(h => body.some(b => lap(h, b)))) bad.push('inside the machine: ' + [name, wb, mount, kind, at]);
+  if (at === 9 && Math.abs(more) > (mount === 0 && ['header', 'corn'].includes(kind) ? 1 : 0)) bad.push('moved for nothing: ' + [name, mount, kind, more]);
+}
+for (const reach of [1.4, 2.5, 4]) if (!boxes(made.harvester(2.6, 3.7, 0, 0, made.MAKES.aog, reach).flatMap(g => g.pieces)).some(b => b[1] - b[0] > 0.8 && Math.abs(b[3] - reach) < 0.02 && b[2] < 1)) bad.push('the header hangs in the air: ' + reach);
+// A pulled one stands on wheels of its own from the length on that a new one starts with (2.5 m); where a cart goes before it, the hopper is the cart's.
+for (const kind of made.KINDS.filter(k => !['plough', 'rake', 'header', 'corn'].includes(k))) {
+  const pulled = mount => boxes(made.tool(mount, [{ left: -2, right: 2 }], { [-1]: [9, 9, 9] }, [0, 2.5], [], 0, kind)), wheels = pulled(3).filter(b => b[4] < 0.05 && b[5] > 0.8 && b[1] - b[0] > 0.2 && b[1] - b[0] < 0.6);
+  if (wheels.length < 2) bad.push('no wheels: ' + kind);
+  if (['general', 'seeder', 'striptill', 'potato'].includes(kind) && !(Math.max(...pulled(2).map(b => b[2] > 0.3 ? b[5] : 0)) < 1.3)) bad.push('a second hopper: ' + kind);
+}
 // From wherever one looks, what is nearer is painted over what is farther: along sight lines from all round, the last side
 // painted is the nearest one.
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];

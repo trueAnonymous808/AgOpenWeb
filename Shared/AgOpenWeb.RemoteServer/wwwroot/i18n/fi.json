@@ -1919,6 +1919,7 @@
   "Testing motor response...": "Testataan moottorin vastetta...",
   "Text": "Teksti",
   "Texture Moves": "Liikkuva pinta",
+  "That is between the tractor's rear wheels: measure from the rear axle to where the implement works the ground.": "Se on traktorin takapyörien välissä: mittaa taka-akselista kohtaan, jossa työkone muokkaa maata.",
   "That point is more than 100 km from the field: check the latitude and longitude": "Piste on yli 100 km pellosta: tarkista leveys- ja pituusaste",
   "That's the limit (0–200), so the real value is off the scale — check the steer angle sensor and the circle, then test again.": "Tämä on raja (0–200), joten todellinen arvo on asteikon ulkopuolella — tarkista kulma-anturi ja ympyrä ja testaa uudelleen.",
   "That's the limit (1–255), so the real value is off the scale — check the steer angle sensor and the circle, then test again.": "Tämä on raja (1–255), joten todellinen arvo on asteikon ulkopuolella — tarkista kulma-anturi ja ympyrä ja testaa uudelleen.",

@@ -2049,6 +2049,7 @@
   "Testing motor response...": "Pārbauda motora reakciju...",
   "Text": "Teksts",
   "Texture Moves": "Kustīga tekstūra",
+  "That is between the tractor's rear wheels: measure from the rear axle to where the implement works the ground.": "Tas ir starp traktora aizmugurējiem riteņiem: mēriet no aizmugurējās ass līdz vietai, kur agregāts apstrādā augsni.",
   "That point is more than 100 km from the field: check the latitude and longitude": "Šis punkts ir vairāk nekā 100 km no lauka: pārbaudiet platumu un garumu",
   "That's the limit (0–200), so the real value is off the scale — check the steer angle sensor and the circle, then test again.": "Tā ir robeža (0–200), tāpēc īstā vērtība ir ārpus skalas — pārbaudiet stūrēšanas leņķa sensoru un apli, tad testējiet vēlreiz.",
   "That's the limit (1–255), so the real value is off the scale — check the steer angle sensor and the circle, then test again.": "Tā ir robeža (1–255), tāpēc īstā vērtība ir ārpus skalas — pārbaudiet stūrēšanas leņķa sensoru un apli, tad testējiet vēlreiz.",

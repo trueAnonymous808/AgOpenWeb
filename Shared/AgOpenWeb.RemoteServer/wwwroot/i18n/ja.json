@@ -1917,6 +1917,7 @@
   "Testing motor response...": "モーターの応答をテスト中...",
   "Text": "テキスト",
   "Texture Moves": "模様移動",
+  "That is between the tractor's rear wheels: measure from the rear axle to where the implement works the ground.": "これはトラクターの後輪の間です。後車軸から作業機が土に作用する位置までを測ってください。",
   "That point is more than 100 km from the field: check the latitude and longitude": "その地点はフィールドから100 km以上離れています：緯度と経度を確認してください",
   "That's the limit (0–200), so the real value is off the scale — check the steer angle sensor and the circle, then test again.": "これは限界値（0～200）で、実際の値は範囲外です — 舵角センサーと円を確認して再テストしてください。",
   "That's the limit (1–255), so the real value is off the scale — check the steer angle sensor and the circle, then test again.": "これは限界値（1～255）で、実際の値は範囲外です — 舵角センサーと円を確認して再テストしてください。",

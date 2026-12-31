@@ -68,6 +68,11 @@ function populateToolCfg(force) {
     document.getElementById('tc-hitchsum').textContent = front
       ? tr('Front hitch {h} (vehicle) + {d} = {t} ahead of the rear axle', { h: fmtUnit(hitch, 'm', 2), d: fmtUnit(t.workingPointFromHitch || 0, 'm', 2), t: fmtUnit(total, 'm', 2) })
       : tr('Rear 3-point hitch {h} (vehicle) + {d} = {t} behind the rear axle', { h: fmtUnit(hitch, 'm', 2), d: fmtUnit(t.workingPointFromHitch || 0, 'm', 2), t: fmtUnit(total, 'm', 2) });
+    // Often only the hitch was measured, not the implement: what is wider than the tractor can't work between its tyres (as large
+    // as js/machines.js draws them), and the sections would switch too early and too late by what is missing.
+    const wheel = 0.345 * (cfgGet('vehicle.wheelbase') || 0) + 0.05;
+    document.getElementById('tc-hitchnear').textContent = !front && cfgGet('vehicle.type') === 0 && t.totalWidth > cfgGet('vehicle.trackWidth') && total < wheel
+      ? '⚠ ' + tr("That is between the tractor's rear wheels: measure from the rear axle to where the implement works the ground.") : '';
   }
   tcShow('individual', t.isSectionsNotZones); tcShow('zones', !t.isSectionsNotZones);
   tcShow('multicolor', t.isMultiColoredSections); tcShow('singlecolor', !t.isMultiColoredSections);

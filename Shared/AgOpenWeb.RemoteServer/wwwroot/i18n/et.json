@@ -1897,6 +1897,7 @@
   "Testing motor response...": "Mootori reaktsiooni testimine...",
   "Text": "Tekst",
   "Texture Moves": "Muster liigub",
+  "That is between the tractor's rear wheels: measure from the rear axle to where the implement works the ground.": "See on traktori tagarataste vahel: mõõtke tagasillast kohani, kus haakeriist maad harib.",
   "That point is more than 100 km from the field: check the latitude and longitude": "See punkt on põllust üle 100 km kaugusel: kontrolli laius- ja pikkuskraadi",
   "That's the limit (0–200), so the real value is off the scale — check the steer angle sensor and the circle, then test again.": "See on piirväärtus (0–200), seega on tegelik väärtus skaalalt väljas — kontrolli roolinurga andurit ja ringi, siis testi uuesti.",
   "That's the limit (1–255), so the real value is off the scale — check the steer angle sensor and the circle, then test again.": "See on piirväärtus (1–255), seega on tegelik väärtus skaalalt väljas — kontrolli roolinurga andurit ja ringi, siis testi uuesti.",

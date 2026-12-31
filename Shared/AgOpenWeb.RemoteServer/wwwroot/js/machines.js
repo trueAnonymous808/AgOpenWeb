@@ -187,7 +187,8 @@ const Machines = (() => {
       ...pair(s => block([s * tw / 2 - w * 0.4, s * tw / 2 + w * 0.4, wb - 0.7 * F, wb + 0.4 * F], [s * tw / 2 - w * 0.4, s * tw / 2 + w * 0.4, wb - 0.6 * F, wb + 0.34 * F], 2 * F + 0.05 * k, 2 * F + 0.1 * k, DARK)),
     ] }];
   }
-  function harvester(tw, wb, steer, rolled, m = MAKES.aog) {
+  // `reach`: how far ahead the back of what it carries stands.
+  function harvester(tw, wb, steer, rolled, m = MAKES.aog, reach = 0) {
     const rim = { rim: m.rim }, green = m.combine, dark = shade(green, 0.84), stripe = m.stripe ? [[0.02, 0.98, 0.78, 0.88, m.stripe]] : [];
     const k = limit(wb / 3.6, 0.6, 1.4), R = 0.95 * k, r = 0.6 * k, w = limit(tw * 0.26, 0.35, 0.9), x = (tw - w) / 2 - 0.05, X = (tw + w) / 2, b = -wb - 1.3 * k, C = Math.min(0.85 * k, X);
     const line = u => [u, u + 0.006, 0.06, 0.94, shade(green, 0.62)], doors = [[0.05, 0.3, 0.1, 0.7, dark], ...slats(5, 0.08, 0.27, 0.2, 0.62, DARK), line(0.33), line(0.62)];
@@ -198,7 +199,8 @@ const Machines = (() => {
       // the straw goes out here
       block([-0.8 * x, 0.8 * x, b, -wb + r], [-0.8 * x, 0.8 * x, b - 0.2 * k, -wb + r], 1.25 * k, 1.95 * k, DARK, { back: slats(5, 0.06, 0.94, 0.08, 0.92, LUG) }),
       // the way of the crop from the header up to the drum
-      block([-0.55 * k, 0.55 * k, 0.91 * k, 1.75 * k], [-0.55 * k, 0.55 * k, 0.91 * k, 1.2 * k], 0.45 * k, 1.5 * k, dark, { front: [[0.1, 0.9, 0.08, 0.92, DARK]] }),
+      ...(reach > 1.1 * k ? [bar([0, 0.91 * k, 1.3 * k], [0, reach, 0.62], 1.1 * k, dark, 0.66 * k), bar([0, 0.95 * k, 1.3 * k + 0.34 * k], [0, reach - 0.12, 0.64 + 0.34 * k], 0.8 * k, DARK, 0.03)]
+        : [block([-0.55 * k, 0.55 * k, 0.91 * k, 1.75 * k], [-0.55 * k, 0.55 * k, 0.91 * k, 1.2 * k], 0.45 * k, 1.5 * k, dark, { front: [[0.1, 0.9, 0.08, 0.92, DARK]] })]),
       block([-X, X, b + 0.1 * k, -0.35 * k], [-X, X, b + 0.35 * k, -0.35 * k], 1.96 * k, 2.8 * k, green,
         { back: [[0.25, 0.75, 0.1, 0.9, DARK], ...slats(5, 0.28, 0.72, 0.16, 0.86, LUG), [0.03, 0.12, 0.1, 0.45, RED], [0.88, 0.97, 0.1, 0.45, RED], [0.03, 0.12, 0.5, 0.7, AMBER], [0.88, 0.97, 0.5, 0.7, AMBER]], right: [...doors, ...stripe], left: [...doors.map(([u, v, ...q]) => [1 - v, 1 - u, ...q]), ...stripe] }),
       block([-X, X, b + 0.35 * k, -0.35 * k], [-0.86 * X, 0.86 * X, b + 0.55 * k, -0.4 * k], 2.801 * k, 3.05 * k, green, { top: [[0.3, 0.8, 0.05, 0.24, DARK], ...slats(4, 0.32, 0.78, 0.07, 0.23, LUG)] }),
@@ -249,7 +251,7 @@ const Machines = (() => {
     const each = f => { for (const [l, r, c] of parts) add(bright(f(l, r, c))); };
     // Things in a row, about `apart` metres from each other but no more than `most` of them: [x, colour of the section there, room].
     const row = (apart, most) => { const n = limit(Math.round(wide / apart), 1, most); return Array.from({ length: n }, (_, i) => { const x = lo + (i + 0.5) * wide / n, s = parts.find(([l, r]) => x >= l - 0.05 && x <= r + 0.05); return [x, s ? s[2] : colours[-1], wide / n]; }); };
-    const pulled = mount >= 2, long = Math.hypot(hitch[0], hitch[1]), room = pulled && long > 3 && hitch[1] > 2.8, half = Math.min(wide * 0.3, 1.5), ends = [lo + 0.06, hi - 0.06];
+    const pulled = mount >= 2, long = Math.hypot(hitch[0], hitch[1]), room = pulled && hitch[1] > 2.35 && !(mount === 2 && kind === 'slurry'), body = limit(hitch[1] - 0.45, 1.9, 2.7), half = Math.min(wide * 0.3, 1.5), ends = [lo + 0.06, hi - 0.06];
     const disc = (x, y, r, turn = 0, w = 0.05) => wheel(x, side * y, r, w, side * turn, rolled, { rim: null, teeth: 14, tread: [STEEL, TINE], face: SILVER });
     const small = (x, y, r, w) => wheel(x, side * y, r, w, 0, rolled, { rim: RIM, teeth: 12 });
     // Stiff tines that come down from the beam at y, and bend forward to the share.
@@ -290,11 +292,11 @@ const Machines = (() => {
       const ribs = row(1.2, 24), a = lo * 0.95 + mid * 0.05, b = hi * 0.95 + mid * 0.05;
       add(at(a, b, -0.05, 0.01, 1.2, 1.27, SILVER), group(ribs.flatMap(([x, , e], i) => { const u = limit(x - e / 2, a, b), v = limit(x + e / 2, a, b), z = i % 2 ? [0.9, 1.19] : [1.19, 0.9]; return [bar([u, side * -0.02, z[0]], [v, side * -0.02, z[1]], 0.04, SILVER)]; })));
       add(...pair(s => at(mid + s * 0.5 - 0.05, mid + s * 0.5 + 0.05, 0.12, 0.24, 0.6, 1.75, DARK)), at(mid - 0.55, mid + 0.55, 0.12, 0.24, 1.76, 1.86, DARK), at(mid - 0.55, mid + 0.55, 0.12, 0.24, 0.92, 1, DARK));
-      const [y0, y1] = room ? [0.62, 2.7] : [0.42, 1.15], w = room ? 0.95 : 0.85, z = room ? 0.98 : 0.7, green = [60, 130, 70], stripe = { back: [[0.08, 0.92, 0.3, 0.45, green]], side: [[0.06, 0.94, 0.3, 0.45, green], [0.47, 0.51, 0.5, 0.95, STEEL]] };
+      const [y0, y1] = room ? [0.62, body] : [0.42, 1.15], w = room ? 0.95 : 0.85, z = room ? 0.98 : 0.7, green = [60, 130, 70], stripe = { back: [[0.08, 0.92, 0.3, 0.45, green]], side: [[0.06, 0.94, 0.3, 0.45, green], [0.47, 0.51, 0.5, 0.95, STEEL]] };
       if (room || !pulled) add(lean(mid - w * 0.84, mid + w * 0.84, [y0 + 0.06, y1 - 0.06], [y0, y1], z, z + 0.2, WHITE), lean(mid - w, mid + w, [y0, y1], [y0, y1], z + 0.201, z + 0.62, WHITE, stripe),
         block([mid - w, mid + w, ...span(y0, y1)], [mid - w * 0.72, mid + w * 0.72, ...span(y0 + 0.12, y1 - 0.1)], z + 0.621, z + 0.95, WHITE), wheel(mid, side * (y0 + y1) / 2, 0.2, 0.12, 0, 0, { rim: null, teeth: 8, z: z + 1.0, tread: [BLACK, DARK], face: BLACK }));
-      if (room) { axle(1.6, 0.75, 0.4, 1.2); add(at(mid - 0.6, mid + 0.6, 0.62, 2.75, 0.84, 0.97, DARK), ...pair(s => at(mid + s * 1.2 - 0.24, mid + s * 1.2 + 0.24, 1.05, 2.15, 1.55, 1.6, DARK))); }
-      from = 2.75;
+      if (room) { const c = body * 0.6; axle(c, 0.75, 0.4, 1.2); add(at(mid - 0.6, mid + 0.6, 0.62, body + 0.05, 0.84, 0.97, DARK), ...pair(s => at(mid + s * 1.2 - 0.24, mid + s * 1.2 + 0.24, c - 0.55, c + 0.55, 1.55, 1.6, DARK))); }
+      from = body + 0.05;
     } else if (kind === 'plough') {
       // A reversible plough: the bodies that work, each behind and beside the one before it, and over the beam the other
       // set, for the way back. `turned`: the soil goes to the right (1) or to the left (-1); the first body is on that side.
@@ -382,19 +384,19 @@ const Machines = (() => {
       add(at(mid - 0.05, mid + 0.05, 0.2, 0.3, 0.8, 1.35, DARK), at(mid - 0.09, mid + 0.09, 0.05, 0.31, 1.351, 1.47, WHITE));
     } else if (kind === 'spreader') {
       // One hopper; what it throws is far wider: the sections lie on the ground.
-      const [a, b] = room ? [0.5, 2.3] : [0.2, 1.05], w = room ? 1.1 : 1.0, orange = [226, 120, 30];
+      const [a, b] = room ? [0.5, Math.min(body, 2.3)] : [0.2, 1.05], w = room ? 1.1 : 1.0, orange = [226, 120, 30];
       thrown();
       add(...pair(s => wheel(mid + s * 0.38, side * -0.02, 0.27, 0.02, 0, rolled, { rim: null, teeth: 10, z: 0.4, tread: [STEEL, STEEL], face: STEEL })), at(mid - 0.62, mid + 0.62, a - 0.1, b, 0.65, 0.8, DARK),
         ...pair(s => block([mid + s * w * 0.42 - 0.16, mid + s * w * 0.42 + 0.16, ...span(a + 0.12, b - 0.2)], [mid + s * w * 0.5 - w * 0.49, mid + s * w * 0.5 + w * 0.49, ...span(a, b)], 0.801, 1.3, orange)),
         at(mid - w, mid + w, a, b, 1.301, 1.62, orange, { back: [[0.12, 0.88, 0.3, 0.7, WHITE], [0.02, 0.09, 0.3, 0.7, RED], [0.91, 0.98, 0.3, 0.7, RED]], side: [[0.1, 0.9, 0.35, 0.65, WHITE]] }), at(mid - w, mid + w, a, b, 1.621, 1.68, DARK, { top: [[0.04, 0.96, 0.06, 0.94, [236, 234, 224]]] }));
-      if (room) axle(1.4, 0.55, 0.35, 1.0);
-      from = 2.35; low = 0.43; tall = 0.57;
+      if (room) axle((a + b) / 2, 0.55, 0.35, 1.0);
+      from = b + 0.05; low = 0.43; tall = 0.57;
     } else if (kind === 'slurry') {
       // The tank on its wheels, and behind it the hoses that lay it down between the plants.
       each((l, r, c) => at(l, r, -0.1, 0.1, 0.72, 0.9, c));
       add(group(row(0.3, 40).map(([x]) => lean(x - 0.03, x + 0.03, [-0.5, -0.42], [-0.06, 0.02], 0.02, 0.71, BLACK))), at(mid - 0.3, mid + 0.3, 0.11, 0.4, 0.75, 1.15, DARK), wheel(mid, side * 0.02, 0.22, 0.3, 0, 0, { rim: null, teeth: 12, z: 1.15, tread: [STEEL, DARK], face: STEEL }));
       if (room) {
-        const y1 = Math.min(hitch[1] - 0.9, 4.2), l = y1 - 0.6, r = 0.85, c = 0.6 + l / 2;
+        const y1 = limit(hitch[1] - 0.9, 1.75, 4.2), l = y1 - 0.6, r = 0.85, c = 0.6 + l / 2;
         add(wheel(mid, side * c, r, l, Math.PI / 2, 0, { rim: null, teeth: 20, z: 1.75, tread: [TANK, TANK], face: shade(TANK, 0.85) }), at(mid - 0.5, mid + 0.5, 0.6, y1 + 0.1, 0.8, 0.95, DARK), at(mid - 0.2, mid + 0.2, c - 0.2, c + 0.2, 2.6, 2.7, DARK));
         axle(c - 0.1, 0.6, 0.45, 1.05, l > 2.6);
         from = y1;
@@ -402,7 +404,7 @@ const Machines = (() => {
     } else if (kind === 'manure') {
       // A deep box on wheels, with upright beaters behind; what it throws lies on the ground.
       thrown();
-      const [a, b] = room ? [0.4, Math.min(hitch[1] - 0.9, 4.4)] : [0.25, 1], w = room ? 1.05 : 0.85, z = room ? 0.95 : 0.6;
+      const [a, b] = room ? [0.4, limit(hitch[1] - 0.9, 1.75, 4.4)] : [0.25, 1], w = room ? 1.05 : 0.85, z = room ? 0.95 : 0.6;
       add(at(mid - w * 0.8, mid + w * 0.8, a, b, z - 0.14, z, DARK), block([mid - w * 0.85, mid + w * 0.85, ...span(a, b)], [mid - w, mid + w, ...span(a, b)], z + 0.001, z + 0.95, FRAME, { side: Array.from({ length: 5 }, (_, i) => [0.08 + i * 0.2, 0.11 + i * 0.2, 0, 1, shade(FRAME, 0.7)]), top: [[0.05, 0.95, 0.04, 0.96, SOILY], [0.15, 0.85, 0.1, 0.9, shade(SOILY, 0.8)]] }),
         ...[-0.66, -0.22, 0.22, 0.66].map(s => at(mid + s * w - 0.12, mid + s * w + 0.12, a - 0.28, a - 0.06, z, z + 1.05, STEEL, { back: slats(5, 0, 1, 0.02, 0.98, DARK), side: slats(5, 0, 1, 0.02, 0.98, DARK) })), at(mid - w, mid + w, a - 0.3, a - 0.04, z + 1.051, z + 1.13, FRAME));
       if (room) axle((a + b) / 2, 0.62, 0.45, 1.3, b - a > 2.8);
@@ -441,10 +443,10 @@ const Machines = (() => {
       // Potatoes or beet: a share and discs at each row, the web that sieves, and a bunker at the side when it is pulled.
       each((l, r, c) => at(l, r, -0.3, -0.12, 0.52, 0.68, c));
       for (const [x, , e] of row(0.6, 12)) add(disc(x - e * 0.32, 0.02, 0.27, 0.2), disc(x + e * 0.32, 0.02, 0.27, -0.2), group([lean(x - e * 0.22, x + e * 0.22, [-0.1, 0.2], [-0.3, -0.02], 0, 0.16, TINE)]));
-      const back = room ? -1.4 : -1.1;
+      const long1 = Math.min(body, 2.3), back = room ? -1.4 : -1.1;
       add(lean(lo + 0.05, hi - 0.05, [back, -0.32], [back, back + 0.12], 0.3, 0.95, DARK, { front: slats(8, 0.03, 0.97, 0.04, 0.96, TINE) }), ...pair(s => lean(mid + s * wide / 2 - 0.03, mid + s * wide / 2 + 0.03, [back, -0.2], [back, back + 0.25], 0.25, 1.1, FRAME)));
-      if (room) { add(at(mid - 0.55, mid + 0.55, 0.45, 2.3, 0.85, 0.99, DARK), block([mid - 0.7, mid + 0.7, 0.5, 2.2], [mid - 1.05, mid + 1.05, 0.4, 2.3], 0.991, 1.95, FRAME, { side: [[0.08, 0.92, 0.55, 0.75, WHITE]], back: [[0.08, 0.92, 0.55, 0.75, WHITE]], top: [[0.05, 0.95, 0.05, 0.95, [170, 134, 82]], [0.2, 0.8, 0.2, 0.8, [188, 152, 98]]] })); axle(1.35, 0.55, 0.45, 1.0); }
-      from = 2.35; low = 0.7; tall = 0.84;
+      if (room) { add(at(mid - 0.55, mid + 0.55, 0.45, long1, 0.85, 0.99, DARK), block([mid - 0.7, mid + 0.7, 0.5, long1 - 0.1], [mid - 1.05, mid + 1.05, 0.4, long1], 0.991, 1.95, FRAME, { side: [[0.08, 0.92, 0.55, 0.75, WHITE]], back: [[0.08, 0.92, 0.55, 0.75, WHITE]], top: [[0.05, 0.95, 0.05, 0.95, [170, 134, 82]], [0.2, 0.8, 0.2, 0.8, [188, 152, 98]]] })); axle(1.35, 0.55, 0.45, 1.0); }
+      from = long1 + 0.05; low = 0.7; tall = 0.84;
     } else if (kind === 'header' || kind === 'corn') {
       // The cutting table of a combine.
       const table = shade(FRAME, 1.1);
@@ -493,15 +495,15 @@ const Machines = (() => {
       if (room) add(at(hitch[0] - 0.32, hitch[0] - 0.24, hitch[1] - 0.75, hitch[1] - 0.67, 0.05, 0.85, STEEL));      // the stand
       if (room && !slim) {
         add(...pair(s => bar([mid + s * half * 0.6, 0.4, 0.66], [mid + s * 0.12, 2, 0.62], 0.13, FRAME)), ...pair(s => wheel(mid + s * (half * 0.7 + 0.24), 1.2, 0.46, 0.34, 0, rolled)), box(mid - half * 0.7, mid + half * 0.7, 1.1, 1.3, 0.4, 0.52, DARK));
-        if (box0) add(box(mid - half * 0.55, mid + half * 0.55, 0.55, 1.75, 0.75, 0.86, DARK), block([mid - half * 0.5, mid + half * 0.5, 0.7, 1.6], [mid - half, mid + half, 0.42, 1.9], 0.861, 1.4, HOPPER), box(mid - half, mid + half, 0.42, 1.9, 1.401, 1.75, HOPPER, { back: [[0.06, 0.94, 0.3, 0.7, ROOF]], side: [[0.06, 0.94, 0.3, 0.7, ROOF]] }), block([mid - half, mid + half, 0.42, 1.9], [mid - half * 0.85, mid + half * 0.85, 0.6, 1.7], 1.751, 1.88, DARK));
+        if (box0 && mount === 3) add(box(mid - half * 0.55, mid + half * 0.55, 0.55, 1.75, 0.75, 0.86, DARK), block([mid - half * 0.5, mid + half * 0.5, 0.7, 1.6], [mid - half, mid + half, 0.42, 1.9], 0.861, 1.4, HOPPER), box(mid - half, mid + half, 0.42, 1.9, 1.401, 1.75, HOPPER, { back: [[0.06, 0.94, 0.3, 0.7, ROOF]], side: [[0.06, 0.94, 0.3, 0.7, ROOF]] }), block([mid - half, mid + half, 0.42, 1.9], [mid - half * 0.85, mid + half * 0.85, 0.6, 1.7], 1.751, 1.88, DARK));
       }
     } else {
       for (const h of high) add(bar([mid + (h[0] < hitch[0] ? -0.4 : 0.4), side > 0 ? f1 : f0, 0.65], h, 0.1, STEEL));
       if (link && (kind === 'plough' || !OWN.includes(kind) && !['header', 'corn', 'seeder', 'potato'].includes(kind))) add(bar([mid, side * (kind === 'plough' ? 0.72 : 0.37), 1.25], link, 0.07, DARK));      // the upper link
       if (!OWN.includes(kind) && kind !== 'header' && kind !== 'corn' && kind !== 'seeder' && kind !== 'potato') {
         // the tower the upper link holds
-        add(...pair(s => lean(mid + s * 0.36 - 0.05, mid + s * 0.36 + 0.05, [0.2, 0.36], [0.24, 0.36], tall + 0.001, 1.22, FRAME)), at(mid - 0.41, mid + 0.41, 0.24, 0.36, 1.221, 1.32, FRAME));
-        if (Math.abs(hitch[1]) > 0.5) add(bar([mid, side * 0.37, 1.24], [hitch[0], hitch[1], 1.2], 0.06, STEEL));
+        if (high.length) add(...pair(s => lean(mid + s * 0.36 - 0.05, mid + s * 0.36 + 0.05, [0.2, 0.36], [0.24, 0.36], tall + 0.001, 1.22, FRAME)), at(mid - 0.41, mid + 0.41, 0.24, 0.36, 1.221, 1.32, FRAME));
+        if (high.length && Math.abs(hitch[1]) > 0.5) add(bar([mid, side * 0.37, 1.24], [hitch[0], hitch[1], 1.2], 0.06, STEEL));
       }
     }
     return pieces;
@@ -585,7 +587,7 @@ const Machines = (() => {
   function implement(kind) {
     const spans = Array.from({ length: 6 }, (_, i) => ({ left: i * 0.7 - 2.1, right: i * 0.7 - 1.4 })), colours = [[78, 168, 62]]; colours[-1] = colours[0];
     const front = kind === 'header' || kind === 'corn', pulled = !front && !['mower', 'mulcher', 'plough', 'subsoiler', 'powerharrow', 'tiller', 'weeder', 'hoe'].includes(kind), y = front ? -1.2 : pulled ? 3.6 : 1.2;
-    return { eye: front ? [6, 9, 6] : kind === 'plough' ? [-8, -7, 6] : [6, -9, 6], groups: [{ pieces: tool(front ? 0 : pulled ? 2 : 1, spans, colours, [0, y], [[-0.42, y, 0.8], [0.42, y, 0.8]], 0, kind) }] };
+    return { eye: front ? [6, 9, 6] : kind === 'plough' ? [-8, -7, 6] : [6, -9, 6], groups: [{ pieces: tool(front ? 0 : pulled ? 3 : 1, spans, colours, [0, y], [[-0.42, y, 0.8], [0.42, y, 0.8]], 0, kind) }] };
   }
   // The same solids on a small canvas of their own, seen from `eye`, as large as fits.
   function picture(canvas, { groups, eye }) {
@@ -733,10 +735,12 @@ const Machines = (() => {
   // The outlines of the shadows on the ground.
   function shadesOf(pieces, place) {
     const shades = [], sx = SHADE[0] * place.c - SHADE[1] * place.s, sy = SHADE[0] * place.s + SHADE[1] * place.c;
-    for (const { box: b } of pieces) {
-      if (b[5] - b[4] < 0.15 && b[1] - b[0] < 0.4) continue;
-      const at = [];
-      for (const x of [b[0], b[1]]) for (const y of [b[2], b[3]]) for (const z of [b[4], b[5]]) at.push([x + sx * z, y + sy * z]);
+    for (const { box: b, faces } of pieces.flatMap(p => p.parts && p.parts.length < 24 ? p.parts : [p])) {
+      if (b[5] - b[4] < 0.15 && b[1] - b[0] < 0.4 && b[3] - b[2] < 0.4) continue;
+      const at = [], corner = (x, y, z) => at.push([x + sx * z, y + sy * z]);
+      // (the corners of a block or a bar are those above and those below it; of all else the room it takes is enough)
+      if (faces.length === 6) for (const f of [faces[4], faces[5]]) for (const q of f.at) corner(...q);
+      else for (const x of [b[0], b[1]]) for (const y of [b[2], b[3]]) for (const z of [b[4], b[5]]) corner(x, y, z);
       shades.push(hull(at));
     }
     return shades;
@@ -831,6 +835,24 @@ const Machines = (() => {
   // little for the rest. Where the machine and its implement stand is drawn anew in each frame all the same.
   const REBUILD_MS = 100, REBUILD_SHARE = 25, REBUILD_MOST = 500, built = new Map();
   let tints = null;
+  // An implement is drawn where its working point is, but never inside the machine: with a length too short to be true (that of the
+  // hitch alone, say) it stands just behind the tyres, or before the nose. A combine's header has its knife at that point. Returns
+  // how far it goes from the machine, `y` metres ahead of whose axle the point is.
+  const far = new Map();
+  function clear(mount, type, tw, wb, spans, kind, turned, y) {
+    const key = [mount, type, tw, wb, kind, turned, y.toFixed(2), spans[0].left, spans[spans.length - 1].right, spans.length].join();
+    if (far.has(key)) return far.get(key);
+    const boxes = pieces => pieces.flatMap(p => p.parts || p).map(p => p.box), way = mount === 0 ? 1 : -1, back = way > 0 && (kind === 'header' || kind === 'corn') ? 1 : 0, gap = way > 0 && type === 1 ? 0.4 : 0.06;
+    const body = boxes([tractor, harvester, articulated][type](tw, wb, 0, 0).flatMap(g => g.pieces)), held = boxes(tool(mount, spans, { [-1]: DARK }, [0, 0], [], 0, kind, turned));
+    let more = -back;
+    for (const b of body) for (const h of held) {
+      if (Math.min(b[1], h[1]) - Math.max(b[0], h[0]) < 0.02 || Math.min(b[5], h[5]) - Math.max(b[4], h[4]) < 0.02) continue;
+      more = Math.max(more, gap + (way > 0 ? b[3] - (h[2] + y) : h[3] + y - b[2]));
+    }
+    if (far.size > 50) far.clear();
+    far.set(key, more = Math.min(more, 6));
+    return more;
+  }
   function machine(canvas, p) {
     const veh = config && config.vehicle, tw = veh && veh.trackWidth, wb = veh && veh.wheelbase;
     if (!(tw > 0.3 && wb > 0.5)) return false;
@@ -839,21 +861,22 @@ const Machines = (() => {
     const own = frame(p.e, p.n, p.heading), at = own.back(eye), t = renderTool(), spans = scene && scene.toolSections, held = t && (t.e || t.n) && spans && spans.length;
     if (held && !tints) { tints = SKP.sectionFill.map(f => [...f.getColor()].slice(0, 3).map(v => v * 255)); tints[-1] = tints[5]; }
     const mount = (config.tool && config.tool.type) | 0, end = mount === 0 ? (veh.type === 1 ? 0.95 : wb + 0.8) : veh.type === 1 ? -wb - 1 : veh.type === 2 ? -wb / 2 - 1.1 : -0.55;
-    const place = held && frame(t.e, t.n, t.heading), local = (x, y, z) => place.back(own.put([x, y, z]));
+    const wheels = limit(veh.type | 0, 0, 2), side = held && sort === 'plough' && !config.look ? thrown(t, spans[spans.length - 1].right - spans[0].left) : 1, named = KINDS.includes(sort) ? sort : 'general';
+    const off = held && mount < 2 ? (mount === 0 ? 1 : -1) * clear(mount, wheels, tw, wb, spans, named, side, own.back([t.e - camE, t.n - camN, 0])[1]) : 0;
+    const place = held && frame(t.e + Math.sin(t.heading) * off, t.n + Math.cos(t.heading) * off, t.heading), local = (x, y, z) => place.back(own.put([x, y, z]));
     // The pin on the tractor. Behind a cart the tool hangs on that, where its own length says.
     const pin = held && mount >= 2 && tick && (tick.hitchE || tick.hitchN) ? own.back([tick.hitchE - camE, tick.hitchN - camN, 0]) : [0, end, 0], towed = config.tool && config.tool.trailingHitchLength + config.tool.trailingToolToPivotLength;
     const told = held && (mount === 2 && towed > 0.3 ? [0, towed, 0] : local(...pin)), hub = held && mount === 2 && towed > 0.3 && place.put(told), ahead = hub && own.put(pin), pull = hub ? Math.hypot(ahead[0] - hub[0], ahead[1] - hub[1]) : 0;
     const wagon = pull > 1.2 ? frame(hub[0] + camE, hub[1] + camN, Math.atan2(ahead[0] - hub[0], ahead[1] - hub[1])) : null, cartBent = wagon ? Math.atan2(ahead[0] - hub[0], ahead[1] - hub[1]) - p.heading : 0;
-    const side = held && sort === 'plough' && !config.look ? thrown(t, spans[spans.length - 1].right - spans[0].left) : 1;
     // Built again at once when the machine is another one or a section switches; for what moves on it (the wheels, the hitch) some
     // times a second; not for the side it is seen from.
-    const slot = config.look ? 'other ' + brand + sort : 'own', was = built.get(slot), now = performance.now(), round = (v, by) => Math.round(v / by), wheels = config.vehicle.type | 0;
+    const slot = config.look ? 'other ' + brand + sort : 'own', was = built.get(slot), now = performance.now(), round = (v, by) => Math.round(v / by);
     const of = [brand, sort, wheels, tw, wb, mount, side, held ? spans : null, held && tick ? String(tick.sections) : ''];
     const moving = [round(steer, 0.01), round(way, 0.02), round(p.heading, 0.01), ...(held ? [round(told[0], 0.02), round(told[1], 0.02), round(t.heading - p.heading, 0.01), round(cartBent, 0.01), round(pull, 0.05)] : [])];
     const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
     let made = was;
     if (!was || !same(was.of, of) || (now - was.time >= limit(was.cost * REBUILD_SHARE, REBUILD_MS, REBUILD_MOST) && !same(was.moving, moving))) {
-      const groups = [tractor, harvester, articulated][limit(wheels, 0, 2)](tw, wb, steer, way, MAKES[brand] || MAKES.aog), all = [], shades = [];
+      const groups = [tractor, harvester, articulated][wheels](tw, wb, steer, way, MAKES[brand] || MAKES.aog, held && mount === 0 ? own.back(place.put([0, 0, 0]))[1] - (named === 'header' || named === 'corn' ? 0.11 : 0.41) : 0), all = [], shades = [];
       const turns = [...groups.filter(g => g.turned).map(g => g.turned), ...(held && t.heading !== p.heading ? [t.heading - p.heading] : []), ...(wagon ? [cartBent] : [])];
       const bent = held ? t.heading - p.heading : 0, again = was && same(was.of.slice(0, 8), of.slice(0, 8)) && same(was.turned, groups.map(g => g.turned || 0)) && Math.abs(bent - was.bent) < 0.06 && Math.abs(cartBent - was.cartBent) < 0.06;
       ways = again ? was.ways : [...ALONG, ...turns.flatMap(a => [[Math.cos(a), -Math.sin(a), 0], [Math.sin(a), Math.cos(a), 0]])];
@@ -865,7 +888,7 @@ const Machines = (() => {
       }
       if (held) {
         const lit = (tick && tick.sections || []).map(s => tints[s] || tints[5]); lit[-1] = tints[5];
-        add(tool(mount, spans, lit, told, [local(-tw * 0.22, end, 0.8), local(tw * 0.22, end, 0.8)], way, KINDS.includes(sort) ? sort : 'general', side, local(0, mount === 0 ? end - 0.05 : veh.type ? end + 0.3 : -0.68, mount === 0 ? 0.95 : 1.2)), place, true);
+        add(tool(mount, spans, lit, told, mount === 0 && wheels === 1 ? [] : [local(-tw * 0.22, end, 0.8), local(tw * 0.22, end, 0.8)], way, named, side, mount === 0 && wheels === 1 ? null : local(0, mount === 0 ? end - 0.05 : veh.type ? end + 0.3 : -0.68, mount === 0 ? 0.95 : 1.2)), place, true);
         if (wagon) add(cart(pull, way), wagon, true);
       }
       if (built.size > 12) built.clear();
