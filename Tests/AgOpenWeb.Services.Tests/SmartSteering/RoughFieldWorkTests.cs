@@ -322,6 +322,20 @@ public partial class RoughFieldWorkTests
             rep.Findings.Add(new Finding(seed, t, what, detail));
         }
         void HandOver(double t) { engaged = false; pipeline.SetAutoSteerEngaged(false); quietSince = t; }
+        // No cycle for a second (AutoSteerService.GuidanceStaleLimit): the program lets go of the steering, the operator takes the wheel.
+        double cycleT = 0;
+        void Blind(double t)
+        {
+            if (!engaged) return;
+            var seen = last!;
+            double off = (seen.Guidance?.CrossTrackError ?? 0) - ((seen.Easting - e) * Math.Cos(h) - (seen.Northing - n) * Math.Sin(h));
+            faults!.Step(t, true, false, t - quietSince, off, sent, null);
+            if (t - cycleT <= AgOpenWeb.Services.AutoSteer.AutoSteerService.GuidanceStaleLimit.TotalSeconds) return;
+            HandOver(t);
+            handWheel = 0; handUntil = t + 3;
+            trace?.AppendLine($"# {t:F1} AutoSteer off by itself: no guidance for over a second");
+            faults.Step(t, false, false, 0, 0, 0, "no guidance for over a second");
+        }
 
         void turnedNow(double deg) => turnGone += deg;
         double memoryT = 0;
@@ -529,7 +543,7 @@ public partial class RoughFieldWorkTests
             var cab = season?.Cab;
             cab?.Step(t, Dt, lean, h, v, rock);
             if (t < silentUntil) { quietSince = t; continue; }
-            if (faults?.Silent(t) == true) continue;
+            if (faults?.Silent(t) == true) { Blind(t); continue; }
             if (season is { FixEvery: > 1 } && (int)Math.Round(t / Dt) % season.FixEvery != 0) continue;
             bool floating = t < floatUntil;
             double roll = lean + rock, side = m.AntennaHeight * Math.Sin(roll * D) - (ground?.RocksAboutM ?? 0) * Math.Sin((rock + (ground?.Tip ?? 0)) * D);
@@ -549,7 +563,10 @@ public partial class RoughFieldWorkTests
                 ImuRoll = m.Imu ? roll + m.RollZero + G() * (ground?.RollNoise ?? 0.1) - cfg.Ahrs.RollZero : 0,   // (the parser takes the zero off)
             };
             if (season != null) { if (season.ComesIn(data) is not { } came) continue; data = came; }
+            var before = last;
             gps.UpdateGpsData(faults?.Gps(t, data, hd) ?? data);
+            if (faults != null && ReferenceEquals(before, last)) { Blind(t); continue; }
+            cycleT = t;
             var r = last!;
             rep.Fixes++;
             tool.Update(new Vec3(r.Easting, r.Northing, r.Heading * D), r.Heading * D);
