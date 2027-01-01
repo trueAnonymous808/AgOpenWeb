@@ -61,7 +61,8 @@ public static class ServiceCollectionExtensions
         // The serial ports: a Teensy on USB in the module configurator, and a receiver, modules or radio on a cable (SerialLinks)
         services.AddSingleton(new AgOpenWeb.Services.Configurator.HostSerialPorts(
             () => System.IO.Ports.SerialPort.GetPortNames().Distinct().OrderBy(p => p, StringComparer.Ordinal).ToArray(), RebootTeensy,
-            (port, baud) => new AgOpenWeb.Desktop.Services.DesktopSerialPort(port, baud)));
+            (port, baud) => new AgOpenWeb.Desktop.Services.DesktopSerialPort(port, baud),
+            port => AgOpenWeb.Services.Configurator.HostSerialPorts.IsCable(port, WindowsDevice(port))));
 
         // Battery service — per-platform reader (Windows P/Invoke, macOS pmset,
         // Linux /sys/class/power_supply). Reports Unavailable on machines with
@@ -69,6 +70,17 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IBatteryService, AgOpenWeb.Desktop.Services.DesktopBatteryService>();
 
         return services;
+    }
+
+    private static string? WindowsDevice(string port)
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        try
+        {
+            using var ports = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"HARDWARE\DEVICEMAP\SERIALCOMM");
+            return ports?.GetValueNames().FirstOrDefault(n => port.Equals(ports.GetValue(n) as string, StringComparison.OrdinalIgnoreCase));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException) { return null; }
     }
 
     // A Teensy running a sketch with USB serial restarts into its bootloader when its port is opened at 134 baud.

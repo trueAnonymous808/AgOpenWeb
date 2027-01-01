@@ -14,8 +14,8 @@ const TerminalCard = (() => {
   const card = $('term-card'), navBtn = $('ln-term'), pic = $('ct-pic');
   const EMS = [12, 14.5, 17, 21], KEY = 'term.size';
   // Three ways to lay it out, in ems: [name, width, height] without the header (css/terminal-card.css).
-  const LAYOUTS = [['wide', 36, 29.5], ['tall', 26.5, 39.5], ['low', 54.5, 17.5]];
-  const BIG = 10, NUMBERED = 16, LATER = 700, TOPS = 5000;
+  const LAYOUTS = [['wide', 36, 31], ['tall', 26.5, 41], ['low', 54.5, 17.5]];
+  const BIG = 10, LATER = 700, TOPS = 5000;
   let size = 1, fitted = null;
   try { const k = EMS.indexOf(+localStorage.getItem(KEY)); if (k >= 0) size = k; } catch (_) {}
 
@@ -76,47 +76,18 @@ const TerminalCard = (() => {
   const SORTS = { 1: 'spread', 2: 'seed', 3: 'spray' };
   const KINDS = { spreader: 'spread', manure: 'spread', sprayer: 'spray', slurry: 'spray', seeder: 'seed', planter: 'seed', potato: 'seed' };
   const sortOf = t => SORTS[t.sort] || KINDS[implementKind()] || 'till';
-  const WIDE = 520, TOP = 150, STRIP = 40, MID = WIDE / 2;
-  const TIPS = { spread: 92, spray: 84, seed: 84, till: 96 };   // where a section's part begins
-  const BODY = {
-    spread: '<path class="ct-in" d="M176 20 Q260 -6 344 20Z"/><path class="ct-body" d="M160 20H360L318 72H202Z"/><path class="ct-frame" d="M222 72v10M298 72v10"/><ellipse class="ct-disc" cx="222" cy="86" rx="30" ry="7"/><ellipse class="ct-disc" cx="298" cy="86" rx="30" ry="7"/>',
-    spray: '<rect class="ct-body" x="190" y="6" width="140" height="52" rx="18"/><path class="ct-in" d="M200 34H320V44Q320 50 312 50H208Q200 50 200 44Z"/><path class="ct-frame" d="M260 58V76M16 76H504"/>',
-    seed: '<path class="ct-in" d="M120 12Q260 -4 400 12Z"/><path class="ct-body" d="M104 12H416L392 50H128Z"/><path class="ct-frame" d="M16 76H504M150 50V76M370 50V76"/>',
-    till: '<path class="ct-frame" d="M248 8H272L300 46H220ZM220 46V60M300 46V60"/><circle class="ct-disc" cx="260" cy="9" r="6"/><circle class="ct-disc" cx="220" cy="46" r="6"/><circle class="ct-disc" cx="300" cy="46" r="6"/><rect class="ct-body" x="8" y="56" width="504" height="18" rx="4"/>',
-  };
-  // A cultivator's legs over a section, each with its share.
-  function tines(a, b) {
-    const many = Math.max(1, Math.min(3, Math.round((b - a) / 30))), apart = (b - a) / many, w = Math.min(9, apart / 3);
-    let s = '';
-    for (let i = 0; i < many; i++) {
-      const x = a + (i + 0.5) * apart;
-      s += `<path class="ct-tine" d="M${x} 74V88C${x} 100 ${x + w} 100 ${x + w} 112S${x} 124 ${x} ${TOP - 20}"/><path class="ct-foot" d="M${x - w} ${TOP - 20}H${x + w}L${x} ${TOP - 3}Z"/>`;
-    }
-    return s;
-  }
   let drawn = '';
+  pic.setAttribute('viewBox', ImplementPicture.box);
   function draw(sort, n) {
     const key = sort + n;
     if (key === drawn) return;
     drawn = key;
-    let s = '';
-    for (let i = 0; i < n; i++) {
-      const a = 8 + i * (WIDE - 16) / n, b = 8 + (i + 1) * (WIDE - 16) / n - (n > 32 ? 1 : 3), m = (a + b) / 2, y = TIPS[sort];
-      const tip = x => sort === 'spread' ? MID + (x - MID) * 0.28 : x;
-      const part = sort === 'spray' ? `<path class="ct-part" d="M${m - 2} ${y}H${m + 2}L${b} ${TOP}H${a}Z"/>`
-        : sort === 'spread' ? `<path class="ct-part" d="M${tip(a)} ${y + 4}H${tip(b)}L${b} ${TOP}H${a}Z"/>`
-        : sort === 'seed' ? `<path class="ct-tine" d="M${m} ${y - 8}V${TOP - 14}"/><circle class="ct-foot" cx="${m}" cy="${TOP - 12}" r="${Math.min(9, (b - a) / 3)}"/>`
-        : tines(a, b);
-      s += `<g data-i="${i}">${part}<rect class="ct-sec" x="${a}" y="${TOP}" width="${b - a}" height="${STRIP}" rx="${Math.min(4, (b - a) / 4)}"/>`
-        + `<rect class="ct-way" x="${a}" y="${TOP + STRIP + 3}" width="${b - a}" height="6"/>`
-        + (n <= NUMBERED ? `<text x="${m}" y="${TOP + 27}">${i + 1}</text>` : '') + '</g>';
-    }
-    pic.innerHTML = BODY[sort] + s;
+    pic.innerHTML = ImplementPicture.draw(sort, n);
   }
   // A tap on a section does what its button under the map does.
   pic.addEventListener('pointerdown', e => {
-    const g = e.target.closest('g');
-    if (!g || !usable() || zoneLayout() || +g.dataset.i >= tick.sections.length || pic.querySelectorAll('g').length > NUMBERED) return;
+    const g = e.target.closest('g[data-i]');
+    if (!g || !usable() || zoneLayout() || +g.dataset.i >= tick.sections.length || pic.querySelectorAll('g[data-i]').length > ImplementPicture.numbered) return;
     transport.send('section.toggle|' + g.dataset.i);
   });
 
@@ -169,11 +140,11 @@ const TerminalCard = (() => {
     draw(sort, n);
     let wide = 0;
     const spans = scene && scene.toolSections || [];
-    pic.querySelectorAll('g').forEach((g, i) => {
+    pic.querySelectorAll('g[data-i]').forEach((g, i) => {
       const on = told ? t.reported[i] : [1, 2, 3].includes(program[i]);
       g.classList.toggle('on', !!on);
       g.classList.toggle('guess', !told);
-      g.querySelector('.ct-way').style.fill = SECTION_COLORS[program[i]] || 'transparent';
+      g.querySelector('.ip-way').style.fill = SECTION_COLORS[program[i]] || 'transparent';
       if (on && spans[i]) wide += spans[i].right - spans[i].left;
     });
 

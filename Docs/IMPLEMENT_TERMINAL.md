@@ -56,17 +56,23 @@ length (DIST./LENGTH).
 
 1. Give the implement as many sections as the terminal has, with the same widths.
 2. Open **AgIO > COM ports**.
-3. In the line **Implement terminal** choose the adapter's port (when there is only one left it is chosen already) and switch the
-   line on. Leave the first box at **Automatic**: AgOpenWeb then finds out itself which terminal is on the cable. It asks in each
-   protocol it knows whether anybody is there, and nothing else, until one answers; that takes a few seconds. What it found
-   stands in the line. You can also choose the terminal by its maker and name.
-4. The dot at the line turns green when the terminal answers. Yellow: the port is open and nothing answers. Red: the port is
+3. Switch the line **Implement terminal** on. Leave both boxes at **Automatic**: AgOpenWeb then finds the port and the terminal
+   itself. On each free port it asks in each protocol it knows whether anybody is there, and nothing else, until one answers; that takes a
+   few seconds for each port. What it found stands in the line, and it begins there the next time. Plugged in at another socket it is found
+   again.
+4. You can also choose the port, or the terminal by its maker and name.
+5. The dot at the line turns green when the terminal answers. Yellow: the port is open and nothing answers. Red: the port is
    not there.
 
 Automatic finds the terminal, not the implement: a terminal does not always say what it drives. What the window draws is the kind
 of implement set in AgOpenWeb (**Kind of tool** in the implement's settings).
 
-The port is used for nothing else, and nothing is sent to a port you did not choose. Until the terminal answers it is only
+The ports it looks on are the computer's own and those of USB adapters for a cable. It leaves alone the ports that are set for the receiver,
+the modules, the radio or the CAN adapter, Bluetooth, and devices that speak USB themselves, such as a Teensy or a receiver. A few
+adapters look like such a device (ttyACM under Linux): choose the port yourself then. **Is a radio or another device on a cable of
+its own, which AgOpenWeb does not know of?** It is asked too; choose the port yourself to avoid that.
+
+Once found, the port is used for nothing else. With a port that you chose, nothing is sent to any other one. Until the terminal answers it is only
 asked whether it is there. After the cable was pulled, the connection comes back by itself.
 
 ## In the field
@@ -149,7 +155,7 @@ With TUVR the rate is set at the terminal as before: AgOpenWeb does not change i
 
 | What you see | What to look at |
 |---|---|
-| The dot stays yellow | Another port; another terminal chosen than is there (take Automatic); TXD and RXD swapped; the ticks at the terminal, which have to fit what is chosen here; the terminal is off |
+| The dot stays yellow | Another port, or another terminal chosen than is there; take Automatic for both; TXD and RXD swapped; the ticks at the terminal, which have to fit what is chosen here; the terminal is off |
 | "The implement keeps section … shut" | Start at the terminal; section control not allowed there |
-| The port is missing from the list | The adapter's driver (Windows); unplug the adapter and plug it in again |
-| The wrong device after a restart | Two USB adapters can swap their names: choose the port again |
+| "No free serial port", or the port is missing from the list | The adapter's driver (Windows); unplug the adapter and plug it in again |
+| The wrong device after a restart | Two USB adapters can swap their names: take Automatic for the port, or choose it again |

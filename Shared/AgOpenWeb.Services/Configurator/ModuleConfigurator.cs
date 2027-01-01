@@ -19,8 +19,20 @@ using Microsoft.Extensions.Logging;
 namespace AgOpenWeb.Services.Configurator;
 
 /// <summary>The serial ports of the computer the app runs on: their names, opening one at 134 baud, on which a running
-/// Teensy starts its bootloader, and opening one to talk over it. Registered by a head that has serial ports.</summary>
-public sealed record HostSerialPorts(Func<IReadOnlyList<string>> Names, Func<string, bool> RebootTeensy, Func<string, int, Serial.IHostSerialPort>? Open = null);
+/// Teensy starts its bootloader, and opening one to talk over it. <paramref name="Cable"/>: an implement's terminal may be looked
+/// for on it (null: on each). Registered by a head that has serial ports.</summary>
+public sealed record HostSerialPorts(Func<IReadOnlyList<string>> Names, Func<string, bool> RebootTeensy, Func<string, int, Serial.IHostSerialPort>? Open = null, Func<string, bool>? Cable = null)
+{
+    /// <summary>A port with a cable on it: one of the computer's own or an adapter's. Not a device that speaks USB itself (a
+    /// Teensy, a receiver, a CAN adapter) and not Bluetooth: nothing is sent to those unasked. <paramref name="device"/>: what
+    /// Windows calls it (SERIALCOMM in the registry).</summary>
+    public static bool IsCable(string port, string? device = null)
+    {
+        string[] not = ["ttyACM", "rfcomm", "usbmodem", "Bluetooth", "/dev/tty."];   // (each port of a Mac is there twice)
+        return !not.Any(n => port.Contains(n, StringComparison.Ordinal))
+            && device?.Contains("USBSER", StringComparison.OrdinalIgnoreCase) != true && device?.Contains("BthModem", StringComparison.OrdinalIgnoreCase) != true;
+    }
+}
 
 /// <summary>
 /// AgIO's module configurator without its window: puts a firmware on the AiO board's Teensy (over the network, or over

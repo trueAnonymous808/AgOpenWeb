@@ -9,10 +9,14 @@ namespace AgOpenWeb.Models;
 public sealed class SerialLinkSetting
 {
     public string Use { get; set; } = "";
+    /// <summary>For "terminal" also "auto": it is looked for.</summary>
     public string Port { get; set; } = "";
     /// <summary>0: found by listening.</summary>
     public int Baud { get; set; }
     public bool On { get; set; }
     /// <summary>For "terminal": which one (the id of a <c>TerminalKind</c>).</summary>
     public string Terminal { get; set; } = "";
+    /// <summary>Where it was found the last time, and as which one: looked for there first.</summary>
+    public string LastPort { get; set; } = "";
+    public string LastTerminal { get; set; } = "";
 }

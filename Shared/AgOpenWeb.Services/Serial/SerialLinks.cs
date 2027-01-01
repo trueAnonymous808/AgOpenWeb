@@ -102,7 +102,7 @@ public sealed class SerialLinks : IDisposable
 
     // ---- what the page shows and changes ----
 
-    public sealed record Row(string Use, string Port, int Baud, bool On, bool Open, bool Hears, int FoundBaud, long BytesIn, long BytesOut, string Error, string Terminal, string FoundTerminal);
+    public sealed record Row(string Use, string Port, int Baud, bool On, bool Open, bool Hears, int FoundBaud, long BytesIn, long BytesOut, string Error, string Terminal, string FoundTerminal, string FoundPort);
     public sealed record TerminalChoice(string Id, string Name, bool Seen);
     private static readonly TerminalChoice[] Choices = TerminalKinds.All.Select(k => new TerminalChoice(k.Id, k.Name, k.Seen)).ToArray();
     public sealed record State(bool Supported, IReadOnlyList<string> Ports, IReadOnlyList<int> Bauds, IReadOnlyList<Row> Links, string Frequency, bool RadioIdle, IReadOnlyList<TerminalChoice> Terminals);
@@ -116,8 +116,9 @@ public sealed class SerialLinks : IDisposable
             var s = Setting(use);
             Link? l;
             lock (_sync) _links.TryGetValue(use, out l);
-            return new Row(use, s.Port, s.Baud, s.On, l?.IsOpen ?? false, l?.Hears ?? false, l?.FoundBaud ?? 0, l?.BytesIn ?? 0, l?.BytesOut ?? 0, l?.Error ?? "",
-                use == Terminal && s.Terminal.Length == 0 ? TerminalKinds.Auto : s.Terminal, use == Terminal && s.Terminal == TerminalKinds.Auto ? ImplementTerminal.Name : "");
+            bool mine = use == Terminal;   // the implement's: what was not chosen is looked for
+            return new Row(use, mine && s.Port.Length == 0 ? AnyPort : s.Port, s.Baud, s.On, l?.IsOpen ?? false, l?.Hears ?? false, l?.FoundBaud ?? 0, l?.BytesIn ?? 0, l?.BytesOut ?? 0, l?.Error ?? "",
+                mine && s.Terminal.Length == 0 ? TerminalKinds.Auto : s.Terminal, mine && s.Terminal == TerminalKinds.Auto ? ImplementTerminal.Name : "", mine && s.Port == AnyPort ? l?.Port ?? "" : "");
         }).ToList();
         return new State(_host?.Open is not null, ports, Bauds, rows, _settings.Settings.RadioFrequency, RadioIdle, Choices);
     }
@@ -135,9 +136,10 @@ public sealed class SerialLinks : IDisposable
         var kinds = use == Terminal ? TerminalKinds.For(terminal) : [];
         if (use == Terminal) baud = kinds.Count == 1 ? kinds[0].Baud : 0;
         if (on && use == Terminal && kinds.Count == 0) return false;
-        if (on && (port.Length == 0 || _settings.Settings.SerialLinks.Any(s => s.On && s.Use != use && s.Port == port))) return false;
+        if (port == AnyPort && use != Terminal) return false;
+        if (on && (port.Length == 0 || HasImplement(use, port) || _settings.Settings.SerialLinks.Any(s => s.On && s.Use != use && s.Port == port))) return false;
         if (on && use == Terminal && _settings.Settings.VtAdapter == port) return false;   // a CAN adapter's
-        var set = new SerialLinkSetting { Use = use, Port = port, Baud = baud, On = on, Terminal = kinds.Count > 0 ? terminal : "" };
+        var set = new SerialLinkSetting { Use = use, Port = port, Baud = baud, On = on, Terminal = kinds.Count > 0 ? terminal : "", LastPort = Setting(use).LastPort, LastTerminal = Setting(use).LastTerminal };
         // a new list: the settings may be being written
         _settings.Settings.SerialLinks = _settings.Settings.SerialLinks.Where(s => s.Use != use).Append(set).ToList();
         _settings.Save();
@@ -168,8 +170,45 @@ public sealed class SerialLinks : IDisposable
     public void LendPort(string port)
     {
         Link[] on;
-        lock (_sync) on = _links.Values.Where(l => l.Port == port).ToArray();
+        lock (_sync)
+        {
+            _lent[port] = Environment.TickCount64 + 60_000;
+            on = _links.Values.Where(l => l.Port == port).ToArray();
+        }
         foreach (var l in on) l.Pause(TimeSpan.FromSeconds(60));
+    }
+
+    // ---- an implement's terminal that is looked for ----
+
+    /// <summary>In the settings, in the place of the implement's port: it is looked for.</summary>
+    public const string AnyPort = "auto";
+    private readonly Dictionary<string, long> _lent = new();
+
+    // Its port was not chosen, and it was found on this one.
+    private bool HasImplement(string use, string port)
+    {
+        lock (_sync) return use != Terminal && _links.TryGetValue(Terminal, out var l) && l.Port == port && l.Found;
+    }
+
+    /// <summary>Where it may be: a cable that nobody else has or is set to have. Where it was the last time comes first.</summary>
+    private string[] FreePorts()
+    {
+        IReadOnlyList<string> all;
+        try { all = _host!.Names(); } catch (Exception) { return []; }
+        var set = _settings.Settings;
+        string last = Setting(Terminal).LastPort;
+        lock (_sync)
+            return all.Where(p => p != set.VtAdapter && _host.Cable?.Invoke(p) != false && !set.SerialLinks.Any(s => s.Use != Terminal && s.Port == p)
+                && !_links.Values.Any(l => l.Use != Terminal && l.Port == p) && !(_lent.TryGetValue(p, out long until) && Environment.TickCount64 < until)).OrderBy(p => p != last).ToArray();
+    }
+
+    private void Remember(string port, string terminal)
+    {
+        var now = Setting(Terminal);
+        if (now.LastPort == port && now.LastTerminal == terminal) return;
+        var with = new SerialLinkSetting { Use = Terminal, Port = now.Port, Baud = now.Baud, On = now.On, Terminal = now.Terminal, LastPort = port, LastTerminal = terminal };
+        _settings.Settings.SerialLinks = _settings.Settings.SerialLinks.Select(s => s.Use == Terminal ? with : s).ToList();
+        _settings.Save();
     }
 
     /// <summary>The program ends: an implement is told that all sections are off, and its port is closed.</summary>
@@ -179,13 +218,13 @@ public sealed class SerialLinks : IDisposable
     {
         var kinds = s.Use == Terminal ? TerminalKinds.For(s.Terminal) : [];
         if (s.Use == Terminal && kinds.Count == 0) return;   // (one that only a newer version knows)
-        var link = new Link(this, s.Use, s.Port, s.Baud, kinds);
+        var link = new Link(this, s.Use, s.Port, s.Baud, kinds, Math.Max(0, kinds.ToList().FindIndex(k => k.Id == s.LastTerminal)));
         lock (_sync)
         {
             if (_disposed) return;
             _links[s.Use] = link;
         }
-        if (kinds.Count > 0) ImplementTerminal.Wanted(kinds[0], kinds.Count > 1);
+        if (kinds.Count > 0) ImplementTerminal.Wanted(kinds[link.Kind], kinds.Count > 1);
         link.Start();
     }
 
@@ -347,7 +386,11 @@ public sealed class SerialLinks : IDisposable
     /// up the steering.</summary>
     private sealed class Link
     {
-        public readonly string Use, Port;
+        public readonly string Use;
+        public string Port => _portName;
+        private volatile string _portName;
+        private readonly bool _anyPort;      // it is looked for
+        private int _asked;                  // in how many languages on this one, without an answer
         public readonly ReceiverStream Receiver = new();
         public readonly PgnStream Modules = new();
         private readonly SerialLinks _all;
@@ -365,11 +408,13 @@ public sealed class SerialLinks : IDisposable
         private long _pausedUntil, _understoodAt, _in, _outBytes;
         private int _found;
 
-        public Link(SerialLinks all, string use, string port, int baud, IReadOnlyList<TerminalKind> kinds) { _all = all; _kinds = kinds; Use = use; Port = port; _baud = baud; _understoodAt = long.MinValue; }
+        public Link(SerialLinks all, string use, string port, int baud, IReadOnlyList<TerminalKind> kinds, int kind) { _all = all; _kinds = kinds; _kind = kind; Use = use; _anyPort = use == Terminal && port == AnyPort; _portName = _anyPort ? "" : port; _baud = baud; _understoodAt = long.MinValue; }
 
         public bool IsOpen => _port is not null;
         /// <summary>Something came lately that could be read.</summary>
         public bool Hears => Interlocked.Read(ref _understoodAt) is var t && t != long.MinValue && Environment.TickCount64 - t < 3000;
+        public int Kind => _kind;
+        public bool Found => _kindFound;
         public int FoundBaud => _kindFound ? _kinds[_kind].Baud : _found;
         public long BytesIn => Interlocked.Read(ref _in);
         public long BytesOut => Interlocked.Read(ref _outBytes);
@@ -422,6 +467,7 @@ public sealed class SerialLinks : IDisposable
             while (!_stop.IsCancellationRequested)
             {
                 if (Paused) { _stop.Token.WaitHandle.WaitOne(200); continue; }
+                if (_anyPort && !ToPort()) { _stop.Token.WaitHandle.WaitOne(_all.Retry); continue; }
                 int baud = _kinds.Count > 0 ? _kinds[_kind].Baud : _baud > 0 ? _baud : _found > 0 ? _found : Bauds[turn++ % Bauds.Count];
                 try
                 {
@@ -439,16 +485,18 @@ public sealed class SerialLinks : IDisposable
                         if (n > 0) { Interlocked.Add(ref _in, n); _all.Heard(this, buffer, n); }
                         if (Use == Monitor && !_all.Watching(Port)) { _all.EndMonitor(this); _stop.Cancel(); return; }
                         // (an adapter that hangs is there again once it is opened anew)
-                        if (Use == Terminal && Environment.TickCount64 - Math.Max(opened, Interlocked.Read(ref _understoodAt)) > Anew) { _kindFound = false; break; }
-                        if (_kinds.Count > 1 && !_kindFound)
+                        if (Use == Terminal && Environment.TickCount64 - Math.Max(opened, Interlocked.Read(ref _understoodAt)) > Anew) { _kindFound = false; _asked = 0; break; }
+                        if ((_kinds.Count > 1 || _anyPort) && !_kindFound)
                         {
                             if (Hears)
                             {
                                 _kindFound = true;
                                 _all._logger?.LogInformation("Serial {Use}: {Port} speaks {Name}", Use, Port, _kinds[_kind].Name);
+                                _all.Remember(Port, _kinds[_kind].Id);
                             }
                             else if (Environment.TickCount64 - opened > _all.Listen.TotalMilliseconds)
                             {
+                                _asked++;
                                 _kind = (_kind + 1) % _kinds.Count;
                                 _all.ImplementTerminal.Wanted(_kinds[_kind], true);
                                 break;
@@ -469,6 +517,7 @@ public sealed class SerialLinks : IDisposable
                     told = true;
                     turn = Math.Max(0, turn - 1);
                     _port = null;
+                    _asked = _kindFound ? 0 : _kinds.Count;   // (one that was found may be back at once)
                     _kindFound = false;
                     if (Use == Terminal) _all.ImplementTerminal.Closed();   // known now, not after the wait
                     _stop.Token.WaitHandle.WaitOne(_all.Retry);
@@ -482,6 +531,17 @@ public sealed class SerialLinks : IDisposable
         }
 
         private const int Anew = 10_000;
+
+        // The same port as long as it has not been asked in every language, then the next one. False: there is none.
+        private bool ToPort()
+        {
+            string[] free = _all.FreePorts();
+            int at = Array.IndexOf(free, Port);
+            if (at >= 0 && _asked < _kinds.Count) return true;
+            _asked = 0;
+            _portName = free.Length == 0 ? "" : free[(at + 1) % free.Length];
+            return free.Length > 0;
+        }
 
         // The implement's: what is due, worked out as it is written, so that no old order waits anywhere.
         private async Task TalkLoop()

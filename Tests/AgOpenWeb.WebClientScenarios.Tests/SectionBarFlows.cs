@@ -27,7 +27,7 @@ public static class SectionBarFlows
         await Flow(run, "X4", "A section On by hand, then the master off", "Careless operator at 8 km/h: master Auto, section 5 tapped to On by hand, then master Auto off.", MasterOffAsync);
         await Flow(run, "X5", "An implement's terminal on a cable", "The terminal's port picked and switched on under COM ports; section 3 on, shut at the terminal and opened there again; the cable pulled and plugged in; the line switched off.", TerminalAsync);
         await Flow(run, "X6", "The rate at an implement's terminal", "A terminal that takes a rate picked under COM ports; its rate shown, another one typed in, one far off asked about first, one it does not take told.", RateAsync);
-        await Flow(run, "X7", "The implement's own window", "The terminal found by itself on the port picked; its window opened, the rate stepped up with a few taps, a section tapped, Auto and Stop, and the window on a tablet, a phone upright and a phone lying down in two languages.", WindowAsync);
+        await Flow(run, "X7", "The implement's own window", "The terminal and its port found by themselves; its window opened, the rate stepped up with a few taps, a section tapped, Auto and Stop, and the window on a tablet, a phone upright and a phone lying down in two languages.", WindowAsync);
     }
 
     private static Task Flow(Run run, string code, string title, string story, Func<FlowOp, Task> body)
@@ -175,15 +175,16 @@ public static class SectionBarFlows
         }
 
         q.Dial(200);
+        WebClientRig.Terminal.Mute = true;   // the other one is not there this time
         if (!await OnLineAsync(op, 60, 0) || !await ComPortsAsync()) return;
-        if (!await op.SelectAsync("#x5kind", "Automatic", "nothing of the terminal") || !await op.SelectAsync("#x5port", "COM8", "the implement's port") || !await op.TapAsync("#x5row button", "On")) return;
-        Check(await op.SeeAsync($"{Row}.querySelector('small').textContent.includes('GPS Control VRA')", 15_000), "TERMINAL-NOT-FOUND", "found by itself, and named", "the terminal on the port is not found by itself");
+        if (!await op.SelectAsync("#x5kind", "Automatic", "nothing of the terminal") || !await op.SelectAsync("#x5port", "Automatic", "nor of its port") || !await op.TapAsync("#x5row button", "On")) return;
+        Check(await op.SeeAsync($"{Row}.querySelector('small').textContent.includes('COM8 · GPS Control VRA')", 25_000), "TERMINAL-NOT-FOUND", "its port and itself found, and named", "the terminal is not found by itself: " + await op.PageAsync<string>($"() => {Row}.querySelector('small').textContent"));
         await op.CloseAllAsync();
         if (!await op.TapAsync("#ln-term", "the implement's button")) return;
         Check(await op.SeeAsync($"{Text("ct-name")} === 'GPS Control VRA' && document.querySelector('#sectionbar .sec-iso-label').textContent === 'GPS Control VRA' && {Text("ct-rate-v")} === '200' && {Text("ct-rate-u")} === 'kg/ha' && {Text("ct-rate-a")}.includes('190 kg/ha') && {Text("ct-width")}.includes('18 / ') && {Text("ct-speed")}.includes('11.5 km/h') && {Text("ct-area")}.includes('0.84 ha') && {Text("ct-area")}.includes('3.2 km')", 6000),
             "WINDOW-NUMBERS", "the window shows all that the terminal says", "the window does not show what the terminal says: " + await op.PageAsync<string>("() => document.querySelector('.ct-tiles').innerText.replace(/\\n/g, ' ')"));
 
-        foreach (var (look, part, unit) in new[] { ("sprayer", "#ct-pic rect.ct-body[rx='18']", "l/ha"), ("seeder", "#ct-pic .ct-tine", "kg/ha"), ("spreader", "#ct-pic .ct-disc", "kg/ha") })
+        foreach (var (look, part, unit) in new[] { ("sprayer", "#ct-pic [fill='url(#ip-liquid)']", "l/ha"), ("seeder", "#ct-pic .ip-hose", "kg/ha"), ("cultivator", "#ct-pic .ip-share", "kg/ha"), ("spreader", "#ct-pic ellipse", "kg/ha") })
         {
             await op.Rig.ReadAsync(() => op.Rig.Store.Tool.Look = look);
             Check(await op.SeeAsync($"!!document.querySelector(\"{part}\") && {Text("ct-rate-u")} === '{unit}' && document.querySelector('#sectionbar .sec-rate').textContent === '200 {unit}'", 5000), "WINDOW-PICTURE", $"the picture is a {look}", $"set here as a {look} it is not drawn as one");
@@ -195,7 +196,7 @@ public static class SectionBarFlows
         Check(await op.SeeAsync($"!document.getElementById('ct-rate').classList.contains('waits')", 6000) && q.Rate == 230 && q.Rates.Length == before + 1, "RATE-STEP-WRONG", "and go out as one order, which the terminal confirms", "three taps of +10 did not make one order for 230");
 
         await op.Rig.SetSpeedAsync(8);
-        if (!await op.TapAsync("#ct-pic g[data-i='4'] rect", "section 5 in the picture")) return;
+        if (!await op.TapAsync("#ct-pic g[data-i='4'] .ip-sec", "section 5 in the picture")) return;
         Check(await op.HostAsync(() => op.Rig.Sections.SectionStates[4].ButtonState == SectionButtonState.Auto), "WINDOW-SECTION-DEAD", "a section in the picture is its button", "a tap on section 5 in the picture does nothing");
         if (!await op.TapAsync("#ct-auto", "Auto")) return;
         Check(await op.HostAsync(() => q.Sections.StartsWith("11111111", StringComparison.Ordinal), 6000) && await op.SeeAsync("document.querySelectorAll('#ct-pic g.on').length === 8 && document.getElementById('ct-auto').classList.contains('on')"), "WINDOW-AUTO", "Auto opens them, and the picture shows it", "Auto in the window does not open the sections, or the picture does not show it");
@@ -208,6 +209,7 @@ public static class SectionBarFlows
 
         await op.Rig.ReadAsync(() => op.Rig.Store.Tool.Look = "");
         if (!await ComPortsAsync() || !await op.TapAsync("#x5row button", "Off")) return;
+        WebClientRig.Terminal.Mute = false;
         Check(await op.SeeAsync("document.getElementById('term-card').style.display === 'none' && document.getElementById('ln-term').style.display === 'none'", 5000), "WINDOW-LEFT", "switched off, the window and its button are gone", "the terminal is switched off and its window stays");
         await op.CloseAllAsync();
     }

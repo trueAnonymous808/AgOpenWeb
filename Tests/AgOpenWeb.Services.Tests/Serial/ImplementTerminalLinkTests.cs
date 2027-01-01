@@ -261,4 +261,99 @@ public class ImplementTerminalLinkTests
         Until(() => _asd.Sections == "1111111100000000", "the second");
         Assert.That(_links.ImplementTerminal.Name, Is.EqualTo("GPS Control VRA"));
     }
+
+    // ---- and the port it is on ----
+
+    private readonly List<string> _ports = new(), _openedPorts = new();
+
+    private void Anew(Func<string, int, IHostSerialPort> open, params string[] ports)
+    {
+        _links.Dispose();
+        lock (_ports) { _ports.Clear(); _ports.AddRange(ports); _openedPorts.Clear(); }
+        _links = new SerialLinks(_udp, Settings(), null, new HostSerialPorts(() => { lock (_ports) return _ports.ToArray(); }, _ => false,
+            (p, b) => { lock (_ports) { _openedPorts.Add(p); if (!_ports.Contains(p)) throw new IOException("not there"); } return open(p, b); }, p => !p.StartsWith("USB", StringComparison.Ordinal)))
+        {
+            Retry = TimeSpan.FromMilliseconds(50), Listen = TimeSpan.FromMilliseconds(200), Implement = () => (8, 2.5, true),
+        };
+        _links.Start();
+    }
+
+    private string[] OpenedPorts { get { lock (_ports) return _openedPorts.ToArray(); } }
+
+    [Test]
+    public void The_port_it_is_on_is_found_by_itself()
+    {
+        _other.Mute = true;
+        _set.SerialLinks = [new SerialLinkSetting { Use = "gps", Port = "COM1", On = false }, new SerialLinkSetting { Use = "steer", Port = "COM2", On = true }];
+        _set.VtAdapter = "COM9";
+        Anew((p, b) => p == "COM5" ? _q.Open(b) : p == "COM2" ? new EmulatedQuantron { Mute = true }.Open(b) : _other.Open(b), "COM1", "COM2", "COM4", "COM5", "COM9", "USB1");
+        Assert.That(Row("terminal").Port, Is.EqualTo("auto"), "nothing to choose");
+        Want(0xFF);
+        Assert.That(_links.Set("terminal", "auto", 0, true, "auto"), Is.True);
+        Until(() => _q.Sections == "11111111", "the sections open");
+        Assert.That(Row("terminal") is { Port: "auto", FoundPort: "COM5", FoundTerminal: "TUVR", Hears: true }, Is.True);
+        Assert.That(OpenedPorts.Where(p => p != "COM2").Distinct(), Is.EquivalentTo(new[] { "COM4", "COM5" }), "not the receiver's, the module's, the CAN adapter's nor what speaks USB itself");
+        Assert.That(_other.Heard.Select(h => ((int)h.Function, h.Data.Length)).Distinct(), Is.EqualTo(new[] { (0, 1) }), "the others are only asked whether anybody is there");
+        Assert.That(_links.Set("gps", "COM5", 0, true), Is.False, "it is the implement's now");
+    }
+
+    [Test]
+    public void What_was_found_is_tried_first_the_next_time()
+    {
+        _other.Mute = true;
+        IHostSerialPort Open(string p, int b) => p == "COM5" ? _q.Open(b) : _other.Open(b);
+        Anew(Open, "COM4", "COM5");
+        Want(0xFF);
+        Assert.That(_links.Set("terminal", "auto", 0, true, "auto"), Is.True);
+        Until(() => _q.Sections == "11111111", "found");
+        Anew(Open, "COM4", "COM5");
+        Until(() => _q.Opened >= 2 && _q.Sections == "11111111", "found again");
+        Assert.That(OpenedPorts, Is.EqualTo(new[] { "COM5" }));
+    }
+
+    [Test]
+    public void Plugged_in_somewhere_else_it_is_found_there()
+    {
+        Anew((p, b) => _q.Open(b), "COM5");
+        Want(0xFF);
+        Assert.That(_links.Set("terminal", "auto", 0, true, "rauch-quantron-e2"), Is.True, "its name may be known and the port not");
+        Until(() => _q.Sections == "11111111", "found");
+        lock (_ports) _ports.Clear();
+        _q.Unplugged = true;
+        Until(() => !_links.ImplementTerminal.Status.Answers, "gone");
+        Thread.Sleep(200);
+        _q.Unplugged = false;
+        lock (_ports) _ports.Add("COM7");
+        int before = _q.Orders.Length;
+        Until(() => _q.Orders.Length > before && Row("terminal").FoundPort == "COM7", "found at the other socket");
+        Assert.That(_q.Orders[before], Is.EqualTo("8:00000000"), "shut first");
+    }
+
+    [Test]
+    public void Nobody_looks_on_a_port_that_is_lent()
+    {
+        _other.Mute = true;
+        Anew((p, b) => _other.Open(b), "COM4", "COM6");
+        _links.LendPort("COM6");
+        Assert.That(_links.Set("terminal", "auto", 0, true, "auto"), Is.True);
+        Until(() => OpenedPorts.Length >= 6, "looked for");
+        Assert.That(OpenedPorts.Distinct(), Is.EqualTo(new[] { "COM4" }));
+    }
+
+    [TestCase("COM3", @"\Device\VCP0", true)]
+    [TestCase("COM4", @"\Device\Silabser0", true)]
+    [TestCase("COM1", @"\Device\Serial0", true)]
+    [TestCase("COM5", null, true)]
+    [TestCase("COM6", @"\Device\USBSER000", false)]
+    [TestCase("COM7", @"\Device\BthModem0", false)]
+    [TestCase("/dev/ttyUSB0", null, true)]
+    [TestCase("/dev/ttyS0", null, true)]
+    [TestCase("/dev/ttyACM0", null, false)]
+    [TestCase("/dev/rfcomm0", null, false)]
+    [TestCase("/dev/cu.usbserial-10", null, true)]
+    [TestCase("/dev/cu.usbmodem101", null, false)]
+    [TestCase("/dev/cu.Bluetooth-Incoming-Port", null, false)]
+    [TestCase("/dev/tty.usbserial-10", null, false)]
+    public void An_implement_is_looked_for_on_a_cable_not_on_what_speaks_usb_or_bluetooth_itself(string port, string? device, bool looked) =>
+        Assert.That(HostSerialPorts.IsCable(port, device), Is.EqualTo(looked));
 }

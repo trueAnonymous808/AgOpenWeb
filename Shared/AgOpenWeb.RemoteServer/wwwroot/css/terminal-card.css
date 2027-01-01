@@ -12,7 +12,7 @@
 .ct-wide .ct-main { grid-template: auto auto / 25.5em 8.5em; }
 .ct-tall .ct-main { grid-template: auto auto auto / 25.5em; }
 .ct-low .ct-main { grid-template: auto / 16em 22.5em 14em; }
-#ct-pic { display: block; width: 100%; height: 11em; }
+#ct-pic { display: block; width: 100%; height: 12.5em; }
 .ct-low #ct-pic { height: 16.5em; }
 .ct-tiles { display: grid; grid-template: repeat(3, minmax(0, 1fr)) / 1.15fr 1fr; gap: 0.5em; height: 17em; }
 .ct-wide .ct-tiles { grid-column: 1; }
@@ -52,18 +52,18 @@
 .ct-low.norate .ct-keys { grid-template-columns: 1fr; }
 .silent #ct-rate > b, .silent #ct-pic { opacity: 0.45; }
 
-.ct-body { fill: #c8202b; stroke: #7d1119; stroke-width: 2; }
-.ct-in { fill: #d9c9a3; }
-.ct-frame { fill: none; stroke: #9aa5b1; stroke-width: 5; stroke-linecap: round; }
-.ct-disc { fill: #9aa5b1; stroke: #5b6570; stroke-width: 2; }
-.ct-part { fill: #39414b; fill-opacity: 0.35; }
-.ct-tine { fill: none; stroke: #7b8794; stroke-width: 5; stroke-linecap: round; }
-.ct-foot { fill: #7b8794; }
-.ct-sec { fill: #39414b; }
-#ct-pic g { cursor: pointer; }
-#ct-pic g.on .ct-part { fill: #22a34a; fill-opacity: 0.45; }
-#ct-pic g.on .ct-foot { fill: #2ecc71; }
-#ct-pic g.on .ct-sec { fill: #1f9d47; }
-#ct-pic g.on.guess .ct-sec { fill: #b7791f; }
-#ct-pic g.on.guess .ct-part { fill: #b7791f; }
+/* The picture (js/implement-picture.js): what comes out is seen only where a section is open. */
+.ip-sec { fill: url(#ip-box); }
+.ip-out { display: none; }
+.ip-hose { fill: none; stroke: #8b96a1; stroke-width: 1.4; }
+.ip-cap { fill: #7c8792; }
+.ip-far { opacity: 0.8; }
+.ip-share { fill: #68727d; stroke: #1c2228; }
+#ct-pic g[data-i] { cursor: pointer; }
+#ct-pic g.on .ip-out { display: inline; }
+#ct-pic g.on .ip-sec { fill: url(#ip-open); }
+#ct-pic g.on .ip-hose { stroke: #7fe0a3; stroke-width: 3; }
+#ct-pic g.on .ip-cap { fill: #35c968; }
+#ct-pic g.on .ip-share { fill: #d5dbe1; stroke: #35c968; stroke-width: 1.6; }
+#ct-pic g.on.guess .ip-sec { fill: url(#ip-ordered); }
 #ct-pic text { fill: #fff; font: 700 20px system-ui, sans-serif; text-anchor: middle; pointer-events: none; }
