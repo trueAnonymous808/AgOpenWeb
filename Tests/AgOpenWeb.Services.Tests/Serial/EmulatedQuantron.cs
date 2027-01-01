@@ -24,6 +24,9 @@ internal sealed class EmulatedQuantron : IHostSerialPort
     public volatile bool Unplugged, Mute, SaysNoSections;
     /// <summary>What it makes of the question for the rate: nothing at all; a refusal; and it says it but takes none.</summary>
     public volatile bool NoRate, RefusesRate, KeepsRate;
+    /// <summary>To an order for its sections it first says what was open until now, and what is open now by itself after it, in words of their
+    /// own (the real QUANTRON-E2 on 2027-01-02).</summary>
+    public volatile bool SaysChangesItself;
     /// <summary>The rate that is set there, kg/ha, and what it makes of one it is told.</summary>
     public double Rate = 200;
     public Func<double, double> Takes = r => r;
@@ -141,13 +144,15 @@ internal sealed class EmulatedQuantron : IHostSerialPort
                 break;
             case 6 when data.Length == 0: SaySections(); break;
             case 6:
-                string order = Text(data)[(Text(data).IndexOf(':') + 1)..];
+                string order = Text(data)[(Text(data).IndexOf(':') + 1)..], before = Sections;
+                if (SaysChangesItself) SaySections();
                 if (_greeted && _master) for (int i = 0; i < _open.Length; i++) 
                 {
                     (_wanted ??= new bool[_open.Length])[i] = i < order.Length && order[i] == '1';
                     _open[i] = _wanted[i] && _keyOff?[i] != true;
                 }
-                SaySections();
+                if (!SaysChangesItself) SaySections();
+                else if (Sections != before) SayChange();
                 break;
         }
     }
@@ -161,6 +166,12 @@ internal sealed class EmulatedQuantron : IHostSerialPort
         d[0] = 0x80; d[1] = (byte)_open.Length;
         for (int i = 0; i < _open.Length; i++) if (_open[i]) d[3 + i / 8] |= (byte)(1 << i % 8);
         Say(6, d);
+    }
+
+    private void SayChange()
+    {
+        int open = Enumerable.Range(0, _open.Length).Sum(i => _open[i] ? 1 << i : 0);
+        Say(0x55, [1, 6, 5, 0, (byte)open, (byte)(open >> 8), 0, 0x80]);
     }
 
     public void Say(byte function, byte[] data)

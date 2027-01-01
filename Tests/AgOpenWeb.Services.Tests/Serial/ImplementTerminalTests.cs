@@ -185,6 +185,33 @@ public class ImplementTerminalTests
     }
 
     [Test]
+    public void What_it_says_by_itself_of_its_sections_counts_at_once()
+    {
+        _q.SaysChangesItself = true;
+        Working();
+        int before = _q.Orders.Length;
+        foreach (string s in new[] { "11100000", "11110000", "00000000", "01111111" })
+        {
+            Want(s);
+            Run(50);
+            Assert.That(_t.Status.Open, Is.EqualTo(_wish.Open), s);
+            Run(3000);
+            Assert.That(_t.Status.Open, Is.EqualTo(_wish.Open), s + ", later");
+        }
+        Assert.That(_q.Orders, Has.Length.EqualTo(before + 4), "each was sent once");
+        Assert.That(_t.TakeByHand(), Is.EqualTo((0UL, 0UL)), "nobody's hand");
+    }
+
+    [Test]
+    public void The_real_ones_word_of_its_sections_is_read()
+    {
+        var talk = new TuvrProtocol();
+        talk.Order(0b1111, 4);
+        byte[] said = Convert.FromHexString("108FAA068004000034011003" + "108FAA55010605000F0000809A011003");
+        Assert.That(talk.Take(said, said.Length).Select(a => a.Sections), Is.EqualTo(new (int, ulong)?[] { (4, 0), (4, 0b1111) }));
+    }
+
+    [Test]
     public void Started_at_the_terminal_it_is_told_the_sections_anew()
     {
         _q.Switch(false);

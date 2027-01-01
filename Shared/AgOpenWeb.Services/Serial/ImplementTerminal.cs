@@ -30,7 +30,7 @@ public sealed class ImplementTerminal : IImplementTerminal
     /// <summary>So long without an answer (one a second is asked for) nobody knows what it does.</summary>
     public static readonly TimeSpan QuietAfter = TimeSpan.FromSeconds(2.5);
 
-    private const int AskEvery = 1000, SpeedEvery = 200, AgainAfter = 700, Tries = 3, ShutFirst = 1000, Settled = 500;
+    private const int AskEvery = 1000, SpeedEvery = 200, AgainAfter = 700, AgainLater = 1000, Tries = 3, ShutFirst = 1000, Settled = 500;
     // One that only answers: how long it has for it (an order it may not answer at all), how often it is asked for its sections, and until they are as ordered
     private const int AnswerWithin = 200, AfterOrder = 100, SectionsEvery = 500, SectionsSoon = 150, MoreEvery = 200;
 
@@ -59,7 +59,7 @@ public sealed class ImplementTerminal : IImplementTerminal
     private readonly long[] _changed = new long[64];   // when a section was ordered something else last
     private int _sections;
     private ulong _said, _now;                         // the sections as it said them; the same, or none while it is stopped
-    private bool _master, _masterSeen;
+    private bool _master, _masterSeen, _saysMaster;   // (it may not say at all whether it is started)
     private ulong _held;                               // shut by hand: not ordered open
     private ulong _told;                               // ... and the program knows
     private ulong _byHand, _byStop;                    // shut by hand and not opened again since; the ones of them that went all at once
@@ -145,7 +145,7 @@ public sealed class ImplementTerminal : IImplementTerminal
     private void Forget()
     {
         _talk?.Begin();
-        _answers = _greet = _shutFirst = _followed = _again = _master = _masterSeen = false;
+        _answers = _greet = _shutFirst = _followed = _again = _master = _masterSeen = _saysMaster = false;
         _sections = _orderedCount = 0;
         _rate.Lost();
         _more = default;
@@ -177,6 +177,7 @@ public sealed class ImplementTerminal : IImplementTerminal
 
     private void TakeMaster(bool on)
     {
+        _saysMaster = true;
         if (on == _master) return;
         _master = on;
         if (on)
@@ -267,7 +268,7 @@ public sealed class ImplementTerminal : IImplementTerminal
         _held &= ~(_told & ~wish.Open);
         ulong open = _shutFirst ? 0 : wish.Open & Mask(count) & ~_held;
         if (open != _ordered || count != _orderedCount || _again) Order(talk, open, count, now, frames);
-        else if (!_followed && (_tries < Tries || (_now & ~_ordered) != 0) && now - _orderedAt >= AgainAfter)
+        else if (!_followed && now - _orderedAt >= Again())
         {
             _orderedAt = now;
             _tries++;
@@ -297,6 +298,10 @@ public sealed class ImplementTerminal : IImplementTerminal
         }
         return frames;
     }
+
+    // How long after an order it is sent once more while the terminal does not do it. One that takes none until it is started, and does
+    // not say when that is, is told again and again; the others are told when they are started (TakeMaster).
+    private int Again() => _tries < Tries || (_now & ~_ordered) != 0 ? AgainAfter : _saysMaster ? int.MaxValue : AgainLater;
 
     private void Order(ITerminalProtocol talk, ulong open, int count, long now, List<byte[]> frames)
     {

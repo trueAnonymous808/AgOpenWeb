@@ -73,7 +73,7 @@ public static class SectionBarFlows
         if (!await OnLineAsync(op, 60, 0)) return;
         await Check(q.Opened == 0, "TERMINAL-UNASKED", "nobody has touched the port", "the implement's port was opened before it was picked");
         if (!await ComPortsAsync()) { op.S.Problem(Severity.Bug, "TERMINAL-NO-LINE", "COM ports has no line for the implement's terminal"); return; }
-        if (!await op.SelectAsync("#x5kind", "Rauch QUANTRON-E2 (TUVR) – not tried yet", "the terminal") || !await op.SelectAsync("#x5port", "COM7", "the implement's port") || !await op.TapAsync("#x5row button", "On")) return;
+        if (!await op.SelectAsync("#x5kind", "Rauch QUANTRON-E2 (TUVR) – seen working by others", "the terminal") || !await op.SelectAsync("#x5port", "COM7", "the implement's port") || !await op.TapAsync("#x5row button", "On")) return;
         await Check(await op.SeeAsync($"{Row}.querySelector('.nio-dot').style.background.replace(/ /g, '') === 'rgb(34,197,94)'", 6000), "TERMINAL-NOT-GREEN", "the line is green", "the implement's line does not turn green");
         await op.CloseAllAsync();
 
@@ -130,7 +130,7 @@ public static class SectionBarFlows
             await op.TapAsync("#sectionbar .sec-rate", "the rate") && await op.TypeAsync("#dlgr-in", rate, "the new rate") && await op.TapAsync("#dlgr-ok", "Set");
 
         if (!await OnLineAsync(op, 60, 0) || !await ComPortsAsync()) return;
-        if (!await op.SelectAsync("#x5kind", "Rauch QUANTRON-E2 (GPS Control) – not tried yet", "the terminal") || !await op.SelectAsync("#x5port", "COM8", "the implement's port") || !await op.TapAsync("#x5row button", "On")) return;
+        if (!await op.SelectAsync("#x5kind", "Rauch QUANTRON-E2 (GPS Control) – seen working by others", "the terminal") || !await op.SelectAsync("#x5port", "COM8", "the implement's port") || !await op.TapAsync("#x5row button", "On")) return;
         await op.CloseAllAsync();
         Check(await op.SeeAsync($"{Shown} === '200 kg/ha'", 6000), "RATE-NOT-SHOWN", "the rate set at the terminal is shown", "the terminal's rate is not under the section buttons");
         if (!await TapSectionAsync(op, 2, SectionButtonState.Auto, "section 3's button") || !await TapSectionAsync(op, 2, SectionButtonState.On, "section 3's button again")) return;

@@ -50,7 +50,7 @@ public interface ITerminalProtocol
 /// <summary>A terminal as the operator knows it.</summary>
 /// <param name="Id">In the settings: never changed.</param>
 /// <param name="Name">Its maker and name, as they stand on it, and what is to be ticked there when it has a choice.</param>
-/// <param name="Seen">Others have switched sections with it over this protocol. False: nobody has tried it yet.</param>
+/// <param name="Seen">Its sections were seen switched over this protocol (Docs/IMPLEMENT_TERMINAL.md says how far). False: nobody has tried it yet.</param>
 /// <param name="Baud">The speed of its port, always 8N1.</param>
 /// <param name="Sort">What sort of implement it drives.</param>
 public sealed record TerminalKind(string Id, string Name, bool Seen, int Baud, Func<ITerminalProtocol> Talk, ImplementSort Sort = ImplementSort.Spreader);
@@ -66,8 +66,8 @@ public static class TerminalKinds
         Of("kuhn-quantron-e2", "Kuhn QUANTRON-E2 (TUVR)", false),
         ByAsd("rauch-quantron-a-asd", "Rauch QUANTRON-A (GPS Control)"),
         Of("rauch-quantron-a", "Rauch QUANTRON-A (TUVR)", true),
-        ByAsd("rauch-quantron-e2-asd", "Rauch QUANTRON-E2 (GPS Control)"),
-        Of("rauch-quantron-e2", "Rauch QUANTRON-E2 (TUVR)", false),
+        ByAsd("rauch-quantron-e2-asd", "Rauch QUANTRON-E2 (GPS Control)") with { Seen = true },
+        Of("rauch-quantron-e2", "Rauch QUANTRON-E2 (TUVR)", true),
         Of("vaderstad-controlstation", "V\u00e4derstad ControlStation", false) with { Sort = ImplementSort.Seeder },
     ];
 
@@ -78,7 +78,7 @@ public static class TerminalKinds
     public static readonly IReadOnlyList<TerminalKind> Found =
     [
         new("tuvr", "TUVR", true, Tuvr.Baud, () => new TuvrProtocol(), ImplementSort.Unknown),
-        new("asd", "GPS Control", false, Asd.Baud, () => new AsdProtocol(), ImplementSort.Unknown),
+        new("asd", "GPS Control", true, Asd.Baud, () => new AsdProtocol(), ImplementSort.Unknown),
     ];
 
     /// <summary>The ones a setting stands for; none: it is not known here.</summary>

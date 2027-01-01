@@ -154,6 +154,24 @@ public class AsdTerminalTests
     }
 
     [Test]
+    public void Started_at_the_terminal_only_later_it_opens_what_is_wanted_then()
+    {
+        _q.Stopped = true;
+        Want("11110000");
+        Run(20_000);
+        Assert.That(_q.Sections, Does.Not.Contain("1"));
+        int orders = _q.Orders.Length;
+        Run(10_000);
+        Assert.That(_q.Orders.Length - orders, Is.InRange(8, 11), "once a second");
+        _q.Stopped = false;
+        Run(1300);
+        Assert.That(_q.Sections, Does.StartWith("11110000"));
+        orders = _q.Orders.Length;
+        Run(10_000);
+        Assert.That(_q.Orders, Has.Length.EqualTo(orders), "it has it");
+    }
+
+    [Test]
     public void A_section_shut_at_the_terminal_is_not_ordered_open_again()
     {
         Working();

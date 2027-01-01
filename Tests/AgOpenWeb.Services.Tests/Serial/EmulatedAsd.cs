@@ -24,6 +24,8 @@ internal sealed class EmulatedAsd : IHostSerialPort
     public int Has = 8;
     public int Opened, OpenNow, Baud;
     public volatile bool Unplugged, Mute, NoSections, OnlySides, NoRate, Deaf, Echo;
+    /// <summary>Spreading is not started there: it takes no order for its sections, and says nothing of that (a real QUANTRON-E2).</summary>
+    public volatile bool Stopped;
     /// <summary>It keeps to rates of its own (rounded, or the most it can).</summary>
     public Func<double, double> Takes = r => Math.Round(r);
     public int LoseOrders, LoseRates;
@@ -86,6 +88,7 @@ internal sealed class EmulatedAsd : IHostSerialPort
             case [0x55, 2, 2, 5, 0] when !NoSections: Say(0x55, 1, [5, 0, Bits(0), Bits(8), 0, 0x80]); return;
             case [0x55, 1, 6, 5, 0, var low, var high, 0, 0x80] when !NoSections:
                 if (LoseOrders > 0) { LoseOrders--; return; }
+                if (Stopped) return;
                 if (!Deaf) for (int i = 0; i < 16; i++) _open[i] = ((low | high << 8) >> i & 1) != 0;
                 Say(0, 5, [0x55, 1]);
                 return;

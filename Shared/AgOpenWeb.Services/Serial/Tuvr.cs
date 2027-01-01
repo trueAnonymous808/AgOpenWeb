@@ -17,6 +17,8 @@ public static class Tuvr
     public const int Baud = 38400;
     /// <summary>The functions: is it there; the rate and the sections (no data: asked for); who we are; the GPS speed.</summary>
     public const byte Alive = 0x00, Rate = 0x05, Sections = 0x06, Version = 0x80, Speed = 0x81;
+    /// <summary>What a QUANTRON-E2 says by itself when its sections change, laid out as ASD has it.</summary>
+    public const byte Changed = 0x55;
     /// <summary>In the place of the number of sections: as many as the last time.</summary>
     public const int AsBefore = 0xFFFF;
     private const byte Mark = 0x10, End = 0x03, Question = 0x8E, Answer = 0x8F, Kind = 0xAA;
@@ -122,7 +124,8 @@ public static class Tuvr
 }
 
 /// <summary>TUVR as an implement terminal speaks it. The rate as a QUANTRON-E2 says it; the order that sets it goes the same way as the one
-/// for the sections, and was not seen yet: it counts only when the terminal says the new rate itself (<see cref="TerminalRate"/>).</summary>
+/// for the sections. That QUANTRON-E2 did not take it, and no other was tried: it counts only when the terminal says the new rate itself
+/// (<see cref="TerminalRate"/>).</summary>
 public sealed class TuvrProtocol : ITerminalProtocol
 {
     // The version this talk was seen to work with (1.0, 1.4), and what we are here for: the sections.
@@ -174,10 +177,17 @@ public sealed class TuvrProtocol : ITerminalProtocol
             found.Add(new TerminalAnswer(
                 // transaction, master switch (bit 0), mode (2), the section switches (4), ...
                 function == Tuvr.Alive && data.Length >= 8 ? (data[1] & 1) != 0 : null,
-                function == Tuvr.Sections ? States(data) : null,
+                function == Tuvr.Sections ? States(data) : function == Tuvr.Changed ? Change(data) : null,
                 rate < 100_000 ? rate : null));
         }
         return found;
+    }
+
+    // The answer to an order for the sections may still say what was open before it; then this comes by itself right after it.
+    private (int, ulong)? Change(byte[] data)
+    {
+        int n = _said > 0 ? _said : _ordered;
+        return n > 0 && data.Length == 8 && data[0] == 1 && data[1] == 6 ? (n, data[4] | (ulong)data[5] << 8) : null;
     }
 
     private (int, ulong)? States(byte[] data)
