@@ -186,6 +186,42 @@ namespace AgOpenWeb.Services.Tests.SmartSteering
         }
 
         [Test]
+        public void TheBeginningOfAPassTeachesQuickly()
+        {
+            // the slope pulls to the other side on the way back: 0.4 degrees, too little to pass for a lasting change
+            double Left(bool begins)
+            {
+                var pace = new OffsetPace();
+                double offset = 0;
+                for (int i = 0; i < 600; i++) pace.Tau(0, 0.1, false, false);
+                if (begins) pace.Begin();
+                for (int i = 0; i < 30; i++) offset = SteerOffset.Learn(offset, 0.4, 0.1, pace.Tau(0.4 - offset, 0.1, false, false));
+                return 0.4 - offset;
+            }
+            Assert.That(Left(begins: true), Is.LessThan(0.12));
+            Assert.That(Left(begins: false), Is.GreaterThan(0.2));
+        }
+
+        [Test]
+        public void AHeadingFromTheReceiverAloneTeachesSlowlyAlsoAtTheBeginning()
+        {
+            var pace = new OffsetPace { Noisy = true };
+            pace.Begin();
+            Assert.That(pace.Tau(0.1, 0.1, false, false), Is.EqualTo(15).Within(0.01));
+        }
+
+        [Test]
+        public void AMinuteIntoThePassItIsCalmAgain()
+        {
+            var pace = new OffsetPace();
+            pace.Begin();
+            Assert.That(pace.Tau(0.1, 0.1, false, false), Is.LessThan(1.2));
+            double tau = 0;
+            for (int i = 0; i < 600; i++) tau = pace.Tau(0.1, 0.1, false, false);
+            Assert.That(tau, Is.EqualTo(OffsetPace.CalmS).Within(0.01));
+        }
+
+        [Test]
         public void AfterASensorChangeAndOnTheWideBranchThePaceIsAsBefore()
         {
             var pace = new OffsetPace();

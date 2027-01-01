@@ -60,8 +60,19 @@ namespace AgOpenWeb.Services.Tests.SmartSteering
             private readonly OffsetPace pace = new OffsetPace();
             public readonly TurnGate Gate = new TurnGate();
 
-            public void LearnBias(double offset, bool quick, bool wide) =>
-                Bias = SteerOffset.Clamp(SteerOffset.Learn(Bias, offset, 0.1, pace.Tau(offset - Bias, 0.1, quick, wide)));
+            // (the turning against what the model takes the wheels for, and quickly where the line is reached: as SmartSteeringStep)
+            public void LearnBias(double turning, double reading, double kmh, double off)
+            {
+                if (Math.Abs(off) < 0.5 && !onLine) pace.Begin();
+                onLine = Math.Abs(off) < 0.5;
+                double between = double.IsNaN(before) ? reading : (reading + before) / 2;
+                before = reading;
+                if (double.IsNaN(turning) || Math.Abs(reading + Bias) >= 4) return;
+                double offset = turning - Model(between, kmh);
+                Bias = SteerOffset.Clamp(SteerOffset.Learn(Bias, offset, 0.1, pace.Tau(offset - Bias, 0.1, false, false)));
+            }
+            private double before = double.NaN;
+            private bool onLine;
 
             public Hybrid(Plant plant, Set set, double bias)
             {
@@ -148,8 +159,7 @@ namespace AgOpenWeb.Services.Tests.SmartSteering
             for (double t = 0; t < seconds; t += 0.1)
             {
                 double seen = x + G() * 0.008, head = h + G() * 0.15 * D;
-                if (hybrid.Gate.Straight(t, head, out double rate) && Math.Abs(reading + hybrid.Bias) < 4)
-                    hybrid.LearnBias(Math.Atan(rate * L / v) / D - reading, false, false);
+                hybrid.LearnBias(hybrid.Gate.Straight(t, head, out double rate) ? Math.Atan(rate * L / v) / D : double.NaN, reading, v * 3.6, seen);
                 double shifted = seen + (c.Centre ? centre.Apply(t, true) : 0);
                 if (c.Centre) centre.Learn(t, seen, true);
                 if (c.FirstTimeOut) share.Learn(t, reading + hybrid.Bias, head / D, v, L, true);

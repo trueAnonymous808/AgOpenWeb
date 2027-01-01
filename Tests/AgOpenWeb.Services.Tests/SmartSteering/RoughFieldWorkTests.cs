@@ -464,7 +464,7 @@ public partial class RoughFieldWorkTests
             v += Math.Clamp(wantV - v, -1.2 * Dt, 0.7 * Dt);
             double soft = 0.5 + 0.5 * Math.Sin(e / 37 + 2 * Math.Sin(n / 53)) * Math.Cos(n / 41);   // patches of soft ground
             push += -push * Dt / 2.5 + G() * 0.0032 * m.Push * (0.5 + soft);
-            if (season?.Shakes is { } shakes) push = shakes.Step((0.5 + 1.7 * m.Push) * (0.5 + soft), G(), G());
+            if (season?.Shakes is { } shakes) push = (Season.Cheat('q') ? 0 : 1) * shakes.Step((0.5 + 1.7 * m.Push) * (0.5 + soft), G(), G());
             double slopeHere = m.Slope * (0.6 + 0.4 * Math.Sin((e + n) / 60));
             double lean = slopeHere * Math.Sin(m.SlopeDir - h);                                     // + : the right side lower
             var worn = season?.Wear;
@@ -538,15 +538,15 @@ public partial class RoughFieldWorkTests
             if (sameDay) rnd = Season.Of(seed, 3 * step + 2);
             // ---- what is seen of it ----
             _clock.AdvanceSeconds(season?.ArrivesAfter(Dt) ?? Dt);
-            drE += -drE * Dt / 60 + G() * 0.0004; drN += -drN * Dt / 60 + G() * 0.0004;
-            imuDrift += G() * (ground?.ImuWalk ?? 0.002);
+            drE += -drE * Dt / 60 + G() * 0.0004; drN += -drN * Dt / 60 + G() * 0.0004; if (Season.Cheat('g')) { m.GpsNoise = 0; drE = drN = 0; }
+            imuDrift += G() * (ground?.ImuWalk ?? 0.002) * (Season.Cheat('h') ? 0 : 1);
             var cab = season?.Cab;
             cab?.Step(t, Dt, lean, h, v, rock);
             if (t < silentUntil) { quietSince = t; continue; }
             if (faults?.Silent(t) == true) { Blind(t); continue; }
             if (season is { FixEvery: > 1 } && (int)Math.Round(t / Dt) % season.FixEvery != 0) continue;
             bool floating = t < floatUntil;
-            double roll = lean + rock, side = m.AntennaHeight * Math.Sin(roll * D) - (ground?.RocksAboutM ?? 0) * Math.Sin((rock + (ground?.Tip ?? 0)) * D);
+            double roll = lean + rock, side = m.AntennaHeight * Math.Sin(roll * D) - (Season.Cheat('r') ? 0 : ground?.RocksAboutM ?? 0) * Math.Sin((rock + (ground?.Tip ?? 0)) * D);
             if (cab != null) { side += Math.Max(0.5, m.AntennaHeight - 1.3) * Math.Sin(cab.CabDeg * D); roll += cab.SeenRoll; }   // (it swings about its floor)
             double errE = G() * m.GpsNoise + drE + (floating ? floatE + G() * 0.03 : 0), errN = G() * m.GpsNoise + drN + (floating ? floatN + G() * 0.03 : 0);
             if (season?.Corrections is { } link) { errE += link.OffE; errN += link.OffN; }
@@ -559,8 +559,8 @@ public partial class RoughFieldWorkTests
             {
                 CurrentPosition = new Position { Latitude = w.Latitude, Longitude = w.Longitude, Heading = Deg(m.Dual ? hd + G() * 0.1 : course + G() * 0.4), Speed = Math.Abs(v) + G() * 0.02 },
                 FixQuality = floating ? 5 : 4, DifferentialAge = season?.Corrections?.Age ?? 1, SatellitesInUse = 20, Hdop = 0.6, IsValid = true,
-                HasDualHeading = m.Dual, ImuValid = m.Imu, ImuHeading = Deg(hdImu + m.ImuOffset * (m.Dual ? 0 : 1) + (cab?.SeenTurn ?? 0) + (ground?.SeenTurn ?? 0) + imuDrift + G() * (ground?.ImuNoise ?? m.ImuNoise)),
-                ImuRoll = m.Imu ? roll + m.RollZero + G() * (ground?.RollNoise ?? 0.1) - cfg.Ahrs.RollZero : 0,   // (the parser takes the zero off)
+                HasDualHeading = m.Dual, ImuValid = m.Imu, ImuHeading = Deg(hdImu + m.ImuOffset * (m.Dual ? 0 : 1) + (cab?.SeenTurn ?? 0) + (Season.Cheat('h') ? 0 : ground?.SeenTurn ?? 0) + imuDrift + G() * (Season.Cheat('h') ? 0 : 1) * (ground?.ImuNoise ?? m.ImuNoise)),
+                ImuRoll = m.Imu ? roll + m.RollZero + G() * (Season.Cheat('r') ? 0 : 1) * (ground?.RollNoise ?? 0.1) - cfg.Ahrs.RollZero : 0,   // (the parser takes the zero off)
             };
             if (season != null) { if (season.ComesIn(data) is not { } came) continue; data = came; }
             var before = last;
@@ -637,7 +637,7 @@ public partial class RoughFieldWorkTests
                     if (Math.Sign(sent - lastExtreme) != 0 && Math.Abs(sent - lastExtreme) > 9) { flips = t - extremeT < 6 ? flips + 1 : 0; lastExtreme = sent; extremeT = t; if (flips > 8) { Find(t, "weaves", $"steering swings over 9 degrees, {off:F2} m off, {v * 3.6:F1} km/h"); flips = 0; } }
                 }
                 else { flips = 0; lastExtreme = sent; }
-                trace?.AppendLine(FormattableString.Invariant($"{t:F1} e {e:F2} n {n:F2} h {Deg(hd):F1} seen {r.Heading:F1} v {v * 3.6:F1} off {off:F3} shown {g.CrossTrackError:F3} sent {sent:F1} mpc {pipeline.Guidance.Smart.MpcShare:F1} bend {pipeline.Guidance.Smart.BendAhead:F3} reads {reading:F1} wheel {wheel:F1} pass {g.HowManyPathsAway} same {g.IsHeadingSameWay} {(inTurn ? "TURN" : "")} {(floating ? "FLOAT" : "")} roll {r.RollDegrees:F1}/{lean:F1} in {inside:F0} rut {season?.Tracks?.PullDeg ?? 0:F2} {r.YouTurnNotice} {turnState} learnt {cfg.SmartSteering.Learnt.OffsetDeg:F2} centre {cfg.SmartSteering.Learnt.CentreM * 100:F0} motor {cfg.SmartSteering.Learnt.MotorDelayS:F2}/{cfg.SmartSteering.Learnt.MotorAnswerPerS:F1} play {cfg.SmartSteering.Learnt.HiddenPlayDeg:F2} turning {cfg.SmartSteering.Learnt.TurnShare} rate {cfg.SmartSteering.Learnt.GearRightDegS:F0}/{cfg.SmartSteering.Learnt.GearLeftDegS:F0} dead {cfg.SmartSteering.Learnt.GearDelayS:F2} answer {cfg.SmartSteering.Learnt.GearAnswerPerS:F1}"));
+                trace?.AppendLine(FormattableString.Invariant($"{t:F1} e {e:F2} n {n:F2} h {Deg(hd):F3} seen {r.Heading:F3} v {v * 3.6:F2} off {off:F4} shown {g.CrossTrackError:F3} sent {sent:F1} mpc {pipeline.Guidance.Smart.MpcShare:F1} bend {pipeline.Guidance.Smart.BendAhead:F3} reads {reading:F1} wheel {wheel:F3} pass {g.HowManyPathsAway} same {g.IsHeadingSameWay} {(inTurn ? "TURN" : "")} {(floating ? "FLOAT" : "")} roll {r.RollDegrees:F1}/{lean:F1} in {inside:F0} rut {season?.Tracks?.PullDeg ?? 0:F2} {r.YouTurnNotice} {turnState} learnt {cfg.SmartSteering.Learnt.OffsetDeg:F2} centre {cfg.SmartSteering.Learnt.CentreM * 100:F0} motor {cfg.SmartSteering.Learnt.MotorDelayS:F2}/{cfg.SmartSteering.Learnt.MotorAnswerPerS:F1} play {cfg.SmartSteering.Learnt.HiddenPlayDeg:F2} turning {cfg.SmartSteering.Learnt.TurnShare} rate {cfg.SmartSteering.Learnt.GearRightDegS:F0}/{cfg.SmartSteering.Learnt.GearLeftDegS:F0} dead {cfg.SmartSteering.Learnt.GearDelayS:F2} answer {cfg.SmartSteering.Learnt.GearAnswerPerS:F1}"));
                 lastAngle = sent;
             }
             else

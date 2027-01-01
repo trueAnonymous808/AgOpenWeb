@@ -112,6 +112,11 @@ public partial class RoughFieldWorkTests
         internal Holes? Drops;
 
         /// <summary>One of the real things that go wrong, SEASON_...: as the environment says; with SEASON_ALL=1 all of them, but for those set to 0.</summary>
+        // SEASON_CHEAT: what is taken out of it, to see what costs the accuracy. g the receiver's noise, h and r the heading's and
+        // the roll's errors, q the ground's pushes, f the implement's pull, c and t what a slope does, u an uneven motor; m a quick
+        // motor, d no dead time
+        internal static bool Cheat(char what) => _cheats.Contains(what);
+        private static readonly string _cheats = Environment.GetEnvironmentVariable("SEASON_CHEAT") ?? "";
         public static string Real(string what, string all = "1") => Environment.GetEnvironmentVariable("SEASON_" + what) is { Length: > 0 } s ? s == "0" ? "" : s
             : Environment.GetEnvironmentVariable("SEASON_ALL") == "1" ? all : "";
 
@@ -258,6 +263,7 @@ public partial class RoughFieldWorkTests
             // what the tractor always leans (tyres that do not hold the same air) is in whatever zero was read off it: turned round it
             // leans to its same side ("frame": as if the lean were known and left out, which nobody can measure)
             if (zeroed == "turned") m.RollZero -= Wear?.LeanDeg ?? 0;
+            if (Cheat('m')) m.Gain = 8; if (Cheat('d')) m.Dead = 0.05;
             if (double.TryParse(Environment.GetEnvironmentVariable("SEASON_PLAY"), System.Globalization.CultureInfo.InvariantCulture, out double play)) m.Play = play;
             if (!Twin) return;
             // the machine the recordings were made with, by what they show of it (9 hours, Dec 2026)

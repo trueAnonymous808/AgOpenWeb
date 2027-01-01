@@ -8,6 +8,7 @@ using AgOpenWeb.Models;
 using AgOpenWeb.Models.Base;
 using AgOpenWeb.Models.Configuration;
 using AgOpenWeb.Models.Timing;
+using AgOpenWeb.Models.Track;
 using AgOpenWeb.Services.Interfaces;
 using AgOpenWeb.Services.SmartSteering;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -84,16 +85,8 @@ public class SteerAskedTests
     [TestCase(SteerMethod.PurePursuit, PursuitOf.UTurn, false, false)]    // chosen by hand: its settings do its work
     public void What_the_tyres_lose_is_made_up_for_under_the_models(SteerMethod method, PursuitOf along, bool reverse, bool madeUp)
     {
-        var share = new TurnShare();
-        double t = 0, h = 0;
-        foreach (double wheels in new double[] { 4, 8, 13, 22, 32 })
-            for (int i = 0; i < 600; i++, t += 0.1)
-            {
-                share.Learn(t, wheels, h * 180 / Math.PI, 2, 2.5, true);
-                h += 2 * Math.Tan(wheels * 0.7 * Math.PI / 180) / 2.5 * 0.1;
-            }
         _store.SmartSteering.Method = method;
-        _store.SmartSteering.Learnt = new SteerLearnt { TurnShare = share.Save() };
+        _store.SmartSteering.Learnt = new SteerLearnt { TurnShare = ShareOf(0.7, bothSides: false) };
         double Sent(double deg)
         {
             _clock.AdvanceSeconds(2);
@@ -104,6 +97,53 @@ public class SteerAskedTests
         }
         Assert.That(Sent(19), madeUp ? Is.InRange(23.0, 27.0) : Is.EqualTo(19).Within(0.01));
         Assert.That(Sent(-19), Is.EqualTo(-19).Within(0.01), "nothing is lost to the left");
+    }
+
+    // Coming onto the line the wheels stand a degree and a half to one side for two seconds; on soft ground they turn the
+    // tractor 0.7 of it. Nothing is out of place: what the tyres lose must not pass for an offset of the sensor.
+    [TestCase(1.5)]
+    [TestCase(-1.5)]
+    public void What_the_tyres_lose_is_not_learnt_as_an_offset(double held)
+    {
+        _store.SmartSteering.Method = SteerMethod.PurePursuit;
+        _store.SmartSteering.Learnt = new SteerLearnt { TurnShare = ShareOf(0.7, bothSides: true) };
+        _store.Vehicle.Wheelbase = 2.5;
+        var input = new TrackGuidanceInput
+        {
+            Track = new AgOpenWeb.Models.Track.Track { Points = { new Vec3(0, -100, 0), new Vec3(0, 100, 0) } },
+            AvgSpeed = 7.2,
+            ImuRoll = 0,
+        };
+        double heading = 0, most = 0;
+        for (int i = 0; i < 40; i++)
+        {
+            double before = _wheels;
+            _wheels = i is >= 10 and < 30 ? held : 0;
+            heading += 2 * Math.Tan((before + _wheels) / 2 * 0.7 * Math.PI / 180) / 2.5 * 0.1;
+            _clock.AdvanceSeconds(0.1);
+            _step.Begin(simulator: false, goodData: true);
+            input.PivotPosition = new Vec3(0, i * 0.2, heading);
+            _step.Track(input, new TrackGuidanceOutput());
+            _step.Finish(0, 7.2, isReverse: false, roll: 0);
+            _step.End();
+            most = Math.Max(most, Math.Abs(_step.OffsetDeg));
+        }
+        Assert.That(most, Is.LessThan(0.15), "with the whole angle of the wheels counted it was 0.25");
+    }
+
+    // what TurnShare keeps of a tractor that turns this much of its wheels' angle (to the right, or to both sides)
+    private static string ShareOf(double part, bool bothSides)
+    {
+        var share = new TurnShare();
+        double t = 0, h = 0;
+        foreach (int side in bothSides ? new[] { 1, -1 } : new[] { 1 })
+            foreach (double wheels in new double[] { 4, 8, 13, 22, 32 })
+                for (int i = 0; i < 600; i++, t += 0.1)
+                {
+                    share.Learn(t, side * wheels, h * 180 / Math.PI, 2, 2.5, true);
+                    h += 2 * Math.Tan(side * wheels * part * Math.PI / 180) / 2.5 * 0.1;
+                }
+        return share.Save();
     }
 
     [Test]

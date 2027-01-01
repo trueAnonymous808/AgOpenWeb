@@ -62,7 +62,7 @@ public partial class RoughFieldWorkTests
         /// <summary>By how much less it turns with the implement in the ground.</summary>
         public double Held { get; private set; } = 1;
         /// <summary>What the ground and the implement turn it by, as an angle of the wheels (deg).</summary>
-        public double Pull => _pull;
+        public double Pull => Season.Cheat('f') ? 0 : _pull;
         /// <summary>How far the ground tips it (deg, + the right side lower).</summary>
         public double Tip => _tip;
         /// <summary>The rocking on its tyres on top of that (deg): it swings, it does not jump from fix to fix.</summary>
@@ -70,7 +70,7 @@ public partial class RoughFieldWorkTests
         /// <summary>What the IMU takes of the tipping for turning (deg).</summary>
         public double SeenTurn => _leaks * (_tip + _rock);
         /// <summary>How far it goes sideways, for some tens of seconds (deg), and how far the IMU's heading walks in a tenth of a second.</summary>
-        public double Crab => _crab;
+        public double Crab => Season.Cheat('c') ? 0 : _crab;
         public double ImuWalk { get; }
         /// <summary>How high up the point is about which it tips and rocks (m).</summary>
         public double RocksAboutM { get; }
@@ -103,6 +103,7 @@ public partial class RoughFieldWorkTests
             _rock = _rock * sway + Bell() * 0.65 * _tips * bad * moves * Math.Sqrt(1 - sway * sway);
             double same = Math.Exp(-dt / CrabS);
             _crab = _crab * same + Bell() * _crabs * bad * Math.Sqrt(1 - same * same);
+            if (Season.Cheat('t')) _tip = _rock = 0;
             _grip = _grip * stay + Bell() * _uneven * Math.Sqrt(1 - stay * stay);
         }
 
@@ -113,7 +114,7 @@ public partial class RoughFieldWorkTests
         public double Motor(double gap, double gain, double left, double right)
         {
             double size = Math.Abs(gap), of = size < 0.05 ? 0 : 0.45 + 0.55 * Math.Clamp((size - 0.6) / 0.8, 0, 1);
-            _rate += (Math.Clamp(gain * of * gap, -left, right) * Math.Clamp(1 + _grip, 0.2, 1.8) - _rate) * 0.01 / RateLagS;
+            _rate += (Math.Clamp(gain * of * gap, -left, right) * (Season.Cheat('u') ? 1 : Math.Clamp(1 + _grip, 0.2, 1.8)) - _rate) * 0.01 / RateLagS;
             return _rate;
         }
     }

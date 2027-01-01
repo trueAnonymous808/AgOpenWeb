@@ -96,7 +96,9 @@ internal sealed class SmartSteeringStep
     private SteerLearnt _learnt = new();     // the object the figures here came from, or went to
     private double _offsetDeg, _lastDeg, _sentDeg = double.NaN;
     private double _lastSolveT = -1e9, _lastMpcT = -1e9, _analyzedT = -1e9, _earlyT = -1e9;
-    private double _learnT = -1e9, _fastLearnUntil = -1e9;
+    private const double OntoLineM = 0.5;
+    private bool _onLine;
+    private double _learnT = -1e9, _learnWheels, _fastLearnUntil = -1e9;
     private double _solveMs, _errorLoggedT = -1e9;
     private double _centreM;                 // how far the guidance was moved this fix for the learnt centre
     private bool _centreAsked;
@@ -802,6 +804,9 @@ internal sealed class SmartSteeringStep
             }
 
             bool fresh = _t - _lastSolveT > 1;
+            bool onLine = !fresh && !_inTurn && Math.Abs(off) < OntoLineM;
+            if (onLine && !_onLine) _offsetPace.Begin();   // a pass begins where the line is reached
+            _onLine = onLine;
             if (_t - _lastSolveT is > 0.02 and < 0.5) _fixS += (_t - _lastSolveT - _fixS) * 0.1;
             double deg;
             switch (_inTurn ? SteerMethod.Mpc : Config.Method)
@@ -1033,8 +1038,14 @@ internal sealed class SmartSteeringStep
         bool straight = _turnGate.Straight(_t, heading, out double turn);
         bool steady = _wheelSteady.IsSteady(_t, wheels);
         _wheelSteady.Add(_t, wheels);
+        // (the heading's step since the last fix was made by the wheels in between)
+        double between = dt is > 0 and < 0.5 ? (wheels + _learnWheels) / 2 : wheels;
+        _learnWheels = wheels;
         if (!straight || !(v > 1) || !_moduleHere || !_goodData || !SteerOffset.CanLearn(wheels, _offsetDeg, roll, steady, out bool wide)) return;
-        double offset = Math.Atan(turn * wheelbase / v) * 180 / Math.PI - wheels;
+        // what the wheels are worth in turning, as the model reckons with it: with their whole angle, every correction on ground
+        // where the tyres slip passed for offset (half of it, on the field recordings of Dec 2026)
+        double offset = Math.Atan(turn * wheelbase / v) * 180 / Math.PI - WheelsToModel(between, v);
+        _offsetPace.Noisy = double.IsNaN(_imuHeadingDeg) && !_store.Connections.IsDualGps;
         _offsetDeg = SteerOffset.Clamp(SteerOffset.Learn(_offsetDeg, offset, dt, _offsetPace.Tau(offset - _offsetDeg, dt, _t < _fastLearnUntil, wide)));
         Publish(false);
     }

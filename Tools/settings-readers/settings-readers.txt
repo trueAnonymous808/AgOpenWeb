@@ -1090,6 +1090,7 @@ gps.isDualGps
   app      GpsHeadingFusionService.FuseHeading
   app      MainViewModel.ApplyGpsCycleResult
   app      MainViewModel.SteeringGeometry
+  app      SmartSteeringStep.Learn
   app      SmartSteeringStep.LearnTurning
   app      SmartSteeringStep.ModelDeg
   page     SceneProjector.BuildConfig -> IsDualGps

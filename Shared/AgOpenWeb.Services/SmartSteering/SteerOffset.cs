@@ -177,11 +177,21 @@ namespace AgOpenWeb.Services.SmartSteering
     /// How quickly the own offset is learnt. In calm driving slowly: every little steering movement is mistaken for
     /// offset, and learnt in 5 s it makes the tractor weave (simulated with a slow motor: up to a fifth wider). Where the offset
     /// needed stays clearly beside the learnt one (a slope begins, the start with an unknown zero): as quickly as before.
+    /// A new pass needs another offset than the last one (the slope and the implement pull to the other side), by 0.3 to 0.4
+    /// degrees on the field recordings of Dec 2026: at its beginning what is measured counts nearly at once, then less and less.
+    /// The turning must be measured well for that: a heading worked out from the places driven over (no IMU, one antenna) teaches
+    /// as slowly as ever.
     /// </summary>
     public sealed class OffsetPace
     {
-        public const double CalmS = 15, FilterS = 3, OffDeg = 0.3;
-        private double off;
+        public const double CalmS = 8, NoisyCalmS = 15, FilterS = 3, OffDeg = 0.3, StartS = 1;
+        private double off, learnt;
+
+        /// <summary>The heading comes from the receiver's places alone.</summary>
+        public bool Noisy { get; set; }
+
+        /// <summary>A pass begins: what the last one taught says little.</summary>
+        public void Begin() => learnt = 0;
 
         /// <param name="offDeg">The offset just measured minus the learnt one.</param>
         public double Tau(double offDeg, double dt, bool quickWindow, bool wide)
@@ -189,9 +199,11 @@ namespace AgOpenWeb.Services.SmartSteering
             double quick = SteerOffset.Tau(quickWindow, wide);
             off += (offDeg - off) * Math.Min(1, dt / FilterS);
             if (quickWindow || wide) return quick;
+            learnt += dt;
             // from once to twice the limit it goes over from calm to quick
             double share = Math.Max(0, Math.Min(1, Math.Abs(off) / OffDeg - 1));
-            return CalmS + (quick - CalmS) * share;
+            double calm = Noisy ? NoisyCalmS : CalmS, tau = calm + (quick - calm) * share;
+            return Noisy ? tau : Math.Min(StartS + learnt, tau);
         }
     }
 }
