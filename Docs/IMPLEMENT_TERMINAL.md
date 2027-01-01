@@ -10,13 +10,14 @@ have seen working is marked below, and in the list in AgOpenWeb.
 | Terminal | Protocol | Seen working |
 |---|---|---|
 | Rauch QUANTRON-A | TUVR | by others, in a [video](https://www.youtube.com/shorts/zL7RpgMYk8s) |
-| Rauch QUANTRON-E2 | TUVR | not yet |
+| Rauch QUANTRON-E2 | TUVR | not yet; its manual lists TUVR for section control and GPS speed with a terminal of another maker |
 | Kuhn QUANTRON-A, QUANTRON-E2 | TUVR | not yet |
 | Väderstad ControlStation (Rapid) | TUVR | not yet |
 
 ## What you need
 
-- A USB to RS232 adapter with a DB9 plug (real RS232 levels, not a 3.3 V or 5 V "TTL" one).
+- A USB to RS232 adapter with a DB9 plug (real RS232 levels, not a 3.3 V or 5 V "TTL" one). An isolated one is the safer
+  choice: the terminal and the tablet hang on the same tractor's ground over two ways.
 - A cable with three wires to the terminal. For a QUANTRON's round 8-pin socket:
 
 | Terminal, round socket | Adapter, DB9 |
@@ -47,6 +48,8 @@ asked whether it is there. After the cable was pulled, the connection comes back
 
 ## In the field
 
+- **The implement may open by itself.** On a QUANTRON-E2 spreading begins once you have pressed Start/Stop at the terminal; from
+  then on its slides open and shut by the position in the field, without a warning. Keep people away from it.
 - Under the section buttons a row with the terminal's name shows which sections it says are open. The map paints those.
 - A section that you shut at the terminal goes off in AgOpenWeb too. Open it at the terminal again and it comes back as it
   was. Stop and Start at the terminal do the same with all sections.
@@ -73,6 +76,15 @@ On a bench without GPS the simulator does for steps 2 to 4 and 6: it switches th
 drive. Switch the line off under COM ports before you play with the simulator at any other time.
 
 The rate is set at the terminal as before: AgOpenWeb does not change it.
+
+## What a spreader needs to know
+
+- **Where it switches at the headland.** A QUANTRON reckons two distances from the field's edge for the fertiliser in it
+  (Fertiliser settings > GPS Control Info: distance on, distance off) and expects you to enter them at the GPS terminal.
+  AgOpenWeb has no place for them yet: it switches by the implement's position and the look-ahead times in the implement's
+  settings. Check at the headland where it really opens and shuts.
+- **Its sections are steps of its width**, from the outside in on each side. It may not be able to shut one in the middle alone.
+  The row under the section buttons and the map show what it says it has open.
 
 ## When it does not work
 
