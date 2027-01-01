@@ -58,26 +58,28 @@ public class PassLeftOutToldTests
         // The planner on a worker as slow as the Pi's (1,000 poses a fix), the table of turns filled ahead: the
         // paths round the pond are found by the filling, as in the drive.
         using var rig = new PlannedTurnRig(Case(), configure: cfg => cfg.Vehicle.ThreePointHitchLength = 1.8, fixesToAnswer: 1, fillPosesPerFix: 1000);
-        // As driven: pass -22 towards the pond, the U-turn arrow to the left, so -23 and -24 follow.
+        // As driven: pass -22 towards the pond, the U-turn arrow to the left, so -23 and -24 follow. Which turn such a
+        // slow worker finds no time for (the dump's was the one behind the pond, from -24) goes by where the passes
+        // end to the metre: whichever it is, the operator is told.
         rig.PutOn(-22, 300, Along.WithTrack, arrowLeft: true);
-        DrivenTurn? afterThePond = null;
+        DrivenTurn? last = null;
         bool roundThePond = false;
-        for (int i = 0; i < 12_000 && afterThePond == null && rig.AutoSteerOn; i++)
+        for (int i = 0; i < 12_000 && last == null && rig.AutoSteerOn; i++)
         {
             int turns = rig.Turns.Count;
             rig.Fix();
             if (rig.Turns.Count == turns) continue;
             var turn = rig.Turns[^1];
-            if (turn is { From: -24, To: -24 }) roundThePond = true;
-            else if (roundThePond) afterThePond = turn;
+            if (turn.From == turn.To) roundThePond = true;
+            else if (roundThePond && turn.To < -24) last = turn;
         }
         string told = string.Join(" | ", rig.Notices.Select(n => n.Text));
         Assert.That(rig.CycleErrors, Is.Empty);
-        Assert.That(afterThePond, Is.Not.Null, "pass -24 was driven round the pond and a turn made behind it: "
+        Assert.That(last, Is.Not.Null, "a pass was driven round the pond and the turns behind it made, to past pass -24: "
             + string.Join(", ", rig.Turns.Select(t => $"{t.From} to {t.To}")) + "; told: " + told);
-        // A turn onto pass -25 leaves nothing to tell.
-        if (afterThePond!.To == -25) return;
+        // Every pass worked in turn leaves nothing to tell.
+        if (rig.Turns.Find(t => t.From - t.To > 1) is not { } over) return;
         Assert.That(rig.Notices.Select(n => n.Text), Has.Some.StartsWith("No U-turn onto the next pass").And.Contains("Settling distance"),
-            $"the turn went from pass -24 to pass {afterThePond.To}, pass -25 left out, and the operator was told: {(told.Length > 0 ? told : "nothing")}");
+            $"the turn went from pass {over.From} to pass {over.To}, pass {over.From - 1} left out, and the operator was told: {(told.Length > 0 ? told : "nothing")}");
     }
 }

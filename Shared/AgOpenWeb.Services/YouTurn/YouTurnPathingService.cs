@@ -801,16 +801,18 @@ public sealed class YouTurnPathingService
             // 5 m as well: a curve or a headland line has a point every metre or so.
             const double CurveSampleSpacing = 5.0;
             const double SpacingSq = CurveSampleSpacing * CurveSampleSpacing;
-            // The last points at each end are all kept, and every one as near an end as a bend there is looked for:
-            // a pass runs on past its end the way they point, or past the bend, and this one must run on as the one
-            // steered does.
+            // The last points at each end are all kept, and every one of the last 15 m: a pass runs on past its end the
+            // way they point, or past a bend there, and this one must run on as the one steered does. A bend away from
+            // the ends may take no point of the curve taken to 5 m: this pass then stops at the curve's ends, and the
+            // 10 m of run-on the pass steered has past each are a few samples that are not looked at.
             const int EndPoints = 6;
+            const double EndMeters = 15;
             var way = new double[track.Points.Count];
             for (int i = 1; i < way.Length; i++) way[i] = way[i - 1] + GeometryMath.Distance(track.Points[i - 1], track.Points[i]);
             var reference = new List<Vec3>();
             for (int i = 0; i < way.Length; i++)
                 if (i < EndPoints || i >= way.Length - EndPoints
-                    || Math.Min(way[i], way[^1] - way[i]) <= CurveProcessing.BendAtEndMeters
+                    || Math.Min(way[i], way[^1] - way[i]) <= EndMeters
                     || GeometryMath.DistanceSquared(reference[^1], track.Points[i]) >= SpacingSq)
                     reference.Add(track.Points[i]);
 
