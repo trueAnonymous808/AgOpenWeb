@@ -96,6 +96,7 @@ internal sealed class BackendHost
         var unfinished = sp.GetRequiredService<AgOpenWeb.ViewModels.UnfinishedWork>();
         var settingsService = sp.GetRequiredService<ISettingsService>();
         var virtualTerminal = sp.GetService<IVirtualTerminalService>() as IDisposable;
+        var serial = sp.GetService<AgOpenWeb.Services.Serial.SerialLinks>();
 
         // Persist config + state and stop the embedded server during ApplicationStopping,
         // which fires WHILE the provider is still alive (a save after the provider is
@@ -111,6 +112,8 @@ internal sealed class BackendHost
                 Console.WriteLine($"[backend]   {what}: {clock.ElapsedMilliseconds} ms");
             }
             Console.WriteLine("[backend] shutting down — saving config + state…");
+            // (an implement is told at once to shut: what follows takes its time)
+            Step("implement shut", () => serial?.EndTerminal());
             // The VT stack first: its native thread steps AgIsoStack, and if the process exits
             // with it still running (macOS quits once the window is gone), it locks a mutex
             // the C++ static destructors have already torn down and the app aborts.

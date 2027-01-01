@@ -986,6 +986,16 @@ public static class WireCodec
         w.Write((float)s.ControlLoopWorstMs);
         // Append-only: is the loop running but silent (as opposed to merely unmeasured yet)?
         w.Write((byte)(s.ControlLoopStalled ? 1 : 0));
+        // An implement's terminal (append-only): [u8 present] then str name, u8 answers, u8 sections, u32 open low, u32 open high.
+        w.Write((byte)(s.Terminal != null ? 1 : 0));
+        if (s.Terminal is { } sp)
+        {
+            WriteStr(w, sp.Name);
+            w.Write((byte)(sp.Answers ? 1 : 0));
+            w.Write((byte)Math.Clamp(sp.Sections, 0, 255));
+            w.Write((uint)(sp.Open & 0xFFFFFFFF));
+            w.Write((uint)(sp.Open >> 32));
+        }
         return ms.ToArray();
     }
 

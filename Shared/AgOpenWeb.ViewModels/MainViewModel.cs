@@ -193,9 +193,11 @@ public partial class MainViewModel : ObservableObject
         IBatteryService batteryService,
         IUiDispatcher uiDispatcher,
         IUiTimerFactory uiTimerFactory,
-        IIsobusTaskControllerService? isobus = null)
+        IIsobusTaskControllerService? isobus = null,
+        IImplementTerminal? terminal = null)
     {
         _isobus = isobus;
+        _reportedPainting = new AgOpenWeb.Services.Section.ReportedPainting(sectionControlService, audioService, logger, terminal);
         _logger = logger;
         _configStore = configStore;
         _persistentStateService = persistentStateService;
@@ -762,6 +764,7 @@ public partial class MainViewModel : ObservableObject
                     UpdateIsobusPainting(isobus);
                     UpdateIsobusSectionCount(isobus);
                 }
+                UpdateTerminal();
                 UpdateCorrectionsUnused();
                 UpdateDataQuality();
 

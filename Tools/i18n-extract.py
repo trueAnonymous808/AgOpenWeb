@@ -198,6 +198,7 @@ NOTICE_FILES = {
     "AgOpenWeb.Models/Configuration/SettingRules.cs": r"^(?!(?:Config|Infinity|NaN|Hz)$)(?:[A-Z0-9][^.]*$|.*\s)",   # the settings' names too, not their keys
     "AgOpenWeb.Models/Configuration/VehicleToolLimits.cs": r"^[^.]*$|\s",   # its settings' names too, not their keys
     "AgOpenWeb.Services/AutoSteer/AutoSteerService.cs": r"trip point|runaway",
+    "AgOpenWeb.Services/Section/ReportedPainting.cs": r" ",
     "AgOpenWeb.Services/DataQuality/FixRateSensor.cs": r"^(?:Set the|at the|only)",
     "AgOpenWeb.Services/DataQuality/FixTimeSensor.cs": r"^(?:Use one|in order again)|the same position",
     "AgOpenWeb.Services/DataQuality/RefusedSentenceSensor.cs": r"^Check the|again$|not used$",

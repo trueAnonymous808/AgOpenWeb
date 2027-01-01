@@ -59,6 +59,7 @@ public class MainViewModelBuilder
     public AgOpenWeb.Services.Geometry.IPolygonOffsetService PolygonOffsetService { get; set; } = Substitute.For<AgOpenWeb.Services.Geometry.IPolygonOffsetService>();
     /// <summary>Wires the map's 30 Hz render pull (none without one, as before).</summary>
     public IAudioService AudioService { get; } = Substitute.For<IAudioService>();
+    public IImplementTerminal Terminal { get; } = Substitute.For<IImplementTerminal>();
     public IPositionEstimator? PositionEstimator { get; set; }
     /// <summary>The view model's thread; inline (the caller's) when not set.</summary>
     public IUiDispatcher? Dispatcher { get; set; }
@@ -132,7 +133,8 @@ public class MainViewModelBuilder
             persistentStateService: Substitute.For<IPersistentStateService>(),
             batteryService: battery,
             uiDispatcher: dispatcher,
-            uiTimerFactory: timers);
+            uiTimerFactory: timers,
+            terminal: Terminal);
 
         // The starts, as WebBackend.StartServices makes them after building the view model (no
         // control loop here).

@@ -25,6 +25,7 @@ public static class SectionBarFlows
         await Flow(run, "X2", "Auto on fresh ground and over the strip it covered", "Master Auto, 40 m at 8 km/h; then back to the start of that strip and over it again.", AutoOverlapAsync);
         await Flow(run, "X3", "Manual over covered ground", "Master Manual over the covered strip, then Manual off.", ManualAsync);
         await Flow(run, "X4", "A section On by hand, then the master off", "Careless operator at 8 km/h: master Auto, section 5 tapped to On by hand, then master Auto off.", MasterOffAsync);
+        await Flow(run, "X5", "An implement's terminal on a cable", "The terminal's port picked and switched on under COM ports; section 3 on, shut at the terminal and opened there again; the cable pulled and plugged in; the line switched off.", TerminalAsync);
     }
 
     private static Task Flow(Run run, string code, string title, string story, Func<FlowOp, Task> body)
@@ -45,6 +46,64 @@ public static class SectionBarFlows
                 op.Rig.Sections.SetAllSections(SectionButtonState.Off);
             });
         }, onTheRunsLine: false);
+
+    // ------------------------------------------------------------------ X5
+
+    private static async Task TerminalAsync(FlowOp op)
+    {
+        var q = WebClientRig.Terminal;
+        const string Row = "[...document.querySelectorAll('#am-rows .am-row')].find(r => r.classList.contains('wide'))";
+        const string Cells = "document.querySelector('#sectionbar .sec-iso[data-of=terminal]')";
+
+        async Task<bool> ComPortsAsync()
+        {
+            await op.CloseAllAsync();
+            return await op.OpenMenuAsync("ln-network", "networkio", "AgIO") && await op.TapAsync("#nio-com", "COM ports")
+                && await op.SeeAsync($"!!{Row}") && await op.PageAsync<bool>($"() => {{ {Row}.id = 'x5row'; [{Row}.querySelectorAll('select')[0].id, {Row}.querySelectorAll('select')[1].id] = ['x5kind', 'x5port']; return true; }}");
+        }
+        async Task Check(bool ok, string tag, string good, string bad)
+        {
+            if (ok) { op.S.Ok(good); return; }
+            op.S.Step($"the terminal: {q.Sections}, orders {string.Join(" ", q.Orders.TakeLast(4))}; the buttons {string.Join(",", await HostButtonsAsync(op))}; said: {string.Join(" | ", op.HostSaid())}");
+            op.S.Problem(Severity.Bug, tag, bad);
+        }
+
+        if (!await OnLineAsync(op, 60, 0)) return;
+        await Check(q.Opened == 0, "TERMINAL-UNASKED", "nobody has touched the port", "the implement's port was opened before it was picked");
+        if (!await ComPortsAsync()) { op.S.Problem(Severity.Bug, "TERMINAL-NO-LINE", "COM ports has no line for the implement's terminal"); return; }
+        if (!await op.SelectAsync("#x5kind", "Rauch QUANTRON-E2 – not tried yet", "the terminal") || !await op.SelectAsync("#x5port", "COM7", "the implement's port") || !await op.TapAsync("#x5row button", "On")) return;
+        await Check(await op.SeeAsync($"{Row}.querySelector('.nio-dot').style.background.replace(/ /g, '') === 'rgb(34,197,94)'", 6000), "TERMINAL-NOT-GREEN", "the line is green", "the implement's line does not turn green");
+        await op.CloseAllAsync();
+
+        await op.Rig.SetSpeedAsync(8);
+        if (!await TapSectionAsync(op, 2, SectionButtonState.Auto, "section 3's button") || !await TapSectionAsync(op, 2, SectionButtonState.On, "section 3's button again")) return;
+        await Check(await op.HostAsync(() => q.Sections == "00100000"), "TERMINAL-NOT-OPEN", "the implement opens section 3", "section 3 is on and the implement does not open it, and no other");
+        await Check(await op.SeeAsync($"(c => !!c && !c.classList.contains('silent') && [...c.querySelectorAll('.sec-iso-cell')].map(x => +x.classList.contains('on')).join('') === '00100000')({Cells})"),
+            "TERMINAL-ROW-WRONG", "the row under the buttons shows it", "the row under the section buttons does not show what the implement has open");
+        await Task.Delay(1500);
+        var (mm, valid) = q.Speeds[^1];
+        await Check(valid == 1 && Math.Abs(mm - 2222.0) < 60, "TERMINAL-SPEED", $"it is told {mm} mm/s at 8 km/h", $"it is told {mm} mm/s (valid: {valid}) at 8 km/h");
+
+        q.Hand(3, false);
+        await Check(await op.HostAsync(() => op.Rig.Sections.SectionStates[2].ButtonState == SectionButtonState.Off), "TERMINAL-HAND-SHUT", "shut at the terminal it is off here", "section 3 shut at the terminal stays on here");
+        await Task.Delay(700);
+        q.Hand(3, true);
+        await Check(await op.HostAsync(() => op.Rig.Sections.SectionStates[2].ButtonState == SectionButtonState.On), "TERMINAL-HAND-OPEN", "opened there again it is on here", "section 3 opened at the terminal again stays off here");
+
+        q.Unplugged = true;
+        await Check(await op.SeeAsync($"(c => !!c && c.classList.contains('silent') && [...c.querySelectorAll('.sec-iso-cell')].every(x => getComputedStyle(x).backgroundColor === 'rgb(255, 59, 48)'))({Cells})", 5000), "TERMINAL-LOST-HIDDEN", "the cable pulled: the row is red", "the cable is pulled and the row does not turn red");
+        await Check(await op.HostAsync(() => op.Rig.Sections.HoldPainting), "TERMINAL-LOST-PAINTED", "nothing is painted", "the cable is pulled and the map paints on");
+        q.Unplugged = false;
+        await Check(await op.HostAsync(() => !op.Rig.Sections.HoldPainting && q.Sections == "00100000", 8000), "TERMINAL-NOT-BACK", "plugged in again it works on", "plugged in again the implement does not work on");
+        var said = op.HostSaid();
+        await Check(said.Any(t => t.Contains("The implement's terminal is not answering", StringComparison.Ordinal)) && said.Any(t => t.Contains("The implement's terminal answers again", StringComparison.Ordinal)),
+            "TERMINAL-UNTOLD", "both are told", "the operator is not told of the cable: " + string.Join(" | ", said));
+
+        if (!await ComPortsAsync() || !await op.TapAsync("#x5row button", "Off")) return;
+        await Check(await op.HostAsync(() => q.Sections == "00000000" && q.OpenNow == 0), "TERMINAL-LEFT-OPEN", "switched off, the implement is shut first", "the line is switched off and the implement stays open");
+        await Check(await op.SeeAsync($"!{Cells}"), "TERMINAL-ROW-LEFT", "the row is gone", "the row of an implement that is switched off stays");
+        await op.CloseAllAsync();
+    }
 
     private static string Bits(int b) => Convert.ToString(b & 0xFF, 2).PadLeft(8, '0');
 

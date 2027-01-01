@@ -254,14 +254,14 @@ window.RemoteTransport = {
           const gpsFlags = u8(), gpsLost = !!(gpsFlags & 1), receiverLost = !!(gpsFlags & 2), noSatellites = !!(gpsFlags & 4);
           // ISOBUS task controller (append-only, #312); null while none is heard.
           // reported = the implement's own section states, one boolean per section.
+          const openOf = sections => {   // u32 low, u32 high: one bit for each section
+            const lo = dv.getUint32(o, true), hi = dv.getUint32(o + 4, true); o += 8;
+            return Array.from({ length: Math.min(sections, 64) }, (_, i) => ((i < 32 ? lo >>> i : hi >>> (i - 32)) & 1) === 1);
+          };
           let isobus = null;
           if (u8()) {
             const sectionControl = !!u8(), sections = u8(), clients = u8();
-            const lo = dv.getUint32(o, true), hi = dv.getUint32(o + 4, true); o += 8;
-            const reported = [];
-            for (let i = 0; i < sections && i < 64; i++)
-              reported.push(((i < 32 ? lo >>> i : hi >>> (i - 32)) & 1) === 1);
-            isobus = { sectionControl, sections, clients, reported };
+            isobus = { sectionControl, sections, clients, reported: openOf(sections) };
           }
           // Field data card (append-only, #321); null with no field open. m² and m.
           let fieldData = null;
@@ -294,6 +294,12 @@ window.RemoteTransport = {
           // 0 Hz means "not measured yet" unless that last flag says otherwise.
           const controlLoopHz = f32(), controlLoopTargetHz = f32(), controlLoopWorstMs = f32();
           const controlLoopStalled = !!u8();
+          // A terminal's terminal on a serial port (append-only); null while none is switched on.
+          let terminal = null;
+          if (u8()) {
+            const name = str(), answers = !!u8(), sections = u8();
+            terminal = { name, answers, sections, reported: openOf(sections) };
+          }
           handlers.onStatusBar && handlers.onStatusBar({
             fixQuality, fixText, age, sats, isMetric,
             gpsOk, imuOk, autoSteerOk, machineOk, imuIp, autoSteerIp, machineIp,
@@ -306,7 +312,7 @@ window.RemoteTransport = {
             simPanelVisible, driftEasting, driftNorthing, unsavedCoveragePrompt,
             devOverlay, gpsToPgnLatencyMs, gpsSentence, dualHeadingMissing, ntripRtcm, systemData,
             gpsLost, receiverLost, noSatellites, isobus, fieldData, sendCorrectedPosition, scanReplySubnet, ntripSession, dataQuality, rtkLost,
-            controlLoopHz, controlLoopTargetHz, controlLoopWorstMs, controlLoopStalled,
+            controlLoopHz, controlLoopTargetHz, controlLoopWorstMs, controlLoopStalled, terminal,
           });
           break;
         }

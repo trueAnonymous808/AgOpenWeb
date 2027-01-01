@@ -364,7 +364,9 @@ public record StatusDto(
     double ControlLoopWorstMs = 0,
     // Running but not ticking (a subscriber blocking or thrown): 0 Hz would otherwise read as
     // "not measured yet", which is not a fault at all.
-    bool ControlLoopStalled = false);
+    bool ControlLoopStalled = false,
+    // An implement's terminal on a serial port; null while none is switched on.
+    TerminalDto? Terminal = null);
 
 /// <summary>One data quality sensor's judgement (<c>DataReading</c>, <c>DataQualityMonitor</c>).</summary>
 /// <param name="Name">"GPS positions", "GPS position times", "Steer module data (PGN 253)", ...</param>
@@ -386,6 +388,10 @@ public record FieldDataDto(double BoundaryAreaSqM, double ActualAreaSqM, double 
 /// enabled on the implement, the implement's section count (0 = no implement), how many
 /// implements are connected, and the implement's own section states (section 1 in bit 0).</summary>
 public record IsobusDto(bool SectionControl, int Sections, int Clients, ulong Reported);
+
+/// <summary>An implement's terminal: its maker and name, whether it answers, how many sections it has (0: not said yet) and which it has open
+/// (section 1 in bit 0).</summary>
+public record TerminalDto(string Name, bool Answers, int Sections, ulong Open);
 
 /// <summary>GPS values for the System Data card that ride no other frame: attitude, the
 /// heading sources before fusion, the sentence rate and counters, and the latest raw

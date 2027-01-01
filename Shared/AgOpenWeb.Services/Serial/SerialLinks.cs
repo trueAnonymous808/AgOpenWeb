@@ -29,18 +29,20 @@ public interface IHostSerialPort : IDisposable
 }
 
 /// <summary>
-/// AgIO's serial ports: the GNSS receiver, the steer, machine and IMU modules, an output for the corrections and the radio
-/// that brings them. What comes in goes the way of a datagram from the network; what goes to the modules goes to their
+/// AgIO's serial ports: the GNSS receiver, the steer, machine and IMU modules, an output for the corrections, the radio
+/// that brings them, and an implement's terminal (<see cref="ImplementTerminal"/>). What comes in goes the way of a datagram from the network; what goes to the modules goes to their
 /// ports too. A port that is switched on stays wanted: unplugged, it is opened again when it is back.
 /// </summary>
 public sealed class SerialLinks : IDisposable
 {
-    public const string Gps = "gps", Steer = "steer", Machine = "machine", Imu = "imu", Corrections = "rtcm", Radio = "radio", Monitor = "monitor";
+    public const string Gps = "gps", Steer = "steer", Machine = "machine", Imu = "imu", Corrections = "rtcm", Radio = "radio", Terminal = "terminal", Monitor = "monitor";
     /// <summary>The links kept in the settings, in the order they are shown.</summary>
-    public static readonly IReadOnlyList<string> Uses = new[] { Gps, Steer, Machine, Imu, Corrections, Radio };
+    public static readonly IReadOnlyList<string> Uses = new[] { Gps, Steer, Machine, Imu, Corrections, Radio, Terminal };
     /// <summary>The speeds tried on "auto", the usual ones first.</summary>
     public static readonly IReadOnlyList<int> Bauds = new[] { 115200, 460800, 38400, 9600, 57600, 230400, 921600, 19200 };
     private const int CorrectionsPort = 2233, KeptLines = 500;
+    // The sections as the control tick sends them (100 times a second with a field open) hold so long for an implement.
+    private const int SectionsHold = 1000;
 
     private static readonly IPEndPoint Here = new(IPAddress.Loopback, 0);
 
@@ -57,6 +59,12 @@ public sealed class SerialLinks : IDisposable
     internal TimeSpan Retry { get; set; } = TimeSpan.FromSeconds(3);
     /// <summary>How long a speed is listened to on "auto" before the next is tried.</summary>
     internal TimeSpan Listen { get; set; } = TimeSpan.FromSeconds(2);
+
+    /// <summary>The implement's terminal, on its port.</summary>
+    public ImplementTerminal ImplementTerminal { get; } = new();
+    /// <summary>For the implement: how many sections the implement has here, and the speed (m/s) as the GPS has it.</summary>
+    public Func<(int Sections, double Speed, bool SpeedKnown)> Implement { get; set; } = () => (1, 0, false);
+    private long _sections, _sectionsAt = long.MinValue;
 
     public SerialLinks(IUdpCommunicationService udp, ISettingsService settings, INtripClientService? ntrip = null, HostSerialPorts? host = null, ILogger<SerialLinks>? logger = null)
     {
@@ -94,8 +102,10 @@ public sealed class SerialLinks : IDisposable
 
     // ---- what the page shows and changes ----
 
-    public sealed record Row(string Use, string Port, int Baud, bool On, bool Open, bool Hears, int FoundBaud, long BytesIn, long BytesOut, string Error);
-    public sealed record State(bool Supported, IReadOnlyList<string> Ports, IReadOnlyList<int> Bauds, IReadOnlyList<Row> Links, string Frequency, bool RadioIdle);
+    public sealed record Row(string Use, string Port, int Baud, bool On, bool Open, bool Hears, int FoundBaud, long BytesIn, long BytesOut, string Error, string Terminal);
+    public sealed record TerminalChoice(string Id, string Name, bool Seen);
+    private static readonly TerminalChoice[] Choices = TerminalKinds.All.Select(k => new TerminalChoice(k.Id, k.Name, k.Seen)).ToArray();
+    public sealed record State(bool Supported, IReadOnlyList<string> Ports, IReadOnlyList<int> Bauds, IReadOnlyList<Row> Links, string Frequency, bool RadioIdle, IReadOnlyList<TerminalChoice> Terminals);
 
     public State Look()
     {
@@ -106,23 +116,27 @@ public sealed class SerialLinks : IDisposable
             var s = Setting(use);
             Link? l;
             lock (_sync) _links.TryGetValue(use, out l);
-            return new Row(use, s.Port, s.Baud, s.On, l?.IsOpen ?? false, l?.Hears ?? false, l?.FoundBaud ?? 0, l?.BytesIn ?? 0, l?.BytesOut ?? 0, l?.Error ?? "");
+            return new Row(use, s.Port, s.Baud, s.On, l?.IsOpen ?? false, l?.Hears ?? false, l?.FoundBaud ?? 0, l?.BytesIn ?? 0, l?.BytesOut ?? 0, l?.Error ?? "", s.Terminal);
         }).ToList();
-        return new State(_host?.Open is not null, ports, Bauds, rows, _settings.Settings.RadioFrequency, RadioIdle);
+        return new State(_host?.Open is not null, ports, Bauds, rows, _settings.Settings.RadioFrequency, RadioIdle, Choices);
     }
 
     private SerialLinkSetting Setting(string use) =>
         _settings.Settings.SerialLinks.FirstOrDefault(s => s.Use == use) ?? new SerialLinkSetting { Use = use, Baud = use is Gps ? 0 : use is Corrections or Radio ? 9600 : 38400 };
 
     /// <summary>A link's port, speed (0: found by listening) and whether it is on. False: there is no such link, or the port is
-    /// used by another one.</summary>
-    public bool Set(string use, string port, int baud, bool on)
+    /// used by another one. An implement's terminal needs to be one that is known, and has its own speed.</summary>
+    public bool Set(string use, string port, int baud, bool on, string terminal = "")
     {
         if (!Uses.Contains(use) || port.Length > 200) return false;
         baud = Math.Clamp(baud, 0, 4_000_000);
         if (baud == 0 && (use is Corrections or Radio)) baud = 9600;   // nothing to know the speed by
+        var kind = use == Terminal ? TerminalKinds.Find(terminal) : null;
+        if (use == Terminal) baud = kind?.Baud ?? 0;
+        if (on && use == Terminal && kind is null) return false;
         if (on && (port.Length == 0 || _settings.Settings.SerialLinks.Any(s => s.On && s.Use != use && s.Port == port))) return false;
-        var set = new SerialLinkSetting { Use = use, Port = port, Baud = baud, On = on };
+        if (on && use == Terminal && _settings.Settings.VtAdapter == port) return false;   // a CAN adapter's
+        var set = new SerialLinkSetting { Use = use, Port = port, Baud = baud, On = on, Terminal = kind?.Id ?? "" };
         // a new list: the settings may be being written
         _settings.Settings.SerialLinks = _settings.Settings.SerialLinks.Where(s => s.Use != use).Append(set).ToList();
         _settings.Save();
@@ -149,14 +163,20 @@ public sealed class SerialLinks : IDisposable
         foreach (var l in on) l.Pause(TimeSpan.FromSeconds(60));
     }
 
+    /// <summary>The program ends: an implement is told that all sections are off, and its port is closed.</summary>
+    public void EndTerminal() => End(Terminal);
+
     private void Run(SerialLinkSetting s)
     {
-        var link = new Link(this, s.Use, s.Port, s.Baud);
+        var kind = s.Use == Terminal ? TerminalKinds.Find(s.Terminal) : null;
+        if (s.Use == Terminal && kind is null) return;   // (one that only a newer version knows)
+        var link = new Link(this, s.Use, s.Port, kind?.Baud ?? s.Baud);
         lock (_sync)
         {
             if (_disposed) return;
             _links[s.Use] = link;
         }
+        if (kind is not null) ImplementTerminal.Wanted(kind);
         link.Start();
     }
 
@@ -165,6 +185,7 @@ public sealed class SerialLinks : IDisposable
         Link? old;
         lock (_sync) _links.Remove(use, out old);
         old?.Stop();
+        if (use == Terminal) ImplementTerminal.Wanted(null);
     }
 
     // ---- the serial monitor ----
@@ -253,9 +274,26 @@ public sealed class SerialLinks : IDisposable
     private void ToModules(byte[] data)
     {
         if (data.Length < 6 || data[0] != 0x80 || data[1] != 0x81) return;
+        if (data[3] == 229 && data.Length > 13) TakeSections(BitConverter.ToInt64(data, 5));
         lock (_sync)
             foreach (var l in _links.Values)
                 if (Goes(l.Use, data[3])) l.SendLatest(data);
+    }
+
+    private void TakeSections(long sections)
+    {
+        Interlocked.Exchange(ref _sectionsAt, Environment.TickCount64);
+        if (Interlocked.Exchange(ref _sections, sections) == sections) return;
+        lock (_sync) if (_links.TryGetValue(Terminal, out var l)) l.Wake();
+    }
+
+    // No field open, or the control tick stands still: all off.
+    private ImplementTerminal.Wish ForTerminal()
+    {
+        var (count, speed, known) = Implement();
+        long at = Interlocked.Read(ref _sectionsAt);
+        bool fresh = at != long.MinValue && Environment.TickCount64 - at < SectionsHold;
+        return new ImplementTerminal.Wish(fresh ? (ulong)Interlocked.Read(ref _sections) : 0, count, speed, known);
     }
 
     // The corrections go to their own output, else to the receiver's port
@@ -282,6 +320,9 @@ public sealed class SerialLinks : IDisposable
             case Steer or Machine or Imu:
                 foreach (byte[] pgn in link.Modules.Take(data, count)) { link.Understood(); _udp.TakeFromSerial(pgn, Here); }
                 break;
+            case Terminal:
+                if (ImplementTerminal.Take(data, count)) link.Understood();
+                break;
             case Radio:
                 link.Understood();
                 if (RadioIdle) break;
@@ -306,6 +347,7 @@ public sealed class SerialLinks : IDisposable
         private readonly Channel<byte[]> _out = Channel.CreateBounded<byte[]>(new BoundedChannelOptions(256) { FullMode = BoundedChannelFullMode.DropOldest });
         private readonly Dictionary<byte, byte[]> _latest = new();
         private readonly SemaphoreSlim _toSend = new(0, 1);
+        private readonly object _writing = new();   // the implement's: nothing after its last word
         private Thread? _thread;
         private volatile IHostSerialPort? _port;
         private long _pausedUntil, _understoodAt, _in, _outBytes;
@@ -327,7 +369,7 @@ public sealed class SerialLinks : IDisposable
         {
             _thread = new Thread(ReadLoop) { IsBackground = true, Name = "Serial " + Use };
             _thread.Start();
-            _ = Task.Run(WriteLoop);
+            _ = Task.Run(Use == Terminal ? TalkLoop : WriteLoop);
         }
 
         public void Stop()
@@ -339,7 +381,7 @@ public sealed class SerialLinks : IDisposable
         public void Pause(TimeSpan time)
         {
             Interlocked.Exchange(ref _pausedUntil, Environment.TickCount64 + (long)time.TotalMilliseconds);
-            for (int i = 0; i < 40 && IsOpen; i++) Thread.Sleep(25);
+            for (int i = 0; i < 60 && IsOpen; i++) Thread.Sleep(25);
         }
 
         private bool Paused => Environment.TickCount64 < Interlocked.Read(ref _pausedUntil);
@@ -354,7 +396,7 @@ public sealed class SerialLinks : IDisposable
             Wake();
         }
 
-        private bool Wake()
+        public bool Wake()
         {
             try { if (_toSend.CurrentCount == 0) _toSend.Release(); } catch (SemaphoreFullException) { }
             return true;
@@ -378,16 +420,20 @@ public sealed class SerialLinks : IDisposable
                     told = false;
                     long opened = Environment.TickCount64;
                     Interlocked.Exchange(ref _understoodAt, long.MinValue);
+                    if (Use == Terminal) _all.ImplementTerminal.Opened();
                     while (!_stop.IsCancellationRequested && !Paused)
                     {
                         int n = port.Read(buffer);
                         if (n > 0) { Interlocked.Add(ref _in, n); _all.Heard(this, buffer, n); }
                         if (Use == Monitor && !_all.Watching(Port)) { _all.EndMonitor(this); _stop.Cancel(); return; }
+                        // (an adapter that hangs is there again once it is opened anew)
+                        if (Use == Terminal && Environment.TickCount64 - Math.Max(opened, Interlocked.Read(ref _understoodAt)) > Anew) break;
                         if (_baud > 0) continue;
                         if (Hears) _found = baud;
                         else if (_found == 0 && Environment.TickCount64 - opened > _all.Listen.TotalMilliseconds) break;   // the next speed
                         else if (_found > 0 && Environment.TickCount64 - Math.Max(opened, Interlocked.Read(ref _understoodAt)) > 10_000) { _found = 0; break; }   // set to another speed since
                     }
+                    if (Use == Terminal) ShutImplement(port, buffer);
                 }
                 catch (Exception ex)   // unplugged, in use, not there: whatever a driver throws, the port stays wanted
                 {
@@ -397,9 +443,47 @@ public sealed class SerialLinks : IDisposable
                     told = true;
                     turn = Math.Max(0, turn - 1);
                     _port = null;
+                    if (Use == Terminal) _all.ImplementTerminal.Closed();   // known now, not after the wait
                     _stop.Token.WaitHandle.WaitOne(_all.Retry);
                 }
-                finally { _port = null; }
+                finally
+                {
+                    _port = null;
+                    if (Use == Terminal) _all.ImplementTerminal.Closed();
+                }
+            }
+        }
+
+        private const int Anew = 10_000;
+
+        // The implement's: what is due, worked out as it is written, so that no old order waits anywhere.
+        private async Task TalkLoop()
+        {
+            try
+            {
+                while (true)
+                {
+                    await _toSend.WaitAsync(50, _stop.Token).ConfigureAwait(false);
+                    lock (_writing)
+                        if (IsOpen)
+                            foreach (byte[] d in _all.ImplementTerminal.Due(_all.ForTerminal())) Write(d);
+                }
+            }
+            catch (OperationCanceledException) { }
+        }
+
+        // Before the port is closed: all sections off, once more if it does not say so (also that the last word is out).
+        private void ShutImplement(IHostSerialPort port, byte[] buffer)
+        {
+            byte[]? last;
+            lock (_writing) last = _all.ImplementTerminal.Farewell();
+            if (last is null) return;
+            for (int i = 0; i < 2 && (i == 0 || !_all.ImplementTerminal.AllShut); i++)
+            {
+                port.Write(last);
+                long until = Environment.TickCount64 + 250;
+                while (Environment.TickCount64 < until && !(_all.ImplementTerminal.AllShut && Environment.TickCount64 > until - 200))
+                    if (port.Read(buffer) is > 0 and var n) _all.ImplementTerminal.Take(buffer, n);
             }
         }
 

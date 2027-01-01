@@ -709,21 +709,23 @@ function renderSectionBar() {
   for (const b of sectionBar.querySelectorAll('button[data-zone]')) // zone colour = its last section
     b.style.background = SECTION_COLORS[secs[+b.dataset.last]] || SECTION_COLORS[0];
   sectionBar.classList.toggle('locked', !iHoldControl); // dim when we can't actuate
-  renderIsobusSections();
+  const iso = statusBar && statusBar.isobus, terminal = statusBar && statusBar.terminal;
+  renderReportedSections('ISOBUS', iso && iso.sections ? iso : null);
+  renderReportedSections(terminal ? terminal.name.replace(/^\S+ /, '') : '', terminal, !!terminal && !terminal.answers);
 }
-// Under the section buttons: what the ISOBUS implement reports for its own sections
-// (PGN 240), so a section that didn't follow its command shows (#312). One cell per
-// implement section, which need not be the app's section count.
-function renderIsobusSections() {
-  const iso = statusBar && statusBar.isobus;
-  let row = sectionBar.querySelector('.sec-iso');
-  if (!iso || !iso.sections) { if (row) row.remove(); return; }
+// Under the section buttons: what the ISOBUS implement (PGN 240) or the terminal's terminal reports for its own
+// sections, so a section that didn't follow its command shows (#312). One cell per implement section, which need not
+// be the app's section count. Red while it does not answer.
+function renderReportedSections(name, iso, silent = false) {
+  const of = name === 'ISOBUS' ? 'isobus' : 'terminal';
+  let row = sectionBar.querySelector(`.sec-iso[data-of=${of}]`);
+  if (!iso) { if (row) row.remove(); return; }
   if (!row || +row.dataset.n !== iso.reported.length) {
     if (row) row.remove();
     row = document.createElement('div');
-    row.className = 'sec-iso'; row.dataset.n = iso.reported.length;
+    row.className = 'sec-iso'; row.dataset.n = iso.reported.length; row.dataset.of = of;
     const label = document.createElement('span');
-    label.className = 'sec-iso-label'; label.textContent = 'ISOBUS';
+    label.className = 'sec-iso-label'; label.textContent = name; label.setAttribute('translate', 'no');
     const cells = document.createElement('div');
     cells.className = 'sec-iso-cells';
     for (let i = 0; i < iso.reported.length; i++) {
@@ -734,6 +736,7 @@ function renderIsobusSections() {
   }
   const cells = row.querySelectorAll('.sec-iso-cell');
   for (let i = 0; i < cells.length; i++) cells[i].classList.toggle('on', !!iso.reported[i]);
+  row.classList.toggle('silent', silent);
 }
 // Bottom nav. Swap icons only on change; reflect Tick toggle state.
 function bnIcon(img, name) { const p = '/icons/' + name; if (img && !img.src.endsWith(p)) img.src = p; }

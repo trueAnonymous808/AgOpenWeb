@@ -1118,6 +1118,12 @@ public static partial class RemoteServerWiring
                             : null;
                     };
 
+                    // An implement's terminal on a serial port: what it has open, under the section buttons.
+                    var terminal = services.GetService<AgOpenWeb.Services.Interfaces.IImplementTerminal>();
+                    server.TerminalProvider = () => terminal?.Status is { On: true } sp
+                        ? new AgOpenWeb.RemoteServer.TerminalDto(terminal.Name, sp is { Answers: true, Quiet: false }, sp.Sections, sp.Open)
+                        : null;
+
                     // GPS source (#157): the incoming sentence for the GPS detail card, and
                     // "Dual GPS on but no dual heading" while real GPS is live ($PANDA with
                     // Dual on: the heading stage falls back to the single-antenna heading).

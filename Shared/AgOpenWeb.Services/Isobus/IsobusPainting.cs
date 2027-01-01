@@ -48,7 +48,8 @@ public sealed class IsobusPainting
     /// <param name="Hold">Nothing is to be painted.</param>
     /// <param name="Tell">What the operator is to be told now.</param>
     /// <param name="Alarm">Told with a sound.</param>
-    public readonly record struct Decision(ImplementSections? Sections, bool Hold, string? Tell, bool Alarm);
+    /// <param name="Shut">The sections told of now as kept shut, section 1 in bit 0.</param>
+    public readonly record struct Decision(ImplementSections? Sections, bool Hold, string? Tell, bool Alarm, ulong Shut = 0);
 
     private readonly DateTime?[] _differs = new DateTime?[64];   // since when a section's report is not what was commanded
     private readonly DateTime[] _anew = new DateTime[64];        // when it was commanded something else last
@@ -98,13 +99,14 @@ public sealed class IsobusPainting
             if (status.SectionControlEnabled && since != DateTime.MinValue && now - since >= TellAfter && (commanded & bit) != 0) shut |= bit;
         }
         bool alarm = false;
-        if ((shut & ~_told) != 0)
+        if ((shut & ~_told) == 0) shut = 0;
+        else
         {
             _told |= shut;
             alarm = true;
             tell = OperatorText.Say("The ISOBUS implement keeps section {n} shut: the map does not paint it", OperatorText.Words("n", Numbers(shut))).Wire;
         }
-        return new Decision(follow == 0 ? null : new ImplementSections(follow, status.ReportedSections & follow), false, tell, alarm);
+        return new Decision(follow == 0 ? null : new ImplementSections(follow, status.ReportedSections & follow), false, tell, alarm, shut);
     }
 
     private Decision Without(IsobusStatus status, bool inUse, DateTime now)
@@ -135,7 +137,8 @@ public sealed class IsobusPainting
         return new Decision(_silent && !_held ? _last : null, _held, tell, tell != null);
     }
 
-    private static string Numbers(ulong bits)
+    /// <summary>The sections as people number them: "1, 2, 5".</summary>
+    public static string Numbers(ulong bits)
     {
         var list = new List<int>();
         for (int i = 0; i < 64; i++) if ((bits >> i & 1) != 0) list.Add(i + 1);

@@ -70,8 +70,12 @@ public sealed class VirtualTerminalService : IVirtualTerminalService, IDisposabl
         Reconnect();
     }
 
+    // One of AgIO's serial ports: a receiver, a module or an implement is on it, no CAN adapter.
+    private bool IsTaken(string port) => _settings.Settings.SerialLinks.Any(l => l.On && l.Port == port);
+
     public void SetAdapter(string port)
     {
+        if (IsTaken(port.Trim())) return;
         _settings.Settings.VtAdapter = port.Trim();
         _settings.Save();
         Reconnect();
@@ -96,7 +100,7 @@ public sealed class VirtualTerminalService : IVirtualTerminalService, IDisposabl
 
     private string[] ListPorts()
     {
-        try { return SerialPorts.List().ToArray(); }
+        try { return SerialPorts.List().Where(p => !IsTaken(p)).ToArray(); }
         catch (Exception e)
         {
             _log?.LogDebug("VT serial ports: {Error}", e.Message);

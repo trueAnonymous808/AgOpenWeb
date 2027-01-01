@@ -1402,6 +1402,7 @@ tool.defaultSectionWidth
   app      MainViewModel.UpdateAutoTrackSelection  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      MainViewModel.UpdateIsobusPainting  (via ConfigurationStore.NumSections)
   app      MainViewModel.UpdateIsobusSectionCount  (via ConfigurationStore.NumSections)
+  app      MainViewModel.UpdateTerminal  (via ConfigurationStore.NumSections)
   app      MainViewModel.WarnSectionsWithoutRelay  (via ConfigurationStore.NumSections)
   app      MainViewModel.ctor  (via ConfigurationStore.NumSections)
   app      ModuleCommunicationService.CheckRemoteSwitches  (via ConfigurationStore.NumSections)
@@ -1429,6 +1430,7 @@ tool.defaultSectionWidth
   app      TurnPreview.Of  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      UTurnPlannerLink.KeyOf  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      UTurnPlannerLink.KeyOf  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      WebBackend.ForTerminal  (via ConfigurationStore.NumSections)
   app      YouTurnCreationService.BuildCreationInput  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      YouTurnCreationService.BuildCreationInput  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      YouTurnCreationService.BuildToolGeometry  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
@@ -1719,6 +1721,7 @@ tool.numSections
   app      MainViewModel.UpdateAutoTrackSelection  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      MainViewModel.UpdateIsobusPainting
   app      MainViewModel.UpdateIsobusSectionCount
+  app      MainViewModel.UpdateTerminal
   app      MainViewModel.WarnSectionsWithoutRelay
   app      MainViewModel.ctor
   app      ModuleCommunicationService.CheckRemoteSwitches
@@ -1744,6 +1747,7 @@ tool.numSections
   app      TurnPreview.Of  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      UTurnPlannerLink.KeyOf  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
   app      UTurnPlannerLink.KeyOf  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      WebBackend.ForTerminal
   app      YouTurnCreationService.BuildCreationInput  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
   app      YouTurnCreationService.BuildCreationInput  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      YouTurnCreationService.BuildToolGeometry  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)

@@ -224,6 +224,20 @@ public sealed class WebBackend
         sp.GetService<IFieldService>()?.FlushWrites(TimeSpan.FromSeconds(5));
     }
 
+    /// <summary>What an implement's terminal is told besides the sections: how many there are, and the speed as the GPS has it, not
+    /// rounded as in the modules' messages. A short gap in the positions does not stop the implement; after a second the speed is
+    /// one that nobody knows. Asked from one thread.</summary>
+    internal static Func<(int Sections, double Speed, bool SpeedKnown)> ForTerminal(ConfigurationStore config, IGpsService gps, IAutoSteerService steer)
+    {
+        long good = long.MinValue;
+        return () =>
+        {
+            long now = Environment.TickCount64;
+            if (gps.IsGpsDataOk() && !gps.HasNoPosition) good = now;
+            return (config.NumSections, steer.LatestSnapshot?.Speed ?? 0, good != long.MinValue && now - good < 1000);
+        };
+    }
+
     /// <summary>Wire cross-referencing services after the container is built: the
     /// AutoSteerService into UdpCommunicationService for the zero-copy GPS→steering path, the
     /// services AutoSteer reads, the control tick's work into the control loop and the loop's rate
@@ -250,5 +264,7 @@ public sealed class WebBackend
             if (sp.GetRequiredService<ISectionControlService>() is Services.Section.SectionControlService scsConcrete)
                 scsConcrete.TickHz = controlLoop.FrequencyHz;
         }
+        if (sp.GetService<AgOpenWeb.Services.Serial.SerialLinks>() is { } serial)
+            serial.Implement = ForTerminal(sp.GetRequiredService<ConfigurationStore>(), sp.GetRequiredService<IGpsService>(), sp.GetRequiredService<IAutoSteerService>());
     }
 }

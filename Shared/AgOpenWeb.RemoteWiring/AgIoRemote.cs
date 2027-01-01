@@ -61,10 +61,10 @@ public sealed class AgIoRemote
             case "upd.stick": return _update.FromStick();
             case "upd.drop": return _update.Drop();
             case "com.look": return _serial.Look();
-            case "com.set":   // use|port|baud|on
+            case "com.set":   // use|port|baud|on, and |terminal for the implement's
                 string[] s = arg.Split('|');
-                return s.Length == 4 && int.TryParse(s[2], NumberStyles.None, CultureInfo.InvariantCulture, out int baud)
-                    && _serial.Set(s[0], s[1], baud, s[3] == "1");
+                return s.Length is 4 or 5 && int.TryParse(s[2], NumberStyles.None, CultureInfo.InvariantCulture, out int baud)
+                    && _serial.Set(s[0], s[1], baud, s[3] == "1", s.Length == 5 ? s[4] : "");
             case "com.channel": return _serial.SetFrequency(arg);
             case "com.watch":   // from|port|baud: opens the port, so it is not for looking only
                 string[] m = arg.Split('|');

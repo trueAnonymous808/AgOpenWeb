@@ -170,7 +170,7 @@ const AgIo = (() => {
   $('ai-address').onchange = () => act('iso.choose', $('ai-adapter').value + '|1|' + $('ai-address').value);
 
   // ---- the serial ports ----
-  const LINKS = { gps: tr('GPS receiver'), steer: tr('Steer module'), machine: tr('Machine module'), imu: tr('IMU module'), rtcm: tr('Corrections out'), radio: tr('Correction radio') };
+  const LINKS = { gps: tr('GPS receiver'), steer: tr('Steer module'), machine: tr('Machine module'), imu: tr('IMU module'), rtcm: tr('Corrections out'), radio: tr('Correction radio'), terminal: tr('Implement terminal') };
   const kb = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' kB' : (n / 1048576).toFixed(1) + ' MB';
   const com = {
     panel: 'agiocom', rows: {}, next: 0, on: false,
@@ -179,13 +179,15 @@ const AgIo = (() => {
       const port = document.createElement('select'), baud = document.createElement('select'), on = document.createElement('button'), note = document.createElement('small');
       box.className = 'am-row'; dot.className = 'nio-dot'; name.className = 'nio-mod'; name.textContent = LINKS[use];
       for (const s of [port, baud]) { s.className = 'cfg-sel'; s.setAttribute('translate', 'no'); }
-      port.title = tr('Port'); baud.title = tr('Baud rate');
+      const kinds = use === 'terminal';   // the implement's: which one it is, in the place of the speed
+      port.title = tr('Port'); baud.title = kinds ? tr('Implement terminal') : tr('Baud rate');
       on.className = 'cfg-act';
-      box.append(dot, name, port, baud, on, note);
+      box.append(dot, name, ...(kinds ? [baud, port] : [port, baud]), on, note);
+      box.classList.toggle('wide', kinds);
       const set = async isOn => {
         port.blur(); baud.blur();
-        const done = await ask('com.set', [use, port.value, baud.value || 0, isOn ? 1 : 0].join('|'));
-        if (isOn && done === false) showToast(T(port.value ? tr('Another line uses this port already') : tr('Choose a port first')));
+        const done = await ask('com.set', (kinds ? [use, port.value, 0, isOn ? 1 : 0, baud.value] : [use, port.value, baud.value || 0, isOn ? 1 : 0]).join('|'));
+        if (isOn && done === false) showToast(T(kinds && !baud.value ? tr('Choose the terminal first') : port.value ? tr('Another line uses this port already') : tr('Choose a port first')));
         com.look();
       };
       const isOn = () => on.classList.contains('active');
@@ -204,9 +206,9 @@ const AgIo = (() => {
         const ports = s.ports.includes(l.port) || !l.port ? s.ports : [l.port, ...s.ports];   // unplugged now
         options(r.port, [['', '—'], ...ports.map(p => [p, p])]);
         const speeds = [...new Set([...s.bauds, ...(l.baud ? [l.baud] : [])])].sort((a, b) => a - b).map(b => [b, String(b)]);
-        options(r.baud, l.use === 'rtcm' || l.use === 'radio' ? speeds : [[0, T(tr('Automatic'))], ...speeds]);
+        options(r.baud, l.use === 'terminal' ? [['', '—'], ...s.terminals.map(t => [t.id, t.name + ' – ' + (t.seen ? T(tr('seen working by others')) : T(tr('not tried yet')))])] : l.use === 'rtcm' || l.use === 'radio' ? speeds : [[0, T(tr('Automatic'))], ...speeds]);
         if (document.activeElement !== r.port) r.port.value = l.port;
-        if (document.activeElement !== r.baud) r.baud.value = l.baud;
+        if (document.activeElement !== r.baud) r.baud.value = l.use === 'terminal' ? l.terminal : l.baud;
         r.on.textContent = l.on ? tr('On') : tr('Off');
         r.on.classList.toggle('active', l.on);
         r.port.disabled = r.baud.disabled = r.on.disabled = !iHoldControl || !s.supported;

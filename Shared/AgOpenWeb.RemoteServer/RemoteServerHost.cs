@@ -286,6 +286,14 @@ public sealed class RemoteServerHost
     }
     private Func<IsobusDto?>? _isobusProvider;
 
+    /// <summary>An implement's terminal for the status frame; null while none is switched on.</summary>
+    public Func<TerminalDto?>? TerminalProvider
+    {
+        get => _broadcaster?.Projector.TerminalProvider;
+        set { _terminalProvider = value; if (_broadcaster is not null) _broadcaster.Projector.TerminalProvider = value; }
+    }
+    private Func<TerminalDto?>? _terminalProvider;
+
     /// <summary>The field data card's numbers for the status frame (#321); null with no
     /// field open.</summary>
     public Func<FieldDataDto?>? FieldDataProvider
@@ -431,6 +439,7 @@ public sealed class RemoteServerHost
         _broadcaster.Projector.HeadingChartProvider = _headingChartProvider;
         _broadcaster.Projector.GpsSourceProvider = _gpsSourceProvider;
         _broadcaster.Projector.IsobusProvider = _isobusProvider;
+        _broadcaster.Projector.TerminalProvider = _terminalProvider;
         _broadcaster.Projector.FieldDataProvider = _fieldDataProvider;
         _broadcaster.Projector.SystemDataProvider = _systemDataProvider;
         _broadcaster.Projector.DataQualityProvider = _dataQualityProvider;

@@ -362,12 +362,14 @@ body.maptap #ck { cursor: crosshair; }
 #sectionbar .sec-row { display: flex; gap: 3px; }
 #sectionbar .sec-btn { width: 46px; height: 40px; border: 2px solid var(--bg-sunken); border-radius: 0;
   color: #202020; font: 700 13px system-ui, sans-serif; cursor: pointer; padding: 0; }
-/* What the ISOBUS implement reports for its own sections, under the buttons (#312). */
+/* What the ISOBUS implement or the implement reports for its own sections, under the buttons (#312); red: it does not answer. */
 #sectionbar .sec-iso { display: flex; align-items: center; gap: 6px; align-self: stretch; }
-#sectionbar .sec-iso-label { color: var(--text-muted); font: 600 10px system-ui, sans-serif; }
+#sectionbar .sec-iso-label { color: #fff; text-shadow: 0 0 3px #000, 0 0 2px #000; font: 600 12px system-ui, sans-serif; }
 #sectionbar .sec-iso-cells { display: flex; gap: 2px; flex: 1; }
 #sectionbar .sec-iso-cell { flex: 1 1 0; min-width: 3px; height: 8px; background: #5a5a5a; }
 #sectionbar .sec-iso-cell.on { background: #39FF6A; }
+#sectionbar .sec-iso.silent .sec-iso-cells { min-height: 8px; }
+#sectionbar .sec-iso.silent .sec-iso-cells, #sectionbar .sec-iso.silent .sec-iso-cell { background: #ff3b30; }
 /* Bottom nav — field-tools toolbar + Flags/AB-line flyouts. */
 #bottomnav { position: relative; display: none; pointer-events: auto;
   -webkit-user-select: none; user-select: none; }

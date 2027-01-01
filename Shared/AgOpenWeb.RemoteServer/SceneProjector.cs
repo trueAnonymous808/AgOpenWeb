@@ -53,6 +53,8 @@ public sealed class SceneProjector : System.IDisposable
     public System.Func<(string Sentence, bool DualHeadingMissing)>? GpsSourceProvider { get; set; }
     // ISOBUS task controller heartbeat (#312). Host-supplied; null while none is heard.
     public System.Func<IsobusDto?>? IsobusProvider { get; set; }
+    // An implement's terminal on a serial port. Host-supplied; null while none is switched on.
+    public System.Func<TerminalDto?>? TerminalProvider { get; set; }
     // Field data card (#321). Host-supplied; null with no field open.
     public System.Func<FieldDataDto?>? FieldDataProvider { get; set; }
     // System Data card (Network IO → GPS): attitude, heading sources, sentence rate and the
@@ -557,7 +559,8 @@ public sealed class SceneProjector : System.IDisposable
             c.IsReceiverLost,
             c.IsReceiverWithoutPosition,
             // The control loop's delivered rate (dev overlay TICK, the dump).
-            loopHz, loopTargetHz, loopWorstMs, loopStalled);
+            loopHz, loopTargetHz, loopWorstMs, loopStalled,
+            TerminalProvider?.Invoke());
     }
 
     // The NTRIP session for the Network IO card, read live for every status frame.
