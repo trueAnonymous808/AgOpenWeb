@@ -8,9 +8,9 @@ using AgOpenWeb.Services.Serial;
 namespace AgOpenWeb.Services.Tests.Serial;
 
 /// <summary>
-/// A terminal that speaks ASD ("GPS Control") at the other end of a cable: it answers each question, and says nothing by itself.
-/// The frames and the rate as they were seen on an Amazone Amados, the sections as another program sends them to a QUANTRON; a real
-/// QUANTRON-E2 was not there to compare.
+/// A terminal that speaks ASD ("GPS Control") at the other end of a cable: it answers each question, and says nothing by itself but
+/// what it is when it is greeted. What it says, the rate and the number and widths of its sections, is as a real QUANTRON-E2 said it;
+/// how it takes an order is as it was seen on an Amazone Amados (the rate) and as another program sends it (the sections).
 /// </summary>
 internal sealed class EmulatedAsd : IHostSerialPort
 {
@@ -20,6 +20,8 @@ internal sealed class EmulatedAsd : IHostSerialPort
     private readonly bool[] _open = new bool[16];
     private readonly double[] _sides = [200, 200];
     private bool _greeted;
+    /// <summary>How many sections it says it has when it is greeted; 0: it does not say.</summary>
+    public int Has = 8;
     public int Opened, OpenNow, Baud;
     public volatile bool Unplugged, Mute, NoSections, OnlySides, NoRate, Deaf, Echo;
     /// <summary>It keeps to rates of its own (rounded, or the most it can).</summary>
@@ -77,7 +79,7 @@ internal sealed class EmulatedAsd : IHostSerialPort
         if (Unframed(wire) is not { } q) { _heard.Add([0xEE, .. wire]); return; }
         _heard.Add(q);
         if (Mute) return;
-        if (q is [1, 3, 2, 8, 1]) { _greeted = true; Say(0, 3, [1, 0]); return; }
+        if (q is [1, 3, 2, 8, 1]) { _greeted = true; SayWhatItIs(); Say(0, 3, [8, 1]); return; }
         if (!_greeted) return;
         switch (q)
         {
@@ -101,6 +103,19 @@ internal sealed class EmulatedAsd : IHostSerialPort
             case [0x50, 2, 3, 5, 0, 0] when !Unknown.Contains(q[0]): Say(0x50, 1, [5, 0, .. BitConverter.GetBytes(Speed)]); return;   // (seen without the third byte)
             default: Say(0, 4, [q[0], q[1], 1]); return;
         }
+    }
+
+    // All that before it greets back, as the QUANTRON-E2 does it.
+    private void SayWhatItIs()
+    {
+        Say(0x45, 1, [5, 0, 0, 0, 0, 0]);
+        Say(0x46, 1, [5, 0, 0x33, 0xC6, 0xFF, 0xFF]);
+        Say(0x25, 1, [5, 0, 0x5C, 0x76, 0, 0]);
+        Say(0x35, 1, [5, 0, 0x2C, 1, 0, 0]);
+        Say(0x40, 1, [5, 0, 0, .. BitConverter.GetBytes(Width)]);
+        if (Has == 0) return;
+        Say(0x54, 1, [5, 0, (byte)Has]);
+        for (int i = 1; i <= Has; i++) Say(0x40, 1, [5, 0, (byte)i, .. BitConverter.GetBytes(Width / Has)]);
     }
 
     private byte Bits(int from) => (byte)Enumerable.Range(0, 8).Sum(i => _open[from + i] ? 1 << i : 0);

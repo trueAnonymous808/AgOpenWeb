@@ -39,6 +39,8 @@ public interface ITerminalProtocol
     /// <summary>The orders that set the rate, in kg/ha: the first that it takes counts, each of one or more frames. Empty: this
     /// terminal takes none, or nobody knows how.</summary>
     IReadOnlyList<IReadOnlyList<byte[]>> RateOrders(double kgHa) => [];
+    /// <summary>Which rate is set there? It must do nothing but answer.</summary>
+    byte[] AskRate() => Alive();
     /// <summary>One of them goes out now: what comes in next answers nothing that was asked before.</summary>
     void RateOrderGoes() { }
     /// <summary>The next question for what else it can say; null: there is nothing else, or it says it by itself. It must do nothing but answer.</summary>
@@ -58,13 +60,13 @@ public static class TerminalKinds
 {
     public static readonly IReadOnlyList<TerminalKind> All =
     [
-        ByAsd("kuhn-quantron-a-asd", "Kuhn QUANTRON-A (GPS Control VRA)"),
+        ByAsd("kuhn-quantron-a-asd", "Kuhn QUANTRON-A (GPS Control)"),
         Of("kuhn-quantron-a", "Kuhn QUANTRON-A (TUVR)", false),
-        ByAsd("kuhn-quantron-e2-asd", "Kuhn QUANTRON-E2 (GPS Control VRA)"),
+        ByAsd("kuhn-quantron-e2-asd", "Kuhn QUANTRON-E2 (GPS Control)"),
         Of("kuhn-quantron-e2", "Kuhn QUANTRON-E2 (TUVR)", false),
-        ByAsd("rauch-quantron-a-asd", "Rauch QUANTRON-A (GPS Control VRA)"),
+        ByAsd("rauch-quantron-a-asd", "Rauch QUANTRON-A (GPS Control)"),
         Of("rauch-quantron-a", "Rauch QUANTRON-A (TUVR)", true),
-        ByAsd("rauch-quantron-e2-asd", "Rauch QUANTRON-E2 (GPS Control VRA)"),
+        ByAsd("rauch-quantron-e2-asd", "Rauch QUANTRON-E2 (GPS Control)"),
         Of("rauch-quantron-e2", "Rauch QUANTRON-E2 (TUVR)", false),
         Of("vaderstad-controlstation", "V\u00e4derstad ControlStation", false) with { Sort = ImplementSort.Seeder },
     ];
@@ -76,7 +78,7 @@ public static class TerminalKinds
     public static readonly IReadOnlyList<TerminalKind> Found =
     [
         new("tuvr", "TUVR", true, Tuvr.Baud, () => new TuvrProtocol(), ImplementSort.Unknown),
-        new("asd", "GPS Control VRA", false, Asd.Baud, () => new AsdProtocol(), ImplementSort.Unknown),
+        new("asd", "GPS Control", false, Asd.Baud, () => new AsdProtocol(), ImplementSort.Unknown),
     ];
 
     /// <summary>The ones a setting stands for; none: it is not known here.</summary>

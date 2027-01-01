@@ -138,7 +138,7 @@ public class ImplementTerminalTests
         Assert.That(_q.Heard.Take(3).Select(h => (int)h.Function), Is.EqualTo(new[] { 0, 0x80, 6 }));
         Assert.That(_q.Orders, Is.EqualTo(new[] { "8:00000000", "8:11110000", "8:11110000" }).Or.EqualTo(new[] { "8:00000000", "8:11110000" }));
         Assert.That(_q.Sections, Is.EqualTo("11110000"));
-        Assert.That(_t.Status, Is.EqualTo(new AgOpenWeb.Services.Interfaces.TerminalStatus(true, true, false, 8, 0b1111, 0b1111, Sort: AgOpenWeb.Services.Interfaces.ImplementSort.Spreader)));
+        Assert.That(_t.Status, Is.EqualTo(new AgOpenWeb.Services.Interfaces.TerminalStatus(true, true, false, 8, 0b1111, 0b1111, 200, Sort: AgOpenWeb.Services.Interfaces.ImplementSort.Spreader)));
     }
 
     [Test]
@@ -425,5 +425,80 @@ public class ImplementTerminalTests
         Run(1500);
         Assert.That(_t.Status.Open, Is.EqualTo(ulong.MaxValue ^ 1));
         Assert.That(_q.Sections, Is.EqualTo("0" + new string('1', 63)));
+    }
+
+    // ---- the rate ----
+
+    [Test]
+    public void The_real_ones_words_for_the_rate_and_for_what_it_does_not_know()
+    {
+        var p = new TuvrProtocol();
+        p.Begin();
+        Assert.That(Convert.ToHexString(p.AskRate()), Is.EqualTo("108EAA05AF001003"));
+        byte[] said = Convert.FromHexString("108FAA05D0390000B8011003");   // (a QUANTRON-E2 with 1480 kg/ha set, 2027-01-01)
+        Assert.That(p.Take(said, said.Length), Is.EqualTo(new[] { new TerminalAnswer(Rate: 1480) }));
+        byte[] no = Convert.FromHexString("108FAAE00310108EAA09B300010395031003"), unasked = Convert.FromHexString("108FAA5501060500000000808B011003");
+        Assert.That(p.Take(no, no.Length), Is.EqualTo(new[] { new TerminalAnswer() }), "a refusal");
+        Assert.That(p.Take(unasked, unasked.Length), Is.EqualTo(new[] { new TerminalAnswer() }), "a word of the other language");
+    }
+
+    [Test]
+    public void The_rate_set_at_the_terminal_is_shown_and_never_written_unasked()
+    {
+        Working();
+        Run(1500);
+        Assert.That(_t.Status.Rate, Is.EqualTo(200));
+        _q.Rate = 239.5;
+        Run(1500);
+        Assert.That(_t.Status.Rate, Is.EqualTo(239.5));
+        Assert.That(_q.Rates, Is.Empty);
+        int asked = _q.Heard.Count(h => h.Function == 5);
+        Run(10_000);
+        Assert.That(_q.Heard.Count(h => h.Function == 5) - asked, Is.InRange(8, 12), "once a second");
+    }
+
+    [Test]
+    public void A_rate_set_here_counts_when_the_terminal_says_it()
+    {
+        Working();
+        Run(1500);
+        Assert.That(_t.SetRate(250), Is.True);
+        Run(1000);
+        Assert.That(_q.Rate, Is.EqualTo(250));
+        Assert.That((_t.Status.Rate, _t.Status.RateOrdered), Is.EqualTo(((double?)250, (double?)null)));
+        Run(10_000);
+        Assert.That(_q.Rates, Is.EqualTo(new[] { 250.0 }), "once");
+        Assert.That(_t.TakeRefusedRate(), Is.Null);
+    }
+
+    [Test]
+    public void A_rate_it_does_not_take_is_told_and_not_tried_for_ever()
+    {
+        Working();
+        Run(1500);
+        _q.KeepsRate = true;
+        _t.SetRate(250);
+        Run(10_000);
+        Assert.That(_t.TakeRefusedRate(), Is.EqualTo(new AgOpenWeb.Services.Interfaces.RateRefused(250, 200)));
+        Assert.That(_q.Rates, Has.Length.EqualTo(2));
+        _q.KeepsRate = false;
+        _q.Takes = r => r / 10;
+        _t.SetRate(300);
+        Run(10_000);
+        Assert.That(_t.TakeRefusedRate(), Is.EqualTo(new AgOpenWeb.Services.Interfaces.RateRefused(300, 30)), "never taken for set");
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void One_that_does_not_know_the_rate_is_not_asked_for_it_for_ever(bool refuses)
+    {
+        _q.RefusesRate = refuses;
+        _q.NoRate = !refuses;
+        Working();
+        Run(20_000);
+        Assert.That(_q.Heard.Count(h => h.Function == 5), Is.EqualTo(3));
+        Assert.That(_t.Status.Rate, Is.Null);
+        Assert.That(_t.SetRate(250), Is.False);
+        Assert.That(_t.Status.Answers, Is.True);
     }
 }

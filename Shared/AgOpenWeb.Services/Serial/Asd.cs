@@ -11,15 +11,16 @@ namespace AgOpenWeb.Services.Serial;
 /// <summary>
 /// The frames of ASD, the serial protocol a QUANTRON calls "GPS Control", 19200 8N1: 0x02, what it is about, what is to be done
 /// with it, the length of the data, the data, a checksum, 0x04. Everything between the first and the last byte adds up to 0;
-/// 0x02, 0x04 and 0x10 in there have a 0x10 before them. What was seen of it: the frames, the greeting and the rate on an Amazone
-/// Amados; the sections by what another program sends to a QUANTRON (Docs/IMPLEMENT_TERMINAL.md).
+/// 0x02, 0x04 and 0x10 in there have a 0x10 before them. What was seen of it: on a QUANTRON-E2 the greeting, the rate it says and
+/// the number of its sections; the order for the rate on an Amazone Amados; the order for the sections by what another program sends to a
+/// QUANTRON (Docs/IMPLEMENT_TERMINAL.md).
 /// </summary>
 public static class Asd
 {
     public const int Baud = 19200;
-    /// <summary>What a frame is about: the rate that is set, the sections; what it only says: the way (m), the rate that comes out (kg/ha), the
+    /// <summary>What a frame is about: the rate that is set, the sections; what it only says: how many sections it has, the way (m), the rate that comes out (kg/ha), the
     /// area (10 m²), the width it works at (m), its speed (km/h).</summary>
-    public const byte Rate = 0x00, Sections = 0x55, Way = 0x10, Actual = 0x20, Area = 0x30, Width = 0x40, Speed = 0x50;
+    public const byte Rate = 0x00, Sections = 0x55, HowMany = 0x54, Way = 0x10, Actual = 0x20, Area = 0x30, Width = 0x40, Speed = 0x50;
     /// <summary>What is done with it: it is set (or said, in an answer), asked for, a greeting, refused.</summary>
     public const byte Set = 1, Ask = 2, Hello = 3, Refused = 4;
     private const byte First = 0x02, Last = 0x04, Mark = 0x10;
@@ -95,8 +96,7 @@ public static class Asd
     }
 }
 
-/// <summary>ASD as an implement terminal speaks it: sections and rate. It takes no speed, and does not say how many sections it
-/// has.</summary>
+/// <summary>ASD as an implement terminal speaks it: sections and rate. It takes no speed.</summary>
 public sealed class AsdProtocol : ITerminalProtocol
 {
     /// <summary>More do not fit into what was seen of the order for the sections.</summary>
@@ -107,6 +107,7 @@ public sealed class AsdProtocol : ITerminalProtocol
     private Asd.Answers _answers = new();
     private bool _there;    // it has greeted back: what comes is from it, and not our own words heard back
     private int _ordered;   // how many sections it was told last
+    private int _has;       // ... and how many it has: said before it greets back, and not by each terminal (0)
     private int _asked = Nothing;   // what it was asked last: a value is said only when asked for. An order of ours that came back
     private const int Nothing = -1; // on the cable looks like one, and must never pass for the terminal having taken it
     private static readonly byte[] Sayings = [Asd.Actual, Asd.Width, Asd.Speed, Asd.Area, Asd.Way];
@@ -120,7 +121,7 @@ public sealed class AsdProtocol : ITerminalProtocol
     {
         _answers = new Asd.Answers();
         _there = false;
-        _ordered = 0;
+        _ordered = _has = 0;
         _asked = Nothing;
         Array.Clear(_unsaid);
     }
@@ -178,6 +179,7 @@ public sealed class AsdProtocol : ITerminalProtocol
         foreach (var (thing, deed, data) in _answers.Take(bytes, count))
         {
             _there |= thing == Asd.Rate && deed == Asd.Hello;
+            if (thing == Asd.HowMany && deed == Asd.Set && data.Length == 3) _has = Math.Min((int)data[2], MostSections);
             if (!_there) continue;
             switch (thing, deed)
             {
@@ -186,9 +188,9 @@ public sealed class AsdProtocol : ITerminalProtocol
                     float rate = BitConverter.ToSingle(data, 3);
                     found.Add(new TerminalAnswer(Rate: rate is >= 0 and < 100_000 ? rate : null));
                     break;
-                case (Asd.Sections, Asd.Set) when _asked == Asd.Sections && data.Length == 6 && _ordered > 0:
+                case (Asd.Sections, Asd.Set) when _asked == Asd.Sections && data.Length == 6 && _has + _ordered > 0:
                     _asked = Nothing;
-                    found.Add(new TerminalAnswer(Sections: (_ordered, data[2] | (ulong)data[3] << 8)));
+                    found.Add(new TerminalAnswer(Sections: (_has > 0 ? _has : _ordered, data[2] | (ulong)data[3] << 8)));
                     break;
                 case (_, Asd.Set) when thing == _asked && Array.IndexOf(Sayings, thing) is >= 0 and var k && data.Length >= 6:
                     _asked = Nothing;

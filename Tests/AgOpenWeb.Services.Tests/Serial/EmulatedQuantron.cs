@@ -10,7 +10,8 @@ namespace AgOpenWeb.Services.Tests.Serial;
 /// <summary>
 /// An implement's terminal on the other end of the cable, with its own reading and writing of TUVR (none of the program's), so
 /// that a mistake made twice shows. It takes orders for its sections only once it was told who we are, and only while its
-/// master switch is on; it says what it has open when asked, after an order, and when the driver switches one.
+/// master switch is on; it says what it has open when asked, after an order, and when the driver switches one. It says the rate
+/// as a real QUANTRON-E2 said it, and refuses what it does not know as that one did; that it takes a rate is not seen yet.
 /// </summary>
 internal sealed class EmulatedQuantron : IHostSerialPort
 {
@@ -21,6 +22,12 @@ internal sealed class EmulatedQuantron : IHostSerialPort
     private bool _greeted;
     public int Opened, OpenNow, Baud, Questions;
     public volatile bool Unplugged, Mute, SaysNoSections;
+    /// <summary>What it makes of the question for the rate: nothing at all; a refusal; and it says it but takes none.</summary>
+    public volatile bool NoRate, RefusesRate, KeepsRate;
+    /// <summary>The rate that is set there, kg/ha, and what it makes of one it is told.</summary>
+    public double Rate = 200;
+    public Func<double, double> Takes = r => r;
+    public double[] Rates => Heard.Where(h => h.Function == 5 && h.Data.Length == 4).Select(h => BitConverter.ToUInt32(h.Data, 0) / 10.0).ToArray();
     private readonly List<byte[]> _noise = new();
     /// <summary>What came at a speed that is not its own.</summary>
     public IReadOnlyList<byte[]> Noise { get { lock (_sync) return _noise.ToArray(); } }
@@ -126,6 +133,12 @@ internal sealed class EmulatedQuantron : IHostSerialPort
             case 0x80:
                 _greeted = data is [1, 0, 0, 0, 1, 4, 0, 0, 2, 0];
                 break;
+            case 5 when NoRate: break;
+            case 5 when RefusesRate || data.Length == 4 && KeepsRate: Refuse(wire); break;
+            case 5:
+                if (data.Length == 4) Rate = Takes(BitConverter.ToUInt32(data, 0) / 10.0);
+                Say(5, BitConverter.GetBytes((uint)Math.Round(Rate * 10)));
+                break;
             case 6 when data.Length == 0: SaySections(); break;
             case 6:
                 string order = Text(data)[(Text(data).IndexOf(':') + 1)..];
@@ -138,6 +151,8 @@ internal sealed class EmulatedQuantron : IHostSerialPort
                 break;
         }
     }
+
+    private void Refuse(byte[] wire) => Say(0xE0, [3, .. wire]);
 
     private void SaySections()
     {

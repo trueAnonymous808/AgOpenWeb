@@ -4,31 +4,41 @@ AgOpenWeb can switch the sections of an implement through the implement's own te
 for example), give that terminal the GPS speed or the application rate, and show in a window of its own all that the
 terminal says. The two talk over an ordinary RS232 cable. It works the same on Windows, on Linux and on AgOpenOS.
 
-**Nothing here was tried on a real implement by us.** It was tested with a program that plays the terminal. What others
-have seen working is marked below, and in the list in AgOpenWeb.
+**Nothing here was tried on a working implement by us.** It was tested with a program that plays the terminal, and a real
+QUANTRON-E2 has answered it on a bench. What others have seen working is marked below, and in the list in AgOpenWeb.
 
 | Terminal | Protocol | Seen working |
 |---|---|---|
 | Rauch QUANTRON-A | TUVR | by others, in a [video](https://www.youtube.com/shorts/zL7RpgMYk8s) |
-| Rauch QUANTRON-E2 | TUVR | not yet; its manual lists TUVR for section control and GPS speed with a terminal of another maker |
-| Rauch QUANTRON-A, QUANTRON-E2 | GPS Control VRA (ASD) | not yet |
+| Rauch QUANTRON-E2 | TUVR | it answers, see below; no section was opened with it yet |
+| Rauch QUANTRON-E2 | GPS Control (ASD) | it answers, see below; no section was opened with it yet |
+| Rauch QUANTRON-A | GPS Control (ASD) | not yet |
 | Kuhn QUANTRON-A, QUANTRON-E2 | TUVR | not yet |
-| Kuhn QUANTRON-A, QUANTRON-E2 | GPS Control VRA (ASD) | not yet |
+| Kuhn QUANTRON-A, QUANTRON-E2 | GPS Control (ASD) | not yet |
 | Väderstad ControlStation (Rapid) | TUVR | not yet |
+
+**What a real QUANTRON-E2 said** (on a bench, without the spreader, 2027-01-01): in both protocols it answers within a few milliseconds,
+says the rate that is set exactly as it was typed in there (three different ones each), and says that it has four sections; with GPS
+Control also how wide each of them is (3.8, 3.2, 3.2 and 3.8 m, together the 14 m that were set). It took the order to shut all
+sections (TUVR). **Not tried on it yet:** opening a section, setting the rate from outside, and the GPS speed.
 
 ## Which of the two for a QUANTRON
 
-| | TUVR | GPS Control VRA |
+| | TUVR | GPS Control |
 |---|---|---|
 | Sections switched by AgOpenWeb | yes | yes |
 | GPS speed from AgOpenWeb | yes | **no**: the terminal takes the speed from its own wheel or radar signal |
-| Application rate set in AgOpenWeb | no: how it is done is not public | yes |
-| Number of sections checked | yes | no: the terminal does not say how many it has; at most 16 |
-| How sure | others have switched sections with it on a QUANTRON-A | the frames and the rate were seen on a terminal of another maker; the sections on none |
+| Application rate shown in AgOpenWeb | yes | yes |
+| Application rate set in AgOpenWeb | sent, but nobody has seen a terminal take it yet | sent; seen taken by a terminal of another maker |
+| Number of sections checked | yes | yes; at most 16 |
+| How sure | others have switched sections with it on a QUANTRON-A | the order for the sections was seen on none |
+
+A rate counts as set only when the terminal itself says the new one; otherwise AgOpenWeb tells you, and you set it at the terminal.
 
 Only one of them works at a time: what is chosen in AgOpenWeb and what is ticked at the terminal have to be the same. Begin with
-TUVR. Take GPS Control VRA when you want to set the rate from AgOpenWeb and the spreader has its own speed signal. RAUCH names
-QUANTRON-A 3.40.00 and QUANTRON-E2 3.03.00 as the oldest versions for it.
+TUVR. Take GPS Control when the spreader has its own speed signal. Some terminals have a line **GPS Control VRA** as well, which the
+manual gives for a rate set from outside: tick that one where there is one (RAUCH names QUANTRON-A 3.40.00 and QUANTRON-E2 3.03.00
+as the oldest versions for it). A QUANTRON-E2 without it says its rate with the plain **GPS Control** too.
 
 ## What you need
 
@@ -48,8 +58,8 @@ Connect nothing else. Check the pin numbers in your terminal's own manual, and w
 
 ## At the implement's terminal
 
-On a QUANTRON: in **System/Test > data transfer** tick **TUVR** and **GPS km/h**, or **GPS Control VRA**, whichever you chose. The
-names may differ a little between versions. For GPS Control VRA the kind of section control there has to be by distance or
+On a QUANTRON: in **System/Test > data transfer** tick **TUVR** and **GPS km/h**, or **GPS Control** (**GPS Control VRA** where there is one), whichever you chose. The
+names may differ a little between versions. For GPS Control the kind of section control there has to be by distance or
 length (DIST./LENGTH).
 
 ## In AgOpenWeb
@@ -85,7 +95,7 @@ asked whether it is there. After the cable was pulled, the connection comes back
   same with all sections.
 - When the terminal stops answering, AgOpenWeb says so, the row turns red and the map paints nothing until it answers
   again. To work without the terminal, switch its line off under COM ports.
-- AgOpenWeb tells you when the terminal has another number of sections than your implement (not with GPS Control VRA).
+- AgOpenWeb tells you when the terminal has another number of sections than your implement.
 - All sections are switched off when the connection starts, when you close the field, when the GPS is lost and when
   AgOpenWeb is closed. Without a GPS speed the terminal is told that the speed is not valid (TUVR).
 
@@ -103,16 +113,17 @@ with ⤢.
 - **Auto** and **Manual** are the two master switches; **Stop** switches all sections off.
 - The rest is what the terminal says, as far as it says it:
 
-| | TUVR | GPS Control VRA |
+| | TUVR | GPS Control |
 |---|---|---|
 | Sections | yes | yes |
-| Rate set, and the rate coming out now | no | yes |
+| Rate set | yes | yes |
+| Rate coming out now | no | yes |
 | Working width, speed, area and distance of the terminal's own counters | no | yes |
 
 - **Put out since the field was opened** is reckoned here from the worked area and the rate. It is not weighed: take the
   terminal's own counter or a scale for the books.
 
-### The rate (GPS Control VRA)
+### The rate
 
 - The button beside that row shows the rate that is set at the terminal. Tap it, type another one and tap **Set**. It is one rate
   for the whole implement and the whole field.
@@ -132,15 +143,13 @@ implement does then is up to its terminal. **Find that out with an empty hopper*
 2. Connect, switch the line on and wait until its dot is green.
 3. Switch each section on and off by its button in AgOpenWeb. Watch the terminal and the row under the buttons.
 4. Shut a section at the terminal. Its button in AgOpenWeb has to go off.
-5. Drive a little and compare the speed on the terminal with the speed on the screen. With GPS Control VRA set another rate
-   instead, and look at the terminal itself whether it has it.
+5. Drive a little and compare the speed on the terminal with the speed on the screen. With GPS Control the terminal
+   has its own speed. Then set another rate, and look at the terminal itself whether it has it.
 6. Pull the cable with sections open and see what the implement does.
 7. Only then try it with fertiliser or seed.
 
 On a bench without GPS the simulator does for steps 2 to 4 and 6: it switches the implement and gives it the speed like a real
 drive. Switch the line off under COM ports before you play with the simulator at any other time.
-
-With TUVR the rate is set at the terminal as before: AgOpenWeb does not change it.
 
 ## What a spreader needs to know
 

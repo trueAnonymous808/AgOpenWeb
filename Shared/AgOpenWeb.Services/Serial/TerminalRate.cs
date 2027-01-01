@@ -69,7 +69,7 @@ internal sealed class TerminalRate
         }
         if (now - _asked < AskEvery) return null;
         _asked = now;
-        return talk.Alive();   // (the question for the rate, where there is one)
+        return talk.AskRate();
     }
 
     private void NextWay()

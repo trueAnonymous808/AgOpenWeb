@@ -104,7 +104,7 @@ public class ImplementTerminalLinkTests
         Until(() => _q.Speeds.Length > 2, "the speed");
         Assert.That(_q.Baud, Is.EqualTo(38400));
         Assert.That(_q.Speeds[^1], Is.EqualTo((2500u, (byte)1)));
-        Assert.That(_q.Heard.Select(h => (int)h.Function).Distinct(), Is.EquivalentTo(new[] { 0, 0x80, 6, 0x81 }), "only what it understands: no PGN, no correction");
+        Assert.That(_q.Heard.Select(h => (int)h.Function).Distinct(), Is.EquivalentTo(new[] { 0, 0x80, 5, 6, 0x81 }), "only what it understands: no PGN, no correction");
         Want(0x0F);
         Until(() => _q.Sections == "11110000", "the change");
         Assert.That(_links.ImplementTerminal.Status is { On: true, Answers: true, Sections: 8 }, Is.True);
@@ -132,7 +132,7 @@ public class ImplementTerminalLinkTests
     {
         var all = _links.Look().Terminals;
         Assert.That(all.Select(t => t.Id), Is.Unique);
-        Assert.That(all.Select(t => t.Name), Is.Ordered.And.Contains("Rauch QUANTRON-E2 (TUVR)").And.Contains("Rauch QUANTRON-E2 (GPS Control VRA)"));
+        Assert.That(all.Select(t => t.Name), Is.Ordered.And.Contains("Rauch QUANTRON-E2 (TUVR)").And.Contains("Rauch QUANTRON-E2 (GPS Control)"));
         AtWork();
         Assert.That(_links.ImplementTerminal.Name, Is.EqualTo("Rauch QUANTRON-E2 (TUVR)"));
         Assert.That(Row("terminal").Terminal, Is.EqualTo(Kind));
@@ -218,8 +218,8 @@ public class ImplementTerminalLinkTests
         Assert.That(_links.Set("terminal", "COM5", 0, true, "auto"), Is.True);
         Until(() => _asd.Sections == "1111111100000000", "the sections open");
         Assert.That(_asd.Baud, Is.EqualTo(19200));
-        Assert.That(_links.ImplementTerminal.Name, Is.EqualTo("GPS Control VRA"));
-        Assert.That(Row("terminal") is { Terminal: "auto", Open: true, Hears: true, FoundBaud: 19200, FoundTerminal: "GPS Control VRA" }, Is.True);
+        Assert.That(_links.ImplementTerminal.Name, Is.EqualTo("GPS Control"));
+        Assert.That(Row("terminal") is { Terminal: "auto", Open: true, Hears: true, FoundBaud: 19200, FoundTerminal: "GPS Control" }, Is.True);
         Assert.That(_links.ImplementTerminal.Status.Sort, Is.EqualTo(ImplementSort.Unknown), "it does not say what it drives");
         Assert.That(_links.Set("terminal", "COM3", 0, true, "auto"), Is.True);
         Assert.That(_asd.Sections, Is.EqualTo("0000000000000000"), "the one left is shut");
@@ -259,7 +259,7 @@ public class ImplementTerminalLinkTests
         second = true;
         _q.Unplugged = true;
         Until(() => _asd.Sections == "1111111100000000", "the second");
-        Assert.That(_links.ImplementTerminal.Name, Is.EqualTo("GPS Control VRA"));
+        Assert.That(_links.ImplementTerminal.Name, Is.EqualTo("GPS Control"));
     }
 
     // ---- and the port it is on ----

@@ -10,7 +10,7 @@ using NSubstitute;
 
 namespace AgOpenWeb.Services.Tests.Serial;
 
-/// <summary>The talk with an implement's terminal that speaks ASD ("GPS Control VRA"): its frames, the sections and the rate.</summary>
+/// <summary>The talk with an implement's terminal that speaks ASD ("GPS Control"): its frames, the sections and the rate.</summary>
 [TestFixture]
 public class AsdTerminalTests
 {
@@ -194,9 +194,47 @@ public class AsdTerminalTests
         Assert.That(_t.Status with { More = default }, Is.EqualTo(new TerminalStatus(true, true, false, 0, 0, 0xFF, 200, Sort: ImplementSort.Spreader)));
     }
 
+    // What a real QUANTRON-E2 with "GPS Control" ticked answered to the greeting, byte for byte (2027-01-01): 4 sections.
+    private const string RealGreeting = "02450106050000000000AF0402460106050033C6FFFFB7040225010605005C760000FD040235010605002C01000092040240010705000000006041120402540103050010049F0402"
+        + "4001070500013333734099040240010705001002CDCC4C408C0402400107050003CDCC4C408B04024001070500100433337340960402000310020801F204";
+
+    [Test]
+    public void The_real_one_says_how_many_sections_it_has_before_it_greets_back()
+    {
+        var p = new AsdProtocol();
+        p.Begin();
+        p.Alive();
+        byte[] said = Convert.FromHexString(RealGreeting);
+        Assert.That(p.Take(said, said.Length), Has.Count.EqualTo(1), "only the greeting shows that it is there");
+        p.Order(0xFF, 8);
+        p.AskSections();
+        byte[] sections = EmulatedAsd.Framed(0x55, 1, [5, 0, 0b0110, 0, 0, 0]);
+        Assert.That(p.Take(sections, sections.Length)[0].Sections, Is.EqualTo((4, 0b0110UL)), "its own number, not the one it was told");
+        byte[] rate = EmulatedAsd.Framed(0, 1, [5, 0, 0, 0, 0, 0xB9, 0x44]);
+        p.Alive();
+        Assert.That(p.Take(rate, rate.Length)[0].Rate, Is.EqualTo(1480));
+    }
+
+    [TestCase(4, 4)]
+    [TestCase(0, 8)]
+    public void The_number_of_its_sections_is_its_own_where_it_says_it(int has, int known)
+    {
+        _q.Has = has;
+        Want("11111111");
+        Run(3000);
+        Assert.That(_t.Status.Sections, Is.EqualTo(known));
+        _q.Mute = true;
+        Run(6000);
+        _q.Mute = false;
+        _q.Has = 6;
+        Run(3000);
+        Assert.That(_t.Status.Sections, Is.EqualTo(6), "another one after the cable was out");
+    }
+
     [Test]
     public void More_than_16_sections_are_not_ordered_and_the_program_can_tell()
     {
+        _q.Has = 16;
         Want("11111111111111111111");
         Run(3000);
         Assert.That(_q.Orders[^1], Is.EqualTo("0500FFFF0080"));
@@ -339,9 +377,6 @@ public class AsdTerminalTests
         Working();
         Assert.That(_t.Status.Rate, Is.Null);
         Assert.That(_t.SetRate(250), Is.False, "says none");
-
-        _t.Wanted(TerminalKinds.Find("rauch-quantron-e2"));
-        Assert.That(_t.SetRate(250), Is.False, "TUVR");
     }
 
     [Test]

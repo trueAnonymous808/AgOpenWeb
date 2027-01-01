@@ -85,6 +85,7 @@ public static class SectionBarFlows
         await Task.Delay(1500);
         var (mm, valid) = q.Speeds[^1];
         await Check(valid == 1 && Math.Abs(mm - 2222.0) < 60, "TERMINAL-SPEED", $"it is told {mm} mm/s at 8 km/h", $"it is told {mm} mm/s (valid: {valid}) at 8 km/h");
+        await Check(await op.SeeAsync("(document.querySelector('#sectionbar .sec-rate') || {}).textContent === '200 kg/ha'", 4000) && q.Rates.Length == 0, "TERMINAL-RATE-HIDDEN", "the rate set there is shown, and left alone", "the terminal says its rate and it is not shown");
 
         q.Hand(3, false);
         await Check(await op.HostAsync(() => op.Rig.Sections.SectionStates[2].ButtonState == SectionButtonState.Off), "TERMINAL-HAND-SHUT", "shut at the terminal it is off here", "section 3 shut at the terminal stays on here");
@@ -129,7 +130,7 @@ public static class SectionBarFlows
             await op.TapAsync("#sectionbar .sec-rate", "the rate") && await op.TypeAsync("#dlgr-in", rate, "the new rate") && await op.TapAsync("#dlgr-ok", "Set");
 
         if (!await OnLineAsync(op, 60, 0) || !await ComPortsAsync()) return;
-        if (!await op.SelectAsync("#x5kind", "Rauch QUANTRON-E2 (GPS Control VRA) – not tried yet", "the terminal") || !await op.SelectAsync("#x5port", "COM8", "the implement's port") || !await op.TapAsync("#x5row button", "On")) return;
+        if (!await op.SelectAsync("#x5kind", "Rauch QUANTRON-E2 (GPS Control) – not tried yet", "the terminal") || !await op.SelectAsync("#x5port", "COM8", "the implement's port") || !await op.TapAsync("#x5row button", "On")) return;
         await op.CloseAllAsync();
         Check(await op.SeeAsync($"{Shown} === '200 kg/ha'", 6000), "RATE-NOT-SHOWN", "the rate set at the terminal is shown", "the terminal's rate is not under the section buttons");
         if (!await TapSectionAsync(op, 2, SectionButtonState.Auto, "section 3's button") || !await TapSectionAsync(op, 2, SectionButtonState.On, "section 3's button again")) return;
@@ -178,10 +179,10 @@ public static class SectionBarFlows
         WebClientRig.Terminal.Mute = true;   // the other one is not there this time
         if (!await OnLineAsync(op, 60, 0) || !await ComPortsAsync()) return;
         if (!await op.SelectAsync("#x5kind", "Automatic", "nothing of the terminal") || !await op.SelectAsync("#x5port", "Automatic", "nor of its port") || !await op.TapAsync("#x5row button", "On")) return;
-        Check(await op.SeeAsync($"{Row}.querySelector('small').textContent.includes('COM8 · GPS Control VRA')", 25_000), "TERMINAL-NOT-FOUND", "its port and itself found, and named", "the terminal is not found by itself: " + await op.PageAsync<string>($"() => {Row}.querySelector('small').textContent"));
+        Check(await op.SeeAsync($"{Row}.querySelector('small').textContent.includes('COM8 · GPS Control')", 25_000), "TERMINAL-NOT-FOUND", "its port and itself found, and named", "the terminal is not found by itself: " + await op.PageAsync<string>($"() => {Row}.querySelector('small').textContent"));
         await op.CloseAllAsync();
         if (!await op.TapAsync("#ln-term", "the implement's button")) return;
-        Check(await op.SeeAsync($"{Text("ct-name")} === 'GPS Control VRA' && document.querySelector('#sectionbar .sec-iso-label').textContent === 'GPS Control VRA' && {Text("ct-rate-v")} === '200' && {Text("ct-rate-u")} === 'kg/ha' && {Text("ct-rate-a")}.includes('190 kg/ha') && {Text("ct-width")}.includes('18 / ') && {Text("ct-speed")}.includes('11.5 km/h') && {Text("ct-area")}.includes('0.84 ha') && {Text("ct-area")}.includes('3.2 km')", 6000),
+        Check(await op.SeeAsync($"{Text("ct-name")} === 'GPS Control' && document.querySelector('#sectionbar .sec-iso-label').textContent === 'GPS Control' && {Text("ct-rate-v")} === '200' && {Text("ct-rate-u")} === 'kg/ha' && {Text("ct-rate-a")}.includes('190 kg/ha') && {Text("ct-width")}.includes('18 / ') && {Text("ct-speed")}.includes('11.5 km/h') && {Text("ct-area")}.includes('0.84 ha') && {Text("ct-area")}.includes('3.2 km')", 6000),
             "WINDOW-NUMBERS", "the window shows all that the terminal says", "the window does not show what the terminal says: " + await op.PageAsync<string>("() => document.querySelector('.ct-tiles').innerText.replace(/\\n/g, ' ')"));
 
         foreach (var (look, part, unit) in new[] { ("sprayer", "#ct-pic [fill='url(#ip-liquid)']", "l/ha"), ("seeder", "#ct-pic .ip-hose", "kg/ha"), ("cultivator", "#ct-pic .ip-lift .ip-share", "kg/ha"), ("spreader", "#ct-pic ellipse", "kg/ha") })

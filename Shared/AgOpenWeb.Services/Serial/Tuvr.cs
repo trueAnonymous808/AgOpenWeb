@@ -15,8 +15,8 @@ namespace AgOpenWeb.Services.Serial;
 public static class Tuvr
 {
     public const int Baud = 38400;
-    /// <summary>The functions: is it there; the sections (no data: asked for); who we are; the GPS speed.</summary>
-    public const byte Alive = 0x00, Sections = 0x06, Version = 0x80, Speed = 0x81;
+    /// <summary>The functions: is it there; the rate and the sections (no data: asked for); who we are; the GPS speed.</summary>
+    public const byte Alive = 0x00, Rate = 0x05, Sections = 0x06, Version = 0x80, Speed = 0x81;
     /// <summary>In the place of the number of sections: as many as the last time.</summary>
     public const int AsBefore = 0xFFFF;
     private const byte Mark = 0x10, End = 0x03, Question = 0x8E, Answer = 0x8F, Kind = 0xAA;
@@ -121,24 +121,42 @@ public static class Tuvr
     }
 }
 
-/// <summary>TUVR as an implement terminal speaks it.</summary>
+/// <summary>TUVR as an implement terminal speaks it. The rate as a QUANTRON-E2 says it; the order that sets it goes the same way as the one
+/// for the sections, and was not seen yet: it counts only when the terminal says the new rate itself (<see cref="TerminalRate"/>).</summary>
 public sealed class TuvrProtocol : ITerminalProtocol
 {
     // The version this talk was seen to work with (1.0, 1.4), and what we are here for: the sections.
     private static readonly byte[] WhoWeAre = { 1, 0, 0, 0, 1, 4, 0, 0, 2, 0 };
     private Tuvr.Answers _answers = new();
     private int _said, _ordered;   // how many sections it has, as it said and as it was told last
+    private const int RateEvery = 5, Patience = 3;   // it is asked for the rate each so many times; so often without one it has none
+    private int _turn, _unsaid;
 
     public void Begin()
     {
         _answers = new Tuvr.Answers();
-        _said = _ordered = 0;
+        _said = _ordered = _turn = _unsaid = 0;
     }
 
     public byte[] Alive() => Tuvr.Frame(Tuvr.Alive, 0xFF);
     public byte[] Greeting() => Tuvr.Frame(Tuvr.Version, WhoWeAre);
     public byte[] AskSections() => Tuvr.Frame(Tuvr.Sections);
+    public byte[] AskRate() => Tuvr.Frame(Tuvr.Rate);
     public byte[] Speed(double metresPerSecond, bool known) => Tuvr.SpeedFrame(metresPerSecond, known);
+
+    public byte[]? AskMore()
+    {
+        if (_unsaid >= Patience || _turn++ % RateEvery != 0) return null;
+        _unsaid++;
+        return AskRate();
+    }
+
+    public IReadOnlyList<IReadOnlyList<byte[]>> RateOrders(double kgHa)
+    {
+        uint tenths = (uint)Math.Round(kgHa * 10);
+        byte[] order = Tuvr.Frame(Tuvr.Rate, (byte)tenths, (byte)(tenths >> 8), (byte)(tenths >> 16), (byte)(tenths >> 24));
+        return [[order], [order]];   // (once more should it get lost)
+    }
 
     public byte[] Order(ulong open, int count)
     {
@@ -150,10 +168,15 @@ public sealed class TuvrProtocol : ITerminalProtocol
     {
         var found = new List<TerminalAnswer>();
         foreach (var (function, data) in _answers.Take(bytes, count))
+        {
+            double? rate = function == Tuvr.Rate && data.Length >= 4 ? BitConverter.ToUInt32(data, 0) / 10.0 : null;
+            if (rate is not null) _unsaid = 0;
             found.Add(new TerminalAnswer(
                 // transaction, master switch (bit 0), mode (2), the section switches (4), ...
                 function == Tuvr.Alive && data.Length >= 8 ? (data[1] & 1) != 0 : null,
-                function == Tuvr.Sections ? States(data) : null));
+                function == Tuvr.Sections ? States(data) : null,
+                rate < 100_000 ? rate : null));
+        }
         return found;
     }
 
