@@ -30,6 +30,16 @@ public class WizardAntennaOffsetTests
             Is.GreaterThan(html.IndexOf("vehicle.antennaSide:right", StringComparison.Ordinal)));
     }
 
+    // a tractor is guided at its rear axle, a combine at its front axle, an articulated tractor at its joint
+    [TestCase(0, "Antenna to rear axle (+ = ahead)", "AntennaTractorTop")]
+    [TestCase(1, "Antenna to front axle (+ = ahead)", "AntennaHarvesterTop")]
+    [TestCase(2, "Antenna to the joint between the two halves (+ = ahead)", "AntennaArticulatedTop")]
+    public void The_antenna_step_says_what_the_antenna_is_measured_from(int type, string from, string picture)
+    {
+        string html = Run("{ vehicle: { type: " + type + " } }");
+        Assert.That(html, Does.Contain(from).And.Contain(picture));
+    }
+
     [Test]
     public void The_motor_test_and_the_maximum_angle_have_their_Start_button_at_the_same_place()
     {
@@ -46,13 +56,14 @@ public class WizardAntennaOffsetTests
     private static string Run(string config, string kind = "antenna")
     {
         var js = File.ReadAllText(Path.Combine(WwwRoot(), "js", "wizards.js"));
+        var panels = File.ReadAllText(Path.Combine(WwwRoot(), "js", "settings-panels.js"));
         string script = """
             const tr = s => s, esc = s => String(s), wizardText = s => s;
             const UNIT_DEFS = { m: { impStep: '0.1' } };
             const toDisplayUnit = v => v, roundDisplay = v => v, unitLabel = () => 'm', isMetric = () => true;
             """ + "\nlet config = " + config + ";\n" + """
             const cfgGet = k => k.split('.').reduce((o, p) => o == null ? undefined : o[p], config);
-            """ + Function(js, "function wzVal(", "\n") + Function(js, "function wzNum(", "\n}\n") + Function(js, "function wzLive(", "\n")
+            """ + Function(panels, "function antennaFrom(", "\n}\n") + Function(js, "function wzVal(", "\n") + Function(js, "function wzNum(", "\n}\n") + Function(js, "function wzLive(", "\n")
             + Function(js, "function buildWizardContent(", "\n}\n")
             + "process.stdout.write(buildWizardContent({ stepKind: '" + kind + "', title: 'Step', description: '' }));\n";
         return Node(script);

@@ -582,7 +582,7 @@ public record VehicleConfigDto(
     string Name,
     int Type,            // VehicleType: 0 Tractor, 1 Harvester, 2 FourWD
     int HitchType,       // code; index into HitchTypeOptions = HitchType + 1
-    double HitchLength,            // drawbar pin behind the rear axle
+    double HitchLength,            // drawbar pin behind the rear axle (an articulated tractor: all three from its joint)
     double ThreePointHitchLength,  // rear 3-point (lower links) behind the rear axle
     double FrontHitchLength,       // front 3-point ahead of the rear axle; 0 = none
     double Wheelbase,

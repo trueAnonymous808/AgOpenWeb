@@ -111,7 +111,8 @@
   .wz-footer .wz-btn { padding: 8px 12px; flex: 0 1 auto; min-width: 0; }
   .ln-panel#logviewer .log-filts > button { flex: 1 1 30%; min-width: max-content; }
   .vc-diagrow, .vc-diagrow .ln-seg { flex-wrap: wrap; }
-  .vc-diagrow .vc-fieldcol { flex: 1 1 200px; min-width: 0; }
+  .vc-diagrow .vc-fieldcol { flex: 1 1 200px; min-width: 0; grid-template-columns: minmax(0, 1fr) max-content; }
+  .vc-diagrow .vc-fieldcol .cfg-sel { grid-column: 1 / -1; width: 100%; min-width: 0; box-sizing: border-box; }
   #maptap-hint { width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 7px 14px; font-size: 14px; text-align: center; }
   #maptap-hint::after { content: none !important; }
 }

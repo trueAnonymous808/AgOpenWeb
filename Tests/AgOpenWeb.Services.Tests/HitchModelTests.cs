@@ -123,6 +123,45 @@ public class HitchModelTests
         Assert.That(filled, Is.EqualTo(expected != hitch));
     }
 
+    // An articulated tractor is guided at its joint, half a wheelbase ahead of the rear axle: a hitch nearer than that was
+    // measured from the axle.
+    [TestCase(VehicleType.FourWD, 1.5, 3.3)]
+    [TestCase(VehicleType.FourWD, 3.1, 3.1)]
+    [TestCase(VehicleType.Tractor, 1.5, 1.5)]
+    public void An_articulated_tractors_rear_hitch_is_behind_its_rear_axle(VehicleType type, double entered, double expected)
+    {
+        var v = ConfigurationStore.Instance.Vehicle;
+        v.Type = type;
+        v.Wheelbase = 3.6;
+        v.HitchLength = v.ThreePointHitchLength = entered;
+
+        bool moved = AgOpenWeb.Models.Tool.RigGeometry.RearHitchesFromJoint(v);
+
+        Assert.That((v.HitchLength, v.ThreePointHitchLength, moved), Is.EqualTo((expected, expected, entered != expected)));
+        Assert.That(AgOpenWeb.Models.Tool.RigGeometry.RearHitchesFromJoint(v), Is.False, "once only");
+    }
+
+    // the joint is half a wheelbase ahead of the rear axle, a combine's front axle a whole one
+    [TestCase(VehicleType.FourWD, 2.9, 3.2, 3.0)]
+    [TestCase(VehicleType.Harvester, 4.7, 5.0, 1.2)]
+    public void Another_vehicle_type_leaves_the_hitches_where_they_are_and_back_again(VehicleType type, double drawbar, double lift, double front)
+    {
+        var v = ConfigurationStore.Instance.Vehicle;
+        v.Type = VehicleType.Tractor;
+        v.Wheelbase = 3.6;
+        v.HitchLength = 1.1;
+        v.ThreePointHitchLength = 1.4;
+        v.FrontHitchLength = 4.8;
+
+        v.Type = type;
+        AgOpenWeb.Models.Tool.RigGeometry.KeepHitchesInPlace(v, VehicleType.Tractor);
+        Assert.That((v.HitchLength, v.ThreePointHitchLength, v.FrontHitchLength), Is.EqualTo((drawbar, lift, front)));
+
+        v.Type = VehicleType.Tractor;
+        AgOpenWeb.Models.Tool.RigGeometry.KeepHitchesInPlace(v, type);
+        Assert.That((v.HitchLength, v.ThreePointHitchLength, v.FrontHitchLength), Is.EqualTo((1.1, 1.4, 4.8)));
+    }
+
     [Test]
     public void A_working_point_on_the_tractors_side_of_the_hitch_is_a_negative_distance()
     {

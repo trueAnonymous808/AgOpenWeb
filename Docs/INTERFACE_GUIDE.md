@@ -238,7 +238,9 @@ buttons to pick types and options.
 
 - **Vehicle type:** Tractor · Harvester · Articulated.
 - **Antenna position:** Left · Center · Right.
-- Plus numeric fields for wheelbase, antenna height/offset, and so on.
+- Plus numeric fields for wheelbase, antenna height/offset, and so on. The antenna's and the hitches' distances are
+  measured from the rear axle, a combine's from its front axle, an articulated tractor's from the joint between its
+  two halves; the window says which.
 
 ### Tool / implement configuration
 

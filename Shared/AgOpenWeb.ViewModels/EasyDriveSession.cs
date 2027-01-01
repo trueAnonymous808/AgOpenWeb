@@ -123,7 +123,8 @@ public sealed class EasyDriveSession
         tool.Overlap = 0;
         tool.Length = 0;
         tool.WorkingPointFromHitch = 0;
-        store.Vehicle.ThreePointHitchLength = distanceM;
+        // asked for from the rear axle; the vehicle's hitches are from where it is guided
+        store.Vehicle.ThreePointHitchLength = distanceM + Models.Tool.RigGeometry.GuidedAheadOfRearAxle(store.Vehicle.Type, store.Vehicle.Wheelbase);
     }
 
     // However the field was closed (Close, or another one opened): the last step of a close.

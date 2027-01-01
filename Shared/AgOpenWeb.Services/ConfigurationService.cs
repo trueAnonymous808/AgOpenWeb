@@ -186,7 +186,9 @@ public class ConfigurationService(
 
         if (Models.Tool.RigGeometry.FillFrontHitch(Store.Vehicle, Store.Tool) && Store.ProfileMigrationNote == null)
             Store.ProfileMigrationNote = System.FormattableString.Invariant(
-                $"Front hitch set to {Store.Vehicle.FrontHitchLength:0.0} m ahead of the rear axle: measure yours and enter it");
+                $"Front hitch set to {Store.Vehicle.FrontHitchLength:0.0} m: measure yours and enter it");
+        if (Models.Tool.RigGeometry.RearHitchesFromJoint(Store.Vehicle) && Store.ProfileMigrationNote == null)
+            Store.ProfileMigrationNote = "Rear hitch of the articulated tractor counted from its joint";
 
         LoadAutoSteerConfig(vehicleName);
         bool toolsValues = SmartSteering.ToolTunes.AfterLoad(Store, toolName);

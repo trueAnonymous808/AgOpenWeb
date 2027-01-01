@@ -145,6 +145,16 @@ public static class AgOpenGpsSettings
         store.Vehicle.FrontHitchLength = Math.Abs(GetDouble(settings, FrontHitchKey, store.Tool.IsToolFrontFixed ? xmlHitch : 0));
         store.Tool.WorkingPointFromHitch = xmlHitch - (store.Tool.IsToolFrontFixed
             ? store.Vehicle.FrontHitchLength : store.Vehicle.ThreePointHitchLength);
+        // An articulated tractor's hitches: AgOpenGPS counts them from the axle on their side since 6.8.0 (CTool:
+        // GetHitchLengthFromVehiclePivot adds half the wheelbase), before that from the joint, as AgOpenWeb does. Its
+        // files up to 6.7.1 still have the smallest turning radius.
+        double joint = Models.Tool.RigGeometry.JointAheadOfRearAxle(store.Vehicle.Type, store.Vehicle.Wheelbase);
+        if (joint > 0 && !settings.ContainsKey("setVehicle_minTurningRadius"))
+        {
+            store.Vehicle.HitchLength += joint;
+            store.Vehicle.ThreePointHitchLength += joint;
+            if (store.Vehicle.FrontHitchLength > 0) store.Vehicle.FrontHitchLength += joint;
+        }
         store.Tool.LookAheadOnSetting = GetDouble(settings, "setVehicle_toolLookAheadOn", 1.0);
         store.Tool.LookAheadOffSetting = GetDouble(settings, "setVehicle_toolLookAheadOff", 0.5);
         store.Tool.TurnOffDelay = GetDouble(settings, "setVehicle_toolOffDelay", 0.0);

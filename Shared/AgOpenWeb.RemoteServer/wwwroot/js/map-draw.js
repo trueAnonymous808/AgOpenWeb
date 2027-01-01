@@ -613,13 +613,13 @@ function drawHitchSk(canvas) {
       strokePtsSk(canvas, [{ e: tick.hitchE, n: tick.hitchN }, { e: tool.e, n: tool.n }], false, SKP.hitch);
     return;
   }
-  // Mounted (front/rear 3-point): two arms from the tractor mount (rear axle, or
-  // wheelbase ahead for front-mount) ± a lateral spread, converging on the tool.
-  // spread = trackWidth*0.3; base = pivot (+wheelbase ahead if front).
+  // Mounted (front/rear 3-point): two arms from the axle on the tool's side, ± a lateral
+  // spread (trackWidth*0.3), converging on the tool. An articulated tractor's pivot is
+  // between its axles, a combine's is its front axle.
   const spread = veh.trackWidth * 0.3;
   const front = type === 0;
-  const baseE = p.e + (front ? Math.sin(p.heading) * veh.wheelbase : 0);
-  const baseN = p.n + (front ? Math.cos(p.heading) * veh.wheelbase : 0);
+  const axle = veh.wheelbase * (veh.type === 2 ? (front ? 0.5 : -0.5) : front && veh.type !== 1 ? 1 : 0);
+  const baseE = p.e + Math.sin(p.heading) * axle, baseN = p.n + Math.cos(p.heading) * axle;
   const ps = Math.cos(p.heading), pc = -Math.sin(p.heading); // perpendicular
   strokePtsSk(canvas, [{ e: baseE - ps * spread, n: baseN - pc * spread }, { e: tool.e, n: tool.n }], false, SKP.hitch);
   strokePtsSk(canvas, [{ e: baseE + ps * spread, n: baseN + pc * spread }, { e: tool.e, n: tool.n }], false, SKP.hitch);

@@ -83,6 +83,7 @@ public static partial class RemoteServerWiring
         var tool = store.Tool;
         bool harvester = store.Vehicle.Type == AgOpenWeb.Models.VehicleType.Harvester;
         bool wasFront = tool.IsToolFrontFixed;
+        var typeWas = store.Vehicle.Type;
 
         using (var sent = AgOpenWeb.Models.Configuration.SettingSource.Command(store, "config.set|" + key))
         {
@@ -90,6 +91,8 @@ public static partial class RemoteServerWiring
             if (sent.Refused.Count > 0)
                 return string.Join(". ", sent.Refused.Select(r => r.Reason));
         }
+        if (key == "vehicle.type")
+            AgOpenWeb.Models.Tool.RigGeometry.KeepHitchesInPlace(store.Vehicle, typeWas);
         // A harvester's header is front-mounted: AgOpenGPS ConfigTool forces the tool to Front Fixed (#111).
         if (key == "vehicle.type"
             && tool.SetForVehicle(harvester, store.Vehicle.Type == AgOpenWeb.Models.VehicleType.Harvester, store.ActiveToolProfileName ?? ""))
@@ -98,7 +101,9 @@ public static partial class RemoteServerWiring
             tool.OrderZones(store.NumSections);
 
         if (key is "tool.type" or "vehicle.type" && AgOpenWeb.Models.Tool.RigGeometry.FillFrontHitch(store.Vehicle, tool))
-            return System.FormattableString.Invariant($"Front hitch set to {store.Vehicle.FrontHitchLength:0.0} m ahead of the rear axle: measure yours and enter it");
+            return store.Vehicle.Type == AgOpenWeb.Models.VehicleType.Tractor
+                ? System.FormattableString.Invariant($"Front hitch set to {store.Vehicle.FrontHitchLength:0.0} m ahead of the rear axle: measure yours and enter it")
+                : System.FormattableString.Invariant($"Front hitch set to {store.Vehicle.FrontHitchLength:0.0} m: measure yours and enter it");
         if (AgOpenWeb.Models.Configuration.VehicleToolLimits.ApplySectionTiming(key, store) is { } timing)
             return timing;
         // A harvester's header is front-mounted (#111): say so rather than ignore the choice.

@@ -87,6 +87,28 @@ public class AgOpenGpsProfileImportTests
         Assert.That(store.ActualToolWidth, Is.EqualTo(3.0).Within(1e-9));
     }
 
+    // AgOpenGPS's CTool.GetHitchLengthFromVehiclePivot: since 6.8.0 an articulated tractor's hitch is counted from the axle on
+    // its side, half a wheelbase from the joint that is guided; a file of 6.7.1 or older (it still has the smallest turning
+    // radius) has it from the joint.
+    [TestCase("2", false, false, -3.3)]
+    [TestCase("2", true, false, 3.3)]
+    [TestCase("2", false, true, -1.5)]
+    [TestCase("0", false, false, -1.5)]
+    public void An_articulated_tractors_implement_is_where_AgOpenGPS_has_it(string type, bool front, bool old, double ahead)
+    {
+        var s = new List<(string, string)>
+        {
+            ("setVehicle_vehicleType", type), ("setVehicle_wheelbase", "3.6"), ("setVehicle_hitchLength", front ? "1.5" : "-1.5"),
+            ("setTool_isToolFront", front ? "True" : "False"), ("setTool_isToolRearFixed", front ? "False" : "True"),
+        };
+        if (old) s.Add(("setVehicle_minTurningRadius", "8.1"));
+        var store = new ConfigurationStore();
+        AgOpenGpsSettings.ApplyToStore(Settings(s.ToArray()), "Steiger", "Steiger.xml", store);
+
+        Assert.That(AgOpenWeb.Models.Tool.RigGeometry.AttachX(store.Vehicle, store.Tool), Is.EqualTo(ahead).Within(1e-9));
+        Assert.That(store.Tool.WorkingPointFromHitch, Is.Zero.Within(1e-9));
+    }
+
     [Test]
     public void Zones_AreSectionsOfTheMultiWidth()
     {

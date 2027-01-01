@@ -40,7 +40,47 @@ namespace AgOpenWeb.Models.Tool
         public static bool IsRigid(ToolMount mount) => mount is ToolMount.FrontFixed or ToolMount.RearFixed;
 
         /// <summary>
-        /// Where the tool is placed along the tractor from the rear axle (+ ahead), as ISO
+        /// How far an articulated tractor's joint is ahead of its rear axle; 0 for any other machine. It is guided at the
+        /// joint, and its antenna and its hitches are measured from there, as others' are from the axle that does not steer.
+        /// </summary>
+        public static double JointAheadOfRearAxle(VehicleType type, double wheelbase) =>
+            type == VehicleType.FourWD ? Math.Max(0, wheelbase) / 2 : 0;
+
+        /// <summary>
+        /// How far the point a machine is guided at and measured from is ahead of its rear axle: nothing for a tractor, half the
+        /// wheelbase for an articulated one (its joint), all of it for a combine (its front axle).
+        /// </summary>
+        public static double GuidedAheadOfRearAxle(VehicleType type, double wheelbase) =>
+            type == VehicleType.Harvester ? Math.Max(0, wheelbase) : JointAheadOfRearAxle(type, wheelbase);
+
+        /// <summary>
+        /// The operator chose another vehicle type: the hitches stay where they are on the machine, counted from the
+        /// point this type is measured from.
+        /// </summary>
+        public static void KeepHitchesInPlace(VehicleConfig vehicle, VehicleType before)
+        {
+            double by = GuidedAheadOfRearAxle(vehicle.Type, vehicle.Wheelbase) - GuidedAheadOfRearAxle(before, vehicle.Wheelbase);
+            if (by == 0) return;
+            vehicle.HitchLength = Math.Round(Math.Max(0, vehicle.HitchLength + by), 2);
+            vehicle.ThreePointHitchLength = Math.Round(Math.Max(0, vehicle.ThreePointHitchLength + by), 2);
+            if (vehicle.FrontHitchLength > 0) vehicle.FrontHitchLength = Math.Round(Math.Max(0, vehicle.FrontHitchLength - by), 2);
+        }
+
+        /// <summary>
+        /// An articulated tractor's rear hitch nearer to the joint than its rear axle is cannot be: it was measured from
+        /// the axle, as the page said before it named the joint. Counted from the joint then. True when it was so.
+        /// </summary>
+        public static bool RearHitchesFromJoint(VehicleConfig vehicle)
+        {
+            double joint = JointAheadOfRearAxle(vehicle.Type, vehicle.Wheelbase);
+            bool drawbar = vehicle.HitchLength < joint, lift = vehicle.ThreePointHitchLength < joint;
+            if (drawbar) vehicle.HitchLength = Math.Round(vehicle.HitchLength + joint, 2);
+            if (lift) vehicle.ThreePointHitchLength = Math.Round(vehicle.ThreePointHitchLength + joint, 2);
+            return drawbar || lift;
+        }
+
+        /// <summary>
+        /// Where the tool is placed along the tractor from the rear axle (an articulated tractor's joint; + ahead), as ISO
         /// 11783-10 chains it: the tractor's connector, then the tool from it. A fixed tool: its
         /// working point, the vehicle's 3-point hitch (front or rear) plus the tool's distance from
         /// it, away from the tractor. A trailed or TBT tool: the drawbar pin, behind the axle.
@@ -66,7 +106,7 @@ namespace AgOpenWeb.Models.Tool
         public static bool FillFrontHitch(VehicleConfig vehicle, ToolConfig tool)
         {
             if (Mount(tool) != ToolMount.FrontFixed || vehicle.FrontHitchLength > 0) return false;
-            double front = vehicle.Type switch { VehicleType.Harvester => 0, VehicleType.FourWD => vehicle.Wheelbase / 2, _ => vehicle.Wheelbase };
+            double front = vehicle.Type switch { VehicleType.Harvester => 0, VehicleType.FourWD => JointAheadOfRearAxle(vehicle.Type, vehicle.Wheelbase), _ => vehicle.Wheelbase };
             if (tool.WorkingPointFromHitch > front) return false;   // the tool's own length says it all
             vehicle.FrontHitchLength = Math.Round(front + (vehicle.Type == VehicleType.Tractor ? 1.2 : 2), 1);
             return true;

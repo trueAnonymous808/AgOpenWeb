@@ -138,6 +138,18 @@ public class EasyDriveTests
         Assert.That(Get<IPersistentStateService>().State.LastOpenedField, Is.EqualTo("Home"), "Resume Last opens the field before it");
     }
 
+    // the page asks from the rear axle: an articulated tractor is guided at its joint, half a wheelbase ahead of it
+    [Test]
+    public async Task The_implement_of_an_articulated_tractor_is_that_far_behind_its_rear_axle()
+    {
+        Store.Vehicle.Type = VehicleType.FourWD;
+        Store.Vehicle.Wheelbase = 3.6;
+        await _easy.StartAsync(3, 0.8);
+
+        Assert.That(AgOpenWeb.Models.Tool.RigGeometry.AttachX(Store.Vehicle, Store.Tool), Is.EqualTo(-(1.8 + 0.8)).Within(1e-9));
+        await Close();
+    }
+
     [Test]
     public async Task What_was_set_and_not_saved_before_it_is_kept()
     {

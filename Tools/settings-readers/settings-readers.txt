@@ -2446,6 +2446,7 @@ vehicle.frontHitchLength
   app      RigGeometry.AttachX
   app      RigGeometry.AxleToWorkingPoint
   app      RigGeometry.FillFrontHitch
+  app      RigGeometry.KeepHitchesInPlace
   page     SceneProjector.BuildConfig -> FrontHitchLength
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
@@ -2457,6 +2458,8 @@ vehicle.hitchLength
   app      JobRig.From
   app      MainViewModel.SteeringGeometry
   app      RigGeometry.AttachX
+  app      RigGeometry.KeepHitchesInPlace
+  app      RigGeometry.RearHitchesFromJoint
   app      TrailedImplement.LookAtLine
   page     SceneProjector.BuildConfig -> HitchLength
   page     SceneProjector.ConfigFingerprint
@@ -2507,6 +2510,8 @@ vehicle.threePointHitchLength
   app      MainViewModel.SteeringGeometry
   app      RigGeometry.AttachX
   app      RigGeometry.AxleToWorkingPoint
+  app      RigGeometry.KeepHitchesInPlace
+  app      RigGeometry.RearHitchesFromJoint
   page     SceneProjector.BuildConfig -> ThreePointHitchLength
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
@@ -2535,15 +2540,19 @@ vehicle.trackWidth
 
 vehicle.type
   writes   VehicleConfig.Type
+  app      EasyDriveSession.SetImplement
   app      GpsHeadingFusionService.AheadM
   app      JobRig.From
   app      MainViewModel.SteeringGeometry
   app      ProfilePicker.Apply
   app      RemoteServerWiring.ApplyCheckedConfigSet
   app      RigGeometry.FillFrontHitch
+  app      RigGeometry.KeepHitchesInPlace
+  app      RigGeometry.RearHitchesFromJoint
   app      SmartSteeringStep.Articulated
   app      SmartSteeringStep.IlqrDeg
   app      VehicleTypeStepViewModel.OnEntering
+  app      VehicleTypeStepViewModel.OnLeaving
   page     SceneProjector.BuildConfig -> Type
   page     SceneProjector.ConfigFingerprint
   routing  RemoteServerWiring.ApplyConfigSet
@@ -2557,6 +2566,7 @@ vehicle.wheelbase
   app      ContourStep.ProcessContour
   app      CpdCircleTestStepViewModel.ProcessGpsUpdate
   app      DriveRecorder.Line
+  app      EasyDriveSession.SetImplement
   app      GpsHeadingFusionService.AheadM
   app      GpsHeadingFusionService.FuseHeading
   app      GpsPipelineService.RunCycle
@@ -2577,6 +2587,8 @@ vehicle.wheelbase
   app      PoseStep.Locate
   app      PoseStep.WatchImu
   app      RigGeometry.FillFrontHitch
+  app      RigGeometry.KeepHitchesInPlace
+  app      RigGeometry.RearHitchesFromJoint
   app      RtkBridgeStep.Apply
   app      SmartSteeringStep.WheelbaseM
   app      SteerAutoTuner.Learn
@@ -2592,5 +2604,5 @@ vehicle.wheelbase
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
   js       wheelbase: app-menu.js, machines.js, map-draw.js, wizards.js; shown in config-panels.js, index.html
-  save     ConfigurationService, ProfileJsonServiceV1, VehicleProfileJsonService
+  save     AgOpenGpsSettings, ConfigurationService, ProfileJsonServiceV1, VehicleProfileJsonService
 

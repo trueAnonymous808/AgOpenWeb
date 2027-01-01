@@ -76,7 +76,8 @@ public sealed class JobRig
         && Tools.Count == other.Tools.Count && Tools.Zip(other.Tools).All(p => p.First.SameAs(p.Second));
 }
 
-/// <summary>A vehicle's connectors, each its distance from the rear axle in metres (+ in its own direction).</summary>
+/// <summary>A vehicle's connectors, each its distance from the rear axle in metres (+ in its own direction); a combine's from
+/// its front axle, an articulated tractor's from its joint (<see cref="Tool.RigGeometry"/>).</summary>
 public sealed class RigVehicle
 {
     public string ProfileName { get; set; } = string.Empty;

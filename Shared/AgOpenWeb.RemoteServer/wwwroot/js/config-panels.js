@@ -65,7 +65,10 @@ function populateToolCfg(force) {
     const front = t.type === 0;
     const hitch = (front ? cfgGet('vehicle.frontHitchLength') : cfgGet('vehicle.threePointHitchLength')) || 0;
     const total = hitch + (t.workingPointFromHitch || 0);
-    document.getElementById('tc-hitchsum').textContent = front
+    const from = measuredFrom(cfgGet('vehicle.type'));   // not the rear axle: a combine, an articulated tractor
+    document.getElementById('tc-hitchsum').textContent = from
+      ? fmtUnit(hitch, 'm', 2) + ' + ' + fmtUnit(t.workingPointFromHitch || 0, 'm', 2) + ' = ' + fmtUnit(total, 'm', 2) + '. ' + I18n.text(from)
+      : front
       ? tr('Front hitch {h} (vehicle) + {d} = {t} ahead of the rear axle', { h: fmtUnit(hitch, 'm', 2), d: fmtUnit(t.workingPointFromHitch || 0, 'm', 2), t: fmtUnit(total, 'm', 2) })
       : tr('Rear 3-point hitch {h} (vehicle) + {d} = {t} behind the rear axle', { h: fmtUnit(hitch, 'm', 2), d: fmtUnit(t.workingPointFromHitch || 0, 'm', 2), t: fmtUnit(total, 'm', 2) });
     // Often only the hitch was measured, not the implement: what is wider than the tractor can't work between its tyres (as large

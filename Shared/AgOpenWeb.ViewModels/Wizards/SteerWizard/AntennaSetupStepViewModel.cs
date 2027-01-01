@@ -28,7 +28,7 @@ public class AntennaSetupStepViewModel : WizardStepViewModel
         "Configure your GPS antenna position on the vehicle.";
 
     private double _antennaPivot;
-    /// <summary>Distance from antenna to rear axle. Positive = ahead of axle.</summary>
+    /// <summary>Distance from the antenna to the rear axle (a combine's front axle, an articulated tractor's joint). Positive = ahead of it.</summary>
     [SettingOf(typeof(VehicleConfig), nameof(VehicleConfig.AntennaPivot))]
     public double AntennaPivot
     {

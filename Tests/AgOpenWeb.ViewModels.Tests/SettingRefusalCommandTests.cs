@@ -34,6 +34,18 @@ public class SettingRefusalCommandTests
 
     private string? ConfigSet(string key, string value) => RemoteServerWiring.ApplyCheckedConfigSet(_store, _cfg, key, value);
 
+    // An articulated tractor's distances are from its joint, half a wheelbase ahead of the rear axle: the hitch stays where it is.
+    [Test]
+    public void Another_vehicle_type_keeps_the_hitch_where_it_is()
+    {
+        _store.Vehicle.Wheelbase = 3.6;
+        _store.Vehicle.HitchLength = 1.1;
+        ConfigSet("vehicle.type", "2");
+        Assert.That(_store.Vehicle.HitchLength, Is.EqualTo(2.9).Within(1e-9));
+        ConfigSet("vehicle.type", "0");
+        Assert.That(_store.Vehicle.HitchLength, Is.EqualTo(1.1).Within(1e-9));
+    }
+
     public static IEnumerable<TestCaseData> EveryKeyAndBadValue()
     {
         foreach (var rule in SettingRules.Rules.Where(r => r.Key != null))

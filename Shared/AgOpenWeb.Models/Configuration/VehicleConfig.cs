@@ -113,7 +113,8 @@ public class VehicleConfig : SettingsObject
     }
 
     // The tractor's hitch points, distances from the centre of the rear axle (ISO 11783-10: the
-    // tractor's device reference point; its connectors). Kept positive, each in its own direction.
+    // tractor's device reference point; its connectors), an articulated tractor's from its joint, a
+    // combine's from its front axle (RigGeometry). Kept positive, each in its own direction.
     //
     // Drawbar: the hitch pin, behind the axle. Trailing and TBT tools hang on it.
     private double _hitchLength = 1.8;

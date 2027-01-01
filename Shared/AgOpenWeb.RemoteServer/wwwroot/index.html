@@ -550,6 +550,7 @@
               <label>Rear 3-point hitch (<span class="u" data-unit="m"></span>)</label><input class="cfg-num" data-unit="m" data-key="vehicle.threePointHitchLength" type="number" step="0.01" inputmode="decimal">
               <label>Drawbar pin (<span class="u" data-unit="m"></span>)</label><input class="cfg-num" data-unit="m" data-key="vehicle.hitchLength" type="number" step="0.01" inputmode="decimal">
               <label data-vshow="front">Front 3-point hitch (<span class="u" data-unit="m"></span>)</label><input class="cfg-num" data-unit="m" data-key="vehicle.frontHitchLength" data-vshow="front" type="number" step="0.01" inputmode="decimal">
+              <div id="vc-hitchfrom" class="sa-hint" hidden></div>
             </div>
           </div>
           <div class="vc-diagrow">
@@ -568,6 +569,7 @@
             <div class="vc-fieldcol">
               <label>Antenna pivot (<span class="u" data-unit="m"></span>)</label><input class="cfg-num" data-unit="m" data-key="vehicle.antennaPivot" type="number" step="0.01" inputmode="decimal">
               <label>Antenna height (<span class="u" data-unit="m"></span>)</label><input class="cfg-num" data-unit="m" data-key="vehicle.antennaHeight" type="number" step="0.01" inputmode="decimal">
+              <div id="vc-antfrom" class="sa-hint"></div>
             </div>
           </div>
           <div class="vc-diagrow">
@@ -893,7 +895,7 @@
         <div id="as-timing" class="cfg-body" data-strip="as-left" hidden>
           <div class="as-caphdr">Deadzone Heading (°)</div>
           <div class="as-valrow"><span class="as-valbox cfg-ro" data-for="autosteer.deadzoneHeading" data-fmt="f1">—</span><input class="cfg-slider" data-key="autosteer.deadzoneHeading" data-fmt="f1" type="range" min="0" max="5" step="0.1"></div>
-          <div class="as-caphdr">On Delay (counts)</div>
+          <div class="as-caphdr">On Delay (s)</div>
           <div class="as-valrow"><span class="as-valbox cfg-ro" data-for="autosteer.deadzoneDelay" data-fmt="f0">—</span><input class="cfg-slider" data-key="autosteer.deadzoneDelay" data-fmt="f0" type="range" min="0" max="50" step="1"></div>
           <div class="as-caphdr">Look-ahead Speed Factor</div>
           <div class="as-valrow"><span class="as-valbox cfg-ro" data-for="autosteer.speedFactor" data-fmt="f1">—</span><input class="cfg-slider" data-key="autosteer.speedFactor" data-fmt="f1" type="range" min="0.5" max="3" step="0.1"></div>

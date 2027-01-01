@@ -1792,7 +1792,7 @@
    "fieldtools #ft-offsetfix"
   ]
  },
- "On Delay (counts)": {
+ "On Delay (s)": {
   "limit": 57,
   "fit": 57,
   "places": [

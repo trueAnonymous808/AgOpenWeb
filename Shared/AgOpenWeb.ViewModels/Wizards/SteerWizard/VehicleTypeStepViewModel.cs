@@ -66,7 +66,11 @@ public class VehicleTypeStepViewModel : WizardStepViewModel
 
     protected override void OnLeaving()
     {
-        if (Touched(nameof(VehicleType))) _configService.Store.Vehicle.Type = VehicleType;
+        if (!Touched(nameof(VehicleType))) return;
+        var vehicle = _configService.Store.Vehicle;
+        var before = vehicle.Type;
+        vehicle.Type = VehicleType;
+        AgOpenWeb.Models.Tool.RigGeometry.KeepHitchesInPlace(vehicle, before);
     }
 
     public void SelectTractor() => VehicleType = VehicleType.Tractor;

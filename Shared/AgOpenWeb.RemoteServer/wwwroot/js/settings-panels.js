@@ -104,6 +104,11 @@ document.getElementById('vc-rollremove').addEventListener('click', e => {
     tr('The zero goes from {was}° back to 0°, as if it had never been measured.', { was: (Number(cfgGet('roll.rollZero')) || 0).toFixed(2) }),
     () => cfgSend('roll.setZero', '1'));
 });
+// Where the antenna's and the hitches' distances are measured from, by the vehicle's type (the steer wizard and the tool's window too).
+function antennaFrom(type) {
+  return type === 2 ? tr('Antenna to the joint between the two halves (+ = ahead)') : type === 1 ? tr('Antenna to front axle (+ = ahead)') : tr('Antenna to rear axle (+ = ahead)');
+}
+function measuredFrom(type) { return type === 2 ? tr('Measured from the joint between the two halves') : type === 1 ? tr('Measured from the front axle') : ''; }
 // Populate every control from the config frame. force (on open) fills all; otherwise
 // skip the focused number input so we don't clobber what the user is typing.
 function populateVehicleCfg(force) {
@@ -121,13 +126,18 @@ function populateVehicleCfg(force) {
   // The hitch picture shows the field being typed in, else the hitch the tool hangs on (#547).
   const hk = vcHitchKey || ({ 0: 'vehicle.frontHitchLength', 2: 'vehicle.hitchLength', 3: 'vehicle.hitchLength' }[cfgGet('tool.type')] || 'vehicle.threePointHitchLength');
   setImg('vc-img-hitch', hk === 'vehicle.hitchLength' ? ['Hitch', '', 'HitchArticulated']
-    : hk === 'vehicle.frontHitchLength' ? ['VehicleHitch3ptFront', '', 'VehicleHitch3ptFront']
-    : ['VehicleHitch3ptRear', '', 'VehicleHitch3ptRear']);
+    : hk === 'vehicle.frontHitchLength' ? ['VehicleHitch3ptFront', '', 'HitchArticulatedFront']
+    : ['VehicleHitch3ptRear', '', 'HitchArticulated']);
   setImg('vc-img-wheelbase', ['WheelbaseTractor', 'WheelbaseHarvester', 'WheelbaseArticulated']);
   setImg('vc-img-track', ['TrackWidthTractor', 'TrackWidthHarvester', 'TrackWidthArticulated']);
   setImg('vc-img-antside', ['AntennaTractorTop', 'AntennaHarvesterTop', 'AntennaArticulatedTop']);
   setImg('vc-img-antoffset', ['AntennaTractorOffset', 'AntennaHarvesterOffset', 'AntennaArticulatedOffset']);
   vcHitchSel.value = cfgGet('vehicle.hitchType');
+  // What the distances are from: the axle that does not steer, or an articulated tractor's joint (RigGeometry).
+  document.getElementById('vc-antfrom').textContent = antennaFrom(ty);
+  const from = document.getElementById('vc-hitchfrom');
+  from.hidden = ty === 0;
+  from.textContent = measuredFrom(ty);
   // The front 3-point hitch is asked for only with a front-mounted tool (type 0).
   const front = cfgGet('tool.type') === 0;
   for (const el of vcPanel.querySelectorAll('[data-vshow="front"]')) el.hidden = !front;

@@ -21,6 +21,7 @@ public class VehicleDecalTests
     {
         ("AntennaTractorTop.png", "4e699f9be4185f6dd9f2339844cf4b99b49ec151f9afffb9ba62ab0ed1d99556", (210,106,290,132)),
         ("AntennaHarvesterTop.png", "2fccaeda61ade7537f3e87e6a67b07395bf3d3ee4b0cc7f136db9c18f1f10330", (88,80,172,99)),
+        ("AntennaArticulatedTop.png", "2e45823ca0b98d2bea0728b93a3dc28622bc859c3440d857e9f2dbf2fb0b6f67", (268,110,314,130)),
         ("ToolHitch3ptFront.png", "f7268239fe37acbd030a2427cbd241cbbb108c57cbaa35f982673fd0d653ad62", (328,148,440,186)),
         ("ToolHitch3ptRear.png", "98b1e057e50cc13f03e5e8e9003fbb881fd8834868a78f3fe887950cc37ff1ac", (546,153,658,190)),
         ("VehicleHitch3ptFront.png", "b385c56c773af6bdba70914c9a0b5563f98623c9765ae0012689957311dea5b8", (328,148,440,186)),
