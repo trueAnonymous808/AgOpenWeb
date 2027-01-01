@@ -136,7 +136,7 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
     private bool _hasFixStamp;       // a fix was fused before
     private long _fixStamp;          // ... then, on the monotonic clock
     private bool _anotherSource;     // the next fix comes from another position source than the last
-    private bool _imuOffsetOwed;     // the dual heading was kept at a fix with no IMU heading to set on it
+    private bool _imuOffsetOwed;     // the heading was known at a fix with no IMU heading to set on it
     private bool _offsetIsDuals;     // the IMU offset is the one of the dual heading standing in for it
 
     /// <summary>A fix with no dual-antenna heading that comes within this long of one that had it goes
@@ -256,7 +256,7 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
         // is the IMU's). Don't treat it as one: fall through to Fix, as with Dual off.
         bool wasMissing = IsDualHeadingMissing;
         IsDualHeadingMissing = con.IsDualGps && !hasDualHeading;
-        if (!IsDualHeadingMissing) _imuOffsetOwed = false;
+        if (_lastFixDual) _imuOffsetOwed = false;
         if (IsDualHeadingMissing && !wasMissing)
         {
             if (dualJustBefore && _hasHeading && _isFirstHeadingSet)
@@ -295,7 +295,7 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
         if (con.IsDualGps && hasDualHeading) _wrongForward.Reset();   // two antennas know the front
         else PutFrontRight(speedKmh);
 
-        // The dual heading was kept at a fix with no IMU heading, and here is the first one: its
+        // The heading was known (kept, restored, a first move) at a fix with no IMU heading, and here is the first one: its
         // offset is set on the heading held since, as it would have been at that fix.
         if (_imuOffsetOwed && imu is double owed)
         {
@@ -614,7 +614,8 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
         if (_isFirstHeadingSet || _resetDirectionRequested || !double.IsFinite(headingDeg)) return;
         Reset();
         _gpsHeading = _fixHeading = Wrap(ToRad(headingDeg));
-        if (!double.IsNaN(imuHeadingDeg)) _imuGpsOffset = Wrap(AngleDelta(ToRad(imuHeadingDeg), _gpsHeading));
+        _imuOffsetOwed = double.IsNaN(imuHeadingDeg);
+        if (!_imuOffsetOwed) _imuGpsOffset = Wrap(AngleDelta(ToRad(imuHeadingDeg), _gpsHeading));
         IsReverse = _isReverseWithImu = IsChangingDirection = false;
         _filteredDelta = 0;
         _imuNowDeg = double.NaN;
@@ -665,6 +666,7 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
             _imuGpsOffset = Wrap(AngleDelta(imuRad, _gpsHeading));
             _fixHeading = Wrap(imuRad + _imuGpsOffset);
         }
+        _imuOffsetOwed = imu is null; // an IMU heard later starts from this heading, not from its own zero
         _isFirstHeadingSet = _hasHeading = true;
         WasResetByHand = false;
         return true;

@@ -489,6 +489,34 @@ public class NmeaParserServiceFastTests
         Assert.That(state.Hdop, Is.EqualTo(0), "KSXT carries no HDOP");
     }
 
+    /// <summary>One antenna on the receiver, or no solution between the two: the field still holds a number, 0.00, and that
+    /// was a heading of north.</summary>
+    [Test]
+    public void ParseIntoState_KSXT_QualityZeroAndZeroInTheHeading_IsNoHeading()
+    {
+        byte[] sentence = BuildKsxtBytes(lon: 1, lat: 1, alt: 0, heading: 0, roll: 0, speedKmh: 8,
+            posQuality: 3, headingQuality: 0, sats: 20, age: 0);
+        var state = new VehicleState();
+
+        Assert.That(NmeaParserServiceFast.ParseIntoState(sentence, ref state, ConfigurationStore.Instance), Is.True, "the position is good");
+
+        Assert.That(state.HasDualHeading, Is.False);
+        Assert.That(state.FixQuality, Is.EqualTo(4));
+    }
+
+    /// <summary>What a sentence leaves out is not the last sentence's: the state lives from one to the next.</summary>
+    [Test]
+    public void ParseIntoState_PAOGI_QualityOrSpeedLeftOut_IsNotTheLastOnes()
+    {
+        var state = new VehicleState();
+        NmeaParserServiceFast.ParseIntoState(BuildSentence("PAOGI,123456.00,4807.038,N,01131.000,E,4,12,0.9,100.0,1.0,5.0,90.0,0.00,0,0.00"), ref state, ConfigurationStore.Instance);
+        Assert.That((state.FixQuality, state.Speed > 2), Is.EqualTo((4, true)));
+
+        NmeaParserServiceFast.ParseIntoState(BuildSentence("PAOGI,123456.10,4807.038,N,01131.000,E,,12,0.9,100.0,1.0,,90.0,0.00,0,0.00"), ref state, ConfigurationStore.Instance);
+        Assert.That(state.FixQuality, Is.Zero);
+        Assert.That(state.Speed, Is.Zero);
+    }
+
     [Test]
     public void ParseIntoState_KSXT_SpeedIsKmhNotKnots()
     {

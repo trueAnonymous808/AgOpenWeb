@@ -46,6 +46,7 @@ public sealed class PositionEstimator : IPositionEstimator
         // dead-reckoned tool, producing visible per-sample jitter while
         // turning. Using the heading-delta-derived yaw rate makes heading
         // ramp smoothly across the inter-sample interval, killing the snap.
+        if (!double.IsFinite(snapshot.Heading)) return; // it would stay in the rate's filter and in every pose after it
         var prev = Volatile.Read(ref _latest);
         if (prev is not null && Math.Abs(snapshot.YawRateRadPerSec) < 1e-9)
         {
@@ -55,6 +56,14 @@ public sealed class PositionEstimator : IPositionEstimator
                 double dh = snapshot.Heading - prev.Heading;
                 while (dh > Math.PI) dh -= 2 * Math.PI;
                 while (dh < -Math.PI) dh += 2 * Math.PI;
+                // No tractor turns a quarter round between two fixes: the heading was put right (the front was taken the
+                // wrong way round). Gone on with as a turn, the implement swung round with it until the next fixes.
+                if (Math.Abs(dh) > Math.PI / 2)
+                {
+                    _hasFilteredYaw = false;
+                    Interlocked.Exchange(ref _latest, snapshot);
+                    return;
+                }
                 double rawYaw = dh / dt;
                 // EMA-damp the derived rate (see YawRateFilterAlpha) so a forward
                 // extrapolation in GetPose can't amplify autosteer line-holding dither.
@@ -93,8 +102,10 @@ public sealed class PositionEstimator : IPositionEstimator
         if (dt > MaxStaleSeconds) dt = MaxStaleSeconds;
 
         double heading = snapshot.Heading + snapshot.YawRateRadPerSec * dt;
-        double dx = Math.Sin(heading) * snapshot.SpeedMps * dt;
-        double dy = Math.Cos(heading) * snapshot.SpeedMps * dt;
+        // Backing up, the heading faces where the tractor's front does and the speed has no sign: it goes the other way.
+        double speed = snapshot.Reversing ? -Math.Abs(snapshot.SpeedMps) : snapshot.SpeedMps;
+        double dx = Math.Sin(heading) * speed * dt;
+        double dy = Math.Cos(heading) * speed * dt;
 
         return new InterpolatedPose(
             new Vec2(snapshot.Position.Easting + dx, snapshot.Position.Northing + dy),

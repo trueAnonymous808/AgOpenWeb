@@ -113,6 +113,18 @@ public class NmeaEpochAssemblerTests
         Assert.That(_epochs.IncompleteEpochs, Is.EqualTo(1));
     }
 
+    /// <summary>A receiver that sends both HPR and HDT or THS: the second one says no roll, or that it has no heading.</summary>
+    [TestCase("GNHDT,321.0,T")]
+    [TestCase("GNTHS,0.00,V")]
+    public void A_second_heading_sentence_that_says_less_takes_nothing_away(string second)
+    {
+        for (int e = 0; e < 4; e++) { Feed(Gga(e)); Feed(Vtg()); Feed(Hpr(e)); Feed(second); }
+        Assert.That(_state.HasDualHeading, Is.True);
+        Assert.That(_state.Heading, Is.EqualTo(320.961).Within(0.1));
+        Assert.That(_state.RollValid, Is.True);
+        Assert.That(_state.Roll, Is.EqualTo(-1.2345));
+    }
+
     [Test]
     public void Speed_is_not_carried_over_when_VTG_is_missing()
     {

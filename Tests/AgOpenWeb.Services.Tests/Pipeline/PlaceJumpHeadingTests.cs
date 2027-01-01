@@ -42,6 +42,7 @@ public class PlaceJumpHeadingTests
     private GpsService _gps = null!;
     private GpsPipelineService _pipeline = null!;
     private List<GpsCycleResult> _results = null!;
+    private PositionEstimator _estimator = null!;
 
     [SetUp]
     public void SetUp()
@@ -79,7 +80,7 @@ public class PlaceJumpHeadingTests
             new GpsHeadingFusionService(config),
             NullLogger<GpsPipelineService>.Instance,
             config,
-            new PositionEstimator());
+            _estimator = new PositionEstimator());
         _pipeline.SetLocalPlane(new LocalPlane(new Wgs84(Lat0, Lon0), new SharedFieldProperties()));
         _pipeline.SynchronousMode = true;
         _pipeline.Start();
@@ -95,7 +96,7 @@ public class PlaceJumpHeadingTests
         Clock.Reset();
     }
 
-    private GpsCycleResult Fix(double north, double speedMs, bool dual = false, int ms = 100)
+    private GpsCycleResult Fix(double north, double speedMs, bool dual = false, int ms = 100, bool imu = false)
     {
         _clock.AdvanceMs(ms);
         _gps.UpdateGpsData(new GpsData
@@ -104,6 +105,7 @@ public class PlaceJumpHeadingTests
             FixQuality = 4,
             IsValid = true,
             HasDualHeading = dual,
+            ImuValid = imu,
         });
         return _results.Last();
     }
@@ -150,6 +152,25 @@ public class PlaceJumpHeadingTests
         for (int i = 0; i < 60; i++) if (Fix(n += step, speed, true, ms).IsReverse) wrong.Add(i);
 
         Assert.That(wrong, Is.Empty);
+    }
+
+    /// <summary>Between two fixes the control loop and the screen go on from the last one: the way the tractor moves.</summary>
+    [Test]
+    public void Between_the_fixes_the_place_goes_on_backwards_while_reversing([Values] bool dual)
+    {
+        ConfigurationStore.Instance.Connections.IsDualGps = dual;
+        double n = 0, worst = 0;
+        for (int i = 0; i < 40; i++) Fix(n += 0.2, 2, dual, imu: !dual);
+        int reversed = 0;
+        for (int i = 0; i < 60; i++)
+        {
+            if (!Fix(n -= 0.15, 1.5, dual, imu: !dual).IsReverse) continue;
+            reversed++;
+            double next = _estimator.GetPose(Clock.Current.GetTimestamp() + Clock.Current.Frequency / 10).Position.Northing;
+            worst = System.Math.Max(worst, System.Math.Abs(next - (n - 0.15)));
+        }
+        Assert.That(reversed, Is.GreaterThan(30), "the fixes read as reversing");
+        Assert.That(worst, Is.LessThan(0.03), "metres from the next fix");
     }
 
     [Test]

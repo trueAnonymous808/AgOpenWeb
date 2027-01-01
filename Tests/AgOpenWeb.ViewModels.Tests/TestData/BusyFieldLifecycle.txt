@@ -81,7 +81,6 @@ left behind: vm.State.Vehicle.FixQualityText
 left behind: vm.State.Vehicle.HasRtkFix
 left behind: vm.State.Vehicle.HasValidFix
 left behind: vm.State.Vehicle.Hdop
-left behind: vm.State.Vehicle.Heading
 left behind: vm.State.Vehicle.Latitude
 left behind: vm.State.Vehicle.Longitude
 left behind: vm.State.Vehicle.Northing

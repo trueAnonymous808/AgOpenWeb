@@ -219,6 +219,36 @@ public class PositionEstimatorTests
             "Readers must always see a fully-consistent snapshot record");
     }
 
+    /// <summary>Backing up, the heading goes on facing the front and the speed has no sign: on the screen and for the
+    /// sections the tractor went forwards from each fix and jumped back at the next.</summary>
+    [Test]
+    public void Backing_up_the_pose_goes_on_the_way_the_tractor_moves()
+    {
+        var estimator = new PositionEstimator();
+        var t0 = Clock.Current.GetTimestamp();
+        estimator.UpdateFromGps(MakeSnapshot(position: new Vec2(0, 100), speedMps: 2, timestampTicks: t0) with { Reversing = true });
+
+        var pose = estimator.GetPose(t0 + Clock.Current.Frequency / 10);
+
+        Assert.That(pose.Position.Northing, Is.EqualTo(99.8).Within(1e-3));
+        Assert.That(pose.SpeedMps, Is.EqualTo(2), "the speed is told as before");
+    }
+
+    /// <summary>A heading put right (the front was taken the wrong way round) is no turn of the tractor: gone on with, the
+    /// implement swung round until the next fixes.</summary>
+    [Test]
+    public void A_heading_put_right_is_not_gone_on_with_as_a_turn()
+    {
+        var estimator = new PositionEstimator();
+        long t = Clock.Current.GetTimestamp(), tenth = Clock.Current.Frequency / 10;
+        for (int i = 0; i < 20; i++) estimator.UpdateFromGps(MakeSnapshot(heading: 0.3, speedMps: 2, timestampTicks: t += tenth));
+        for (int i = 0; i < 2; i++)
+        {
+            estimator.UpdateFromGps(MakeSnapshot(heading: 0.3 + Math.PI, speedMps: 2, timestampTicks: t += tenth));
+            Assert.That(estimator.GetPose(t + tenth / 2).Heading, Is.EqualTo(0.3 + Math.PI).Within(1e-9));
+        }
+    }
+
     private static long TicksFromSeconds(double seconds)
         => (long)(seconds * Stopwatch.Frequency);
 

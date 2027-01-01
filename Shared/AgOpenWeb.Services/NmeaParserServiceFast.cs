@@ -492,13 +492,11 @@ public class NmeaParserServiceFast
 
         // Fix quality (field 6)
         var fixField = GetField(data, commas, FIELD_FIX);
-        // With no position in the sentence it is no fix, also when the quality is left out (the last one stayed).
-        if (latField.Length == 0 || lonField.Length == 0)
+        // With no position in the sentence, or no quality, it is no fix (the last one stayed).
+        if (latField.Length == 0 || lonField.Length == 0 || fixField.Length == 0)
             state.FixQuality = 0;
-        else if (fixField.Length > 0)
-        {
+        else
             Utf8Parser.TryParse(fixField, out state.FixQuality, out _);
-        }
         if (!double.IsFinite(state.Latitude + state.Longitude)) { state.Latitude = 0; state.Longitude = 0; state.FixQuality = 0; }
 
         // Satellites (field 7)
@@ -531,7 +529,8 @@ public class NmeaParserServiceFast
             ? age
             : double.NaN;
 
-        // Speed in knots (field 11) - convert to m/s
+        // Speed in knots (field 11) - convert to m/s. Left out it is 0, as AgIO reads it, not the last sentence's.
+        state.Speed = 0;
         var speedField = GetField(data, commas, FIELD_SPEED);
         if (speedField.Length > 0)
         {
@@ -614,7 +613,10 @@ public class NmeaParserServiceFast
         // sends float.MinValue, which AgOpenGPS reads as roll 0).
         int headingQuality = 0;
         var headingQualityField = GetField(data, commas, KSXT_HEADING_QUALITY);
-        if (headingQualityField.Length > 0) Utf8Parser.TryParse(headingQualityField, out headingQuality, out _);
+        // Quality 0 with 0.00 for the heading is no solution between the antennas, or only one of them: no heading of north.
+        // Any other number is taken whatever the quality, as AgIO takes it.
+        if (headingQualityField.Length > 0 && Utf8Parser.TryParse(headingQualityField, out headingQuality, out _)
+            && headingQuality == 0 && state.Heading == 0) state.HasDualHeading = false;
         var rollField = GetField(data, commas, KSXT_ROLL);
         state.Roll = 0;
         if (headingQuality == KSXT_QUALITY_RTK_FIXED && rollField.Length > 0

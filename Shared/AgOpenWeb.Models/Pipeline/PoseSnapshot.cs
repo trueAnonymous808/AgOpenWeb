@@ -15,6 +15,7 @@ namespace AgOpenWeb.Models.Pipeline;
 /// Used by the host control loop (running at 100 Hz) to interpolate vehicle
 /// pose between GPS samples (typically 10 Hz) so that section control,
 /// guidance, and PGN sends can run at sub-frame resolution.
+/// <paramref name="Reversing"/>: backing up, the speed (which has no sign) goes against the heading.
 /// </summary>
 public sealed record PoseSnapshot(
     Vec2 Position,
@@ -22,4 +23,5 @@ public sealed record PoseSnapshot(
     double SpeedMps,
     double YawRateRadPerSec,
     double Roll,
-    long TimestampTicks);
+    long TimestampTicks,
+    bool Reversing = false);

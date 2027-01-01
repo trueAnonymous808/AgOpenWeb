@@ -46,6 +46,26 @@ public class GpsHeadingFusionServiceTests
         return h;
     }
 
+    /// <summary>The IMU's board starts later than the receiver: where the heading is known by then (restored, or by the first
+    /// move), its own zero was taken for the heading.</summary>
+    [Test]
+    public void AnImuHeardAfterTheFirstHeading_StartsFromIt([Values] bool restored)
+    {
+        if (restored)
+        {
+            _service.RestoreHeading(0, double.NaN, 0, 0);
+            _service.FuseHeading(0, 0, false, 0, 0, 0, false);
+        }
+        else DriveNorth(10, hasDualHeading: false);
+        double n = restored ? 0 : 2.7;
+        double standing = _service.FuseHeading(0, 123, true, 0, 0, n, false);
+        double driving = DriveNorth(10, imu: 123, imuValid: true, startN: n, hasDualHeading: false);
+
+        Assert.That(Math.Cos(standing * Math.PI / 180), Is.GreaterThan(0.999), $"{standing:F0} standing");
+        Assert.That(Math.Cos(driving * Math.PI / 180), Is.GreaterThan(0.999), $"{driving:F0} driving on");
+        Assert.That(_service.IsReverse, Is.False);
+    }
+
     /// <summary>The first move was backwards and not seen: driving off then looks like reversing, until it is quick.</summary>
     [TestCase(true, true)]
     [TestCase(false, true)]

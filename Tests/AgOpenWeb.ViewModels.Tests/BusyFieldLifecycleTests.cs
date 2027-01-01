@@ -193,6 +193,10 @@ public class BusyFieldLifecycleTests
         })
             VmStateReader.ReadService(service, name, all);
         all["ntrip.connectedTo"] = b.Ntrip.ConnectedTo ?? "none";
+        // North is 0 and 360: which of the two a heading a hair off it is rounded to says nothing.
+        foreach (var (key, round, zero) in new[] { ("Heading", "360", "0"), ("Position", ", 360.000)", ", 0.000)"), ("PivotPosition", ", 6.283)", ", 0.000)") })
+            if (all.TryGetValue("vm.State.Vehicle." + key, out var value) && value.EndsWith(round, StringComparison.Ordinal))
+                all["vm.State.Vehicle." + key] = value[..^round.Length] + zero;
         return all;
     }
 
