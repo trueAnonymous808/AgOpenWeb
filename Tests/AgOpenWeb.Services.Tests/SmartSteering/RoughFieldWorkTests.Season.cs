@@ -266,9 +266,10 @@ public partial class RoughFieldWorkTests
             if (Cheat('m')) m.Gain = 8; if (Cheat('d')) m.Dead = 0.05;
             if (double.TryParse(Environment.GetEnvironmentVariable("SEASON_PLAY"), System.Globalization.CultureInfo.InvariantCulture, out double play)) m.Play = play;
             if (!Twin) return;
-            // the machine the recordings were made with, by what they show of it (9 hours, Dec 2026)
-            if (play == 0) m.Play = 0.5;
-            m.TyreM = 0.2; m.GpsNoise = 0.0017;
+            // the machine the recordings were made with, by what they show of it (9 hours, Dec 2026): no play explains its turning
+            // best, on each of the four days, and it turns within a tenth of a second of its wheels
+            if (play == 0) m.Play = 0;
+            m.TyreM = 0.05; m.GpsNoise = 0.0017;
             m.Dead = 0.15; m.Gain = 4; m.Rate = m.RateLeft = 22; m.ShareLeft = m.ShareRight = 0.7; m.YawLag = 0.1;
             m.Kmh = Kmh = 8.3; m.Wheelbase = m.WheelbaseSet = 2.8; m.Imu = true; m.Dual = false;
         }
