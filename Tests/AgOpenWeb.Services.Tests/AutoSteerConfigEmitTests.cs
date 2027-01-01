@@ -217,6 +217,24 @@ public class AutoSteerConfigEmitTests
         Assert.That(SentAngle(), Is.EqualTo(40), "and follow the line from its first angle on");
     }
 
+    [Test]
+    public void The_deadzone_of_the_last_time_does_not_hold_the_first_angle_after_engaging_again()
+    {
+        var a = ConfigurationStore.Instance.AutoSteer;
+        a.DeadzoneHeading = 0.5; a.DeadzoneDelay = 0;
+        _service.Start();
+        _service.Engage();
+        _service.UpdateGuidanceResults(0.3, 0);
+        _service.UpdateGuidanceResults(0.4, 0);
+        Assert.That(_service.IsInDeadZone, Is.True);
+        _service.Disengage(); // in contour and on a recorded path no angle comes while it is off
+
+        WheelsAt(0.1);
+        _service.Engage();
+        _service.UpdateGuidanceResults(0.5, 0);
+        Assert.That(SentAngle(), Is.EqualTo(50));
+    }
+
     // The module's report of where the wheels are (PGN 253).
     private void WheelsAt(double deg)
     {

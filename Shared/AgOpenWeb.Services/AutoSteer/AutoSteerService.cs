@@ -685,7 +685,8 @@ public class AutoSteerService : IAutoSteerService
             Volatile.Write(ref _lastGuidanceTicks, Stopwatch.GetTimestamp());
             // Until it does, the wheels stay where they are: the angle here is still the one from the last time AutoSteer
             // steered, and the messages to the module that go out before the next fix would turn the wheels towards it.
-            if (!_isEngaged) _state.SteerAngle = _state.ActualSteerAngle;
+            // Nor does the deadzone of the last time hold this one's first angle.
+            if (!_isEngaged) { _state.SteerAngle = _state.ActualSteerAngle; _deadZoneSince = null; }
             _isEngaged = true;
             _state.IsAutoSteerEngaged = true;
         }
