@@ -888,8 +888,9 @@ public class AutoSteerService : IAutoSteerService
             && Math.Abs(steerAngle - _state.ActualSteerAngle) < a.DeadzoneHeading
                 * SmartSteering.DeadZoneBySpeed.Factor(_state.Speed * 3.6))
         {
+            // The angle that comes into it is still sent, whatever the delay: it is the one to be held.
+            IsInDeadZone = _deadZoneSince is { } since && Stopwatch.GetElapsedTime(since).TotalSeconds >= a.DeadzoneDelay;
             _deadZoneSince ??= Stopwatch.GetTimestamp();
-            IsInDeadZone = Stopwatch.GetElapsedTime(_deadZoneSince.Value).TotalSeconds > a.DeadzoneDelay;
         }
         else
         {
