@@ -11,7 +11,12 @@ namespace AgOpenWeb.Services.Interfaces;
 /// <param name="Sections">How many sections it has; 0: it has not said so yet.</param>
 /// <param name="Open">The sections it has open, section 1 in bit 0; none while it is stopped at its own master switch.</param>
 /// <param name="Ordered">The sections it was last told to have open.</param>
-public readonly record struct TerminalStatus(bool On, bool Answers, bool Quiet, int Sections, ulong Open, ulong Ordered);
+/// <param name="Rate">The rate that is set there, in kg/ha, as it says; null: it says none.</param>
+/// <param name="RateOrdered">The rate it was told and has not said yet.</param>
+public readonly record struct TerminalStatus(bool On, bool Answers, bool Quiet, int Sections, ulong Open, ulong Ordered, double? Rate = null, double? RateOrdered = null);
+
+/// <summary>A rate the operator set here that the terminal did not take, and the rate it says instead (null: it went silent). kg/ha.</summary>
+public sealed record RateRefused(double Ordered, double? Says);
 
 /// <summary>An implement's terminal that is told the sections and the speed and says what it does.</summary>
 public interface IImplementTerminal
@@ -24,4 +29,7 @@ public interface IImplementTerminal
     /// <summary>The sections the driver has shut at the terminal, and those opened there again, since the last call. A section
     /// shut there is not ordered open again until the program has switched it off itself.</summary>
     (ulong Shut, ulong Opened) TakeByHand();
+
+    /// <summary>A rate that was not taken, since the last call.</summary>
+    RateRefused? TakeRefusedRate();
 }

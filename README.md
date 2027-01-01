@@ -68,7 +68,7 @@ More in [Docs/INSTALLATION.md](Docs/INSTALLATION.md).
 
 **Connections**
 - AgIO is part of the program: NTRIP, radio, serial ports, UDP, and the setup and firmware of the modules.
-- Switches the sections of an implement through its own terminal on a serial cable, and gives it the speed: Rauch and Kuhn
+- Switches the sections of an implement through its own terminal on a serial cable, and gives it the speed or the rate: Rauch and Kuhn
   QUANTRON and Väderstad ControlStation ([how to connect it](Docs/IMPLEMENT_TERMINAL.md)). Not tried on a real implement by us yet.
 - Works with the AiO boards. The firmware is in [AOGConfigOMatic](https://github.com/trueAnonymous808/AOGConfigOMatic).
 - ISOBUS task controller and Virtual Terminal, through the bundled

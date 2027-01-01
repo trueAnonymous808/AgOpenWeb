@@ -26,6 +26,7 @@ public static class SectionBarFlows
         await Flow(run, "X3", "Manual over covered ground", "Master Manual over the covered strip, then Manual off.", ManualAsync);
         await Flow(run, "X4", "A section On by hand, then the master off", "Careless operator at 8 km/h: master Auto, section 5 tapped to On by hand, then master Auto off.", MasterOffAsync);
         await Flow(run, "X5", "An implement's terminal on a cable", "The terminal's port picked and switched on under COM ports; section 3 on, shut at the terminal and opened there again; the cable pulled and plugged in; the line switched off.", TerminalAsync);
+        await Flow(run, "X6", "The rate at an implement's terminal", "A terminal that takes a rate picked under COM ports; its rate shown, another one typed in, one far off asked about first, one it does not take told.", RateAsync);
     }
 
     private static Task Flow(Run run, string code, string title, string story, Func<FlowOp, Task> body)
@@ -71,7 +72,7 @@ public static class SectionBarFlows
         if (!await OnLineAsync(op, 60, 0)) return;
         await Check(q.Opened == 0, "TERMINAL-UNASKED", "nobody has touched the port", "the implement's port was opened before it was picked");
         if (!await ComPortsAsync()) { op.S.Problem(Severity.Bug, "TERMINAL-NO-LINE", "COM ports has no line for the implement's terminal"); return; }
-        if (!await op.SelectAsync("#x5kind", "Rauch QUANTRON-E2 – not tried yet", "the terminal") || !await op.SelectAsync("#x5port", "COM7", "the implement's port") || !await op.TapAsync("#x5row button", "On")) return;
+        if (!await op.SelectAsync("#x5kind", "Rauch QUANTRON-E2 (TUVR) – not tried yet", "the terminal") || !await op.SelectAsync("#x5port", "COM7", "the implement's port") || !await op.TapAsync("#x5row button", "On")) return;
         await Check(await op.SeeAsync($"{Row}.querySelector('.nio-dot').style.background.replace(/ /g, '') === 'rgb(34,197,94)'", 6000), "TERMINAL-NOT-GREEN", "the line is green", "the implement's line does not turn green");
         await op.CloseAllAsync();
 
@@ -102,6 +103,54 @@ public static class SectionBarFlows
         if (!await ComPortsAsync() || !await op.TapAsync("#x5row button", "Off")) return;
         await Check(await op.HostAsync(() => q.Sections == "00000000" && q.OpenNow == 0), "TERMINAL-LEFT-OPEN", "switched off, the implement is shut first", "the line is switched off and the implement stays open");
         await Check(await op.SeeAsync($"!{Cells}"), "TERMINAL-ROW-LEFT", "the row is gone", "the row of an implement that is switched off stays");
+        await op.CloseAllAsync();
+    }
+
+    // ------------------------------------------------------------------ X6
+
+    private static async Task RateAsync(FlowOp op)
+    {
+        var q = WebClientRig.RateTerminal;
+        const string Row = "[...document.querySelectorAll('#am-rows .am-row')].find(r => r.classList.contains('wide'))";
+        const string Shown = "(document.querySelector('#sectionbar .sec-rate') || {}).textContent";
+        void Check(bool ok, string tag, string good, string bad)
+        {
+            if (ok) op.S.Ok(good);
+            else op.S.Problem(Severity.Bug, tag, bad + "; the terminal: " + q.Rate + ", written " + string.Join(" ", q.Rates) + "; said: " + string.Join(" | ", op.HostSaid()));
+        }
+        async Task<bool> ComPortsAsync()
+        {
+            await op.CloseAllAsync();
+            return await op.OpenMenuAsync("ln-network", "networkio", "AgIO") && await op.TapAsync("#nio-com", "COM ports")
+                && await op.SeeAsync($"!!{Row}") && await op.PageAsync<bool>($"() => {{ {Row}.id = 'x5row'; [{Row}.querySelectorAll('select')[0].id, {Row}.querySelectorAll('select')[1].id] = ['x5kind', 'x5port']; return true; }}");
+        }
+        async Task<bool> TypeAsync(string rate) =>
+            await op.TapAsync("#sectionbar .sec-rate", "the rate") && await op.TypeAsync("#dlgr-in", rate, "the new rate") && await op.TapAsync("#dlgr-ok", "Set");
+
+        if (!await OnLineAsync(op, 60, 0) || !await ComPortsAsync()) return;
+        if (!await op.SelectAsync("#x5kind", "Rauch QUANTRON-E2 (GPS Control VRA) – not tried yet", "the terminal") || !await op.SelectAsync("#x5port", "COM8", "the implement's port") || !await op.TapAsync("#x5row button", "On")) return;
+        await op.CloseAllAsync();
+        Check(await op.SeeAsync($"{Shown} === '200 kg/ha'", 6000), "RATE-NOT-SHOWN", "the rate set at the terminal is shown", "the terminal's rate is not under the section buttons");
+        if (!await TapSectionAsync(op, 2, SectionButtonState.Auto, "section 3's button") || !await TapSectionAsync(op, 2, SectionButtonState.On, "section 3's button again")) return;
+        Check(await op.HostAsync(() => q.Sections.StartsWith("00100000", StringComparison.Ordinal)), "TERMINAL-NOT-OPEN", "the implement opens section 3", "section 3 is on and the implement does not open it");
+
+        if (!await TypeAsync("250")) return;
+        Check(await op.SeeAsync($"{Shown} === '250 kg/ha'", 6000) && q.Rate == 250 && q.Rates.Length == 1, "RATE-NOT-SET", "typed in here it is set there", "250 typed in is not what the terminal has");
+
+        if (!await TypeAsync("2500")) return;
+        Check(await op.SeeAsync("document.getElementById('dlg-confirm').classList.contains('open')") && q.Rates.Length == 1, "RATE-UNASKED", "ten times as much is asked about first", "2500 in the place of 250 goes out unasked");
+        if (!await op.TapAsync("#dlgc-cancel", "Cancel")) return;
+
+        q.Takes = r => Math.Min(r, 300);
+        op.HostSaid();
+        if (!await TypeAsync("400")) return;
+        Check(await op.SeeAsync($"{Shown} === '300 kg/ha'", 12_000), "RATE-HIDDEN", "what the terminal has is shown", "the page does not show what the terminal has");
+        await Task.Delay(500);
+        Check(op.HostSaid().Any(t => AgOpenWeb.Models.OperatorText.English(t).Contains("did not take the rate 400 kg/ha: it says 300 kg/ha", StringComparison.Ordinal)), "RATE-UNTOLD", "and the operator is told", "400 was not taken and nobody says so");
+        q.Takes = Math.Round;
+
+        if (!await ComPortsAsync() || !await op.TapAsync("#x5row button", "Off")) return;
+        Check(await op.HostAsync(() => !q.Sections.Contains('1') && q.OpenNow == 0), "TERMINAL-LEFT-OPEN", "switched off, the implement is shut first", "the line is switched off and the implement stays open");
         await op.CloseAllAsync();
     }
 

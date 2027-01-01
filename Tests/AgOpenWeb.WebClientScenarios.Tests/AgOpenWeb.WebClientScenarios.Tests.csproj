@@ -52,6 +52,7 @@
     <!-- Stops the run when another process holds the module ports (Tests/ScenarioShared). -->
     <Compile Include="..\ScenarioShared\PortGuard.cs" Link="PortGuard.cs" />
     <Compile Include="..\AgOpenWeb.Services.Tests\Serial\EmulatedQuantron.cs" Link="EmulatedQuantron.cs" />
+    <Compile Include="..\AgOpenWeb.Services.Tests\Serial\EmulatedAsd.cs" Link="EmulatedAsd.cs" />
     <Compile Include="..\ScenarioShared\ReportPath.cs" Link="ReportPath.cs" />
     <!-- A finding's evidence: the app's bug report dump at the end of the scenario (Tests/ScenarioShared). -->
     <Compile Include="..\ScenarioShared\Evidence.cs" Link="Evidence.cs" />

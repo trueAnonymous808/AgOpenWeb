@@ -2,6 +2,7 @@
 // Copyright (C) 2026 AgOpenWeb Contributors
 // SPDX-License-Identifier: Apache-2.0
 
+using AgOpenWeb.Models;
 using AgOpenWeb.Models.Configuration;
 using AgOpenWeb.Models.Timing;
 using AgOpenWeb.Services.Interfaces;
@@ -69,6 +70,22 @@ public class ImplementTerminalTests
         Assert.That(Control.HoldPainting, Is.False);
         Assert.That(Control.PaintAsReported, Is.Null);
         Assert.That(_told, Is.Empty);
+    }
+
+    [Test]
+    public void A_rate_the_terminal_does_not_take_is_told_with_the_one_it_has()
+    {
+        _b.Terminal.TakeRefusedRate().Returns(new RateRefused(450, 300), (RateRefused?)null);
+        Look(0, 0, times: 3);
+        Assert.That(_told.Select(OperatorText.English), Is.EqualTo(new[] { "The implement's terminal did not take the rate 450 kg/ha: it says 300 kg/ha. Set the rate at the terminal" }));
+    }
+
+    [Test]
+    public void A_rate_on_its_way_to_a_terminal_that_goes_is_told()
+    {
+        _b.Terminal.TakeRefusedRate().Returns(new RateRefused(450, null), (RateRefused?)null);
+        Gone();
+        Assert.That(_told.Select(OperatorText.English), Has.Some.EqualTo("The implement's terminal did not confirm the rate 450 kg/ha: check the rate at the terminal"));
     }
 
     [Test]

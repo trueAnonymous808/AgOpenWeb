@@ -298,7 +298,7 @@ window.RemoteTransport = {
           let terminal = null;
           if (u8()) {
             const name = str(), answers = !!u8(), sections = u8();
-            terminal = { name, answers, sections, reported: openOf(sections) };
+            terminal = { name, answers, sections, reported: openOf(sections), rate: f32(), rateOrdered: f32() };
           }
           handlers.onStatusBar && handlers.onStatusBar({
             fixQuality, fixText, age, sats, isMetric,

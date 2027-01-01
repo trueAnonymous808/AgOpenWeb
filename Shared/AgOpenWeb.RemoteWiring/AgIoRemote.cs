@@ -65,6 +65,8 @@ public sealed class AgIoRemote
                 string[] s = arg.Split('|');
                 return s.Length is 4 or 5 && int.TryParse(s[2], NumberStyles.None, CultureInfo.InvariantCulture, out int baud)
                     && _serial.Set(s[0], s[1], baud, s[3] == "1", s.Length == 5 ? s[4] : "");
+            case "com.rate":   // in kg/ha
+                return double.TryParse(arg, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double rate) && _serial.SetRate(rate);
             case "com.channel": return _serial.SetFrequency(arg);
             case "com.watch":   // from|port|baud: opens the port, so it is not for looking only
                 string[] m = arg.Split('|');

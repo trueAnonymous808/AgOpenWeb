@@ -374,14 +374,14 @@ public class ImplementTerminalTests
     public void The_last_word_is_all_sections_off_and_nothing_comes_after_it()
     {
         Working();
-        _q.Write(_t.Farewell()!);
+        foreach (byte[] f in _t.Farewell()) _q.Write(f);
         Hear();
         Assert.That(_q.Sections, Is.EqualTo("00000000"));
         Assert.That(_t.AllShut, Is.True);
         Assert.That(_t.Due(_wish), Is.Empty);
         _t.Closed();
         _t.Opened();
-        Assert.That(_t.Farewell(), Is.Null, "nobody has answered");
+        Assert.That(_t.Farewell(), Is.Empty, "nobody has answered");
     }
 
     // ---- other terminals ----

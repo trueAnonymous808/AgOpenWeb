@@ -2420,6 +2420,18 @@
         <button id="dp-cancel" class="dlg-btn dlg-cancel">Cancel</button>
       </div>
     </div>
+    <!-- The rate at an implement's terminal (section bar, the terminal's row). -->
+    <div id="dlg-rate" class="dlg-card">
+      <div class="dlg-title">Application rate</div>
+      <div class="dlg-msg" id="dlgr-now"></div>
+      <label class="qab-heading">New rate
+        <input id="dlgr-in" class="cfg-num" type="number" step="1" min="1" inputmode="decimal"><span id="dlgr-unit" translate="no"></span>
+      </label>
+      <div class="dlg-buttons">
+        <button id="dlgr-cancel" class="dlg-btn dlg-cancel">Cancel</button>
+        <button id="dlgr-ok" class="dlg-btn dlg-ok">Set</button>
+      </div>
+    </div>
     <!-- Shared confirm (instead of the browser's confirm()).
          Transparent light-dismiss scrim; outside-tap / Cancel = no action. -->
     <div id="dlg-confirm" class="dlg-card">

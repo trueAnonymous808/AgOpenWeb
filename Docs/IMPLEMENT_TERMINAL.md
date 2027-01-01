@@ -1,7 +1,7 @@
-# Implement terminals on a serial cable: section control and speed
+# Implement terminals on a serial cable: section control, speed and rate
 
 AgOpenWeb can switch the sections of an implement through the implement's own terminal in the cab (a fertiliser spreader's,
-for example), and give that terminal the GPS speed. The two talk over an ordinary RS232 cable. It works the same on Windows,
+for example), and give that terminal the GPS speed or the application rate. The two talk over an ordinary RS232 cable. It works the same on Windows,
 on Linux and on AgOpenOS.
 
 **Nothing here was tried on a real implement by us.** It was tested with a program that plays the terminal. What others
@@ -11,8 +11,24 @@ have seen working is marked below, and in the list in AgOpenWeb.
 |---|---|---|
 | Rauch QUANTRON-A | TUVR | by others, in a [video](https://www.youtube.com/shorts/zL7RpgMYk8s) |
 | Rauch QUANTRON-E2 | TUVR | not yet; its manual lists TUVR for section control and GPS speed with a terminal of another maker |
+| Rauch QUANTRON-A, QUANTRON-E2 | GPS Control VRA (ASD) | not yet |
 | Kuhn QUANTRON-A, QUANTRON-E2 | TUVR | not yet |
+| Kuhn QUANTRON-A, QUANTRON-E2 | GPS Control VRA (ASD) | not yet |
 | Väderstad ControlStation (Rapid) | TUVR | not yet |
+
+## Which of the two for a QUANTRON
+
+| | TUVR | GPS Control VRA |
+|---|---|---|
+| Sections switched by AgOpenWeb | yes | yes |
+| GPS speed from AgOpenWeb | yes | **no**: the terminal takes the speed from its own wheel or radar signal |
+| Application rate set in AgOpenWeb | no: how it is done is not public | yes |
+| Number of sections checked | yes | no: the terminal does not say how many it has; at most 16 |
+| How sure | others have switched sections with it on a QUANTRON-A | the frames and the rate were seen on a terminal of another maker; the sections on none |
+
+Only one of them works at a time: what is chosen in AgOpenWeb and what is ticked at the terminal have to be the same. Begin with
+TUVR. Take GPS Control VRA when you want to set the rate from AgOpenWeb and the spreader has its own speed signal. RAUCH names
+QUANTRON-A 3.40.00 and QUANTRON-E2 3.03.00 as the oldest versions for it.
 
 ## What you need
 
@@ -32,8 +48,9 @@ Connect nothing else. Check the pin numbers in your terminal's own manual, and w
 
 ## At the implement's terminal
 
-On a QUANTRON: in **System/Test > data transfer** tick **TUVR** and **GPS km/h**. The names may differ a little between
-versions.
+On a QUANTRON: in **System/Test > data transfer** tick **TUVR** and **GPS km/h**, or **GPS Control VRA**, whichever you chose. The
+names may differ a little between versions. For GPS Control VRA the kind of section control there has to be by distance or
+length (DIST./LENGTH).
 
 ## In AgOpenWeb
 
@@ -56,9 +73,20 @@ asked whether it is there. After the cable was pulled, the connection comes back
   same with all sections.
 - When the terminal stops answering, AgOpenWeb says so, the row turns red and the map paints nothing until it answers
   again. To work without the terminal, switch its line off under COM ports.
-- AgOpenWeb tells you when the terminal has another number of sections than your implement.
+- AgOpenWeb tells you when the terminal has another number of sections than your implement (not with GPS Control VRA).
 - All sections are switched off when the connection starts, when you close the field, when the GPS is lost and when
-  AgOpenWeb is closed. Without a GPS speed the terminal is told that the speed is not valid.
+  AgOpenWeb is closed. Without a GPS speed the terminal is told that the speed is not valid (TUVR).
+
+### The rate (GPS Control VRA)
+
+- The button beside that row shows the rate that is set at the terminal. Tap it, type another one and tap **Set**. It is one rate
+  for the whole implement and the whole field.
+- While the button shows two rates and is yellow, the terminal has not said the new one yet. A new rate counts only when the
+  terminal says it itself. When it says another one, AgOpenWeb tells you, and the terminal's is the one that is spread.
+- A rate more than twice or less than half of the one set is asked about first.
+- AgOpenWeb sends a rate only when you set it: never by itself, not after the cable was out, not after a restart. What you change at
+  the terminal is shown in AgOpenWeb.
+- No button: the terminal says no rate.
 
 AgOpenWeb cannot switch anything off once the cable is pulled, the computer loses its power or the program crashes. What the
 implement does then is up to its terminal. **Find that out with an empty hopper**, and keep the terminal within reach.
@@ -69,14 +97,15 @@ implement does then is up to its terminal. **Find that out with an empty hopper*
 2. Connect, switch the line on and wait until its dot is green.
 3. Switch each section on and off by its button in AgOpenWeb. Watch the terminal and the row under the buttons.
 4. Shut a section at the terminal. Its button in AgOpenWeb has to go off.
-5. Drive a little and compare the speed on the terminal with the speed on the screen.
+5. Drive a little and compare the speed on the terminal with the speed on the screen. With GPS Control VRA set another rate
+   instead, and look at the terminal itself whether it has it.
 6. Pull the cable with sections open and see what the implement does.
 7. Only then try it with fertiliser or seed.
 
 On a bench without GPS the simulator does for steps 2 to 4 and 6: it switches the implement and gives it the speed like a real
 drive. Switch the line off under COM ports before you play with the simulator at any other time.
 
-The rate is set at the terminal as before: AgOpenWeb does not change it.
+With TUVR the rate is set at the terminal as before: AgOpenWeb does not change it.
 
 ## What a spreader needs to know
 
@@ -91,7 +120,7 @@ The rate is set at the terminal as before: AgOpenWeb does not change it.
 
 | What you see | What to look at |
 |---|---|
-| The dot stays yellow | Another port; another terminal chosen; TXD and RXD swapped; the two ticks; the terminal is off |
+| The dot stays yellow | Another port; another terminal chosen; TXD and RXD swapped; the ticks at the terminal, which have to fit what is chosen here; the terminal is off |
 | "The implement keeps section … shut" | Start at the terminal; section control not allowed there |
 | The port is missing from the list | The adapter's driver (Windows); unplug the adapter and plug it in again |
 | The wrong device after a restart | Two USB adapters can swap their names: choose the port again |

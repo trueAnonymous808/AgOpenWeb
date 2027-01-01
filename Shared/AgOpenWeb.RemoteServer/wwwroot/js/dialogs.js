@@ -119,6 +119,33 @@ llEl('ll-ok').addEventListener('pointerdown', e => {
   transport.send(cmd);
 });
 
+// The rate at an implement's terminal (kg/ha; typed and shown in the operator's unit). It counts when the terminal says it.
+let _rateNow = 0;
+function openRate(now) {
+  _rateNow = now;
+  llEl('dlgr-now').textContent = tr('Set at the terminal: {rate}', { rate: fmtUnit(now, 'kgha', 0) });
+  llEl('dlgr-unit').textContent = unitLabel('kgha');
+  llEl('dlgr-in').value = '';
+  openDialog('dlg-rate');
+  llEl('dlgr-in').focus();
+}
+function setRate(kgHa) {
+  AgIo.ask('com.rate', kgHa).then(done => { if (done === false) showToast(tr('The terminal does not take this rate now')); });
+}
+llEl('dlgr-cancel').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); closeDialog(); });
+llEl('dlgr-ok').addEventListener('pointerdown', e => {
+  e.preventDefault(); e.stopPropagation();
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();   // commit the edit
+  const kgHa = Math.round(fromDisplayUnit(parseFloat(llEl('dlgr-in').value), 'kgha'));
+  const now = _rateNow;
+  closeDialog();
+  if (!(kgHa >= 1)) return;
+  // Far from what is set: may be a digit too many or too few
+  if (now >= 1 && (kgHa > 2 * now || kgHa < now / 2))
+    showConfirm(tr('Application rate'), Math.round(toDisplayUnit(now, 'kgha')) + ' \u2192 ' + fmtUnit(kgHa, 'kgha', 0), () => setRate(kgHa));
+  else setRate(kgHa);
+});
+
 document.getElementById('dlg-ok').addEventListener('pointerdown', e => {
   e.preventDefault(); e.stopPropagation();
   // Commit any in-progress field edit before reading: type=text inputs can hold uncommitted

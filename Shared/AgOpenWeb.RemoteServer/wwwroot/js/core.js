@@ -166,6 +166,7 @@ const UNIT_DEFS = {
   cm:  { metric: 'cm',   imp: 'in',  toImp: v => v / 2.54,        fromImp: v => v * 2.54,        dec: 1, impStep: 0.1 },
   kmh: { metric: 'km/h', imp: 'mph', toImp: v => v * 0.621371192, fromImp: v => v / 0.621371192, dec: 1, impStep: 0.1 },
   km:  { metric: 'km',   imp: 'mi',  toImp: v => v * 0.621371192, fromImp: v => v / 0.621371192, dec: 2, impStep: 0.01 },
+  kgha: { metric: 'kg/ha', imp: 'lb/ac', toImp: v => v * 0.892179122, fromImp: v => v / 0.892179122, dec: 0, impStep: 1 },
   ha:  { metric: 'ha',   imp: 'ac',  toImp: v => v * 2.471053815, fromImp: v => v / 2.471053815, dec: 2, impStep: 0.01 },
 };
 // The status frame is the single source of truth for the unit system; before the

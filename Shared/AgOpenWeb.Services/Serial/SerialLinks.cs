@@ -155,6 +155,14 @@ public sealed class SerialLinks : IDisposable
         lock (_sync) return _links.TryGetValue(Radio, out var l) && l.Send(Encoding.ASCII.GetBytes("SL&F=" + text + "\n"));
     }
 
+    /// <summary>The rate the implement is to spread, in kg/ha. False: its terminal is not there, takes none, or not this one.</summary>
+    public bool SetRate(double kgHa)
+    {
+        if (!ImplementTerminal.SetRate(kgHa)) return false;
+        lock (_sync) if (_links.TryGetValue(Terminal, out var l)) l.Wake();
+        return true;
+    }
+
     /// <summary>The port is needed by somebody else (a firmware being written): closed, and opened again after a while.</summary>
     public void LendPort(string port)
     {
@@ -475,15 +483,17 @@ public sealed class SerialLinks : IDisposable
         // Before the port is closed: all sections off, once more if it does not say so (also that the last word is out).
         private void ShutImplement(IHostSerialPort port, byte[] buffer)
         {
-            byte[]? last;
-            lock (_writing) last = _all.ImplementTerminal.Farewell();
-            if (last is null) return;
             for (int i = 0; i < 2 && (i == 0 || !_all.ImplementTerminal.AllShut); i++)
             {
-                port.Write(last);
-                long until = Environment.TickCount64 + 250;
-                while (Environment.TickCount64 < until && !(_all.ImplementTerminal.AllShut && Environment.TickCount64 > until - 200))
-                    if (port.Read(buffer) is > 0 and var n) _all.ImplementTerminal.Take(buffer, n);
+                IReadOnlyList<byte[]> last;
+                lock (_writing) last = _all.ImplementTerminal.Farewell();
+                foreach (byte[] d in last)
+                {
+                    port.Write(d);
+                    long until = Environment.TickCount64 + 250;
+                    while (Environment.TickCount64 < until && !(_all.ImplementTerminal.AllShut && Environment.TickCount64 > until - 200))
+                        if (port.Read(buffer) is > 0 and var n) _all.ImplementTerminal.Take(buffer, n);
+                }
             }
         }
 

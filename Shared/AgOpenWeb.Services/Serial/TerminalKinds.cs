@@ -9,8 +9,8 @@ using System.Linq;
 namespace AgOpenWeb.Services.Serial;
 
 /// <summary>What a terminal has said: whether it is started (its own master switch), how many sections it has and which are open
-/// (section 1 in bit 0). Null: it said nothing of that. Any answer shows that it is there.</summary>
-public readonly record struct TerminalAnswer(bool? Started = null, (int Count, ulong Open)? Sections = null);
+/// (section 1 in bit 0), the rate that is set there in kg/ha. Null: it said nothing of that. Any answer shows that it is there.</summary>
+public readonly record struct TerminalAnswer(bool? Started = null, (int Count, ulong Open)? Sections = null, double? Rate = null);
 
 /// <summary>
 /// The language of one sort of implement terminal: the frames, and nothing of when they are sent or what follows from the answers
@@ -32,11 +32,18 @@ public interface ITerminalProtocol
     byte[]? Speed(double metresPerSecond, bool known);
     /// <summary>The whole answers in what comes in, however it is cut up.</summary>
     IReadOnlyList<TerminalAnswer> Take(byte[] bytes, int count);
+    /// <summary>It says something only when asked, and is told or asked one thing at a time.</summary>
+    bool OneAtATime => false;
+    /// <summary>The orders that set the rate, in kg/ha: the first that it takes counts, each of one or more frames. Empty: this
+    /// terminal takes none, or nobody knows how.</summary>
+    IReadOnlyList<IReadOnlyList<byte[]>> RateOrders(double kgHa) => [];
+    /// <summary>One of them goes out now: what comes in next answers nothing that was asked before.</summary>
+    void RateOrderGoes() { }
 }
 
 /// <summary>A terminal as the operator knows it.</summary>
 /// <param name="Id">In the settings: never changed.</param>
-/// <param name="Name">Its maker and name, as they stand on it.</param>
+/// <param name="Name">Its maker and name, as they stand on it, and what is to be ticked there when it has a choice.</param>
 /// <param name="Seen">Others have switched sections with it over this protocol. False: nobody has tried it yet.</param>
 /// <param name="Baud">The speed of its port, always 8N1.</param>
 public sealed record TerminalKind(string Id, string Name, bool Seen, int Baud, Func<ITerminalProtocol> Talk);
@@ -46,14 +53,19 @@ public static class TerminalKinds
 {
     public static readonly IReadOnlyList<TerminalKind> All =
     [
-        Of("kuhn-quantron-a", "Kuhn QUANTRON-A", false),
-        Of("kuhn-quantron-e2", "Kuhn QUANTRON-E2", false),
-        Of("rauch-quantron-a", "Rauch QUANTRON-A", true),
-        Of("rauch-quantron-e2", "Rauch QUANTRON-E2", false),
+        ByAsd("kuhn-quantron-a-asd", "Kuhn QUANTRON-A (GPS Control VRA)"),
+        Of("kuhn-quantron-a", "Kuhn QUANTRON-A (TUVR)", false),
+        ByAsd("kuhn-quantron-e2-asd", "Kuhn QUANTRON-E2 (GPS Control VRA)"),
+        Of("kuhn-quantron-e2", "Kuhn QUANTRON-E2 (TUVR)", false),
+        ByAsd("rauch-quantron-a-asd", "Rauch QUANTRON-A (GPS Control VRA)"),
+        Of("rauch-quantron-a", "Rauch QUANTRON-A (TUVR)", true),
+        ByAsd("rauch-quantron-e2-asd", "Rauch QUANTRON-E2 (GPS Control VRA)"),
+        Of("rauch-quantron-e2", "Rauch QUANTRON-E2 (TUVR)", false),
         Of("vaderstad-controlstation", "V\u00e4derstad ControlStation", false),
     ];
 
     private static TerminalKind Of(string id, string name, bool seen) => new(id, name, seen, Tuvr.Baud, () => new TuvrProtocol());
+    private static TerminalKind ByAsd(string id, string name) => new(id, name, false, Asd.Baud, () => new AsdProtocol());
 
     public static TerminalKind? Find(string id) => All.FirstOrDefault(k => k.Id == id);
 }

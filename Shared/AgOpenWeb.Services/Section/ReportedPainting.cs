@@ -134,6 +134,7 @@ public sealed class ReportedPainting
 
         var (shut, opened) = _terminal.TakeByHand();
         TakeOver(shut, opened, masters, tell);
+        if (_terminal.TakeRefusedRate() is { } refused) TellRate(refused, tell);
 
         bool unknown = !s.Answers || s.Quiet;
         if (unknown != _terminalHeld)
@@ -231,6 +232,15 @@ public sealed class ReportedPainting
             _audio.Play(SoundEffect.SectionOn);
             tell(OperatorText.Say("Switched on again at the implement's terminal: section {n}", OperatorText.Words("n", IsobusPainting.Numbers(back))).Wire);
         }
+    }
+
+    private void TellRate(RateRefused refused, Action<string> tell)
+    {
+        _logger.LogWarning("[Terminal] The rate {Ordered} kg/ha was not taken: the terminal says {Says}", refused.Ordered, refused.Says);
+        _audio.Play(SoundEffect.SectionOff);
+        tell((refused.Says is { } says
+            ? OperatorText.Say("The implement's terminal did not take the rate {n}: it says {m}. Set the rate at the terminal", OperatorText.KgHa("n", refused.Ordered), OperatorText.KgHa("m", says))
+            : OperatorText.Say("The implement's terminal did not confirm the rate {n}: check the rate at the terminal", OperatorText.KgHa("n", refused.Ordered))).Wire);
     }
 
     // True while the numbers differ.

@@ -199,6 +199,8 @@ public sealed class WebClientRig : IAsyncDisposable
 
     /// <summary>An implement's terminal on COM7.</summary>
     internal static AgOpenWeb.Services.Tests.Serial.EmulatedQuantron Terminal { get; } = new();
+    /// <summary>One that speaks the other protocol, and takes a rate, on COM8.</summary>
+    internal static AgOpenWeb.Services.Tests.Serial.EmulatedAsd RateTerminal { get; } = new();
 
     private sealed class QuietPort : AgOpenWeb.Services.Serial.IHostSerialPort
     {
@@ -223,7 +225,7 @@ public sealed class WebClientRig : IAsyncDisposable
         services.AddSingleton<AgOpenWeb.Services.Serial.SerialLinks>();
         services.AddSingleton<IImplementTerminal>(sp => sp.GetRequiredService<AgOpenWeb.Services.Serial.SerialLinks>().ImplementTerminal);
         // Never the computer's own serial ports: one nobody has anything on, and one with an implement's terminal.
-        services.AddSingleton(new AgOpenWeb.Services.Configurator.HostSerialPorts(() => ["COM3", "COM7"], _ => false, (p, baud) => p == "COM7" ? Terminal.Open(baud) : new QuietPort()));
+        services.AddSingleton(new AgOpenWeb.Services.Configurator.HostSerialPorts(() => ["COM3", "COM7", "COM8"], _ => false, (p, baud) => p == "COM7" ? Terminal.Open(baud) : p == "COM8" ? RateTerminal.Open(baud) : new QuietPort()));
         services.AddSingleton(_ => new AgOpenWeb.Services.Update.ProgramUpdate(AppContext.BaseDirectory, "26.1.0.0", () => []));
         services.AddSingleton<AgIoRemote>();
         services.AddSingleton<MainViewModel>(); // one per backend: it subscribes to the singletons it shows

@@ -129,9 +129,9 @@ public class ImplementTerminalLinkTests
     {
         var all = _links.Look().Terminals;
         Assert.That(all.Select(t => t.Id), Is.Unique);
-        Assert.That(all.Select(t => t.Name), Is.Ordered.And.Contains("Rauch QUANTRON-E2"));
+        Assert.That(all.Select(t => t.Name), Is.Ordered.And.Contains("Rauch QUANTRON-E2 (TUVR)").And.Contains("Rauch QUANTRON-E2 (GPS Control VRA)"));
         AtWork();
-        Assert.That(_links.ImplementTerminal.Name, Is.EqualTo("Rauch QUANTRON-E2"));
+        Assert.That(_links.ImplementTerminal.Name, Is.EqualTo("Rauch QUANTRON-E2 (TUVR)"));
         Assert.That(Row("terminal").Terminal, Is.EqualTo(Kind));
     }
 

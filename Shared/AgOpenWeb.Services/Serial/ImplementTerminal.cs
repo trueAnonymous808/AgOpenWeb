@@ -18,6 +18,7 @@ namespace AgOpenWeb.Services.Serial;
 /// one to open that is refused is not repeated for ever, one to shut is);</item>
 /// <item>a section the driver shuts at the terminal stays shut, whatever the program orders next, until the program has switched
 /// it off itself (<see cref="TakeByHand"/>);</item>
+/// <item>a rate is sent once, when the operator sets it here, and is set when the terminal says so (<see cref="TerminalRate"/>);</item>
 /// <item>the last word before the port is closed is all sections off (<see cref="Farewell"/>).</item>
 /// </list>
 /// Any thread.
@@ -30,6 +31,8 @@ public sealed class ImplementTerminal : IImplementTerminal
     public static readonly TimeSpan QuietAfter = TimeSpan.FromSeconds(2.5);
 
     private const int AskEvery = 1000, SpeedEvery = 200, AgainAfter = 700, Tries = 3, ShutFirst = 1000, Settled = 500;
+    // One that only answers: how long it has for it (an order it may not answer at all), how often it is asked for its sections, and until they are as ordered
+    private const int AnswerWithin = 200, AfterOrder = 100, SectionsEvery = 500, SectionsSoon = 150;
 
     /// <summary>What the program wants now.</summary>
     /// <param name="Open">The sections to be open, section 1 in bit 0.</param>
@@ -41,7 +44,8 @@ public sealed class ImplementTerminal : IImplementTerminal
     private ITerminalProtocol? _talk;
     private bool _open, _ended;
     private bool _answers, _greet, _shutFirst;
-    private long _heard, _asked, _greeted, _speedSent, _sectionsAsked;
+    private long _heard, _asked, _greeted, _speedSent, _sectionsAsked, _sent;
+    private readonly TerminalRate _rate = new();
     private ulong _ordered;
     private int _orderedCount, _tries;
     private bool _followed, _again;                    // an answer showed the order; it is to be sent once more
@@ -66,7 +70,8 @@ public sealed class ImplementTerminal : IImplementTerminal
             {
                 long silent = Time() - _heard;
                 bool there = _open && _answers && silent < LostAfter.TotalMilliseconds;
-                return new TerminalStatus(_talk is not null, there, there && silent >= QuietAfter.TotalMilliseconds, there ? _sections : 0, there ? _now : 0, there ? _ordered : 0);
+                return new TerminalStatus(_talk is not null, there, there && silent >= QuietAfter.TotalMilliseconds, there ? _sections : 0, there ? _now : 0, there ? _ordered : 0,
+                    there ? _rate.Says : null, there ? _rate.Ordered : null);
             }
         }
     }
@@ -84,6 +89,14 @@ public sealed class ImplementTerminal : IImplementTerminal
         }
     }
 
+    /// <summary>The operator sets the rate, in kg/ha. False: nobody is there to take it, it takes none, or not this one.</summary>
+    public bool SetRate(double kgHa)
+    {
+        lock (_sync) return _open && !_ended && _answers && _talk is not null && Time() - _heard < QuietAfter.TotalMilliseconds && _rate.Set(_talk, kgHa);
+    }
+
+    public RateRefused? TakeRefusedRate() { lock (_sync) return _rate.TakeRefused(); }
+
     /// <summary>The operator has switched the link to this terminal on; null: off.</summary>
     public void Wanted(TerminalKind? kind)
     {
@@ -92,6 +105,7 @@ public sealed class ImplementTerminal : IImplementTerminal
             _talk = kind?.Talk();
             Name = kind?.Name ?? "";
             _shut = _opened = 0;
+            _rate.Forget();
         }
     }
 
@@ -122,6 +136,7 @@ public sealed class ImplementTerminal : IImplementTerminal
         _talk?.Begin();
         _answers = _greet = _shutFirst = _followed = _again = _master = _masterSeen = false;
         _sections = _orderedCount = 0;
+        _rate.Lost();
         _ordered = _said = _now = _held = _told = _byHand = _byStop = _shut = _opened = 0;
     }
 
@@ -132,13 +147,14 @@ public sealed class ImplementTerminal : IImplementTerminal
         {
             if (_talk is null) return false;
             var answers = _talk.Take(bytes, count);
-            foreach (var (started, sections) in answers)
+            foreach (var (started, sections, rate) in answers)
             {
                 if (_answers && Time() - _heard >= LostAfter.TotalMilliseconds) Forget();
                 _heard = Time();
                 if (!_answers) _answers = _greet = true;
                 if (started is { } on) TakeMaster(on);
                 if (sections is var (n, which)) TakeSections(n, which);
+                _rate.Heard(rate);
             }
             return answers.Count > 0;
         }
@@ -201,48 +217,64 @@ public sealed class ImplementTerminal : IImplementTerminal
         {
             if (!_open || _ended || _talk is null) return Array.Empty<byte[]>();
             long now = Time();
-            var frames = new List<byte[]>();
             if (_answers && now - _heard >= LostAfter.TotalMilliseconds) Forget();
-            if (now - _asked >= AskEvery)
-            {
-                _asked = now;
-                frames.Add(_talk.Alive());
-            }
-            if (!_answers) return frames;
-
-            int count = Math.Clamp(wish.Sections, 1, 64);
-            if (_greet)
-            {
-                _greet = false;
-                _shutFirst = true;
-                _greeted = _sectionsAsked = now;
-                _speedSent = now - SpeedEvery;
-                _sections = 0;   // what it says from here on
-                if (_talk.Greeting() is { } greeting) frames.Add(greeting);
-                Order(_talk, 0, count, now, frames);
-            }
-            _shutFirst &= now - _greeted < ShutFirst && !(_sections > 0 && _now == 0);
-            _held &= ~(_told & ~wish.Open);
-            ulong open = _shutFirst ? 0 : wish.Open & Mask(count) & ~_held;
-            if (open != _ordered || count != _orderedCount || _again) Order(_talk, open, count, now, frames);
-            else if (!_followed && (_tries < Tries || (_now & ~_ordered) != 0) && now - _orderedAt >= AgainAfter)
-            {
-                _orderedAt = now;
-                _tries++;
-                frames.Add(_talk.Order(_ordered, _orderedCount));
-            }
-            else if (now - _sectionsAsked >= AskEvery && now - _orderedAt >= Settled)
-            {
-                _sectionsAsked = now;   // what the driver does there comes by itself; should that get lost
-                frames.Add(_talk.AskSections());
-            }
-            if (now - _speedSent >= SpeedEvery)
-            {
-                _speedSent = now;
-                if (_talk.Speed(wish.Speed, wish.SpeedKnown) is { } speed) frames.Add(speed);
-            }
+            if (_talk.OneAtATime && _heard < _sent && now - _sent < (_sent == _orderedAt ? AfterOrder : AnswerWithin)) return Array.Empty<byte[]>();
+            var frames = Due(_talk, wish, now);
+            if (frames.Count > 0) _sent = now;
             return frames;
         }
+    }
+
+    private List<byte[]> Due(ITerminalProtocol talk, Wish wish, long now)
+    {
+        var frames = new List<byte[]>();
+        bool one = talk.OneAtATime;
+        if (now - _asked >= AskEvery)
+        {
+            _asked = now;
+            frames.Add(talk.Alive());
+        }
+        if (!_answers || one && frames.Count > 0) return frames;
+
+        int count = Math.Clamp(wish.Sections, 1, 64);
+        if (_greet)
+        {
+            _greet = false;
+            _shutFirst = true;
+            _greeted = _sectionsAsked = now;
+            _speedSent = now - SpeedEvery;
+            _sections = 0;   // what it says from here on
+            if (talk.Greeting() is { } greeting) frames.Add(greeting);
+            Order(talk, 0, count, now, frames);
+            if (one) return frames;
+        }
+        _shutFirst &= now - _greeted < ShutFirst && !(_sections > 0 && _now == 0);
+        _held &= ~(_told & ~wish.Open);
+        ulong open = _shutFirst ? 0 : wish.Open & Mask(count) & ~_held;
+        if (open != _ordered || count != _orderedCount || _again) Order(talk, open, count, now, frames);
+        else if (!_followed && (_tries < Tries || (_now & ~_ordered) != 0) && now - _orderedAt >= AgainAfter)
+        {
+            _orderedAt = now;
+            _tries++;
+            frames.Add(talk.Order(_ordered, _orderedCount));
+        }
+        else if (one ? now - _sectionsAsked >= (_followed || _tries >= Tries ? SectionsEvery : SectionsSoon) : now - _sectionsAsked >= AskEvery && now - _orderedAt >= Settled)
+        {
+            _sectionsAsked = now;   // what the driver does there: should its own word of it get lost, or not come at all
+            frames.Add(talk.AskSections());
+        }
+        if (one && frames.Count > 0) return frames;
+        if (_rate.Due(talk, now) is { } forRate)
+        {
+            frames.Add(forRate);
+            if (one) return frames;
+        }
+        if (now - _speedSent >= SpeedEvery)
+        {
+            _speedSent = now;
+            if (talk.Speed(wish.Speed, wish.SpeedKnown) is { } speed) frames.Add(speed);
+        }
+        return frames;
     }
 
     private void Order(ITerminalProtocol talk, ulong open, int count, long now, List<byte[]> frames)
@@ -251,22 +283,24 @@ public sealed class ImplementTerminal : IImplementTerminal
         _ordered = open;
         _orderedCount = count;
         _orderedAt = now;
+        if (talk.OneAtATime) _sectionsAsked = now - SectionsSoon;   // asked at once
         _tries = 1;
         _followed = _again = false;
         _byHand &= ~open;
         frames.Add(talk.Order(open, count));
     }
 
-    /// <summary>The last word before the port is closed: all sections off. Null when nobody is there to hear it. Nothing else is
-    /// sent after it.</summary>
-    public byte[]? Farewell()
+    /// <summary>The last word before the port is closed: all sections off, and the question whether they are where that is not said
+    /// by itself. Nothing when nobody is there to hear it. Nothing else is sent after it.</summary>
+    public IReadOnlyList<byte[]> Farewell()
     {
         lock (_sync)
         {
             _ended = true;
-            if (!_open || !_answers || _talk is null) return null;
+            if (!_open || !_answers || _talk is null) return Array.Empty<byte[]>();
             _ordered = 0;
-            return _talk.Order(0, Math.Max(1, _orderedCount));
+            byte[] off = _talk.Order(0, Math.Max(1, _orderedCount));
+            return _talk.OneAtATime ? new[] { off, _talk.AskSections() } : new[] { off };
         }
     }
 

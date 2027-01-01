@@ -711,7 +711,7 @@ function renderSectionBar() {
   sectionBar.classList.toggle('locked', !iHoldControl); // dim when we can't actuate
   const iso = statusBar && statusBar.isobus, terminal = statusBar && statusBar.terminal;
   renderReportedSections('ISOBUS', iso && iso.sections ? iso : null);
-  renderReportedSections(terminal ? terminal.name.replace(/^\S+ /, '') : '', terminal, !!terminal && !terminal.answers);
+  renderReportedSections(terminal ? terminal.name.replace(/^\S+ | \(.*\)$/g, '') : '', terminal, !!terminal && !terminal.answers);
 }
 // Under the section buttons: what the ISOBUS implement (PGN 240) or the terminal's terminal reports for its own
 // sections, so a section that didn't follow its command shows (#312). One cell per implement section, which need not
@@ -737,6 +737,23 @@ function renderReportedSections(name, iso, silent = false) {
   const cells = row.querySelectorAll('.sec-iso-cell');
   for (let i = 0; i < cells.length; i++) cells[i].classList.toggle('on', !!iso.reported[i]);
   row.classList.toggle('silent', silent);
+  renderRate(row, iso);
+}
+// The rate that is set at the implement's terminal, beside its sections; a tap sets another one. While the terminal has not
+// said the new one: both.
+function renderRate(row, terminal) {
+  let b = row.querySelector('.sec-rate');
+  if (!(terminal.rate >= 0)) { if (b) b.remove(); return; }
+  if (!b) {
+    b = document.createElement('button');
+    b.className = 'sec-rate'; b.title = tr('Application rate');
+    b.addEventListener('pointerdown', e => { e.stopPropagation(); if (iHoldControl) openRate(statusBar.terminal.rate); });
+    row.appendChild(b);
+  }
+  const waits = terminal.rateOrdered >= 0;
+  const text = (waits ? Math.round(toDisplayUnit(terminal.rate, 'kgha')) + ' \u2192 ' : '') + fmtUnit(waits ? terminal.rateOrdered : terminal.rate, 'kgha', 0);
+  if (b.textContent !== text) b.textContent = text;
+  b.classList.toggle('waits', waits);
 }
 // Bottom nav. Swap icons only on change; reflect Tick toggle state.
 function bnIcon(img, name) { const p = '/icons/' + name; if (img && !img.src.endsWith(p)) img.src = p; }

@@ -1121,7 +1121,7 @@ public static partial class RemoteServerWiring
                     // An implement's terminal on a serial port: what it has open, under the section buttons.
                     var terminal = services.GetService<AgOpenWeb.Services.Interfaces.IImplementTerminal>();
                     server.TerminalProvider = () => terminal?.Status is { On: true } sp
-                        ? new AgOpenWeb.RemoteServer.TerminalDto(terminal.Name, sp is { Answers: true, Quiet: false }, sp.Sections, sp.Open)
+                        ? new AgOpenWeb.RemoteServer.TerminalDto(terminal.Name, sp is { Answers: true, Quiet: false }, sp.Sections, sp.Open, sp.Rate, sp.RateOrdered)
                         : null;
 
                     // GPS source (#157): the incoming sentence for the GPS detail card, and

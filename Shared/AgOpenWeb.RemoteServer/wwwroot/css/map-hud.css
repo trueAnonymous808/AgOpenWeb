@@ -368,6 +368,9 @@ body.maptap #ck { cursor: crosshair; }
 #sectionbar .sec-iso-cells { display: flex; gap: 2px; flex: 1; }
 #sectionbar .sec-iso-cell { flex: 1 1 0; min-width: 3px; height: 8px; background: #5a5a5a; }
 #sectionbar .sec-iso-cell.on { background: #39FF6A; }
+#sectionbar .sec-rate { min-height: 38px; padding: 0 12px; border: 2px solid #5a5a5a; border-radius: 8px; background: #f2f2f2; color: #202020;
+  font: 700 15px system-ui, sans-serif; white-space: nowrap; cursor: pointer; }
+#sectionbar .sec-rate.waits { border-color: #f59e0b; background: #ffe9bd; }
 #sectionbar .sec-iso.silent .sec-iso-cells { min-height: 8px; }
 #sectionbar .sec-iso.silent .sec-iso-cells, #sectionbar .sec-iso.silent .sec-iso-cell { background: #ff3b30; }
 /* Bottom nav — field-tools toolbar + Flags/AB-line flyouts. */
