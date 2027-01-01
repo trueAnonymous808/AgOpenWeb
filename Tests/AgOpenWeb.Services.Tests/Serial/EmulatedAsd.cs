@@ -25,6 +25,11 @@ internal sealed class EmulatedAsd : IHostSerialPort
     /// <summary>It keeps to rates of its own (rounded, or the most it can).</summary>
     public Func<double, double> Takes = r => Math.Round(r);
     public int LoseOrders, LoseRates;
+    /// <summary>What it does now: the rate that comes out, the width it works at (m), its own speed (km/h); its counters for the area (10 m²)
+    /// and the way (m). What it does not know it refuses.</summary>
+    public float Actual = 190, Width = 18, Speed = 11.5f;
+    public uint Area = 842, Way = 3200;
+    public volatile byte[] Unknown = [];
 
     /// <summary>What it was told, without frame and checksum: what, deed, length, data.</summary>
     public IReadOnlyList<byte[]> Heard { get { lock (_sync) return _heard.ToArray(); } }
@@ -63,6 +68,7 @@ internal sealed class EmulatedAsd : IHostSerialPort
     {
         if (Unplugged) throw new IOException("gone");
         if (Echo) { In.Add(data); return; }
+        if (Baud is not (0 or 19200)) { lock (_sync) _heard.Add([0xEE, .. data]); return; }   // at another speed it is noise
         lock (_sync) Hear(data);
     }
 
@@ -89,6 +95,10 @@ internal sealed class EmulatedAsd : IHostSerialPort
                 if (side is 0 or 2) _sides[1] = rate;
                 Say(0, 5, [0, 1]);
                 return;
+            case [0x10 or 0x20 or 0x30 or 0x40, 2, 3, 5, 0, 0] when !Unknown.Contains(q[0]):
+                Say(q[0], 1, [5, 0, 0, .. q[0] switch { 0x10 => BitConverter.GetBytes(Way), 0x30 => BitConverter.GetBytes(Area), 0x20 => BitConverter.GetBytes(Actual), _ => BitConverter.GetBytes(Width) }]);
+                return;
+            case [0x50, 2, 3, 5, 0, 0] when !Unknown.Contains(q[0]): Say(0x50, 1, [5, 0, .. BitConverter.GetBytes(Speed)]); return;   // (seen without the third byte)
             default: Say(0, 4, [q[0], q[1], 1]); return;
         }
     }

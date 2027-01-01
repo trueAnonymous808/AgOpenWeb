@@ -5,12 +5,14 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using AgOpenWeb.Services.Interfaces;
 
 namespace AgOpenWeb.Services.Serial;
 
 /// <summary>What a terminal has said: whether it is started (its own master switch), how many sections it has and which are open
-/// (section 1 in bit 0), the rate that is set there in kg/ha. Null: it said nothing of that. Any answer shows that it is there.</summary>
-public readonly record struct TerminalAnswer(bool? Started = null, (int Count, ulong Open)? Sections = null, double? Rate = null);
+/// (section 1 in bit 0), the rate that is set there in kg/ha, and the rest (what is null in there it has not said). Null: it said nothing
+/// of that. Any answer shows that it is there.</summary>
+public readonly record struct TerminalAnswer(bool? Started = null, (int Count, ulong Open)? Sections = null, double? Rate = null, TerminalReadings? More = null);
 
 /// <summary>
 /// The language of one sort of implement terminal: the frames, and nothing of when they are sent or what follows from the answers
@@ -39,6 +41,8 @@ public interface ITerminalProtocol
     IReadOnlyList<IReadOnlyList<byte[]>> RateOrders(double kgHa) => [];
     /// <summary>One of them goes out now: what comes in next answers nothing that was asked before.</summary>
     void RateOrderGoes() { }
+    /// <summary>The next question for what else it can say; null: there is nothing else, or it says it by itself. It must do nothing but answer.</summary>
+    byte[]? AskMore() => null;
 }
 
 /// <summary>A terminal as the operator knows it.</summary>
@@ -46,7 +50,8 @@ public interface ITerminalProtocol
 /// <param name="Name">Its maker and name, as they stand on it, and what is to be ticked there when it has a choice.</param>
 /// <param name="Seen">Others have switched sections with it over this protocol. False: nobody has tried it yet.</param>
 /// <param name="Baud">The speed of its port, always 8N1.</param>
-public sealed record TerminalKind(string Id, string Name, bool Seen, int Baud, Func<ITerminalProtocol> Talk);
+/// <param name="Sort">What sort of implement it drives.</param>
+public sealed record TerminalKind(string Id, string Name, bool Seen, int Baud, Func<ITerminalProtocol> Talk, ImplementSort Sort = ImplementSort.Spreader);
 
 /// <summary>The implement terminals the program can talk to (Docs/IMPLEMENT_TERMINAL.md says where each was seen).</summary>
 public static class TerminalKinds
@@ -61,8 +66,21 @@ public static class TerminalKinds
         Of("rauch-quantron-a", "Rauch QUANTRON-A (TUVR)", true),
         ByAsd("rauch-quantron-e2-asd", "Rauch QUANTRON-E2 (GPS Control VRA)"),
         Of("rauch-quantron-e2", "Rauch QUANTRON-E2 (TUVR)", false),
-        Of("vaderstad-controlstation", "V\u00e4derstad ControlStation", false),
+        Of("vaderstad-controlstation", "V\u00e4derstad ControlStation", false) with { Sort = ImplementSort.Seeder },
     ];
+
+    /// <summary>In the settings, in the place of a terminal: which one it is, is found out.</summary>
+    public const string Auto = "auto";
+
+    /// <summary>What it is found out among: each language once, asked in turn whether anybody is there. They do not say what implement they drive.</summary>
+    public static readonly IReadOnlyList<TerminalKind> Found =
+    [
+        new("tuvr", "TUVR", true, Tuvr.Baud, () => new TuvrProtocol(), ImplementSort.Unknown),
+        new("asd", "GPS Control VRA", false, Asd.Baud, () => new AsdProtocol(), ImplementSort.Unknown),
+    ];
+
+    /// <summary>The ones a setting stands for; none: it is not known here.</summary>
+    public static IReadOnlyList<TerminalKind> For(string id) => id == Auto ? Found : Find(id) is { } one ? [one] : [];
 
     private static TerminalKind Of(string id, string name, bool seen) => new(id, name, seen, Tuvr.Baud, () => new TuvrProtocol());
     private static TerminalKind ByAsd(string id, string name) => new(id, name, false, Asd.Baud, () => new AsdProtocol());

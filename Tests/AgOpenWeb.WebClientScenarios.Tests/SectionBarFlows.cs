@@ -27,6 +27,7 @@ public static class SectionBarFlows
         await Flow(run, "X4", "A section On by hand, then the master off", "Careless operator at 8 km/h: master Auto, section 5 tapped to On by hand, then master Auto off.", MasterOffAsync);
         await Flow(run, "X5", "An implement's terminal on a cable", "The terminal's port picked and switched on under COM ports; section 3 on, shut at the terminal and opened there again; the cable pulled and plugged in; the line switched off.", TerminalAsync);
         await Flow(run, "X6", "The rate at an implement's terminal", "A terminal that takes a rate picked under COM ports; its rate shown, another one typed in, one far off asked about first, one it does not take told.", RateAsync);
+        await Flow(run, "X7", "The implement's own window", "The terminal found by itself on the port picked; its window opened, the rate stepped up with a few taps, a section tapped, Auto and Stop, and the window on a tablet, a phone upright and a phone lying down in two languages.", WindowAsync);
     }
 
     private static Task Flow(Run run, string code, string title, string story, Func<FlowOp, Task> body)
@@ -152,6 +153,97 @@ public static class SectionBarFlows
         if (!await ComPortsAsync() || !await op.TapAsync("#x5row button", "Off")) return;
         Check(await op.HostAsync(() => !q.Sections.Contains('1') && q.OpenNow == 0), "TERMINAL-LEFT-OPEN", "switched off, the implement is shut first", "the line is switched off and the implement stays open");
         await op.CloseAllAsync();
+    }
+
+    // ------------------------------------------------------------------ X7
+
+    private static async Task WindowAsync(FlowOp op)
+    {
+        var q = WebClientRig.RateTerminal;
+        const string Row = "[...document.querySelectorAll('#am-rows .am-row')].find(r => r.classList.contains('wide'))";
+        string Text(string id) => $"document.getElementById('{id}').textContent";
+        void Check(bool ok, string tag, string good, string bad)
+        {
+            if (ok) op.S.Ok(good);
+            else op.S.Problem(Severity.Bug, tag, bad + "; the terminal: " + q.Rate + " " + q.Sections + ", written " + string.Join(" ", q.Rates.TakeLast(5)));
+        }
+        async Task<bool> ComPortsAsync()
+        {
+            await op.CloseAllAsync();
+            return await op.OpenMenuAsync("ln-network", "networkio", "AgIO") && await op.TapAsync("#nio-com", "COM ports")
+                && await op.SeeAsync($"!!{Row}") && await op.PageAsync<bool>($"() => {{ {Row}.id = 'x5row'; [{Row}.querySelectorAll('select')[0].id, {Row}.querySelectorAll('select')[1].id] = ['x5kind', 'x5port']; return true; }}");
+        }
+
+        q.Dial(200);
+        if (!await OnLineAsync(op, 60, 0) || !await ComPortsAsync()) return;
+        if (!await op.SelectAsync("#x5kind", "Automatic", "nothing of the terminal") || !await op.SelectAsync("#x5port", "COM8", "the implement's port") || !await op.TapAsync("#x5row button", "On")) return;
+        Check(await op.SeeAsync($"{Row}.querySelector('small').textContent.includes('GPS Control VRA')", 15_000), "TERMINAL-NOT-FOUND", "found by itself, and named", "the terminal on the port is not found by itself");
+        await op.CloseAllAsync();
+        if (!await op.TapAsync("#ln-term", "the implement's button")) return;
+        Check(await op.SeeAsync($"{Text("ct-name")} === 'GPS Control VRA' && document.querySelector('#sectionbar .sec-iso-label').textContent === 'GPS Control VRA' && {Text("ct-rate-v")} === '200' && {Text("ct-rate-u")} === 'kg/ha' && {Text("ct-rate-a")}.includes('190 kg/ha') && {Text("ct-width")}.includes('18 / ') && {Text("ct-speed")}.includes('11.5 km/h') && {Text("ct-area")}.includes('0.84 ha') && {Text("ct-area")}.includes('3.2 km')", 6000),
+            "WINDOW-NUMBERS", "the window shows all that the terminal says", "the window does not show what the terminal says: " + await op.PageAsync<string>("() => document.querySelector('.ct-tiles').innerText.replace(/\\n/g, ' ')"));
+
+        foreach (var (look, part, unit) in new[] { ("sprayer", "#ct-pic rect.ct-body[rx='18']", "l/ha"), ("seeder", "#ct-pic .ct-tine", "kg/ha"), ("spreader", "#ct-pic .ct-disc", "kg/ha") })
+        {
+            await op.Rig.ReadAsync(() => op.Rig.Store.Tool.Look = look);
+            Check(await op.SeeAsync($"!!document.querySelector(\"{part}\") && {Text("ct-rate-u")} === '{unit}' && document.querySelector('#sectionbar .sec-rate').textContent === '200 {unit}'", 5000), "WINDOW-PICTURE", $"the picture is a {look}", $"set here as a {look} it is not drawn as one");
+        }
+
+        int before = q.Rates.Length;
+        for (int i = 0; i < 3; i++) if (!await op.TapAsync("#ct-up", "+10")) return;
+        Check(await op.SeeAsync($"{Text("ct-rate-v")} === '230'"), "RATE-STEP-LATE", "three taps show at once", "the number does not follow the taps");
+        Check(await op.SeeAsync($"!document.getElementById('ct-rate').classList.contains('waits')", 6000) && q.Rate == 230 && q.Rates.Length == before + 1, "RATE-STEP-WRONG", "and go out as one order, which the terminal confirms", "three taps of +10 did not make one order for 230");
+
+        await op.Rig.SetSpeedAsync(8);
+        if (!await op.TapAsync("#ct-pic g[data-i='4'] rect", "section 5 in the picture")) return;
+        Check(await op.HostAsync(() => op.Rig.Sections.SectionStates[4].ButtonState == SectionButtonState.Auto), "WINDOW-SECTION-DEAD", "a section in the picture is its button", "a tap on section 5 in the picture does nothing");
+        if (!await op.TapAsync("#ct-auto", "Auto")) return;
+        Check(await op.HostAsync(() => q.Sections.StartsWith("11111111", StringComparison.Ordinal), 6000) && await op.SeeAsync("document.querySelectorAll('#ct-pic g.on').length === 8 && document.getElementById('ct-auto').classList.contains('on')"), "WINDOW-AUTO", "Auto opens them, and the picture shows it", "Auto in the window does not open the sections, or the picture does not show it");
+        await ShapesAsync(op, Check);
+        if (!await op.TapAsync("#ct-stop", "Stop")) return;
+        Check(await op.HostAsync(() => !q.Sections.Contains('1') && !op.Rig.Vm.IsSectionMasterOn && op.Rig.Sections.SectionStates.All(s => s.ButtonState == SectionButtonState.Off)), "WINDOW-STOP", "Stop shuts every one", "Stop leaves sections on");
+        if (!await op.TapAsync("#ct-stop", "Stop again")) return;
+        await Task.Delay(700);
+        Check(await op.HostAsync(() => !q.Sections.Contains('1') && !op.Rig.Vm.IsSectionMasterOn && !op.Rig.Vm.IsManualSectionMode), "WINDOW-STOP-TWICE", "and a second one too", "a second Stop switches the sections on");
+
+        await op.Rig.ReadAsync(() => op.Rig.Store.Tool.Look = "");
+        if (!await ComPortsAsync() || !await op.TapAsync("#x5row button", "Off")) return;
+        Check(await op.SeeAsync("document.getElementById('term-card').style.display === 'none' && document.getElementById('ln-term').style.display === 'none'", 5000), "WINDOW-LEFT", "switched off, the window and its button are gone", "the terminal is switched off and its window stays");
+        await op.CloseAllAsync();
+    }
+
+    // Whole on the screen, nothing cut, every key large enough for a finger.
+    private static async Task ShapesAsync(FlowOp op, Action<bool, string, string, string> check)
+    {
+        const string Faults = @"() => {
+            const out = [], c = document.getElementById('term-card'), r = c.getBoundingClientRect();
+            if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) out.push('sticks out: ' + [r.left, r.top, r.right, r.bottom].map(Math.round) + ' of ' + innerWidth + 'x' + innerHeight);
+            for (const el of c.querySelectorAll('.ct-tile, .ct-key')) {
+                const b = el.getBoundingClientRect();
+                if (!b.width) continue;
+                if (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1) out.push(el.id + ' is cut: ' + el.innerText.replace(/\s+/g, ' ') + ' ' + el.scrollWidth + 'x' + el.scrollHeight + ' in ' + el.clientWidth + 'x' + el.clientHeight);
+                if (el.classList.contains('ct-key') && (b.height < 34 || b.width < 44)) out.push(el.id + ' is small: ' + Math.round(b.width) + 'x' + Math.round(b.height));
+                for (const t of el.querySelectorAll('span, small')) if (t.textContent && parseFloat(getComputedStyle(t).fontSize) < 9) { out.push(el.id + ' has letters of ' + getComputedStyle(t).fontSize); break; }
+            }
+            return out.join('; ');
+        }";
+        string? dir = Environment.GetEnvironmentVariable("X7_SHOTS");
+        var was = op.Screen.Page.ViewportSize!;
+        foreach (var (w, h) in new[] { (was.Width, was.Height), (1024, 600), (390, 780), (800, 360) })
+        {
+            await op.Screen.Page.SetViewportSizeAsync(w, h);
+            foreach (string language in (Environment.GetEnvironmentVariable("X7_LANGUAGES") ?? "hu,de,ru,en").Split(','))
+            {
+                await op.PageAsync<bool>($"async () => {{ await I18n.setLanguage('{language}'); return true; }}");
+                await op.SeeAsync("document.querySelector('#ct-hand b').textContent === I18n.text('Manual') && document.querySelector('#ct-rate > span').textContent === I18n.text('Application rate')");
+                await Task.Delay(120);
+                if (dir is not null && language is "hu") await op.Screen.ShotAsync($"{dir}/{w}x{h}.png");
+                string faults = await op.PageAsync<string>(Faults);
+                check(faults.Length == 0, "WINDOW-SHAPE", $"whole at {w}x{h}, {language}", $"at {w}x{h}, {language}: {faults}");
+            }
+        }
+        await op.Screen.Page.SetViewportSizeAsync(was.Width, was.Height);
+        await Task.Delay(300);
     }
 
     private static string Bits(int b) => Convert.ToString(b & 0xFF, 2).PadLeft(8, '0');

@@ -43,7 +43,7 @@ body.look-aog { --bar-w: 72px;
 .look-aog #leftnav .ln-ic, .look-aog #rightnav .rn-ic { max-height: 62px; }
 /* AgOpenGPS's order: display, tools, settings, field, field tools, steering, then the inputs and outputs. */
 .look-aog #ln-autosteer { order: 1; }
-.look-aog #ln-vt, .look-aog #ln-web { order: 2; }
+.look-aog #ln-vt, .look-aog #ln-web, .look-aog #ln-term { order: 2; }
 .look-aog #ln-network { order: 3; }
 
 /* Bottom: a bar between the two columns, filled from the right. */

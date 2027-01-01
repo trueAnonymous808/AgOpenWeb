@@ -20,5 +20,5 @@ public partial class MainViewModel
         _reportedPainting.Isobus(status, ConfigStore.NumSections, IsFieldOpen, ReportFailure);
 
     internal void UpdateTerminal() =>
-        _reportedPainting.Terminal(ConfigStore.NumSections, IsFieldOpen, (IsSectionMasterOn, IsManualSectionMode), ReportFailure);
+        _reportedPainting.Terminal(ConfigStore.NumSections, IsFieldOpen, (IsSectionMasterOn, IsManualSectionMode), ReportFailure, _coverageMapService.TotalWorkedArea);
 }

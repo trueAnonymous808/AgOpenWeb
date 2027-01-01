@@ -124,13 +124,14 @@ public sealed class ReportedPainting
     }
 
     /// <summary>The implement's terminal. <paramref name="here"/>: how many sections the implement has in the program;
-    /// <paramref name="masters"/>: how the section masters stand.</summary>
-    public void Terminal(int here, bool fieldOpen, (bool Auto, bool Manual) masters, Action<string> tell)
+    /// <paramref name="masters"/>: how the section masters stand; <paramref name="worked"/>: the ground worked on the field, m².</summary>
+    public void Terminal(int here, bool fieldOpen, (bool Auto, bool Manual) masters, Action<string> tell, double worked = 0)
     {
         if (_terminal is null) return;
         var s = _terminal.Status;
         if (s.On != _terminalOn) BeginOrEnd(s.On);
         if (!s.On) return;
+        _terminal.Worked(fieldOpen ? worked : null);
 
         var (shut, opened) = _terminal.TakeByHand();
         TakeOver(shut, opened, masters, tell);

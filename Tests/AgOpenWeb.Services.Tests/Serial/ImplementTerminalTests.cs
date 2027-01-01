@@ -127,7 +127,7 @@ public class ImplementTerminalTests
         Run(4000);
         Assert.That(_q.Heard.Select(h => (int)h.Function).Distinct(), Is.EqualTo(new[] { 0 }));
         Assert.That(_q.Heard, Has.Count.EqualTo(4), "once a second");
-        Assert.That(_t.Status, Is.EqualTo(new AgOpenWeb.Services.Interfaces.TerminalStatus(true, false, false, 0, 0, 0)));
+        Assert.That(_t.Status, Is.EqualTo(new AgOpenWeb.Services.Interfaces.TerminalStatus(true, false, false, 0, 0, 0, Sort: AgOpenWeb.Services.Interfaces.ImplementSort.Spreader)));
     }
 
     [Test]
@@ -138,7 +138,7 @@ public class ImplementTerminalTests
         Assert.That(_q.Heard.Take(3).Select(h => (int)h.Function), Is.EqualTo(new[] { 0, 0x80, 6 }));
         Assert.That(_q.Orders, Is.EqualTo(new[] { "8:00000000", "8:11110000", "8:11110000" }).Or.EqualTo(new[] { "8:00000000", "8:11110000" }));
         Assert.That(_q.Sections, Is.EqualTo("11110000"));
-        Assert.That(_t.Status, Is.EqualTo(new AgOpenWeb.Services.Interfaces.TerminalStatus(true, true, false, 8, 0b1111, 0b1111)));
+        Assert.That(_t.Status, Is.EqualTo(new AgOpenWeb.Services.Interfaces.TerminalStatus(true, true, false, 8, 0b1111, 0b1111, Sort: AgOpenWeb.Services.Interfaces.ImplementSort.Spreader)));
     }
 
     [Test]

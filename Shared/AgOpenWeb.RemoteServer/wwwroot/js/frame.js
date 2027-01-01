@@ -202,6 +202,7 @@ function skFrame(ts) {
     renderStatusBar();
     renderSimBar();
     renderSectionBar();
+    TerminalCard.render();
     renderBottomNav();
     renderSettings();
     renderRightNav();

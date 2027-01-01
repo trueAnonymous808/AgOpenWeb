@@ -133,6 +133,11 @@ public static partial class RemoteServerWiring
                                         && FiniteNumber(parts[1], out var lon))
                                         vm.SetSimulatorCoordinates(lat, lon);
                                     return;
+                                case "section.off": // Tier-2 (gated); every section off, whatever had it on
+                                    if (vm.IsSectionMasterOn) vm.ToggleSectionMasterCommand?.Execute(null);
+                                    else if (vm.IsManualSectionMode) vm.ToggleManualModeCommand?.Execute(null);
+                                    services.GetRequiredService<ISectionControlService>().SetAllSections(AgOpenWeb.Services.Interfaces.SectionButtonState.Off);
+                                    return;
                                 case "section.toggleZone": // Tier-2 (gated); arg = zone 1..8 (#111)
                                     if (int.TryParse(arg, System.Globalization.NumberStyles.Integer, inv, out var zi))
                                         vm.ToggleZone(zi);
@@ -1121,7 +1126,8 @@ public static partial class RemoteServerWiring
                     // An implement's terminal on a serial port: what it has open, under the section buttons.
                     var terminal = services.GetService<AgOpenWeb.Services.Interfaces.IImplementTerminal>();
                     server.TerminalProvider = () => terminal?.Status is { On: true } sp
-                        ? new AgOpenWeb.RemoteServer.TerminalDto(terminal.Name, sp is { Answers: true, Quiet: false }, sp.Sections, sp.Open, sp.Rate, sp.RateOrdered)
+                        ? new AgOpenWeb.RemoteServer.TerminalDto(terminal.Name, sp is { Answers: true, Quiet: false }, sp.Sections, sp.Open, sp.Rate, sp.RateOrdered, (byte)sp.Sort,
+                            sp.More.Actual, sp.More.Width, sp.More.Speed, sp.More.Area, sp.More.Way, sp.Spread)
                         : null;
 
                     // GPS source (#157): the incoming sentence for the GPS detail card, and

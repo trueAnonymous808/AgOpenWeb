@@ -116,7 +116,7 @@ public class AsdTerminalTests
         Working("11110000");
         Assert.That(_q.Orders[0], Is.EqualTo("050000000080"));
         Assert.That(_q.Orders.Distinct(), Is.EqualTo(new[] { "050000000080", "05000F000080" }));
-        Assert.That(_t.Status, Is.EqualTo(new TerminalStatus(true, true, false, 8, 0b1111, 0b1111, 200)));
+        Assert.That(_t.Status with { More = default }, Is.EqualTo(new TerminalStatus(true, true, false, 8, 0b1111, 0b1111, 200, Sort: ImplementSort.Spreader)));
     }
 
     [Test]
@@ -191,7 +191,7 @@ public class AsdTerminalTests
         _q.NoSections = true;
         Want("11111111");
         Run(3000);
-        Assert.That(_t.Status, Is.EqualTo(new TerminalStatus(true, true, false, 0, 0, 0xFF, 200)));
+        Assert.That(_t.Status with { More = default }, Is.EqualTo(new TerminalStatus(true, true, false, 0, 0, 0xFF, 200, Sort: ImplementSort.Spreader)));
     }
 
     [Test]
@@ -394,5 +394,122 @@ public class AsdTerminalTests
         Assert.That(links.Set("terminal", "COM3", 0, false, "rauch-quantron-e2-asd"), Is.True);
         Assert.That(_q.Sections, Is.EqualTo("0000000000000000"));
         Assert.That(_q.OpenNow, Is.Zero);
+    }
+
+    // ---- what else it says ----
+
+    [Test]
+    public void It_says_what_comes_out_how_wide_how_fast_and_its_counters()
+    {
+        Working();
+        Run(2000);
+        Assert.That(_t.Status.More, Is.EqualTo(new TerminalReadings(Actual: 190, Width: 18, Speed: 11.5 / 3.6, Area: 8420, Way: 3200)).Using<TerminalReadings>(Near));
+        _q.Actual = 0;
+        _q.Width = 0;
+        _q.Speed = 0;
+        Run(2000);
+        Assert.That(_t.Status.More, Is.EqualTo(new TerminalReadings(Actual: 0, Width: 0, Speed: 0, Area: 8420, Way: 3200)).Using<TerminalReadings>(Near), "a 0 is said too");
+    }
+
+    private static bool Near(TerminalReadings a, TerminalReadings b)
+    {
+        static double[] All(TerminalReadings r) => [r.Actual ?? -1, r.Width ?? -1, r.Speed ?? -1, r.Area ?? -1, r.Way ?? -1];
+        return All(a).Zip(All(b)).All(p => Math.Abs(p.First - p.Second) < 0.001);
+    }
+
+    [Test]
+    public void What_it_does_not_know_it_is_not_asked_for_ever()
+    {
+        _q.Unknown = [0x10, 0x30, 0x40];
+        Working();
+        Run(3000);
+        int asked = _q.Heard.Count(h => h[1] == 2 && _q.Unknown.Contains(h[0]));
+        Run(20_000);
+        Assert.That(_q.Heard.Count(h => h[1] == 2 && _q.Unknown.Contains(h[0])), Is.EqualTo(asked), "given up");
+        Assert.That(asked, Is.InRange(3, 9));
+        Assert.That(_t.Status.More.Actual, Is.EqualTo(190));
+        Assert.That(_t.Status.More.Width, Is.Null);
+    }
+
+    [Test]
+    public void A_value_it_cannot_have_is_none()
+    {
+        Working();
+        _q.Actual = float.NaN;
+        _q.Width = -3;
+        _q.Speed = 1e9f;
+        Run(3000);
+        Assert.That((_t.Status.More.Actual, _t.Status.More.Width, _t.Status.More.Speed), Is.EqualTo(((double?)null, (double?)null, (double?)null)));
+    }
+
+    [Test]
+    public void Gone_it_says_nothing_any_more()
+    {
+        Working();
+        Run(2000);
+        _q.Mute = true;
+        Run(6000);
+        Assert.That(_t.Status.More, Is.EqualTo(new TerminalReadings()));
+    }
+
+    [Test]
+    public void The_questions_never_hold_an_order_up()
+    {
+        Working();
+        int worst = 0;
+        for (int i = 0; i < 200; i++)
+        {
+            Run(350 + 50 * (i % 9));
+            Want(i % 2 == 0 ? "00001111" : "11111111");
+            int before = _q.Orders.Length, waited = 0;
+            while (_q.Orders.Length == before) { Run(50); waited += 50; Assert.That(waited, Is.LessThan(500)); }
+            worst = Math.Max(worst, waited);
+        }
+        Assert.That(worst, Is.LessThanOrEqualTo(100), "ms until the order is out");
+        Assert.That(_most, Is.EqualTo(1), "one frame at a time");
+    }
+
+    // ---- how much it has spread ----
+
+    [Test]
+    public void The_amount_follows_the_ground_worked_and_the_rate_of_the_moment()
+    {
+        Working();
+        Run(2000);
+        _t.Worked(50_000);                                                  // (from yesterday: not of today's)
+        for (int i = 1; i <= 100; i++) _t.Worked(50_000 + i * 100);         // 1 ha at 190 kg/ha
+        Assert.That(_t.Status.Spread, Is.EqualTo(190).Within(0.1));
+        _q.Actual = 300;
+        Run(2000);
+        for (int i = 1; i <= 50; i++) _t.Worked(60_000 + i * 100);          // half a hectare at 300
+        Assert.That(_t.Status.Spread, Is.EqualTo(340).Within(0.1));
+        _t.Worked(20_000);                                                  // the ground was taken back
+        Assert.That(_t.Status.Spread, Is.EqualTo(340).Within(0.1));
+        _t.Worked(null);
+        Assert.That(_t.Status.Spread, Is.Null, "no field is open");
+        _t.Worked(0);
+        _t.Worked(90_000);                                                  // the field's ground comes from the disk
+        _t.Worked(90_100);
+        Assert.That(_t.Status.Spread, Is.EqualTo(3).Within(0.01));
+    }
+
+    [Test]
+    public void Without_a_word_of_what_comes_out_the_rate_that_is_set_counts()
+    {
+        _q.Unknown = [0x20];
+        Working();
+        Run(3000);
+        for (int i = 0; i <= 100; i++) _t.Worked(i * 100);
+        Assert.That(_t.Status.Spread, Is.EqualTo(200).Within(0.1));
+    }
+
+    [Test]
+    public void One_that_says_no_rate_has_no_amount()
+    {
+        _q.NoRate = true;
+        _q.Unknown = [0x20];
+        Working();
+        for (int i = 0; i <= 100; i++) _t.Worked(i * 100);
+        Assert.That(_t.Status.Spread, Is.Null);
     }
 }

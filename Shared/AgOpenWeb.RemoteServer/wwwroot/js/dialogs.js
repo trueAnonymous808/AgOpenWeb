@@ -119,30 +119,30 @@ llEl('ll-ok').addEventListener('pointerdown', e => {
   transport.send(cmd);
 });
 
-// The rate at an implement's terminal (kg/ha; typed and shown in the operator's unit). It counts when the terminal says it.
+// The rate at an implement's terminal (kg/ha, a sprayer's l/ha; typed and shown in the operator's unit). It counts when the terminal says it.
 let _rateNow = 0;
 function openRate(now) {
   _rateNow = now;
-  llEl('dlgr-now').textContent = tr('Set at the terminal: {rate}', { rate: fmtUnit(now, 'kgha', 0) });
-  llEl('dlgr-unit').textContent = unitLabel('kgha');
+  llEl('dlgr-now').textContent = tr('Set at the terminal: {rate}', { rate: fmtUnit(now, TerminalCard.rateUnit(), 0) });
+  llEl('dlgr-unit').textContent = unitLabel(TerminalCard.rateUnit());
   llEl('dlgr-in').value = '';
   openDialog('dlg-rate');
   llEl('dlgr-in').focus();
 }
 function setRate(kgHa) {
-  AgIo.ask('com.rate', kgHa).then(done => { if (done === false) showToast(tr('The terminal does not take this rate now')); });
+  return AgIo.ask('com.rate', kgHa).then(done => { if (done === false) showToast(tr('The terminal does not take this rate now')); });
 }
 llEl('dlgr-cancel').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); closeDialog(); });
 llEl('dlgr-ok').addEventListener('pointerdown', e => {
   e.preventDefault(); e.stopPropagation();
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();   // commit the edit
-  const kgHa = Math.round(fromDisplayUnit(parseFloat(llEl('dlgr-in').value), 'kgha'));
+  const kgHa = Math.round(fromDisplayUnit(parseFloat(llEl('dlgr-in').value), TerminalCard.rateUnit()));
   const now = _rateNow;
   closeDialog();
   if (!(kgHa >= 1)) return;
   // Far from what is set: may be a digit too many or too few
   if (now >= 1 && (kgHa > 2 * now || kgHa < now / 2))
-    showConfirm(tr('Application rate'), Math.round(toDisplayUnit(now, 'kgha')) + ' \u2192 ' + fmtUnit(kgHa, 'kgha', 0), () => setRate(kgHa));
+    showConfirm(tr('Application rate'), Math.round(toDisplayUnit(now, TerminalCard.rateUnit())) + ' \u2192 ' + fmtUnit(kgHa, TerminalCard.rateUnit(), 0), () => setRate(kgHa));
   else setRate(kgHa);
 });
 

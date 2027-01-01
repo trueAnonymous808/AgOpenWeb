@@ -1,8 +1,8 @@
 # Implement terminals on a serial cable: section control, speed and rate
 
 AgOpenWeb can switch the sections of an implement through the implement's own terminal in the cab (a fertiliser spreader's,
-for example), and give that terminal the GPS speed or the application rate. The two talk over an ordinary RS232 cable. It works the same on Windows,
-on Linux and on AgOpenOS.
+for example), give that terminal the GPS speed or the application rate, and show in a window of its own all that the
+terminal says. The two talk over an ordinary RS232 cable. It works the same on Windows, on Linux and on AgOpenOS.
 
 **Nothing here was tried on a real implement by us.** It was tested with a program that plays the terminal. What others
 have seen working is marked below, and in the list in AgOpenWeb.
@@ -56,9 +56,15 @@ length (DIST./LENGTH).
 
 1. Give the implement as many sections as the terminal has, with the same widths.
 2. Open **AgIO > COM ports**.
-3. In the line **Implement terminal** choose the terminal by its maker and name, then the adapter's port, and switch the line on.
+3. In the line **Implement terminal** choose the adapter's port (when there is only one left it is chosen already) and switch the
+   line on. Leave the first box at **Automatic**: AgOpenWeb then finds out itself which terminal is on the cable. It asks in each
+   protocol it knows whether anybody is there, and nothing else, until one answers; that takes a few seconds. What it found
+   stands in the line. You can also choose the terminal by its maker and name.
 4. The dot at the line turns green when the terminal answers. Yellow: the port is open and nothing answers. Red: the port is
    not there.
+
+Automatic finds the terminal, not the implement: a terminal does not always say what it drives. What the window draws is the kind
+of implement set in AgOpenWeb (**Kind of tool** in the implement's settings).
 
 The port is used for nothing else, and nothing is sent to a port you did not choose. Until the terminal answers it is only
 asked whether it is there. After the cable was pulled, the connection comes back by itself.
@@ -76,6 +82,29 @@ asked whether it is there. After the cable was pulled, the connection comes back
 - AgOpenWeb tells you when the terminal has another number of sections than your implement (not with GPS Control VRA).
 - All sections are switched off when the connection starts, when you close the field, when the GPS is lost and when
   AgOpenWeb is closed. Without a GPS speed the terminal is told that the speed is not valid (TUVR).
+
+### The implement's own window
+
+While the line is switched on there is a button with a spreader on it at the left. It opens the implement's window, laid out like an
+ISOBUS implement's screen; a tap on the terminal's row under the section buttons opens it too. Drag it by its header, change its size
+with ⤢.
+
+- The picture is the kind of implement you have set: a spreader, a sprayer, a seed drill, or a general one. Its boxes are the
+  sections: green is open and grey is shut, as the terminal says; orange is open as ordered, because this terminal does not say
+  it. The stripe under a box is what AgOpenWeb wants. Tap a box and it does what the section's button does.
+- **+10**, **−10** and **123** change the rate. Taps one after the other go out as one rate. Without these keys the terminal takes no
+  rate from outside.
+- **Auto** and **Manual** are the two master switches; **Stop** switches all sections off.
+- The rest is what the terminal says, as far as it says it:
+
+| | TUVR | GPS Control VRA |
+|---|---|---|
+| Sections | yes | yes |
+| Rate set, and the rate coming out now | no | yes |
+| Working width, speed, area and distance of the terminal's own counters | no | yes |
+
+- **Put out since the field was opened** is reckoned here from the worked area and the rate. It is not weighed: take the
+  terminal's own counter or a scale for the books.
 
 ### The rate (GPS Control VRA)
 
@@ -120,7 +149,7 @@ With TUVR the rate is set at the terminal as before: AgOpenWeb does not change i
 
 | What you see | What to look at |
 |---|---|
-| The dot stays yellow | Another port; another terminal chosen; TXD and RXD swapped; the ticks at the terminal, which have to fit what is chosen here; the terminal is off |
+| The dot stays yellow | Another port; another terminal chosen than is there (take Automatic); TXD and RXD swapped; the ticks at the terminal, which have to fit what is chosen here; the terminal is off |
 | "The implement keeps section … shut" | Start at the terminal; section control not allowed there |
 | The port is missing from the list | The adapter's driver (Windows); unplug the adapter and plug it in again |
 | The wrong device after a restart | Two USB adapters can swap their names: choose the port again |

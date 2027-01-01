@@ -21,6 +21,9 @@ internal sealed class EmulatedQuantron : IHostSerialPort
     private bool _greeted;
     public int Opened, OpenNow, Baud, Questions;
     public volatile bool Unplugged, Mute, SaysNoSections;
+    private readonly List<byte[]> _noise = new();
+    /// <summary>What came at a speed that is not its own.</summary>
+    public IReadOnlyList<byte[]> Noise { get { lock (_sync) return _noise.ToArray(); } }
     private bool _master = true;
 
     /// <summary>Its own keys only shut: a section is open when it is ordered open and its key is on (a bridge's author saw a
@@ -102,6 +105,7 @@ internal sealed class EmulatedQuantron : IHostSerialPort
     public void Write(byte[] data)
     {
         if (Unplugged) throw new IOException("gone");
+        if (Baud is not (0 or 38400)) { lock (_sync) _noise.Add(data); return; }   // at another speed it is noise
         lock (_sync) Hear(data);
     }
 

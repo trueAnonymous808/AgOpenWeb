@@ -187,7 +187,7 @@ const AgIo = (() => {
       const set = async isOn => {
         port.blur(); baud.blur();
         const done = await ask('com.set', (kinds ? [use, port.value, 0, isOn ? 1 : 0, baud.value] : [use, port.value, baud.value || 0, isOn ? 1 : 0]).join('|'));
-        if (isOn && done === false) showToast(T(kinds && !baud.value ? tr('Choose the terminal first') : port.value ? tr('Another line uses this port already') : tr('Choose a port first')));
+        if (isOn && done === false) showToast(T(port.value ? tr('Another line uses this port already') : tr('Choose a port first')));
         com.look();
       };
       const isOn = () => on.classList.contains('active');
@@ -206,15 +206,17 @@ const AgIo = (() => {
         const ports = s.ports.includes(l.port) || !l.port ? s.ports : [l.port, ...s.ports];   // unplugged now
         options(r.port, [['', '—'], ...ports.map(p => [p, p])]);
         const speeds = [...new Set([...s.bauds, ...(l.baud ? [l.baud] : [])])].sort((a, b) => a - b).map(b => [b, String(b)]);
-        options(r.baud, l.use === 'terminal' ? [['', '—'], ...s.terminals.map(t => [t.id, t.name + ' – ' + (t.seen ? T(tr('seen working by others')) : T(tr('not tried yet')))])] : l.use === 'rtcm' || l.use === 'radio' ? speeds : [[0, T(tr('Automatic'))], ...speeds]);
-        if (document.activeElement !== r.port) r.port.value = l.port;
+        options(r.baud, l.use === 'terminal' ? [['auto', T(tr('Automatic'))], ...s.terminals.map(t => [t.id, t.name + ' – ' + (t.seen ? T(tr('seen working by others')) : T(tr('not tried yet')))])] : l.use === 'rtcm' || l.use === 'radio' ? speeds : [[0, T(tr('Automatic'))], ...speeds]);
+        // An implement's with one port left to choose from: that one, it only has to be switched on.
+        const left = l.use === 'terminal' && !l.port ? ports.filter(p => !s.links.some(o => o.on && o.port === p)) : [];
+        if (document.activeElement !== r.port) r.port.value = l.port || (left.length === 1 ? left[0] : '');
         if (document.activeElement !== r.baud) r.baud.value = l.use === 'terminal' ? l.terminal : l.baud;
         r.on.textContent = l.on ? tr('On') : tr('Off');
         r.on.classList.toggle('active', l.on);
         r.port.disabled = r.baud.disabled = r.on.disabled = !iHoldControl || !s.supported;
         r.dot.style.background = !l.on ? '#6b7280' : !l.open ? '#ef4444' : l.hears || l.use === 'rtcm' ? '#22c55e' : '#f59e0b';
         r.note.textContent = !l.on ? '' : !l.open && !l.error ? T(tr('Opening...')) : l.error && !l.open ? T(tr('Not open')) + ': ' + l.error
-          : (l.hears || l.use === 'rtcm' ? '' : T(tr('nothing understood yet')) + ' · ') + (l.foundBaud ? l.foundBaud + ' · ' : '') + '↓ ' + kb(l.bytesIn) + '  ↑ ' + kb(l.bytesOut);
+          : (l.hears || l.use === 'rtcm' ? '' : T(tr('nothing understood yet')) + ' · ') + (l.foundTerminal ? l.foundTerminal + ' · ' : '') + (l.foundBaud ? l.foundBaud + ' · ' : '') + '↓ ' + kb(l.bytesIn) + '  ↑ ' + kb(l.bytesOut);
         r.note.classList.toggle('am-bad', l.on && !l.open && !!l.error);
       }
       if (document.activeElement !== $('am-freq')) $('am-freq').value = s.frequency;

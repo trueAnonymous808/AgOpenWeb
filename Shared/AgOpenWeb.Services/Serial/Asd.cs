@@ -4,6 +4,7 @@
 
 using System;
 using System.Collections.Generic;
+using AgOpenWeb.Services.Interfaces;
 
 namespace AgOpenWeb.Services.Serial;
 
@@ -16,8 +17,9 @@ namespace AgOpenWeb.Services.Serial;
 public static class Asd
 {
     public const int Baud = 19200;
-    /// <summary>What a frame is about: the rate that is set, the sections.</summary>
-    public const byte Rate = 0x00, Sections = 0x55;
+    /// <summary>What a frame is about: the rate that is set, the sections; what it only says: the way (m), the rate that comes out (kg/ha), the
+    /// area (10 m²), the width it works at (m), its speed (km/h).</summary>
+    public const byte Rate = 0x00, Sections = 0x55, Way = 0x10, Actual = 0x20, Area = 0x30, Width = 0x40, Speed = 0x50;
     /// <summary>What is done with it: it is set (or said, in an answer), asked for, a greeting, refused.</summary>
     public const byte Set = 1, Ask = 2, Hello = 3, Refused = 4;
     private const byte First = 0x02, Last = 0x04, Mark = 0x10;
@@ -107,6 +109,10 @@ public sealed class AsdProtocol : ITerminalProtocol
     private int _ordered;   // how many sections it was told last
     private int _asked = Nothing;   // what it was asked last: a value is said only when asked for. An order of ours that came back
     private const int Nothing = -1; // on the cable looks like one, and must never pass for the terminal having taken it
+    private static readonly byte[] Sayings = [Asd.Actual, Asd.Width, Asd.Speed, Asd.Area, Asd.Way];
+    private const int Patience = 3;   // so often it may leave one of them unanswered, or refuse it: then it does not have it
+    private readonly int[] _unsaid = new int[Sayings.Length];
+    private int _next;
 
     public bool OneAtATime => true;
 
@@ -116,6 +122,7 @@ public sealed class AsdProtocol : ITerminalProtocol
         _there = false;
         _ordered = 0;
         _asked = Nothing;
+        Array.Clear(_unsaid);
     }
 
     /// <summary>The greeting until it has answered it, then the question for the rate that is set there.</summary>
@@ -146,6 +153,19 @@ public sealed class AsdProtocol : ITerminalProtocol
     public IReadOnlyList<IReadOnlyList<byte[]>> RateOrders(double kgHa) => [[Rate(0, kgHa)], [Rate(0, kgHa)], [Rate(1, kgHa), Rate(2, kgHa)]];
     public void RateOrderGoes() => _asked = Nothing;
 
+    public byte[]? AskMore()
+    {
+        for (int i = 0; i < Sayings.Length; i++)
+        {
+            int k = _next++ % Sayings.Length;
+            if (_unsaid[k] >= Patience) continue;
+            _unsaid[k]++;
+            _asked = Sayings[k];
+            return Asd.Frame(Sayings[k], Asd.Ask, Implement, 0, 0);
+        }
+        return null;
+    }
+
     private static byte[] Rate(byte side, double kgHa)
     {
         byte[] v = BitConverter.GetBytes((float)kgHa);
@@ -170,11 +190,31 @@ public sealed class AsdProtocol : ITerminalProtocol
                     _asked = Nothing;
                     found.Add(new TerminalAnswer(Sections: (_ordered, data[2] | (ulong)data[3] << 8)));
                     break;
+                case (_, Asd.Set) when thing == _asked && Array.IndexOf(Sayings, thing) is >= 0 and var k && data.Length >= 6:
+                    _asked = Nothing;
+                    _unsaid[k] = 0;
+                    found.Add(new TerminalAnswer(More: Saying(thing, data.AsSpan(data.Length - 4))));
+                    break;
                 case (Asd.Rate, Asd.Hello or Asd.Refused):
                     found.Add(new TerminalAnswer());
                     break;
             }
         }
         return found;
+    }
+
+    // (below 0: it was asked and has none that makes sense)
+    private static TerminalReadings Saying(byte thing, ReadOnlySpan<byte> four)
+    {
+        float f = BitConverter.ToSingle(four);
+        double Within(double most) => f >= 0 && f <= most ? f : -1;
+        return thing switch
+        {
+            Asd.Actual => new(Actual: Within(100_000)),
+            Asd.Width => new(Width: Within(200)),
+            Asd.Speed => new(Speed: Within(100) is >= 0 and var kmh ? kmh / 3.6 : -1),
+            Asd.Area => new(Area: BitConverter.ToUInt32(four) * 10.0),
+            _ => new(Way: BitConverter.ToUInt32(four)),
+        };
     }
 }

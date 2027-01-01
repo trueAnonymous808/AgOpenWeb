@@ -987,7 +987,8 @@ public static class WireCodec
         // Append-only: is the loop running but silent (as opposed to merely unmeasured yet)?
         w.Write((byte)(s.ControlLoopStalled ? 1 : 0));
         // An implement's terminal (append-only): [u8 present] then str name, u8 answers, u8 sections, u32 open low, u32 open high,
-        // f32 rate that is set there, f32 rate ordered here and not said there yet (kg/ha; below 0: none).
+        // f32 rate that is set there, f32 rate ordered here and not said there yet (kg/ha; below 0: none), u8 sort of implement, then (below 0: none) f32
+        // rate that comes out (kg/ha), width (m), speed (m/s), area (m²), way (m), amount spread (kg).
         w.Write((byte)(s.Terminal != null ? 1 : 0));
         if (s.Terminal is { } sp)
         {
@@ -998,6 +999,8 @@ public static class WireCodec
             w.Write((uint)(sp.Open >> 32));
             w.Write((float)(sp.Rate ?? -1));
             w.Write((float)(sp.RateOrdered ?? -1));
+            w.Write(sp.Sort);
+            foreach (double? v in new[] { sp.Actual, sp.Width, sp.Speed, sp.Area, sp.Way, sp.Spread }) w.Write((float)(v ?? -1));
         }
         return ms.ToArray();
     }

@@ -13,7 +13,22 @@ namespace AgOpenWeb.Services.Interfaces;
 /// <param name="Ordered">The sections it was last told to have open.</param>
 /// <param name="Rate">The rate that is set there, in kg/ha, as it says; null: it says none.</param>
 /// <param name="RateOrdered">The rate it was told and has not said yet.</param>
-public readonly record struct TerminalStatus(bool On, bool Answers, bool Quiet, int Sections, ulong Open, ulong Ordered, double? Rate = null, double? RateOrdered = null);
+/// <param name="Sort">What sort of implement it drives.</param>
+/// <param name="More">What else it says.</param>
+/// <param name="Spread">About how much it has spread since the field was opened, in kg; null: it says no rate, or no field is open.</param>
+public readonly record struct TerminalStatus(bool On, bool Answers, bool Quiet, int Sections, ulong Open, ulong Ordered, double? Rate = null, double? RateOrdered = null,
+    ImplementSort Sort = ImplementSort.Unknown, TerminalReadings More = default, double? Spread = null);
+
+/// <summary>The sorts of implements that have a terminal of this kind (on the wire: the number).</summary>
+public enum ImplementSort : byte { Unknown, Spreader, Seeder, Sprayer }
+
+/// <summary>What a terminal says beside its sections and the rate that is set. Null: it does not say it.</summary>
+/// <param name="Actual">The rate that comes out now, kg/ha.</param>
+/// <param name="Width">The width it works at now, m.</param>
+/// <param name="Speed">The speed it reckons with, m/s.</param>
+/// <param name="Area">Its own counter of the area, m².</param>
+/// <param name="Way">Its own counter of the way, m.</param>
+public readonly record struct TerminalReadings(double? Actual = null, double? Width = null, double? Speed = null, double? Area = null, double? Way = null);
 
 /// <summary>A rate the operator set here that the terminal did not take, and the rate it says instead (null: it went silent). kg/ha.</summary>
 public sealed record RateRefused(double Ordered, double? Says);
@@ -23,12 +38,15 @@ public interface IImplementTerminal
 {
     TerminalStatus Status { get; }
 
-    /// <summary>Its maker and name; "" while none is switched on.</summary>
+    /// <summary>Its maker and name, or its language when it was found by itself; "" while none is switched on, and while it is looked for.</summary>
     string Name { get; }
 
     /// <summary>The sections the driver has shut at the terminal, and those opened there again, since the last call. A section
     /// shut there is not ordered open again until the program has switched it off itself.</summary>
     (ulong Shut, ulong Opened) TakeByHand();
+
+    /// <summary>The ground worked on the field so far, in m²; null: no field is open. What the implement has spread follows from it.</summary>
+    void Worked(double? squareMetres);
 
     /// <summary>A rate that was not taken, since the last call.</summary>
     RateRefused? TakeRefusedRate();

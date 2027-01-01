@@ -711,8 +711,9 @@ function renderSectionBar() {
   sectionBar.classList.toggle('locked', !iHoldControl); // dim when we can't actuate
   const iso = statusBar && statusBar.isobus, terminal = statusBar && statusBar.terminal;
   renderReportedSections('ISOBUS', iso && iso.sections ? iso : null);
-  renderReportedSections(terminal ? terminal.name.replace(/^\S+ | \(.*\)$/g, '') : '', terminal, !!terminal && !terminal.answers);
+  renderReportedSections(terminal ? terminal.name.replace(MAKER, '$1') || tr('Implement terminal') : '', terminal, !!terminal && !terminal.answers);
 }
+const MAKER = /^\S+ (.*) \(.*\)$/;   // "Rauch QUANTRON-E2 (TUVR)": its name alone is $1
 // Under the section buttons: what the ISOBUS implement (PGN 240) or the terminal's terminal reports for its own
 // sections, so a section that didn't follow its command shows (#312). One cell per implement section, which need not
 // be the app's section count. Red while it does not answer.
@@ -732,6 +733,7 @@ function renderReportedSections(name, iso, silent = false) {
       const c = document.createElement('div'); c.className = 'sec-iso-cell'; cells.appendChild(c);
     }
     row.appendChild(label); row.appendChild(cells);
+    if (of === 'terminal') row.addEventListener('pointerdown', e => { e.stopPropagation(); TerminalCard.open(); }); // its own window
     sectionBar.appendChild(row);
   }
   const cells = row.querySelectorAll('.sec-iso-cell');
@@ -751,7 +753,8 @@ function renderRate(row, terminal) {
     row.appendChild(b);
   }
   const waits = terminal.rateOrdered >= 0;
-  const text = (waits ? Math.round(toDisplayUnit(terminal.rate, 'kgha')) + ' \u2192 ' : '') + fmtUnit(waits ? terminal.rateOrdered : terminal.rate, 'kgha', 0);
+  const unit = TerminalCard.rateUnit();
+  const text = (waits ? Math.round(toDisplayUnit(terminal.rate, unit)) + ' \u2192 ' : '') + fmtUnit(waits ? terminal.rateOrdered : terminal.rate, unit, 0);
   if (b.textContent !== text) b.textContent = text;
   b.classList.toggle('waits', waits);
 }

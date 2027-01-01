@@ -43,6 +43,7 @@
   <link rel="stylesheet" href="/css/ab-draw.css">
   <link rel="stylesheet" href="/css/map-side.css">
   <link rel="stylesheet" href="/css/cards.css">
+  <link rel="stylesheet" href="/css/terminal-card.css">
   <link rel="stylesheet" href="/css/tool-panels.css">
   <link rel="stylesheet" href="/css/look-agopengps.css">
   <link rel="stylesheet" href="/css/look-agopengps-windows.css">
@@ -311,6 +312,14 @@
         <rect x="37" y="20" width="7" height="6" rx="1" stroke-width="2"/>
         <rect x="37" y="32" width="7" height="6" rx="1" stroke-width="2"/>
         <text x="19.5" y="28" text-anchor="middle" font-size="12" font-weight="700" font-family="system-ui, sans-serif" style="fill:currentColor;stroke:none">VT</text>
+      </svg>
+    </button>
+    <button id="ln-term" class="ln-btn" title="Implement terminal" style="display:none">
+      <svg class="ln-ic" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" style="fill:none;stroke:currentColor">
+        <path d="M11 7H37L31 20H17Z" stroke-width="2.5" stroke-linejoin="round"/>
+        <path d="M18 24H30" stroke-width="3" stroke-linecap="round"/>
+        <path d="M19 28L7 38M22 28L18 38M26 28L30 38M29 28L41 38" stroke-width="2" stroke-linecap="round" stroke-dasharray="3 3"/>
+        <path d="M5 42H43" stroke-width="3" stroke-dasharray="8 2"/>
       </svg>
     </button>
     <button id="ln-web" class="ln-btn" title="Web Cards">
@@ -1760,6 +1769,31 @@
   </div>
   <!-- Diagnostic chart cards (floating overlays, drawn by renderCharts each frame).
        Each can be open independently; map stays interactive. Drag by the header. -->
+  <!-- The window of an implement's terminal on a serial cable (TerminalCard in js/terminal-card.js). -->
+  <div id="term-card" class="chart-card term-card" style="display:none">
+    <div class="chart-hdr">
+      <span class="ct-title"><span id="ct-dot" class="vt-dot"></span><span id="ct-name" translate="no"></span><span id="ct-state" translate="no"></span></span>
+      <span><button id="ct-size" class="vt-hbtn" title="Size">⤢</button><button id="ct-x" class="chart-x" title="Close">✕</button></span>
+    </div>
+    <div class="ct-main">
+      <svg id="ct-pic" viewBox="0 0 520 200" xmlns="http://www.w3.org/2000/svg" translate="no"></svg>
+      <div class="ct-tiles">
+        <div id="ct-rate" class="ct-tile"><span>Application rate</span><b translate="no"><span id="ct-rate-v"></span> <span id="ct-rate-u"></span></b><small id="ct-rate-s" translate="no"></small><small id="ct-rate-a" translate="no"></small></div>
+        <div id="ct-speed" class="ct-tile"><span>Speed</span><b translate="no"></b><small translate="no"></small></div>
+        <div id="ct-width" class="ct-tile"><span>Working width</span><b translate="no"></b><small translate="no"></small></div>
+        <div id="ct-area" class="ct-tile"><span>Worked area</span><b translate="no"></b><small translate="no"></small></div>
+        <div id="ct-amount" class="ct-tile"><span>Put out since the field was opened</span><b translate="no"></b><small translate="no"></small></div>
+      </div>
+      <div class="ct-keys">
+        <button id="ct-up" class="ct-key"><b translate="no">+10</b><span id="ct-up-u" translate="no"></span></button>
+        <button id="ct-down" class="ct-key"><b translate="no">−10</b><span id="ct-down-u" translate="no"></span></button>
+        <button id="ct-type" class="ct-key"><b translate="no">123</b><span>Type a rate</span></button>
+        <button id="ct-auto" class="ct-key"><b>Auto</b><span>Sections</span></button>
+        <button id="ct-hand" class="ct-key"><b>Manual</b><span>Sections</span></button>
+        <button id="ct-stop" class="ct-key"><b>Stop</b><span>All sections off</span></button>
+      </div>
+    </div>
+  </div>
   <!-- VT cards: one per terminal, made from this (Vt in js/vt.js). -->
   <template id="vt-card-tpl">
     <div class="chart-card vt-card" style="display:none">
@@ -2615,6 +2649,7 @@
   <script src="/js/card-pane.js"></script>
   <script src="/js/vt.js"></script>
   <script src="/js/web-cards.js"></script>
+  <script src="/js/terminal-card.js"></script>
   <script src="/js/map-draw.js"></script>
   <script src="/js/map-layers.js"></script>
   <script src="/js/ground-look.js"></script>

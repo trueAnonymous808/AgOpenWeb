@@ -32,7 +32,7 @@ public sealed class ImplementTerminal : IImplementTerminal
 
     private const int AskEvery = 1000, SpeedEvery = 200, AgainAfter = 700, Tries = 3, ShutFirst = 1000, Settled = 500;
     // One that only answers: how long it has for it (an order it may not answer at all), how often it is asked for its sections, and until they are as ordered
-    private const int AnswerWithin = 200, AfterOrder = 100, SectionsEvery = 500, SectionsSoon = 150;
+    private const int AnswerWithin = 200, AfterOrder = 100, SectionsEvery = 500, SectionsSoon = 150, MoreEvery = 200;
 
     /// <summary>What the program wants now.</summary>
     /// <param name="Open">The sections to be open, section 1 in bit 0.</param>
@@ -42,6 +42,12 @@ public sealed class ImplementTerminal : IImplementTerminal
 
     private readonly object _sync = new();
     private ITerminalProtocol? _talk;
+    private ImplementSort _sort;
+    private string _name = "";
+    private bool _looking;
+    private TerminalReadings _more;
+    private long _moreAsked;
+    private readonly SpreadAmount _spread = new();
     private bool _open, _ended;
     private bool _answers, _greet, _shutFirst;
     private long _heard, _asked, _greeted, _speedSent, _sectionsAsked, _sent;
@@ -71,12 +77,13 @@ public sealed class ImplementTerminal : IImplementTerminal
                 long silent = Time() - _heard;
                 bool there = _open && _answers && silent < LostAfter.TotalMilliseconds;
                 return new TerminalStatus(_talk is not null, there, there && silent >= QuietAfter.TotalMilliseconds, there ? _sections : 0, there ? _now : 0, there ? _ordered : 0,
-                    there ? _rate.Says : null, there ? _rate.Ordered : null);
+                    there ? _rate.Says : null, there ? _rate.Ordered : null,
+                    _sort, there ? _more : default, _spread.Kg);
             }
         }
     }
 
-    public string Name { get; private set; } = "";
+    public string Name { get { lock (_sync) return _looking && !_answers ? "" : _name; } }
 
     public (ulong Shut, ulong Opened) TakeByHand()
     {
@@ -89,6 +96,8 @@ public sealed class ImplementTerminal : IImplementTerminal
         }
     }
 
+    public void Worked(double? squareMetres) { lock (_sync) _spread.Worked(squareMetres, _more.Actual ?? _rate.Says); }
+
     /// <summary>The operator sets the rate, in kg/ha. False: nobody is there to take it, it takes none, or not this one.</summary>
     public bool SetRate(double kgHa)
     {
@@ -97,13 +106,15 @@ public sealed class ImplementTerminal : IImplementTerminal
 
     public RateRefused? TakeRefusedRate() { lock (_sync) return _rate.TakeRefused(); }
 
-    /// <summary>The operator has switched the link to this terminal on; null: off.</summary>
-    public void Wanted(TerminalKind? kind)
+    /// <summary>The operator has switched the link to this terminal on; null: off. <paramref name="looking"/>: it is only tried whether it is this one.</summary>
+    public void Wanted(TerminalKind? kind, bool looking = false)
     {
         lock (_sync)
         {
             _talk = kind?.Talk();
-            Name = kind?.Name ?? "";
+            _name = kind?.Name ?? "";
+            _looking = looking;
+            _sort = kind?.Sort ?? default;
             _shut = _opened = 0;
             _rate.Forget();
         }
@@ -137,6 +148,7 @@ public sealed class ImplementTerminal : IImplementTerminal
         _answers = _greet = _shutFirst = _followed = _again = _master = _masterSeen = false;
         _sections = _orderedCount = 0;
         _rate.Lost();
+        _more = default;
         _ordered = _said = _now = _held = _told = _byHand = _byStop = _shut = _opened = 0;
     }
 
@@ -147,7 +159,7 @@ public sealed class ImplementTerminal : IImplementTerminal
         {
             if (_talk is null) return false;
             var answers = _talk.Take(bytes, count);
-            foreach (var (started, sections, rate) in answers)
+            foreach (var (started, sections, rate, more) in answers)
             {
                 if (_answers && Time() - _heard >= LostAfter.TotalMilliseconds) Forget();
                 _heard = Time();
@@ -155,10 +167,13 @@ public sealed class ImplementTerminal : IImplementTerminal
                 if (started is { } on) TakeMaster(on);
                 if (sections is var (n, which)) TakeSections(n, which);
                 _rate.Heard(rate);
+                if (more is { } m) _more = new(Newer(m.Actual, _more.Actual), Newer(m.Width, _more.Width), Newer(m.Speed, _more.Speed), Newer(m.Area, _more.Area), Newer(m.Way, _more.Way));
             }
             return answers.Count > 0;
         }
     }
+
+    private static double? Newer(double? said, double? before) => said is null ? before : said < 0 ? null : said;
 
     private void TakeMaster(bool on)
     {
@@ -273,6 +288,12 @@ public sealed class ImplementTerminal : IImplementTerminal
         {
             _speedSent = now;
             if (talk.Speed(wish.Speed, wish.SpeedKnown) is { } speed) frames.Add(speed);
+            if (one && frames.Count > 0) return frames;
+        }
+        if (now - _moreAsked >= MoreEvery)
+        {
+            _moreAsked = now;
+            if (talk.AskMore() is { } more) frames.Add(more);
         }
         return frames;
     }

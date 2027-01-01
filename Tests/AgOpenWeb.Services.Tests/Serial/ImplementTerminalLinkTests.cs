@@ -16,6 +16,7 @@ public class ImplementTerminalLinkTests
 {
 #pragma warning disable NUnit1032   // (Down clears them up)
     private EmulatedQuantron _q = null!, _other = null!;
+    private EmulatedAsd _asd = null!;
 #pragma warning restore NUnit1032
     private IUdpCommunicationService _udp = null!;
     private AppSettings _set = null!;
@@ -30,9 +31,10 @@ public class ImplementTerminalLinkTests
     {
         _q = new EmulatedQuantron();
         _other = new EmulatedQuantron();
+        _asd = new EmulatedAsd();
         _udp = Substitute.For<IUdpCommunicationService>();
         _set = new AppSettings();
-        _links = new SerialLinks(_udp, Settings(), null, new HostSerialPorts(() => ["COM3", "COM4"], _ => false, (p, b) => (p == "COM3" ? _q : _other).Open(b)))
+        _links = new SerialLinks(_udp, Settings(), null, new HostSerialPorts(() => ["COM3", "COM4"], _ => false, (p, b) => p == "COM5" ? _asd.Open(b) : (p == "COM3" ? _q : _other).Open(b)))
         {
             Retry = TimeSpan.FromMilliseconds(50), Listen = TimeSpan.FromMilliseconds(200), Implement = () => (8, 2.5, true),
         };
@@ -67,6 +69,7 @@ public class ImplementTerminalLinkTests
         _links.Dispose();
         _q.In.Dispose();
         _other.In.Dispose();
+        _asd.In.Dispose();
     }
 
     private ISettingsService Settings()
@@ -203,5 +206,59 @@ public class ImplementTerminalLinkTests
         _links.LendPort("COM3");
         Assert.That(_q.OpenNow, Is.Zero);
         Assert.That(_q.Sections, Is.EqualTo("00000000"));
+    }
+
+    // ---- which one it is, found by itself ----
+
+    [Test]
+    public void What_terminal_it_is_is_found_by_itself()
+    {
+        Assert.That(Row("terminal").Terminal, Is.EqualTo("auto"), "nothing to choose");
+        Want(0xFF);
+        Assert.That(_links.Set("terminal", "COM5", 0, true, "auto"), Is.True);
+        Until(() => _asd.Sections == "1111111100000000", "the sections open");
+        Assert.That(_asd.Baud, Is.EqualTo(19200));
+        Assert.That(_links.ImplementTerminal.Name, Is.EqualTo("GPS Control VRA"));
+        Assert.That(Row("terminal") is { Terminal: "auto", Open: true, Hears: true, FoundBaud: 19200, FoundTerminal: "GPS Control VRA" }, Is.True);
+        Assert.That(_links.ImplementTerminal.Status.Sort, Is.EqualTo(ImplementSort.Unknown), "it does not say what it drives");
+        Assert.That(_links.Set("terminal", "COM3", 0, true, "auto"), Is.True);
+        Assert.That(_asd.Sections, Is.EqualTo("0000000000000000"), "the one left is shut");
+        Until(() => _q.Sections == "11111111", "the other one's sections open");
+        Assert.That(_links.ImplementTerminal.Name, Is.EqualTo("TUVR"));
+        Assert.That(_set.SerialLinks.Single(s => s.Use == "terminal").Terminal, Is.EqualTo("auto"));
+    }
+
+    [Test]
+    public void While_it_looks_for_it_it_only_asks()
+    {
+        _q.Mute = _asd.Mute = true;
+        Want(0xFF);
+        Assert.That(_links.Set("terminal", "COM3", 0, true, "auto"), Is.True);
+        Until(() => _q.Opened >= 8, "every one tried more than once");
+        Assert.That(_links.ImplementTerminal.Name, Is.Empty);
+        Assert.That(_links.ImplementTerminal.Status is { On: true, Answers: false }, Is.True);
+        string[] questions = TerminalKinds.Found.Select(k => { var t = k.Talk(); t.Begin(); return Convert.ToHexString(t.Alive()); }).ToArray();
+        Assert.That(_q.Noise.Select(Convert.ToHexString).Except(questions), Is.Empty);
+        Assert.That(_q.Heard.Select(h => ((int)h.Function, h.Data.Length)).Distinct(), Is.EqualTo(new[] { (0, 1) }), "is anybody there");
+        Assert.That(_other.Opened, Is.Zero);
+    }
+
+    [Test]
+    public void Another_terminal_on_the_same_cable_is_found_too()
+    {
+        _links.Dispose();
+        bool second = false;
+        _links = new SerialLinks(_udp, Settings(), null, new HostSerialPorts(() => ["COM3"], _ => false, (_, b) => second ? _asd.Open(b) : _q.Open(b)))
+        {
+            Retry = TimeSpan.FromMilliseconds(50), Listen = TimeSpan.FromMilliseconds(200), Implement = () => (8, 2.5, true),
+        };
+        _links.Start();
+        Want(0xFF);
+        Assert.That(_links.Set("terminal", "COM3", 0, true, "auto"), Is.True);
+        Until(() => _q.Sections == "11111111", "the first");
+        second = true;
+        _q.Unplugged = true;
+        Until(() => _asd.Sections == "1111111100000000", "the second");
+        Assert.That(_links.ImplementTerminal.Name, Is.EqualTo("GPS Control VRA"));
     }
 }
