@@ -9,7 +9,7 @@ its screen is a web page: use it on that computer, or on any tablet or phone on 
 
 **[⬇️ Download the latest release](https://github.com/trueAnonymous808/AgOpenWeb/releases/latest)**
 
-![A tractor working a field in the simulator](Docs/images/field-work.jpg)
+![A tractor ploughing a field in the simulator](Docs/images/field-work.jpg)
 
 > **Before you use it:** the steering is checked in simulation and by automated tests only. It has **not
 > been measured on a field yet**. Try it first on an empty field, slowly, with the manual stop within
