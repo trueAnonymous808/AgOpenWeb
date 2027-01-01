@@ -95,8 +95,8 @@ While the line is switched on there is a button with a spreader on it at the lef
 ISOBUS implement's screen; a tap on the terminal's row under the section buttons opens it too. Drag it by its header, change its size
 with ⤢.
 
-- The picture is the kind of implement you have set: a spreader, a sprayer, a seed drill, or a general one. Its boxes are the
-  sections: green is open and grey is shut, as the terminal says; orange is open as ordered, because this terminal does not say
+- The picture is the kind of implement you have set: a spreader, a sprayer, a seed drill, or a general one (a cultivator; with
+  more than one section a row crop hoe, whose shut sections are lifted). Its boxes are the sections: green is open and grey is shut, as the terminal says; orange is open as ordered, because this terminal does not say
   it. The stripe under a box is what AgOpenWeb wants. Tap a box and it does what the section's button does.
 - **+10**, **−10** and **123** change the rate. Taps one after the other go out as one rate. Without these keys the terminal takes no
   rate from outside.

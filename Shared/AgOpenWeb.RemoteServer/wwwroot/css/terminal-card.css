@@ -60,6 +60,8 @@
 .ip-far { opacity: 0.8; }
 .ip-share { fill: #68727d; stroke: #1c2228; }
 #ct-pic g[data-i] { cursor: pointer; }
+.ip-lift { transform: translateY(-22px); }
+#ct-pic g.on .ip-lift { transform: none; }
 #ct-pic g.on .ip-out { display: inline; }
 #ct-pic g.on .ip-sec { fill: url(#ip-open); }
 #ct-pic g.on .ip-hose { stroke: #7fe0a3; stroke-width: 3; }

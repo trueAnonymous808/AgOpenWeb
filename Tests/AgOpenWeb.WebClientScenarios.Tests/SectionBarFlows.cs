@@ -184,7 +184,7 @@ public static class SectionBarFlows
         Check(await op.SeeAsync($"{Text("ct-name")} === 'GPS Control VRA' && document.querySelector('#sectionbar .sec-iso-label').textContent === 'GPS Control VRA' && {Text("ct-rate-v")} === '200' && {Text("ct-rate-u")} === 'kg/ha' && {Text("ct-rate-a")}.includes('190 kg/ha') && {Text("ct-width")}.includes('18 / ') && {Text("ct-speed")}.includes('11.5 km/h') && {Text("ct-area")}.includes('0.84 ha') && {Text("ct-area")}.includes('3.2 km')", 6000),
             "WINDOW-NUMBERS", "the window shows all that the terminal says", "the window does not show what the terminal says: " + await op.PageAsync<string>("() => document.querySelector('.ct-tiles').innerText.replace(/\\n/g, ' ')"));
 
-        foreach (var (look, part, unit) in new[] { ("sprayer", "#ct-pic [fill='url(#ip-liquid)']", "l/ha"), ("seeder", "#ct-pic .ip-hose", "kg/ha"), ("cultivator", "#ct-pic .ip-share", "kg/ha"), ("spreader", "#ct-pic ellipse", "kg/ha") })
+        foreach (var (look, part, unit) in new[] { ("sprayer", "#ct-pic [fill='url(#ip-liquid)']", "l/ha"), ("seeder", "#ct-pic .ip-hose", "kg/ha"), ("cultivator", "#ct-pic .ip-lift .ip-share", "kg/ha"), ("spreader", "#ct-pic ellipse", "kg/ha") })
         {
             await op.Rig.ReadAsync(() => op.Rig.Store.Tool.Look = look);
             Check(await op.SeeAsync($"!!document.querySelector(\"{part}\") && {Text("ct-rate-u")} === '{unit}' && document.querySelector('#sectionbar .sec-rate').textContent === '200 {unit}'", 5000), "WINDOW-PICTURE", $"the picture is a {look}", $"set here as a {look} it is not drawn as one");

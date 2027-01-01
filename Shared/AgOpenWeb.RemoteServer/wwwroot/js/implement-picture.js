@@ -40,6 +40,9 @@ const ImplementPicture = (() => {
   const lamp = (x, y) => `<circle cx="${x}" cy="${y}" r="8.5" fill="#1a1f25" stroke="#c9d0d6" stroke-width="1.5"/><circle cx="${x}" cy="${y}" r="5.5" fill="#ff4034"/><circle cx="${x - 1.5}" cy="${y - 1.5}" r="2" fill="#ffd0cb"/>`;
   const board = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="url(#ip-board)" stroke="#20262d" stroke-width="1.5"/>`;
 
+  const tower = both(s => `<path d="M${at(s, 30)} 14L${at(s, 62)} 92" stroke="#7d1119" stroke-width="13" stroke-linecap="round"/><path d="M${at(s, 30)} 14L${at(s, 62)} 92" stroke="#dc3039" stroke-width="8" stroke-linecap="round"/>`)
+    + '<rect x="222" y="6" width="76" height="14" rx="4" fill="url(#ip-red)" stroke="#6d0f16"/><circle cx="260" cy="13" r="5" fill="#14181d" stroke="#dde3e9" stroke-width="2"/><path d="M260 20V88" stroke="#7d1119" stroke-width="11"/><path d="M260 20V88" stroke="#dc3039" stroke-width="6"/><rect x="236" y="46" width="48" height="9" rx="2" fill="url(#ip-red)" stroke="#6d0f16"/>';
+
   const BODY = {
     // A mounted twin disc spreader: the sheet over its wide hopper, the board with the lamps across it, the guard, and under
     // the hopper a funnel for each of the two discs, on the legs of the frame.
@@ -76,9 +79,11 @@ const ImplementPicture = (() => {
     // through between the legs.
     till: () => '<path d="M22 154H498M22 164H498" stroke="#77828d" stroke-width="2.5"/><path d="M22 176H498M22 188H498" stroke="#48525c" stroke-width="2.5"/>'
       + [-246, -123, 0, 123, 246].map(x => `<rect x="${MID + x - 3}" y="100" width="6" height="60" fill="#8b161e"/><ellipse cx="${MID + x}" cy="172" rx="${x % 246 ? 3.5 : 6}" ry="25" fill="${x % 246 ? 'none' : 'url(#ip-dark)'}" stroke="#77828d" stroke-width="1.5"/>`).join('')
-      + both(s => `<path d="M${at(s, 30)} 14L${at(s, 62)} 92" stroke="#7d1119" stroke-width="13" stroke-linecap="round"/><path d="M${at(s, 30)} 14L${at(s, 62)} 92" stroke="#dc3039" stroke-width="8" stroke-linecap="round"/>`)
-      + '<rect x="222" y="6" width="76" height="14" rx="4" fill="url(#ip-red)" stroke="#6d0f16"/><circle cx="260" cy="13" r="5" fill="#14181d" stroke="#dde3e9" stroke-width="2"/><path d="M260 20V88" stroke="#7d1119" stroke-width="11"/><path d="M260 20V88" stroke="#dc3039" stroke-width="6"/><rect x="236" y="46" width="48" height="9" rx="2" fill="url(#ip-red)" stroke="#6d0f16"/>'
+      + tower
       + '<rect x="30" y="74" width="460" height="13" rx="2" fill="#8b161e" stroke="#4f0a10"/>' + both(s => [70, 150, 222].map(x => `<rect x="${at(s, x) - 6}" y="80" width="12" height="30" fill="#a51a23"/>`).join('')),
+    // A row crop hoe, for a general implement with more than one section: a stubble cultivator is lifted as a whole, a hoe unit
+    // by unit.
+    hoe: () => tower + both(s => `<path d="M${at(s, 62)} 88V104" stroke="#7d1119" stroke-width="13"/>`),
     front: '<rect x="14" y="100" width="492" height="18" rx="2" fill="url(#ip-red)" stroke="#6d0f16" stroke-width="1.5"/><path d="M18 104H502" stroke="#fff" stroke-opacity="0.4" stroke-width="2"/>' + both(s => board(at(s, 214) - 20, 90, 40, 14) + lamp(at(s, 184), 109)),
   };
 
@@ -138,10 +143,26 @@ const ImplementPicture = (() => {
       }
       return s;
     },
+    hoe(a, b) {
+      const [many, apart] = share(a, b, 64), k = Math.min(1, apart / 60), row = x => apart < 24 ? ''
+        : `<path d="M${x} ${TOP}V184M${x} 194Q${x - 9} 190 ${x - 10} 180Q${x - 2} 182 ${x} 194Q${x + 9} 190 ${x + 10} 180Q${x + 2} 182 ${x} 194M${x} 186Q${x - 6} 180 ${x - 4} 172Q${x + 1} 177 ${x} 186Q${x + 6} 180 ${x + 4} 172Q${x - 1} 177 ${x} 186" fill="#4f9a3c" stroke="#2c6a22"/>`;
+      let s = '';
+      for (let i = 0; i < many; i++) {
+        const x = a + (i + 0.5) * apart, d = 17 * k, w = 8.5 * k + 1;
+        const leg = (x, y) => `<path d="M${x} 146V${y - 12}Q${x} ${y - 4} ${x} ${y}" fill="none" stroke="#14181d" stroke-width="${6 * k + 2}"/><path d="M${x} 146V${y}" fill="none" stroke="#8b96a1" stroke-width="${4 * k + 0.5}"/>`;
+        const blade = (x, y) => `<path class="ip-out" d="M${x - w - 5 * k} ${TOP}Q${x} ${y - 2} ${x + w + 5 * k} ${TOP}Z" fill="url(#ip-soil)"/><path class="ip-share" d="M${x - w} ${y + 6}L${x - 2 * k} ${y - 5}H${x + 2 * k}L${x + w} ${y + 6}L${x} ${y + 3}Z"/>`;
+        s += (i || a < 9 ? '' : row(a - 1.5)) + (i ? row(x - apart / 2) : '') + `<rect x="${x - 6 * k}" y="112" width="${12 * k}" height="24" rx="2" fill="url(#ip-dark)"/>`
+          + `<g class="ip-lift"><path d="M${x - 5 * k} 120V148M${x + 5 * k} 120V148" stroke="#59636e" stroke-width="${3.5 * k}"/><rect x="${x - 2.5 * k}" y="118" width="${5 * k}" height="28" fill="url(#ip-steelx)"/>`
+          + `<rect x="${x - 6.5 * k}" y="150" width="${13 * k}" height="46" rx="${5 * k}" fill="#20262d" stroke="#6b7681"/><path d="M${x - 4 * k} 158H${x + 4 * k}M${x - 4 * k} 166H${x + 4 * k}M${x - 4 * k} 174H${x + 4 * k}M${x - 4 * k} 182H${x + 4 * k}" stroke="#6b7681"/>`
+          + `<rect x="${x - d - 4 * k}" y="143" width="${2 * d + 8 * k}" height="8" rx="2" fill="url(#ip-red)" stroke="#6d0f16"/>${leg(x - d, 186)}${leg(x + d, 186)}${blade(x - d, 188)}${blade(x + d, 188)}</g>`;
+      }
+      return s;
+    },
   };
   const share = (a, b, each) => { const many = Math.max(1, Math.round((b - a) / each)); return [many, (b - a) / many]; };
 
   function draw(sort, n) {
+    if (sort === 'till' && n > 1) sort = 'hoe';
     let s = '';
     for (let i = 0; i < n; i++) {
       const a = 8 + i * (WIDE - 16) / n, b = 8 + (i + 1) * (WIDE - 16) / n - (n > 32 ? 1 : 3);
@@ -149,7 +170,7 @@ const ImplementPicture = (() => {
         + `<rect class="ip-way" x="${a}" y="${TOP + STRIP + 4}" width="${b - a}" height="7" rx="2"/>`
         + (n <= NUMBERED ? `<text x="${(a + b) / 2}" y="${TOP + 27}">${i + 1}</text>` : '') + '</g>';
     }
-    return DEFS + (sort === 'till' ? BODY.till() + s + BODY.front : sort === 'seed' ? BODY.seed() + s + BODY.head : s + BODY[sort]());
+    return DEFS + (sort === 'till' || sort === 'hoe' ? BODY[sort]() + s + BODY.front : sort === 'seed' ? BODY.seed() + s + BODY.head : s + BODY[sort]());
   }
 
   return { draw, box: `0 0 ${WIDE} ${HIGH}`, numbered: NUMBERED };
