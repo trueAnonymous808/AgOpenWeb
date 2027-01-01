@@ -1,7 +1,7 @@
 # Installing AgOpenWeb
 
-This guide walks you through installing and running AgOpenWeb on **Windows**, **Linux**, and
-**mobile** devices.
+This guide walks you through installing and running AgOpenWeb on **Windows** and **Linux**, and
+using it from a **tablet or phone**.
 
 AgOpenWeb runs as a small background **host** program that does all the guidance work, and shows
 its screen as a **web page**. Whatever device you install it on, the host also publishes that same
@@ -16,14 +16,14 @@ address — no extra install on the tablet. Every download is **self-contained**
 to install .NET or any other framework first.
 
 > **Where to download:** All files come from the project's
-> [**Releases**](https://github.com/AgOpenGPS-Official/AgOpenWeb/releases) page. Each download
+> [**Releases**](https://github.com/trueAnonymous808/AgOpenWeb/releases) page. Each download
 > includes a small `README` listing any prerequisites for that platform.
 
 Pick the platform below.
 
 - [Windows](#windows)
 - [Linux](#linux)
-- [Mobile (Android / iOS)](#mobile)
+- [Tablets and phones](#mobile)
 - [Connecting from a phone or tablet](#connecting-a-tablet-or-phone-over-wi-fi)
 - [Troubleshooting](#troubleshooting)
 
@@ -139,44 +139,18 @@ preserved across updates (unless you `--purge`).
 
 ## Mobile
 
-### Android
+There is no Android or iOS app of this edition. A tablet or phone is used as a screen of a host that
+runs on a Windows or Linux computer: open its browser and go to `http://<host-ip>:5174`. Nothing has to
+be installed on it. The next section tells how to find the address.
 
-AgOpenWeb runs entirely on the tablet — host and screen together — as an all-in-one app.
-
-1. Download `agopenweb-android.apk` from the Releases page to the tablet.
-2. Open it. Android will ask you to allow installing apps from this source — approve it (this is
-   normal for apps installed outside the Play Store, known as *sideloading*).
-3. Launch **AgOpenWeb**. The guidance screen fills the display.
-4. On first launch, allow the **notification** permission — Android requires a persistent
-   notification while the host runs in the background.
-
-Requirements: **Android 6.0 or newer**. The app keeps running when backgrounded (so connected
-cab devices stay live); to fully stop it, force-stop the app from Android settings.
-
-Because the tablet is also the host, other devices on the same Wi-Fi can connect to it at
-`http://<tablet-ip>:5174`.
-
-### iOS / iPadOS
-
-Like Android, iOS runs all-in-one on the device — host and screen together. iOS builds are
-distributed through Apple's **App Store / TestFlight** (rather than sideloading).
-
-1. Install AgOpenWeb from the App Store, or accept a **TestFlight** invite for a beta build and
-   install it from the TestFlight app.
-2. Launch **AgOpenWeb**. The guidance screen fills the display.
-
-iOS does not allow true background daemons, so keep the app in the foreground while guiding (use
-**Guided Access** to keep it pinned). Because the device is also the host, other devices on the
-same Wi-Fi can connect to it at `http://<device-ip>:5174`.
-
-> Any iPhone or iPad can also be used purely **as a client** to a host running elsewhere — just
-> open Safari and go to `http://<host-ip>:5174`, no install needed.
+To make a tablet with an Intel or AMD processor the host itself, install
+[AgOpenOS](https://github.com/trueAnonymous808/AgOpenOS) on it: it starts straight into AgOpenWeb.
 
 ---
 
 ## Connecting a tablet or phone over Wi-Fi
 
-Any running host — Windows, Linux, or Android — publishes the guidance screen on the local network.
+Any running host, on Windows or Linux, publishes the guidance screen on the local network.
 To use a separate phone or tablet as the in-cab display:
 
 1. Make sure the device is on the **same Wi-Fi network** as the host.
@@ -233,7 +207,3 @@ to start at all.
 double-check the IP address, and make sure the host PC's firewall allows inbound connections on
 port **5174**. (The Windows Service installer opens this automatically; the desktop window mode may
 prompt you to allow it on first run.)
-
-**Android blocks the install.** Sideloading requires you to allow "install unknown apps" for
-whatever app you opened the APK from (your browser or file manager). Grant it, then re-open the
-APK.

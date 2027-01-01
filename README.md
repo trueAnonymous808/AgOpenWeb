@@ -1,95 +1,106 @@
 # AgOpenWeb
 
-[![CI](https://github.com/AgOpenGPS-Official/AgOpenWeb/actions/workflows/build-and-release.yml/badge.svg?branch=develop)](https://github.com/AgOpenGPS-Official/AgOpenWeb/actions/workflows/build-and-release.yml)
-[![Translation status](https://hosted.weblate.org/widget/agopengps/agopenweb/svg-badge.svg)](https://hosted.weblate.org/projects/agopengps/agopenweb/)
+[![Release](https://img.shields.io/github/v/release/trueAnonymous808/AgOpenWeb)](https://github.com/trueAnonymous808/AgOpenWeb/releases/latest)
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE.md)
 
-[![Beta build](https://img.shields.io/github/release-date-pre/AgOpenGPS-Official/AgOpenWeb?label=beta%20build&style=for-the-badge&color=brightgreen)](https://github.com/AgOpenGPS-Official/AgOpenWeb/releases/tag/beta)
+GPS guidance for tractors, combines and sprayers. It steers along your lines, turns at the headland,
+switches the sections and records what has been worked. The program runs on a computer in the cab, and
+its screen is a web page: use it on that computer, or on any tablet or phone on the same network.
 
-> **⬇️ Download the [Beta build](https://github.com/AgOpenGPS-Official/AgOpenWeb/releases/tag/beta). It is rebuilt from `develop` as fixes land and has all the latest fixes. Please install it, and check the problem still happens on it, before you open an issue.**
+**[⬇️ Download the latest release](https://github.com/trueAnonymous808/AgOpenWeb/releases/latest)**
 
-Cross-platform agricultural GPS guidance — a rewrite of [AgOpenGPS](https://github.com/farmerbriantee/AgOpenGPS) using HTML/JS, .NET 10, and C#. The UI is a web page served up by the backend host and shown in each platform's own web view.
+![A tractor working a field in the simulator](Docs/images/field-work.jpg)
 
-## Download & run
+> **Before you use it:** the steering is checked in simulation and by automated tests only. It has **not
+> been measured on a field yet**. Try it first on an empty field, slowly, with the manual stop within
+> reach. Each release lists its known limits.
 
-Get the [**Beta**](../../releases/tag/beta) build. It is rebuilt from `develop` on demand and
-daily when there are changes, and it is the build to use and report issues against. Everything is a self-contained app (no .NET install needed). Pick the set that matches how you'll run it — in
-every mode the host also serves `http://<host>:5174` on the LAN, so cab phones/tablets connect
-in a browser.
+This is an edition of its own, built on the [official AgOpenWeb](https://github.com/AgOpenGPS-Official/AgOpenWeb),
+whose fixes it takes over regularly. AgOpenWeb itself is a rewrite of
+[AgOpenGPS](https://github.com/AgOpenGPS-Official/AgOpenGPS) with HTML/JS and .NET.
 
-**🖥️ Desktop** — a window with the guidance UI (host runs in-process):
+## Download and run
 
-| OS | Download | Run |
+No .NET installation is needed.
+
+| System | File | Start |
 |---|---|---|
-| Windows x64 | `agopenweb-win-x64.zip` | run `AgOpenWeb.Desktop.exe` |
-| macOS (Apple silicon) | `agopenweb-macos-arm64.dmg` | drag to Applications, launch (the first time: see below) |
-| Linux x64 / arm64 | `agopenweb-launcher-linux-<arch>.tar.gz` | `./run.sh` |
+| Windows x64 | `agopenweb-win-x64.zip` | unpack, then `AgOpenWeb.Desktop.exe` |
+| Windows x64, starting with the computer, no window | `agopenweb-win-x64.zip` | `install-service.cmd`, Run as administrator |
+| Linux desktop x64 / arm64 | `agopenweb-launcher-linux-<arch>.tar.gz` | `./run.sh` |
+| Linux without a display x64 / arm64 | `agopenweb-linux-<arch>.tar.gz` | `sudo ./install.sh --from app` |
 
-**macOS, the first launch:** the app is not yet signed by Apple (notarized), so macOS refuses it
-the first time ("cannot be verified"). Click **Done**, then open **System Settings → Privacy &
-Security**, scroll down to the message about AgOpenWeb and click **Open Anyway**, then confirm with
-your password. macOS asks once; after that the app opens as usual. Or, in Terminal:
-`xattr -dr com.apple.quarantine /Applications/AgOpenWeb.app`. The same is needed after each new
-download.
+- **Tablets and phones:** open `http://<computer>:5174` in the browser. There is no Android, iOS or macOS
+  package of this edition.
+- **A complete terminal:** [AgOpenOS](https://github.com/trueAnonymous808/AgOpenOS) turns a tablet or mini PC
+  into one that starts straight into AgOpenWeb.
+- **Updates:** Help > Check for Updates.
+- **No tractor at hand:** the simulator is built in.
 
-**🛰️ Headless** (Linux + Windows) — no window; UI in a browser at `http://<host>:5174`, auto-starts
-on boot (for an in-cab mini-PC / SBC):
+More in [Docs/INSTALLATION.md](Docs/INSTALLATION.md).
 
-| OS | Download | Install |
-|---|---|---|
-| Linux x64 / arm64 | `agopenweb-linux-<arch>.tar.gz` | `sudo ./install.sh --from app` (systemd) |
-| Windows x64 | `agopenweb-win-x64.zip` | `install-service.cmd` → Run as administrator (Windows Service) |
+## What it does
 
-**📱 Mobile** — all-in-one (host + UI on the device):
+**Steering**
+- AB lines, curves, contours, laps along the boundary and recorded routes.
+- Seven steering methods: Pure Pursuit, Stanley, MPC, LQR, Hybrid, iLQR and Automatic, which chooses by itself.
+  New vehicles start with Automatic.
+- Tunes the steering, and learns the roll zero, while you drive.
+- Switches itself off and says why when the GPS is lost, the steering does not follow or the tractor runs
+  wide of a turn.
 
-| Device | Download | Install |
-|---|---|---|
-| Android | `agopenweb-android.apk` | sideload |
+**Turns and obstacles**
+- Automatic U-turns. You can mark on the map where they start and move them while driving.
+- Goes round marked obstacles by itself.
 
-Each download's bundled `README` lists the prerequisites (e.g. the WebView2 Runtime on Windows,
-WebKitGTK on Linux).
+**Work**
+- Up to 64 sections, switched by the area already worked, the boundary and the headland.
+- Implements from ploughs and drills to sprayers and combine headers, each with its own model and pattern on the ground.
+- Several jobs on one field. The worked area is saved while you drive, and after a power cut the field and
+  the job are open again.
 
-## Platforms
+**Screen**
+- The layout of AgOpenGPS or AgOpenWeb's own, at the touch of a button. Day and night colours.
+- One screen is in control and the others watch. A phone can be given full access.
+- English and 31 other languages.
 
-- Windows x64
-- macOS x64 / ARM64
-- Linux x64 / ARM64
-- Android
-- iOS (sideload)
+**Connections**
+- AgIO is part of the program: NTRIP, radio, serial ports, UDP, and the setup and firmware of the modules.
+- Works with the AiO boards. The firmware is in [AOGConfigOMatic](https://github.com/trueAnonymous808/AOGConfigOMatic).
+- ISOBUS task controller and Virtual Terminal, through the bundled
+  [AOG-TaskController](https://github.com/AgOpenGPS-Official/AOG-TaskController).
+- Copies fields, vehicles and implements to a USB stick and back, and takes them from an AgOpenGPS folder too.
+  Fields also come from KML and ISOXML files.
 
-## Tech stack
+The serial ports, the firmware upload, the radio and the ISOBUS parts have not been tried with real hardware yet.
 
-- **UI:** HTML/JS web client with CanvasKit (Skia WebAssembly); shown in WebView2 / WKWebView / WebKitGTK on desktop (Photino.NET), WKWebView on iOS, WebView on Android
-- **Control brain:** `MainViewModel` with CommunityToolkit.Mvvm, driven by the web client
-- **Runtime:** .NET 10
-- **Architecture:** shared backend on every platform; the platform projects are thin web-view shells
-- **Testing:** NUnit, NSubstitute
+## Problems and ideas
+
+Please report them in [this repository's issues](https://github.com/trueAnonymous808/AgOpenWeb/issues), in any
+language, not at the official AgOpenWeb. The program can fill in the form for you: main menu > Bug Report Dump >
+Report on GitHub. The page is public, and the zip file it makes holds your fields and positions, so attach that
+only if you don't mind others seeing them.
 
 ## Building from source
 
-Prerequisites: .NET 10 SDK
+With the .NET 10 SDK:
 
 ```bash
-# Desktop (Windows/macOS/Linux)
-dotnet build Platforms/AgOpenWeb.Desktop
-dotnet run --project Platforms/AgOpenWeb.Desktop
-
-# Android
-dotnet build Platforms/AgOpenWeb.Android
-
-# Run tests
-dotnet test
+dotnet run --project Platforms/AgOpenWeb.Desktop -p:DesktopOnly=true
+dotnet test Tests/AgOpenWeb.Services.Tests -p:DesktopOnly=true   # each folder under Tests is a suite of its own
 ```
 
-See [BUILD.md](BUILD.md) for platform-specific setup, and `deploy/{linux,windows,macos}/` for the
-packaging scripts that produce the release bundles above.
+`DesktopOnly=true` leaves out what is only for Android and iOS and needs workloads of its own. Those projects come from
+the official AgOpenWeb and are not built or tested here.
 
-## Contributing
+- **Backend:** .NET 10 and C#, the same on every system. **Screen:** HTML and JavaScript with CanvasKit, shown in the
+  system's own web view or a browser.
+- [Docs/ARCHITECTURE.md](Docs/ARCHITECTURE.md): how it is built. [BUILD.md](BUILD.md): setup for each system.
+  [CONTRIBUTING.md](CONTRIBUTING.md): the rules of the code, written by the official team.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the architecture overview, feature list, and how to get
-started.
+## Thanks and licence
 
-To help translate the UI, no code is needed: join in on [Weblate](https://hosted.weblate.org/projects/agopengps/agopenweb/). See [Docs/TRANSLATIONS.md](Docs/TRANSLATIONS.md).
+Thanks to the AgOpenWeb team, to Brian Tischler and everybody behind AgOpenGPS, and to those whose fixes and findings
+are named in the release notes.
 
-## License
-
-[Apache License 2.0](LICENSE.md)
+[Apache License 2.0](LICENSE.md). The parts under `ThirdParty` keep their own licences.
