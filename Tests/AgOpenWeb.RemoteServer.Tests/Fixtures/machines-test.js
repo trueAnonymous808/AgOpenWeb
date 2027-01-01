@@ -24,7 +24,7 @@ let s2w = () => ({ e: 5, n: 7 }), renderPose = () => pose, renderTool = () => to
 const solid = { solid: 1, tool: 1 }, ScreenView = { opacity: part => solid[part], drawn: (part, canvas, draw) => { if (solid[part] < 1) calls.push(part); draw(); } }; // (js/screen-view.js: as solid as it is)
 let [drawGroundTextureSk, drawTramLinesSk, drawHitchSk, toolFootprintSk, vehicleSk, svennArrowSk] = ['ground', 'tram', 'hitch', 'foot', 'vehicle', 'arrow'].map(n => () => { calls.push(n); });
 const canvas = { getSaveCount: () => 1, restoreToCount() {}, drawPath() {}, drawRect() { calls.push('sky'); }, drawVertices() { calls.push('solid'); } };
-eval(fs.readFileSync(process.argv[2], 'utf8').replace(/  return \{ choose, get implement\(\) \{ return looks\[1\]; \} \};\s*\}\)\(\);\s*$/, 'globalThis.made = { item, tree, ordered, tractor, harvester, articulated, bar, wheel, tool, clear, MAKES, KINDS, looks: (v, t, type, front, own = []) => { profiles = { activeVehicle: v, activeTool: t }; config = { vehicle: { type, look: own[0] }, tool: { type: front ? 0 : 1, look: own[1] } }; choose(); return looks.join(); } }; })();'));
+eval(fs.readFileSync(process.argv[2], 'utf8').replace(/  return \{ choose, get implement\(\) \{ return looks\[1\]; \} \};\s*\}\)\(\);\s*$/, 'globalThis.made = { item, tree, ordered, tractor, harvester, articulated, selfSprayer, bar, wheel, tool, clear, MAKES, KINDS, looks: (v, t, type, front, own = []) => { profiles = { activeVehicle: v, activeTool: t }; config = { vehicle: { type, look: own[0] }, tool: { type: front ? 0 : 1, look: own[1] } }; choose(); return looks.join(); } }; })();'));
 const draw = () => { calls = []; mesh = null; shadows = []; perspM = buildScreenMatrix(); perspMInv = invert(perspM); drawTramLinesSk(canvas); drawHitchSk(canvas); toolFootprintSk(canvas); vehicleSk(canvas, pose); svennArrowSk(canvas, pose); return calls.join(); };
 const set = (type, mount, h) => { pose = { e: 5, n: 7, heading: h }; config = { vehicle: { type, trackWidth: 1.9, wheelbase: 2.7 }, tool: { type: mount } };
   const d = mount ? -5 : 5; toolAt = { e: 5 + Math.sin(h) * d, n: 7 + Math.cos(h) * d, heading: h }; tick = { vehicleSteerAngle: 12, hitchE: 5 - Math.sin(h), hitchN: 7 - Math.cos(h), sections: [1, 2, 0, 5] };
@@ -42,10 +42,11 @@ for (let type = 0; type < 3; type++) for (let mount = 0; mount < 4; mount++) for
 // Every side of a piece looks away from its middle: otherwise the far sides are painted in place of the near ones.
 const inside = pieces => pieces.flatMap(p => p.parts || p).reduce((n, p) => n + p.faces.filter(f => { const [a, b] = f.at, d = f.at[f.at.length - 1], u = b.map((v, i) => v - a[i]), v = d.map((w, i) => w - a[i]), all = p.faces.flatMap(f => f.at);
   return [0, 1, 2].reduce((s, i) => s + (u[(i + 1) % 3] * v[(i + 2) % 3] - u[(i + 2) % 3] * v[(i + 1) % 3]) * (a[i] - all.reduce((t, q) => t + q[i], 0) / all.length), 0) <= 0; }).length, 0);
-for (const name of ['tractor', 'harvester', 'articulated']) for (const g of made[name](1.9, 2.7, 0.4, 0.3)) if (inside(g.pieces)) bad.push('inside out: ' + name);
-for (const make of Object.keys(made.MAKES)) for (const name of ['tractor', 'harvester', 'articulated']) for (const g of made[name](1.9, 2.7, 0, 0, made.MAKES[make])) if (inside(g.pieces)) bad.push('inside out: ' + make + ' ' + name);
+const BODIES = { tractor: [0], harvester: [1], articulated: [2], selfSprayer: [0, 'selfsprayer'] };      // the type of the vehicle, and its look
+for (const name of Object.keys(BODIES)) for (const g of made[name](1.9, 2.7, 0.4, 0.3)) if (inside(g.pieces)) bad.push('inside out: ' + name);
+for (const make of Object.keys(made.MAKES)) for (const name of Object.keys(BODIES)) for (const g of made[name](1.9, 2.7, 0, 0, made.MAKES[make])) if (inside(g.pieces)) bad.push('inside out: ' + make + ' ' + name);
 // Pieces of more than six sides (with feet, or three beams) are no single block.
-for (const kind of made.KINDS) for (let mount = 0; mount < 4; mount++) for (const [n, w] of [[1, 2.5], [6, 6], [64, 48]]) {
+for (const kind of [...made.KINDS, 'boom']) for (let mount = 0; mount < 4; mount++) for (const [n, w] of [[1, 2.5], [6, 6], [64, 48]]) {
   const spans = Array.from({ length: n }, (_, i) => ({ left: -w / 2 + i * w / n, right: -w / 2 + (i + 1) * w / n })), green = Array(n).fill([0, 255, 0]); green[-1] = [9, 9, 9];
   const pieces = made.tool(mount, spans, green, [0, mount ? 5 : -2], [[-0.4, mount ? 5 : -2, 0.8], [0.4, mount ? 5 : -2, 0.8]], 0.3, kind), flat = pieces.flatMap(p => p.faces.flatMap(f => f.at.flat()));
   if (!flat.every(Number.isFinite) || inside(pieces.flatMap(p => p.parts || p).filter(p => !(p.bright && p.faces.length > 6)))) bad.push('tool: ' + [kind, mount, n]);
@@ -57,8 +58,8 @@ if (inside([made.bar([0, 0, 1], [1, 3, 1], 0.2, [0, 0, 0]), made.bar([0, 0, 1], 
 // No implement stands inside the machine, however short its length was given (that of the hitch alone, say), and one that is far enough away
 // stays where it is; the feeder house of a combine goes up to its header.
 const boxes = pieces => pieces.flatMap(p => p.parts || p).map(p => p.box), lap = (a, b) => [0, 2, 4].every(i => Math.min(a[i + 1], b[i + 1]) - Math.max(a[i], b[i]) > 0.02), bodies = {};
-for (const [type, name] of ['tractor', 'harvester', 'articulated'].entries()) for (const [tw, wb] of [[1.5, 2.2], [2.1, 3.2]]) for (const mount of [0, 1]) for (const kind of made.KINDS) for (const at of [1, 1.8, 9]) {
-  const spans = [0, 1, 2, 3].map(i => ({ left: i - 2, right: i - 1 })), grey = { [-1]: [9, 9, 9] }, way = mount ? -1 : 1, y = way * (at + (mount ? 0 : wb * (type === 0))), more = made.clear(mount, type, tw, wb, spans, kind, 1, y);
+for (const [name, [type, look]] of Object.entries(BODIES)) for (const [tw, wb] of [[1.5, 2.2], [2.1, 3.2]]) for (const mount of [0, 1]) for (const kind of [...made.KINDS, 'boom']) for (const at of [1, 1.8, 9]) {
+  const spans = [0, 1, 2, 3].map(i => ({ left: i - 2, right: i - 1 })), grey = { [-1]: [9, 9, 9] }, way = mount ? -1 : 1, y = way * (at + (mount ? 0 : wb * (type === 0))), more = made.clear(mount, type, look, tw, wb, spans, kind, 1, y);
   const held = boxes(made.tool(mount, spans, grey, [0, 0], [], 0, kind)).map(b => [b[0], b[1], b[2] + y + way * more, b[3] + y + way * more, b[4], b[5]]), body = bodies[name + wb] ||= boxes(made[name](tw, wb, 0, 0).flatMap(g => g.pieces));
   if (held.some(h => body.some(b => lap(h, b)))) bad.push('inside the machine: ' + [name, wb, mount, kind, at]);
   if (at === 9 && Math.abs(more) > (mount === 0 && ['header', 'corn'].includes(kind) ? 1 : 0)) bad.push('moved for nothing: ' + [name, mount, kind, more]);
@@ -84,7 +85,7 @@ const hit = (f, from, way) => {
   return t;
 };
 let sights = 0, wrong = 0; const wrongOf = {};
-for (const name of ['tractor', 'harvester', 'articulated']) for (const mount of [0, 1, 3]) for (const kind of made.KINDS) {
+for (const name of Object.keys(BODIES)) for (const mount of [0, 1, 3]) for (const kind of name === 'selfSprayer' ? ['boom', 'sprayer', 'spreader', 'general'] : made.KINDS) {
   const end = mount ? -2 : 4.6, y = mount === 3 ? -7 : mount ? -2.4 : 5.4, green = Object.assign(Array(4).fill([0, 255, 0]), { [-1]: [9, 9, 9] });
   const held = made.tool(mount, [0, 1, 2, 3].map(i => ({ left: i - 2, right: i - 1 })), green, [0, end - y], [[-0.4, end - y, 0.8], [0.4, end - y, 0.8]], 0.3, kind);
   const all = [...made[name](1.9, 2.7, 0, 0.3).flatMap(g => g.pieces.map(p => made.item(p))), ...held.map(p => made.item(p, q => [q[0], q[1] + y, q[2]]))], tree = made.tree(all);
@@ -104,6 +105,8 @@ const top = way => made.wheel(0, 0, 1, 0.5, 0, way).faces[0].at[0][1];
 if (!(top(0.1) > top(0))) bad.push('rolls backwards');
 const names = [['Fendt 724', 'Kverneland plough'], ['John_Deere 6R', 'permetező 24m'], ['Kék New Holland', 'Vetogep 3m'], ['Piros', 'Szélesség 6'], ['Case IH Puma', 'Tárcsa'], ['Steyr', 'Gruber 3m'], ['Steyr', 'Műtrágyaszóró'], ['Steyr', 'Kukorica csőtörő adapter'], ['Steyr', 'Forgóborona 3m'], ['Steyr', 'Mélylazító'], ['Steyr', 'Kukorica vető'], ['Steyr', 'Szárzúzó']].map(n => made.looks(...n, 0, false));
 names.push(made.looks('Claas Lexion', '6m', 1, true));
+// A sprayer that drives by itself carries its boom; a combine is none, whatever its name.
+names.push(made.looks('Hidas permetező', '24m', 0, false), made.looks('John Deere self-propelled sprayer', '36m', 0, false), made.looks('Claas hidas', '6m', 1, true));
 // What is chosen goes before the name; one that is not known does not.
 names.push(made.looks('Fendt 724', 'plough', 0, false, ['valtra', 'mower']), made.looks('Fendt 724', 'plough', 0, false, ['constructor', 'x']));
 const out = { bad, names, makes: Object.keys(made.MAKES), kinds: made.KINDS, ways: [...ways], many: least > 100 };

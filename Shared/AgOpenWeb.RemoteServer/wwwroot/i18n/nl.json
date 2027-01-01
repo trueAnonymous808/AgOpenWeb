@@ -946,6 +946,7 @@
   "Select/activate a track to edit": "Selecteer/activeer een spoor om te bewerken",
   "selected": "geselecteerd",
   "Selected: {name}": "Geselecteerd: {name}",
+  "Self-propelled sprayer": "Zelfrijdende veldspuit",
   "Send corrected position": "Verstuur gecorrigeerde positie",
   "Send corrections to every device on the module subnet, not only to the GPS module": "Stuur correcties naar elk apparaat op het module-subnet, niet alleen naar de GPS-module",
   "Send Subnet to Modules": "Verstuur Subnet naar Modules",

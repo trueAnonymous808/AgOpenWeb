@@ -629,6 +629,7 @@
   "Select/activate a track to edit": "Pasirinkti/aktyvuoti vėžę redagavimui",
   "selected": "pasirinkta",
   "Selected: {name}": "Pasirinkta: {name}",
+  "Self-propelled sprayer": "Savaeigis purkštuvas",
   "Send corrections to every device on the module subnet, not only to the GPS module": "Siųskite pataisymus į kiekvieną modulio potinklio įrenginį, o ne tik į GPS modulį",
   "Send Subnet to Modules": "Siųsti potinklį į modulius",
   "Send+Save": "Siųsti+Išsaugoti",

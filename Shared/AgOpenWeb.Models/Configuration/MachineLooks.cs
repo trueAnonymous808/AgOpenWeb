@@ -13,7 +13,8 @@ namespace AgOpenWeb.Models.Configuration;
 /// </summary>
 public static class MachineLooks
 {
-    public static readonly string[] Vehicles = { "aog", "case", "challenger", "claas", "deutz", "fendt", "holder", "jcb", "johndeere", "kubota", "landini", "massey", "newholland", "same", "steyr", "ursus", "valtra" };
+    public static readonly string[] Vehicles = { "aog", "case", "challenger", "claas", "deutz", "fendt", "holder", "jcb", "johndeere", "kubota", "landini", "massey", "newholland", "same", "steyr", "ursus", "valtra",
+        "selfsprayer" };   // no make: a machine of its own kind
     public static readonly string[] Tools = { "general", "plough", "cultivator", "subsoiler", "disc", "seedbed", "powerharrow", "tiller", "striptill", "roller",
         "seeder", "planter", "potato", "weeder", "hoe", "sprayer", "spreader", "slurry", "manure", "mower", "mulcher", "rake", "baler", "header", "corn", "lifter" };
 

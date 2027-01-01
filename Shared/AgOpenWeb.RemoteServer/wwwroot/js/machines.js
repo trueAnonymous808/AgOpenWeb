@@ -40,7 +40,8 @@ const Machines = (() => {
     same: make([208, 34, 38], WHITE, BLACK, { stripe: WHITE, nose: 0.28 }),
     steyr: make([204, 24, 44], WHITE, [204, 24, 44], { stripe: WHITE, nose: 0.06 }),
     ursus: make([188, 44, 40], YELLOW, WHITE, { nose: 0, low: 0.94 }),
-    valtra: make([172, 26, 40], BLACK, BLACK, { stripe: SILVER, nose: 0.14, low: 1.02 }) };
+    valtra: make([172, 26, 40], BLACK, BLACK, { stripe: SILVER, nose: 0.14, low: 1.02 }),
+    selfsprayer: make([48, 118, 40], YELLOW, [48, 118, 40]) };      // no make, but a machine of its own kind (selfSprayer)
   const shade = (c, k) => c.map(v => v * k);
   const solid = () => pitch > FROM && !!perspM && !!perspMInv;
   // From straight above the picture is AgOpenGPS's own; another make is drawn with body there too, so that it can be told.
@@ -233,6 +234,40 @@ const Machines = (() => {
         ...pair(s => guard(s > 0 ? 0.64 * x : -far, s > 0 ? far : -0.64 * x, -a, R, k, m.body, true)).flat()] }];
   }
 
+  // A self-propelled sprayer: on four high, narrow wheels with the crop passing under it, the cab before, the tank in the
+  // middle and the engine behind. Steered by the wheels before, as a tractor: a look of that type of vehicle.
+  function selfSprayer(tw, wb, steer, rolled, m = MAKES.selfsprayer) {
+    const k = limit(wb / 3.2, 0.7, 1.35), R = 0.96 * k, rim = { rim: m.rim, teeth: 22 }, w = limit(tw * 0.19, 0.28, 0.5), X = (tw + w) / 2, inn = Math.max(0.3, (tw - w) / 2 - 0.05), over = 2 * R + 0.06, low = 1.28 * k, deck = 1.52 * k;
+    const t0 = 0.12 * k, t1 = wb - 0.62 * k, top = over + 0.98 * k, b = -1.3 * k, C = Math.min(0.8 * k, X * 0.88), nose = wb + 1.02 * k, n = Math.min(0.5 * k, inn * 0.8);
+    const stripe = [[0.02, 0.98, 0.3, 0.42, m.body]], level = [0.47, 0.5, 0.5, 0.95, STEEL], step = Math.min(0.5 * k, wb - 2 * R - 0.2 * k), vents = [[0.12, 0.88, 0.25, 0.85, DARK], ...slats(5, 0.15, 0.85, 0.3, 0.82, LUG)];
+    const legs = y => [...pair(s => wheel(s * tw / 2, y, R, w, y ? steer : 0, rolled, rim)), ...pair(s => box(Math.min(s * inn, s * (inn - 0.15 * k)), Math.max(s * inn, s * (inn - 0.15 * k)), y - 0.11 * k, y + 0.11 * k, R - 0.14 * k, low - 0.141 * k, DARK)),
+      box(-inn, inn, y - 0.12 * k, y + 0.12 * k, low - 0.14 * k, low - 0.001, STEEL)];
+    return [{ pieces: [
+      ...legs(0), ...legs(wb),
+      box(-0.4 * k, 0.4 * k, b, nose - 0.1 * k, low, deck, DARK),
+      // what the boom hangs on
+      box(-0.52 * k, 0.52 * k, b - 0.2 * k, b - 0.001, 1.1 * k, over, DARK, { back: [[0.08, 0.92, 0.1, 0.24, STEEL], [0.08, 0.92, 0.7, 0.84, STEEL]] }),
+      // the tank, narrow between the wheels and as wide as the machine above them, with its lid
+      block([-inn * 0.5, inn * 0.5, t0, t1], [-inn * 0.9, inn * 0.9, t0, t1], deck + 0.001, over, WHITE),
+      box(-X * 0.97, X * 0.97, t0, t1, over + 0.001, over + 0.6 * k, WHITE, { right: [...stripe, level], left: [...stripe, level] }),
+      block([-X * 0.97, X * 0.97, t0, t1], [-X * 0.7, X * 0.7, t0 + 0.2 * k, t1 - 0.2 * k], over + 0.6 * k + 0.001, top, WHITE),
+      wheel(0, (t0 + t1) / 2, 0.22 * k, 0.14, 0, 0, { rim: null, teeth: 8, z: top + 0.07, tread: [BLACK, DARK], face: BLACK }),
+      // the engine
+      box(-inn * 0.9, inn * 0.9, b, t0 - 0.02, deck + 0.001, over, DARK),
+      block([-0.86 * X, 0.86 * X, b, t0 - 0.02], [-0.78 * X, 0.78 * X, b + 0.16 * k, t0 - 0.02], over + 0.001, over + 0.74 * k, m.body, { side: vents, back: [[0.22, 0.78, 0.12, 0.88, DARK], ...slats(5, 0.25, 0.75, 0.18, 0.84, LUG), [0.04, 0.15, 0.12, 0.42, RED], [0.85, 0.96, 0.12, 0.42, RED], [0.04, 0.15, 0.46, 0.62, AMBER], [0.85, 0.96, 0.46, 0.62, AMBER]], top: [[0.25, 0.75, 0.2, 0.7, shade(m.body, 0.84)]] }),
+      box(0.56 * X, 0.56 * X + 0.1 * k, -0.25 * k, -0.15 * k, over + 0.741 * k, over + 1.25 * k, STEEL),
+      // the cab over the wheels before, its front down to the frame
+      block([-n, n, t1 + 0.02, nose - 0.16 * k], [-n, n, t1 + 0.02, nose], deck + 0.001, over, m.body, { front: [[0.14, 0.86, 0.12, 0.5, DARK], [0.04, 0.28, 0.58, 0.92, LAMP], [0.72, 0.96, 0.58, 0.92, LAMP]] }),
+      ...pair(s => box(Math.min(s * C * 1.02, s * X), Math.max(s * C * 1.02, s * X), wb - 0.58 * k, wb + 0.62 * k, over, over + 0.05 * k, DARK)),
+      ...cab(C, t1 + 0.1 * k, nose, over + 0.02, over + 1.42 * k, k, m.roof),
+      // the ladder on the left and the box for the cans on the right, between the wheels
+      ...(step > 0.2 * k ? [steps(-X, -n, wb - R - 0.1 * k - step, wb - R - 0.1 * k, 0.5 * k, over - 0.1 * k, 5), box(n, X * 0.96, R + 0.1 * k, R + 0.1 * k + step, 0.9 * k, low - 0.02, WHITE, { right: [[0.1, 0.9, 0.3, 0.5, m.body]] })] : []),
+    ] }];
+  }
+  // The body a vehicle of a type is drawn with, and whether it is a sprayer that drives by itself.
+  const alone = (type, look) => type === 0 && look === 'selfsprayer';
+  const bodyOf = (type, look) => alone(type, look) ? selfSprayer : [tractor, harvester, articulated][type];
+
   // The tool, held by the hitch. Whatever kind it is, each section's part has the colour of its state, at the
   // place it has on the flat map (which reaches a metre before and behind the tool's own point).
   const KINDS = ['general', 'plough', 'cultivator', 'subsoiler', 'disc', 'seedbed', 'powerharrow', 'tiller', 'striptill', 'roller', 'seeder', 'planter', 'potato', 'weeder', 'hoe',
@@ -270,6 +305,8 @@ const Machines = (() => {
     const axle = (y, r, w, out, two) => { for (const o of two ? [-r * 1.06, r * 1.06] : [0]) add(...pair(s => wheel(mid + s * out, side * (y + o), r, w, 0, rolled))); add(at(mid - out + w / 2, mid + out - w / 2, y - 0.08, y + 0.08, r - 0.08, r + 0.08, DARK)); };
     const gearbox = (y0, y1, z0, z1) => add(lean(mid - 0.22, mid + 0.22, [y0, y1], [y0 + 0.06, y1 - 0.06], z0, z1, DARK), at(mid - 0.05, mid + 0.05, y1, y1 + 0.35, z0 + 0.06, z0 + 0.16, YELLOW));
     let from = 2, low = 0.5, tall = 0.75, box0 = false;      // where the drawbar begins; the height of the frame; whether it carries a hopper
+    const boom = kind === 'boom';      // a sprayer's, on the machine that carries the tank
+    if (boom) [kind, low, tall] = ['sprayer', 1.36, 1.5];
 
     if (kind === 'planter') {
       // A unit for each row: its seed box with a lid, the coulter with a wheel at its side, and the wheel that closes the slit.
@@ -293,7 +330,7 @@ const Machines = (() => {
       add(at(a, b, -0.05, 0.01, 1.2, 1.27, SILVER), group(ribs.flatMap(([x, , e], i) => { const u = limit(x - e / 2, a, b), v = limit(x + e / 2, a, b), z = i % 2 ? [0.9, 1.19] : [1.19, 0.9]; return [bar([u, side * -0.02, z[0]], [v, side * -0.02, z[1]], 0.04, SILVER)]; })));
       add(...pair(s => at(mid + s * 0.5 - 0.05, mid + s * 0.5 + 0.05, 0.12, 0.24, 0.6, 1.75, DARK)), at(mid - 0.55, mid + 0.55, 0.12, 0.24, 1.76, 1.86, DARK), at(mid - 0.55, mid + 0.55, 0.12, 0.24, 0.92, 1, DARK));
       const [y0, y1] = room ? [0.62, body] : [0.42, 1.15], w = room ? 0.95 : 0.85, z = room ? 0.98 : 0.7, green = [60, 130, 70], stripe = { back: [[0.08, 0.92, 0.3, 0.45, green]], side: [[0.06, 0.94, 0.3, 0.45, green], [0.47, 0.51, 0.5, 0.95, STEEL]] };
-      if (room || !pulled) add(lean(mid - w * 0.84, mid + w * 0.84, [y0 + 0.06, y1 - 0.06], [y0, y1], z, z + 0.2, WHITE), lean(mid - w, mid + w, [y0, y1], [y0, y1], z + 0.201, z + 0.62, WHITE, stripe),
+      if (room || !pulled && !boom) add(lean(mid - w * 0.84, mid + w * 0.84, [y0 + 0.06, y1 - 0.06], [y0, y1], z, z + 0.2, WHITE), lean(mid - w, mid + w, [y0, y1], [y0, y1], z + 0.201, z + 0.62, WHITE, stripe),
         block([mid - w, mid + w, ...span(y0, y1)], [mid - w * 0.72, mid + w * 0.72, ...span(y0 + 0.12, y1 - 0.1)], z + 0.621, z + 0.95, WHITE), wheel(mid, side * (y0 + y1) / 2, 0.2, 0.12, 0, 0, { rim: null, teeth: 8, z: z + 1.0, tread: [BLACK, DARK], face: BLACK }));
       if (room) { const c = body * 0.6; axle(c, 0.75, 0.4, 1.2); add(at(mid - 0.6, mid + 0.6, 0.62, body + 0.05, 0.84, 0.97, DARK), ...pair(s => at(mid + s * 1.2 - 0.24, mid + s * 1.2 + 0.24, c - 0.55, c + 0.55, 1.55, 1.6, DARK))); }
       from = body + 0.05;
@@ -498,7 +535,7 @@ const Machines = (() => {
         if (box0 && mount === 3) add(box(mid - half * 0.55, mid + half * 0.55, 0.55, 1.75, 0.75, 0.86, DARK), block([mid - half * 0.5, mid + half * 0.5, 0.7, 1.6], [mid - half, mid + half, 0.42, 1.9], 0.861, 1.4, HOPPER), box(mid - half, mid + half, 0.42, 1.9, 1.401, 1.75, HOPPER, { back: [[0.06, 0.94, 0.3, 0.7, ROOF]], side: [[0.06, 0.94, 0.3, 0.7, ROOF]] }), block([mid - half, mid + half, 0.42, 1.9], [mid - half * 0.85, mid + half * 0.85, 0.6, 1.7], 1.751, 1.88, DARK));
       }
     } else {
-      for (const h of high) add(bar([mid + (h[0] < hitch[0] ? -0.4 : 0.4), side > 0 ? f1 : f0, 0.65], h, 0.1, STEEL));
+      for (const h of high) add(bar([mid + (h[0] < hitch[0] ? -0.4 : 0.4), side > 0 ? f1 : f0, boom ? 1.43 : 0.65], h, 0.1, STEEL));
       if (link && (kind === 'plough' || !OWN.includes(kind) && !['header', 'corn', 'seeder', 'potato'].includes(kind))) add(bar([mid, side * (kind === 'plough' ? 0.72 : 0.37), 1.25], link, 0.07, DARK));      // the upper link
       if (!OWN.includes(kind) && kind !== 'header' && kind !== 'corn' && kind !== 'seeder' && kind !== 'potato') {
         // the tower the upper link holds
@@ -525,7 +562,8 @@ const Machines = (() => {
 
   // ---- which make and which kind of tool ----
   // Chosen for each vehicle and implement profile, or read from the names they have.
-  const WORDS = { case: /\bcase|magnum|puma\b|optum|maxxum|quadtrac|steiger/, challenger: /challenger/, claas: /claas|arion|axion|lexion|xerion/, deutz: /deutz|agrotron/, fendt: /fendt|vario/, holder: /\bholder\b/, jcb: /jcb|fastrac/,
+  const WORDS = { selfsprayer: /self[ -]?propelled.*spray|spray.*self[ -]?propelled|high[ -]?clearance|hidas|[oö]nj[aá]r[oó].*permet|selbstfahr.*spritz|automoteur|autopropuls|automotri[cz]|semovent|samojezdn|samohodn|selvk[oø]r|zelfrijd/,
+    case: /\bcase|magnum|puma\b|optum|maxxum|quadtrac|steiger/, challenger: /challenger/, claas: /claas|arion|axion|lexion|xerion/, deutz: /deutz|agrotron/, fendt: /fendt|vario/, holder: /\bholder\b/, jcb: /jcb|fastrac/,
     johndeere: /john ?deere|\bjd\b|\bdeere/, kubota: /kubota/, landini: /landini|landpower|powerfarm/, massey: /massey|ferguson|\bmf\b/, newholland: /new ?holland|\bnh\b/, same: /\bsame\b/, steyr: /steyr/, ursus: /ursus/, valtra: /valtra|valmet/ };
   // (the first that fits: what is said more exactly stands before what is said in general)
   const TOOLS = { sprayer: /spray|permetez|spritze|pulv[eé]ris|pulveriz|opryskiwacz|post[rř]ikova/,
@@ -549,15 +587,18 @@ const Machines = (() => {
   function choose() {
     if (!config || !config.vehicle || !config.tool) return;
     const { vehicle: v, tool: t } = config;
-    auto = [named(WORDS, profiles && profiles.activeVehicle || v.name) || 'aog', named(TOOLS, profiles && profiles.activeTool) || (v.type === 1 && !t.type ? 'header' : 'general')];
-    looks = [Object.hasOwn(MAKES, v.look) ? v.look : auto[0], KINDS.includes(t.look) ? t.look : auto[1]];
+    const { selfsprayer, ...makes } = WORDS;
+    auto = [named(v.type ? makes : WORDS, profiles && profiles.activeVehicle || v.name) || 'aog', ''];
+    const make = Object.hasOwn(MAKES, v.look) ? v.look : auto[0];
+    auto[1] = named(TOOLS, profiles && profiles.activeTool) || (v.type === 1 && !t.type ? 'header' : alone(v.type, make) && t.type === 1 ? 'sprayer' : 'general');
+    looks = [make, KINDS.includes(t.look) ? t.look : auto[1]];
     const key = JSON.stringify([v.look, t.look, v.type, auto, I18n.language, I18n.text('General')]);
     if (key !== menuKey) { menuKey = key; menu(); }
   }
   // The choice stands under the type of the vehicle, the implement's under its type too. It is saved with the profile at once.
   addEventListener('languagechange-app', () => { menuKey = ''; choose(); });
   const NAMES = { aog: 'AgOpenGPS', case: 'Case IH', challenger: 'Challenger', claas: 'Claas', deutz: 'Deutz-Fahr', fendt: 'Fendt', holder: 'Holder', jcb: 'JCB', johndeere: 'John Deere',
-    kubota: 'Kubota', landini: 'Landini', massey: 'Massey Ferguson', newholland: 'New Holland', same: 'Same', steyr: 'Steyr', ursus: 'Ursus', valtra: 'Valtra' };
+    kubota: 'Kubota', landini: 'Landini', massey: 'Massey Ferguson', newholland: 'New Holland', same: 'Same', steyr: 'Steyr', ursus: 'Ursus', valtra: 'Valtra', selfsprayer: tr('Self-propelled sprayer') };
   const SORTS = { general: tr('General'), plough: tr('Plough'), cultivator: tr('Cultivator'), subsoiler: tr('Subsoiler'), disc: tr('Disc harrow'), seedbed: tr('Seedbed cultivator'), powerharrow: tr('Power harrow'),
     tiller: tr('Rotary tiller'), striptill: tr('Strip-till'), roller: tr('Roller'), seeder: tr('Seed drill'), planter: tr('Row crop planter'), potato: tr('Potato planter'), weeder: tr('Tine weeder'), hoe: tr('Row crop hoe'),
     sprayer: tr('Sprayer'), spreader: tr('Fertiliser spreader'), slurry: tr('Slurry tanker'), manure: tr('Manure spreader'), mower: tr('Mower'), mulcher: tr('Mulcher'), rake: tr('Rake'), baler: tr('Baler'),
@@ -569,6 +610,7 @@ const Machines = (() => {
       const head = document.createElement('div'), grid = document.createElement('div'), now = cfgGet(key) || '';
       head.className = 'cfg-label'; head.textContent = title; grid.className = 'ml-tiles';
       for (const k of ['', ...Object.keys(list)]) {
+        if (k === 'selfsprayer' && type) continue;      // (steers by the wheels before, as a tractor)
         const tile = document.createElement('button'), pic = document.createElement('canvas'), name = document.createElement('span');
         tile.className = 'vc-typecard' + (k === now ? ' active' : ''); tile.dataset.look = k; tile.setAttribute('translate', 'no');
         pic.width = 264; pic.height = 156; pic.drawIt = () => picture(pic, draw(k || own));
@@ -580,7 +622,7 @@ const Machines = (() => {
     };
     for (const box of document.querySelectorAll('.machine-look'))
       if (box.dataset.of === 'tool') tiles(box, 'tool.look', tr('Kind of tool'), SORTS, auto[1], n => I18n.text(n), implement);
-      else tiles(box, 'vehicle.look', tr('Make of the machine'), NAMES, auto[0], n => n, make => ({ eye: [7, 10, 5], groups: [tractor, harvester, articulated][type](1.9, 2.8, 0, 0, MAKES[make]) }));
+      else tiles(box, 'vehicle.look', tr('Make of the machine'), NAMES, auto[0], n => n === NAMES.selfsprayer ? I18n.text(n) : n, make => ({ eye: [7, 10, 5], groups: bodyOf(type, make)(1.9, 2.8, 0, 0, MAKES[make]) }));
   }
   // Drawn when they first come on screen: nothing to do for a window that stays closed.
   const seen = new IntersectionObserver(list => { for (const { target, isIntersecting } of list) if (isIntersecting) { seen.unobserve(target); target.drawIt(); } });
@@ -839,11 +881,11 @@ const Machines = (() => {
   // hitch alone, say) it stands just behind the tyres, or before the nose. A combine's header has its knife at that point. Returns
   // how far it goes from the machine, `y` metres ahead of whose axle the point is.
   const far = new Map();
-  function clear(mount, type, tw, wb, spans, kind, turned, y) {
-    const key = [mount, type, tw, wb, kind, turned, y.toFixed(2), spans[0].left, spans[spans.length - 1].right, spans.length].join();
+  function clear(mount, type, look, tw, wb, spans, kind, turned, y) {
+    const key = [mount, type, alone(type, look), tw, wb, kind, turned, y.toFixed(2), spans[0].left, spans[spans.length - 1].right, spans.length].join();
     if (far.has(key)) return far.get(key);
     const boxes = pieces => pieces.flatMap(p => p.parts || p).map(p => p.box), way = mount === 0 ? 1 : -1, back = way > 0 && (kind === 'header' || kind === 'corn') ? 1 : 0, gap = way > 0 && type === 1 ? 0.4 : 0.06;
-    const body = boxes([tractor, harvester, articulated][type](tw, wb, 0, 0).flatMap(g => g.pieces)), held = boxes(tool(mount, spans, { [-1]: DARK }, [0, 0], [], 0, kind, turned));
+    const body = boxes(bodyOf(type, look)(tw, wb, 0, 0).flatMap(g => g.pieces)), held = boxes(tool(mount, spans, { [-1]: DARK }, [0, 0], [], 0, kind, turned));
     let more = -back;
     for (const b of body) for (const h of held) {
       if (Math.min(b[1], h[1]) - Math.max(b[0], h[0]) < 0.02 || Math.min(b[5], h[5]) - Math.max(b[4], h[4]) < 0.02) continue;
@@ -860,9 +902,9 @@ const Machines = (() => {
     const [brand, sort] = config.look || looks;     // (config.look: another machine than the own one is drawn)
     const own = frame(p.e, p.n, p.heading), at = own.back(eye), t = renderTool(), spans = scene && scene.toolSections, held = t && (t.e || t.n) && spans && spans.length;
     if (held && !tints) { tints = SKP.sectionFill.map(f => [...f.getColor()].slice(0, 3).map(v => v * 255)); tints[-1] = tints[5]; }
-    const mount = (config.tool && config.tool.type) | 0, end = mount === 0 ? (veh.type === 1 ? 0.95 : wb + 0.8) : veh.type === 1 ? -wb - 1 : veh.type === 2 ? -wb / 2 - 1.1 : -0.55;
-    const wheels = limit(veh.type | 0, 0, 2), side = held && sort === 'plough' && !config.look ? thrown(t, spans[spans.length - 1].right - spans[0].left) : 1, named = KINDS.includes(sort) ? sort : 'general';
-    const off = held && mount < 2 ? (mount === 0 ? 1 : -1) * clear(mount, wheels, tw, wb, spans, named, side, own.back([t.e - camE, t.n - camN, 0])[1]) : 0;
+    const mount = (config.tool && config.tool.type) | 0, self = alone(limit(veh.type | 0, 0, 2), brand), end = self && mount === 1 ? -1.5 * limit(wb / 3.2, 0.7, 1.35) : mount === 0 ? (veh.type === 1 ? 0.95 : wb + 0.8) : veh.type === 1 ? -wb - 1 : veh.type === 2 ? -wb / 2 - 1.1 : -0.55;
+    const wheels = limit(veh.type | 0, 0, 2), side = held && sort === 'plough' && !config.look ? thrown(t, spans[spans.length - 1].right - spans[0].left) : 1, named = self && mount === 1 && sort === 'sprayer' ? 'boom' : KINDS.includes(sort) ? sort : 'general';
+    const off = held && mount < 2 ? (mount === 0 ? 1 : -1) * clear(mount, wheels, brand, tw, wb, spans, named, side, own.back([t.e - camE, t.n - camN, 0])[1]) : 0;
     const place = held && frame(t.e + Math.sin(t.heading) * off, t.n + Math.cos(t.heading) * off, t.heading), local = (x, y, z) => place.back(own.put([x, y, z]));
     // The pin on the tractor. Behind a cart the tool hangs on that, where its own length says.
     const pin = held && mount >= 2 && tick && (tick.hitchE || tick.hitchN) ? own.back([tick.hitchE - camE, tick.hitchN - camN, 0]) : [0, end, 0], towed = config.tool && config.tool.trailingHitchLength + config.tool.trailingToolToPivotLength;
@@ -876,7 +918,7 @@ const Machines = (() => {
     const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
     let made = was;
     if (!was || !same(was.of, of) || (now - was.time >= limit(was.cost * REBUILD_SHARE, REBUILD_MS, REBUILD_MOST) && !same(was.moving, moving))) {
-      const groups = [tractor, harvester, articulated][wheels](tw, wb, steer, way, MAKES[brand] || MAKES.aog, held && mount === 0 ? own.back(place.put([0, 0, 0]))[1] - (named === 'header' || named === 'corn' ? 0.11 : 0.41) : 0), all = [], shades = [];
+      const groups = bodyOf(wheels, brand)(tw, wb, steer, way, MAKES[brand] || MAKES.aog, held && mount === 0 ? own.back(place.put([0, 0, 0]))[1] - (named === 'header' || named === 'corn' ? 0.11 : 0.41) : 0), all = [], shades = [];
       const turns = [...groups.filter(g => g.turned).map(g => g.turned), ...(held && t.heading !== p.heading ? [t.heading - p.heading] : []), ...(wagon ? [cartBent] : [])];
       const bent = held ? t.heading - p.heading : 0, again = was && same(was.of.slice(0, 8), of.slice(0, 8)) && same(was.turned, groups.map(g => g.turned || 0)) && Math.abs(bent - was.bent) < 0.06 && Math.abs(cartBent - was.cartBent) < 0.06;
       ways = again ? was.ways : [...ALONG, ...turns.flatMap(a => [[Math.cos(a), -Math.sin(a), 0], [Math.sin(a), Math.cos(a), 0]])];
@@ -888,7 +930,7 @@ const Machines = (() => {
       }
       if (held) {
         const lit = (tick && tick.sections || []).map(s => tints[s] || tints[5]); lit[-1] = tints[5];
-        add(tool(mount, spans, lit, told, mount === 0 && wheels === 1 ? [] : [local(-tw * 0.22, end, 0.8), local(tw * 0.22, end, 0.8)], way, named, side, mount === 0 && wheels === 1 ? null : local(0, mount === 0 ? end - 0.05 : veh.type ? end + 0.3 : -0.68, mount === 0 ? 0.95 : 1.2)), place, true);
+        add(tool(mount, spans, lit, told, mount === 0 && wheels === 1 ? [] : named === 'boom' ? [local(-0.4, end, 1.43), local(0.4, end, 1.43)] : [local(-tw * 0.22, end, 0.8), local(tw * 0.22, end, 0.8)], way, named, side, mount === 0 && wheels === 1 ? null : local(0, mount === 0 ? end - 0.05 : veh.type ? end + 0.3 : -0.68, mount === 0 ? 0.95 : 1.2)), place, true);
         if (wagon) add(cart(pull, way), wagon, true);
       }
       if (built.size > 12) built.clear();

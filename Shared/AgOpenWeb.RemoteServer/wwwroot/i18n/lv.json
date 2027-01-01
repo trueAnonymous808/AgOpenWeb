@@ -655,6 +655,7 @@
   "Select/activate a track to edit": "Izvēlieties/aktivizējiet vadlīniju rediģēšanai",
   "selected": "izvēlēts",
   "Selected: {name}": "Izvēlētais: {name}",
+  "Self-propelled sprayer": "Pašgājējs smidzinātājs",
   "Send corrections to every device on the module subnet, not only to the GPS module": "Nosūtīt korekcijas uz katru ierīci moduļa apakštīklā, ne tikai uz GPS moduli",
   "Send Subnet to Modules": "Nosūtīt apakštīklu moduļiem",
   "Send+Save": "Nosūtīt+saglabāt",

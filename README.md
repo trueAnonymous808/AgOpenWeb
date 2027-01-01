@@ -55,7 +55,7 @@ More in [Docs/INSTALLATION.md](Docs/INSTALLATION.md).
 
 **Work**
 - Up to 64 sections, switched by the area already worked, the boundary and the headland.
-- Implements from ploughs and drills to sprayers and combine headers, each with its own model and pattern on the ground.
+- Implements from ploughs and drills to sprayers and combine headers, each with its own model and pattern on the ground; a self-propelled sprayer carries its boom itself.
 - Several jobs on one field. The worked area is saved while you drive, and after a power cut the field and
   the job are open again.
 
