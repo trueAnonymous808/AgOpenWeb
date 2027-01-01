@@ -13,8 +13,6 @@ its screen is a web page: use it on that computer, or on any tablet or phone on 
 
 ![A self-propelled sprayer at work in the simulator, its boom behind it](Docs/images/field-spraying.jpg)
 
-*The self-propelled sprayer comes with the next release.*
-
 > **Before you use it:** the steering is checked in simulation and by automated tests only. It has **not
 > been measured on a field yet**. Try it first on an empty field, slowly, with the manual stop within
 > reach. Each release lists its known limits.
