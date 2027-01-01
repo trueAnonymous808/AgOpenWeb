@@ -52,7 +52,8 @@ asked whether it is there. After the cable was pulled, the connection comes back
   then on its slides open and shut by the position in the field, without a warning. Keep people away from it.
 - Under the section buttons a row with the terminal's name shows which sections it says are open. The map paints those.
 - A section that you shut at the terminal goes off in AgOpenWeb too. Open it at the terminal again and it comes back as it
-  was. Stop and Start at the terminal do the same with all sections.
+  was, if the terminal says so; if it does not come back, tap its button in AgOpenWeb. Stop and Start at the terminal do the
+  same with all sections.
 - When the terminal stops answering, AgOpenWeb says so, the row turns red and the map paints nothing until it answers
   again. To work without the terminal, switch its line off under COM ports.
 - AgOpenWeb tells you when the terminal has another number of sections than your implement.

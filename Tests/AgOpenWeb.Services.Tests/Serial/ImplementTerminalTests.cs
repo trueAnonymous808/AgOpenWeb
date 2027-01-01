@@ -230,6 +230,25 @@ public class ImplementTerminalTests
         Assert.That(_q.Orders[^1], Is.EqualTo("8:11011111"), "nothing was ordered against the driver");
     }
 
+    [TestCase(false, Description = "on at the terminal first, then by its button here")]
+    [TestCase(true, Description = "by its button here first")]
+    public void A_terminal_whose_keys_only_shut_gets_its_section_back_by_the_button_here(bool buttonFirst)
+    {
+        _q.KeysOnlyShut = true;
+        Working();
+        _q.Hand(3, false);
+        Run(100);
+        Assert.That(_t.TakeByHand(), Is.EqualTo((0b100UL, 0UL)));
+        Want("11011111");
+        Run(3000);
+        if (buttonFirst) { Want("11111111"); Run(3000); Assert.That(_t.Status.Open, Is.EqualTo(0b11111011), "its key is still off"); }
+        _q.Hand(3, true);
+        Run(3000);
+        if (!buttonFirst) { Assert.That(_q.Sections, Is.EqualTo("11011111"), "not ordered yet"); Want("11111111"); Run(300); }
+        Assert.That(_q.Sections, Is.EqualTo("11111111"));
+        Assert.That(_t.Status.Open, Is.EqualTo(0xFF));
+    }
+
     [Test]
     public void A_section_opened_at_the_terminal_that_was_not_shut_there_is_only_reported()
     {

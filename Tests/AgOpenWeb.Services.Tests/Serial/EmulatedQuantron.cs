@@ -23,6 +23,11 @@ internal sealed class EmulatedQuantron : IHostSerialPort
     public volatile bool Unplugged, Mute, SaysNoSections;
     private bool _master = true;
 
+    /// <summary>Its own keys only shut: a section is open when it is ordered open and its key is on (a bridge's author saw a
+    /// QUANTRON-A do so).</summary>
+    public bool KeysOnlyShut;
+    private bool[]? _keyOff, _wanted;
+
     public EmulatedQuantron(int sections = 8) => _open = new bool[sections];
 
     /// <summary>Changes what goes over the cable to the program (a fault on it).</summary>
@@ -46,7 +51,16 @@ internal sealed class EmulatedQuantron : IHostSerialPort
 
     public void Hand(int section, bool open)
     {
-        lock (_sync) { _open[section - 1] = open; SaySections(); }
+        lock (_sync)
+        {
+            if (KeysOnlyShut)
+            {
+                (_keyOff ??= new bool[_open.Length])[section - 1] = !open;
+                open &= _wanted?[section - 1] ?? false;
+            }
+            _open[section - 1] = open;
+            SaySections();
+        }
     }
 
     /// <summary>Stop shuts all of them, Start opens what it is told to.</summary>
@@ -111,7 +125,11 @@ internal sealed class EmulatedQuantron : IHostSerialPort
             case 6 when data.Length == 0: SaySections(); break;
             case 6:
                 string order = Text(data)[(Text(data).IndexOf(':') + 1)..];
-                if (_greeted && _master) for (int i = 0; i < _open.Length; i++) _open[i] = i < order.Length && order[i] == '1';
+                if (_greeted && _master) for (int i = 0; i < _open.Length; i++) 
+                {
+                    (_wanted ??= new bool[_open.Length])[i] = i < order.Length && order[i] == '1';
+                    _open[i] = _wanted[i] && _keyOff?[i] != true;
+                }
                 SaySections();
                 break;
         }
