@@ -11,7 +11,7 @@ AgOpenWeb.
 | Terminal | Protocol | Seen working |
 |---|---|---|
 | Rauch QUANTRON-A | TUVR | by others, in a [video](https://www.youtube.com/shorts/zL7RpgMYk8s) |
-| Rauch QUANTRON-E2 | TUVR | on a bench, without the spreader: sections and speed; **not** the rate |
+| Rauch QUANTRON-E2 | TUVR | on a bench, without the spreader: sections and speed; the rate not every time |
 | Rauch QUANTRON-E2 | GPS Control (ASD) | on a bench, without the spreader: sections and rate |
 | Rauch QUANTRON-A | GPS Control (ASD) | not yet |
 | Kuhn QUANTRON-A, QUANTRON-E2 | TUVR | not yet |
@@ -25,7 +25,8 @@ AgOpenWeb.
 - **It opens sections only while spreading is started at the terminal** (Start/Stop). Before that it says that all are shut, whatever it is
   told. Started, it opened all four and shut the outer one on the left, in both protocols.
 - It did not open that outer section alone. Whether it opens one only together with those inside of it is not known yet.
-- The rate: with GPS Control it took a new one (400 instead of 500 kg/ha) and showed it on its screen; with TUVR it kept the old one.
+- The rate: with GPS Control it took a new one each time (400 instead of 500 kg/ha) and showed it on its screen. With TUVR it did so one time
+  out of four, and kept the old one the other times; what that hangs on is not known yet.
 - The speed (TUVR): 8.0 km/h were sent, and it showed 7.9.
 - Without the spreader plugged in it stops soon after each start, with the alarm of a fault at the metering unit. That is no fault of the cable.
 
@@ -38,14 +39,14 @@ AgOpenWeb.
 | Sections switched by AgOpenWeb | yes | yes |
 | GPS speed from AgOpenWeb | yes | **no**: the terminal takes the speed from its own wheel or radar signal |
 | Application rate shown in AgOpenWeb | yes | yes |
-| Application rate set in AgOpenWeb | sent, but a QUANTRON-E2 did **not** take it | yes; a QUANTRON-E2 took it |
+| Application rate set in AgOpenWeb | sent; a QUANTRON-E2 took it one time out of four | yes; a QUANTRON-E2 took it each time |
 | Number of sections checked | yes | yes; at most 16 |
 | How sure | sections seen switched on a QUANTRON-A (by others) and on a QUANTRON-E2 | sections and rate seen on a QUANTRON-E2 |
 
 A rate counts as set only when the terminal itself says the new one; otherwise AgOpenWeb tells you, and you set it at the terminal.
 
 Only one of them works at a time: what is chosen in AgOpenWeb and what is ticked at the terminal have to be the same. Take
-**GPS Control** when the terminal gets its speed from the tractor or from a sensor of its own: then AgOpenWeb can set the rate too. Take
+**GPS Control** when the terminal gets its speed from the tractor or from a sensor of its own: setting the rate is surer with it. Take
 **TUVR** when it is to get the speed from AgOpenWeb. Some terminals have a line **GPS Control VRA** as well, which the
 manual gives for a rate set from outside: tick that one where there is one (RAUCH names QUANTRON-A 3.40.00 and QUANTRON-E2 3.03.00
 as the oldest versions for it). A QUANTRON-E2 without that line says and takes the rate with the plain **GPS Control** too.

@@ -11,7 +11,8 @@ namespace AgOpenWeb.Services.Tests.Serial;
 /// An implement's terminal on the other end of the cable, with its own reading and writing of TUVR (none of the program's), so
 /// that a mistake made twice shows. It takes orders for its sections only once it was told who we are, and only while its
 /// master switch is on; it says what it has open when asked, after an order, and when the driver switches one. It says the rate
-/// as a real QUANTRON-E2 said it, and refuses what it does not know as that one did; that it takes a rate is not seen yet.
+/// as a real QUANTRON-E2 said it, takes one only when it was told that we are here for the rate too, and says the old one when it
+/// was not; what it does not know it refuses as that one did.
 /// </summary>
 internal sealed class EmulatedQuantron : IHostSerialPort
 {
@@ -19,7 +20,7 @@ internal sealed class EmulatedQuantron : IHostSerialPort
     private readonly object _sync = new();
     private readonly List<(byte Function, byte[] Data)> _heard = new();
     private bool[] _open;
-    private bool _greeted;
+    private bool _greeted, _ratesToo;
     public int Opened, OpenNow, Baud, Questions;
     public volatile bool Unplugged, Mute, SaysNoSections;
     /// <summary>What it makes of the question for the rate: nothing at all; a refusal; and it says it but takes none.</summary>
@@ -134,12 +135,13 @@ internal sealed class EmulatedQuantron : IHostSerialPort
                 Say(0, [data[0], (byte)(_master ? 1 : 0), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
                 break;
             case 0x80:
-                _greeted = data is [1, 0, 0, 0, 1, 4, 0, 0, 2, 0];
+                _greeted = data is [1, 0, 0, 0, 1, 4, 0, 0, 2 or 3, 0];
+                _ratesToo = _greeted && data[8] == 3;
                 break;
             case 5 when NoRate: break;
             case 5 when RefusesRate || data.Length == 4 && KeepsRate: Refuse(wire); break;
             case 5:
-                if (data.Length == 4) Rate = Takes(BitConverter.ToUInt32(data, 0) / 10.0);
+                if (data.Length == 4 && _ratesToo) Rate = Takes(BitConverter.ToUInt32(data, 0) / 10.0);
                 Say(5, BitConverter.GetBytes((uint)Math.Round(Rate * 10)));
                 break;
             case 6 when data.Length == 0: SaySections(); break;

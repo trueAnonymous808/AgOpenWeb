@@ -124,12 +124,13 @@ public static class Tuvr
 }
 
 /// <summary>TUVR as an implement terminal speaks it. The rate as a QUANTRON-E2 says it; the order that sets it goes the same way as the one
-/// for the sections. That QUANTRON-E2 did not take it, and no other was tried: it counts only when the terminal says the new rate itself
-/// (<see cref="TerminalRate"/>).</summary>
+/// for the sections. That QUANTRON-E2 took it one time out of four, and it is not known yet what that hangs on: it counts only when the terminal says the new
+/// rate itself (<see cref="TerminalRate"/>).</summary>
 public sealed class TuvrProtocol : ITerminalProtocol
 {
-    // The version this talk was seen to work with (1.0, 1.4), and what we are here for: the sections.
-    private static readonly byte[] WhoWeAre = { 1, 0, 0, 0, 1, 4, 0, 0, 2, 0 };
+    // The version this talk was seen to work with (1.0, 1.4), and what we are here for: the sections (2) and the rate (1). Without the 1 a
+    // QUANTRON-E2 takes no rate.
+    private static readonly byte[] WhoWeAre = { 1, 0, 0, 0, 1, 4, 0, 0, 3, 0 };
     private Tuvr.Answers _answers = new();
     private int _said, _ordered;   // how many sections it has, as it said and as it was told last
     private const int RateEvery = 5, Patience = 3;   // it is asked for the rate each so many times; so often without one it has none
