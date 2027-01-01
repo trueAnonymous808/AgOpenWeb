@@ -61,6 +61,9 @@ Bővebben: [Docs/INSTALLATION.md](Docs/INSTALLATION.md) (angolul).
 - Legfeljebb 64 szakasz, amelyeket a már megművelt terület, a táblahatár és a forgó szerint kapcsol.
 - Munkagépek az ekétől és a vetőgéptől a permetezőig és a kombájn vágóasztaláig, mindegyik saját modellel és saját
   mintával a talajon; az önjáró permetező maga viszi a szórókeretét.
+- A munkagép szakaszait a saját, soros kábelen csatlakozó termináljával is kapcsolja, átadja neki a sebességet vagy a
+  dózist, és külön ablakban mutatja, amit a terminál mond, bármilyen munkagépnél: Rauch és Kuhn QUANTRON, Väderstad
+  ControlStation ([így csatlakoztasd](Docs/IMPLEMENT_TERMINAL.md), angolul). Valódi munkagépen még nem próbáltuk.
 - Több munka egy táblán. A megművelt területet menet közben menti, és áramszünet után újra nyitva van a tábla és
   a munka.
 
