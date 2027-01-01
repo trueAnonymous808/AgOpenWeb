@@ -1,5 +1,7 @@
 # AgOpenWeb
 
+**English** · [Magyar](README.hu.md) · [Русский](README.ru.md)
+
 [![Release](https://img.shields.io/github/v/release/trueAnonymous808/AgOpenWeb)](https://github.com/trueAnonymous808/AgOpenWeb/releases/latest)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE.md)
 
