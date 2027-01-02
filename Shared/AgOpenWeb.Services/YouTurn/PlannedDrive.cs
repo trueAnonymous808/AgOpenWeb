@@ -115,8 +115,8 @@ internal enum EndOutcome
 /// field, on a pass with no stretch) is told when it is another than the place before, and forgotten on a
 /// stretch and when AutoSteer goes off.</para>
 /// <para><b>What others change</b> reaches the drive as calls from <see cref="Pipeline.UTurnStep"/>:
-/// <see cref="TurnDropped"/> (the turn cleared or a planned one discarded: AutoSteer off, a lateral move, a
-/// nudge, the skip changed), <see cref="SwitchedOff"/>, <see cref="Forget"/> (another track) and
+/// <see cref="TurnDropped"/> (the turn cleared or a planned one discarded: a lateral move, a
+/// nudge, the skip changed), <see cref="TurnStopped"/> (AutoSteer off), <see cref="SwitchedOff"/>, <see cref="Forget"/> (another track) and
 /// <see cref="CompleteFromGuidance"/>. The operator's arrow is taken from the working state, where the cycle
 /// puts it (<see cref="YouTurnWorkingState.NextUTurnDirectionLeftOverride"/>).</para>
 /// <para><b>What others read</b> is written to the working state from the drive's turn at the end of each
@@ -200,6 +200,9 @@ internal sealed class PlannedDrive
         /// <summary>The tractor has been on the path since the turn began: a manual turn begins wherever the button is
         /// pressed, up to several metres beside the pass its path leaves from.</summary>
         public bool Joined;
+        /// <summary>Taken up again (<see cref="TakeUpStopped"/>): the index of its point the tractor was at, and how far off
+        /// it was, metres, until it is on the path.</summary>
+        public (int At, double OffM) TakenUp;
         public bool ApproachAlarmed;
         /// <summary>The operator has been told the end it leads to has no turn (<see cref="TellAhead"/>).</summary>
         public bool NextTold;
@@ -285,6 +288,13 @@ internal sealed class PlannedDrive
     /// <summary>A turn of the drive's is being driven.</summary>
     public bool Turning => _turn is { Driven: true };
 
+    /// <summary>A turn AutoSteer off stopped is kept, to be taken up again (<see cref="TurnStopped"/>).</summary>
+    public bool TurnKept => _stopped != null;
+
+    /// <summary>A turn taken up again: where along its path, by the index of the point, and from how far beside it, metres
+    /// (0 once the tractor is on it).</summary>
+    public (int At, double OffM) TakenUp => _turn?.TakenUp ?? default;
+
     /// <summary>The stretch the turn just driven landed on, while the turn still says where the tractor is and the
     /// way it drives; null once the tractor is on that stretch and aligned with it.</summary>
     public NextStretch? Landed => _landed?.Onto;
@@ -305,7 +315,7 @@ internal sealed class PlannedDrive
         DropPassedOver();
         _end?.CallOff();
         _end = null;
-        _turn = null;
+        _turn = _stopped = null;
         _landed = null;
         _drove = null;
         _leftUntold = null;
@@ -316,15 +326,86 @@ internal sealed class PlannedDrive
         Publish(turn);
     }
 
-    /// <summary>The turn was cleared, or a planned one discarded, from outside the drive (AutoSteer off, a lateral
+    /// <summary>The turn was cleared, or a planned one discarded, from outside the drive (a lateral
     /// move, a nudge, the skip changed): its end is planned again.</summary>
     public void TurnDropped(YouTurnWorkingState turn)
     {
-        if (_turn == null) return;
-        _turn = null;
+        if (_turn == null && _stopped == null) return;
+        _turn = _stopped = null;
         DropEarly();
         if (_end is { Outcome: EndOutcome.Turn }) _end = null;
         Publish(turn);
+    }
+
+    /// <summary>
+    /// AutoSteer went off (a touch on the wheel, the button, a switch on the module, the GPS lost). The turn being driven
+    /// stops and is kept: engaged again with the tractor still on it, it is taken up where the tractor is and lands on its
+    /// pass (<see cref="TakeUpStopped"/>). Dropped, the line was the pass the tractor was nearest then: back onto the one it
+    /// had left and out of the field, or onto the one two over (AgOpenWeb issue 1077). A turn planned and not yet driven is dropped.
+    /// </summary>
+    public void TurnStopped(YouTurnWorkingState turn)
+    {
+        if (_turn is not { Driven: true } driven) { TurnDropped(turn); return; }
+        driven.Driven = false;
+        (_stopped, _stoppedUnder, _turn) = (driven, null, null);
+        DropEarly();
+        _logger.LogDebug("[YouTurn] Planner turn stopped by AutoSteer off, kept to be taken up again");
+        Publish(turn);
+    }
+
+    private PlannedTurn? _stopped;
+    // The planner in use as it was stopped (another later: the operator has changed something since).
+    private ITurnPlanner? _stoppedUnder;
+
+    /// <summary>
+    /// The turn AutoSteer off stopped, this fix. By hand it is kept while the tractor is on it: within the U-turn radius of
+    /// what is left of its path (from there it is come back onto without a loop) and heading along it. Driven off it or to
+    /// its end by hand, or with something changed it was planned for, it is dropped: the operator goes their own way.
+    /// </summary>
+    private void TakeUpStopped(in YouTurnStateMachine.TickContext ctx, bool engaged, bool tickable, IPlannerView view, ref YouTurnEffects? effects)
+    {
+        if (_stopped is not { } stopped) return;
+        _stoppedUnder ??= view.Planner;
+        var path = stopped.Path;
+        double off = Math.Sqrt(OnAlong(stopped, ctx.CurrentPosition));
+        int next = Math.Min(stopped.Progress + 1, path.Count - 1), prev = next - 1;
+        double along = Math.Atan2(path[next].Easting - path[prev].Easting, path[next].Northing - path[prev].Northing);
+        bool onIt = tickable && off <= _config.Guidance.UTurnRadius && stopped.Progress < path.Count - 1
+            && Math.Abs(Wrap(ctx.CurrentPosition.Heading * Math.PI / 180.0 - along)) < Math.PI / 2
+            && (view.Planner == null || ReferenceEquals(_stoppedUnder, view.Planner));
+        if (onIt && !engaged) return;
+        _stopped = null;
+        effects ??= new YouTurnEffects();
+        effects.SyncTurnPathToMap = true;
+        effects.SyncNextTrackToMap = true;
+        if (onIt)
+        {
+            stopped.Driven = true;
+            stopped.TakenUp = (stopped.Progress, off);
+            _turn = stopped;
+            Status(effects, "YouTurn triggered!");
+            _logger.LogDebug("[YouTurn] Planner turn taken up again, {Off:F1}m from its path", off);
+        }
+        else
+        {
+            if (_end is { Outcome: EndOutcome.Turn }) _end = null;
+            _logger.LogDebug("[YouTurn] Planner turn stopped by AutoSteer off is dropped: the tractor is {Off:F1}m from it", off);
+        }
+    }
+
+    /// <summary>How far along the turn's path the tractor has come, and how far it is from it there, squared.</summary>
+    private static double OnAlong(PlannedTurn turn, Position at)
+    {
+        var path = turn.Path;
+        int last = Math.Min(path.Count - 1, turn.Progress + ProgressWindow), best = turn.Progress;
+        double bestD = double.MaxValue;
+        for (int i = turn.Progress; i <= last; i++)
+        {
+            double dx = path[i].Easting - at.Easting, dy = path[i].Northing - at.Northing, d = dx * dx + dy * dy;
+            if (d < bestD) { bestD = d; best = i; }
+        }
+        turn.Progress = best;
+        return bestD;
     }
 
     /// <summary>The U-turn switched off: an end told with no turn is said again when it is switched on.</summary>
@@ -385,10 +466,11 @@ internal sealed class PlannedDrive
         YouTurnEffects? effects = null;
         _marked = ctx.Boundary as MarkedGround;
         TellDriven(view);
+        TakeUpStopped(in ctx, engaged, tickable, view, ref effects);
         // On AutoSteer or by hand: the turns round the tractor are found before they are asked for.
         if (tickable && automatic) view.FillAround(Mode(in ctx), guidance.HowManyPathsAway);
         if (manualPress is { } left && tickable)
-            PressManual(left, engaged, in ctx, guidance, turn, view, effects = new YouTurnEffects());
+            PressManual(left, engaged, in ctx, guidance, turn, view, effects ??= new YouTurnEffects());
         // A manual turn asked and not answered is no longer wanted without AutoSteer or a track.
         if (!engaged || !tickable) CallOffManual();
         if (!engaged)
@@ -436,7 +518,7 @@ internal sealed class PlannedDrive
     /// <summary>The turn, as the rest of the cycle reads it.</summary>
     private void Publish(YouTurnWorkingState turn)
     {
-        if (_turn is { } t)
+        if ((_turn ?? _stopped) is { } t)
         {
             turn.TurnPath = t.Path;
             turn.ArcStart = t.Path[0];
@@ -1380,18 +1462,9 @@ internal sealed class PlannedDrive
     {
         if (_turn is not { Driven: true } driven) return;
         var path = driven.Path;
-        var at = ctx.CurrentPosition;
-        int last = Math.Min(path.Count - 1, driven.Progress + ProgressWindow), best = driven.Progress;
-        double bestD = double.MaxValue;
-        for (int i = driven.Progress; i <= last; i++)
-        {
-            double dx = path[i].Easting - at.Easting, dy = path[i].Northing - at.Northing, d = dx * dx + dy * dy;
-            if (d < bestD) { bestD = d; best = i; }
-        }
-        driven.Progress = best;
-        if (bestD < OnPathLateralMeters * OnPathLateralMeters) driven.Joined = true;
+        if (OnAlong(driven, ctx.CurrentPosition) < OnPathLateralMeters * OnPathLateralMeters) (driven.Joined, driven.TakenUp.OffM) = (true, 0);
         double remaining = 0;
-        for (int i = best; i < path.Count - 1; i++)
+        for (int i = driven.Progress; i < path.Count - 1; i++)
         {
             double dx = path[i + 1].Easting - path[i].Easting, dy = path[i + 1].Northing - path[i].Northing;
             remaining += Math.Sqrt(dx * dx + dy * dy);

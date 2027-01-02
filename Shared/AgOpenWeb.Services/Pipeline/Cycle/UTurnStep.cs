@@ -108,6 +108,17 @@ internal sealed class UTurnStep
     /// <summary>A turn planned, triggered or driven: something to clear.</summary>
     public bool HasTurn => _youTurn.IsTriggered || _youTurn.IsExecuting || _youTurn.TurnPath != null;
 
+    /// <summary>With AutoSteer off: a turn it stops. Not the one the planner's drive keeps, stopped already.</summary>
+    public bool HasTurnToStop => HasTurn && _drive is not { TurnKept: true };
+
+    /// <summary>AutoSteer went off: the turn stops. The planner's drive keeps the one being driven, to take it up again
+    /// (<see cref="PlannedDrive.TurnStopped"/>).</summary>
+    public void StopTurn()
+    {
+        YouTurnStateMachine.ClearState(_youTurn);
+        _drive?.TurnStopped(_youTurn);
+    }
+
     /// <summary>Drop the turn, whatever it was doing.</summary>
     public void Clear()
     {
@@ -225,7 +236,7 @@ internal sealed class UTurnStep
         // (PlannedDrive), every fix: the automatic turn, the button's, and what the operator is told. Never both: a
         // turn the present method started (the button with nothing to plan in) is the present method's to its end,
         // and a turn of the drive's is the drive's to its end.
-        if (_drive != null && (_drive.Turning || (_planner!.HasInputs && !_youTurn.IsExecuting)))
+        if (_drive != null && (_drive.Turning || _drive.TurnKept || (_planner!.HasInputs && !_youTurn.IsExecuting)))
         {
             youTurnTickEffects = _drive.Tick(in tickCtx, manualYouTurn, autoSteerEngaged, hasTickableTrack,
                 youTurnEnabled && hasValidHeadlandLine, guidance, _youTurn, _planner);
@@ -305,6 +316,7 @@ internal sealed class UTurnStep
 
     /// <summary>The turn being driven is the planner's.</summary>
     public bool PlannerTurning => _drive is { Turning: true };
+    public (int At, double OffM) TakenUp => _drive?.TakenUp ?? default;
 
     /// <summary>The guidance ran off the end of the turn before the state machine's checks completed it.</summary>
     public YouTurnEffects CompleteFromGuidance(in YouTurnStateMachine.TickContext tickCtx, GuidanceWorkingState guidance) =>

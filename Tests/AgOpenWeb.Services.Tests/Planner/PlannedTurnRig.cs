@@ -333,6 +333,19 @@ public sealed class PlannedTurnRig : IDisposable
         _e = p.Easting; _n = p.Northing; _h = p.Heading;
     }
 
+    /// <summary>The tractor put on the turn shown where it is nearest to it, heading along it: the operator keeps to it by hand.</summary>
+    public void OntoTurn()
+    {
+        if (Last?.YouTurn?.TurnPath is not { Count: > 1 } path) return;
+        int best = 0;
+        for (int i = 1; i < path.Count - 1; i++)
+            if (Apart(i) < Apart(best)) best = i;
+        Vec3 a = path[best], b = path[best + 1];
+        double h = Math.Atan2(b.Easting - a.Easting, b.Northing - a.Northing), on = (_e - a.Easting) * Math.Sin(h) + (_n - a.Northing) * Math.Cos(h);
+        (_e, _n, _h) = (a.Easting + Math.Sin(h) * on, a.Northing + Math.Cos(h) * on, h);
+        double Apart(int i) => (path[i].Easting - _e) * (path[i].Easting - _e) + (path[i].Northing - _n) * (path[i].Northing - _n);
+    }
+
     /// <summary>The tractor at another place, or facing another way, with AutoSteer left on.</summary>
     public void Displace(double metresRight, double turned = 0)
     {

@@ -2303,6 +2303,7 @@ uturn.radius
   app      MainViewModel.LoadDefaultVehicleProfile
   app      MainViewModel.RecalculateDubinsPreview
   app      MainViewModel.StartDrivingRecordedPath
+  app      PlannedDrive.TakeUpStopped
   app      PlannerInputsFromApp.Build
   app      PlannerInputsFromApp.Build  (via ConfigurationStore.PassCornerRadius)
   app      TurnSettings (initializer)  (via ConfigurationStore.PassCornerRadius)

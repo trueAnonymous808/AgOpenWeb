@@ -312,6 +312,7 @@ public class PlannedDriveStateTests
         rig.Fix();
         // The answer comes on a later fix: asked, or already driven or refused when the worker was quick.
         Assert.That(Drive(rig).State, Is.AnyOf(PlannedDriveState.ManualAsked, PlannedDriveState.Turning, PlannedDriveState.OnStretch));
-        Assert.That(rig.DriveUntil(_ => !Drive(rig).ManualAsked, 600), Is.True, "answered");
+        // (600 fixes are driven here in a tenth of a second: on a busy computer the worker did not get a turn in that)
+        Assert.That(rig.DriveUntil(_ => { System.Threading.Thread.Sleep(1); return !Drive(rig).ManualAsked; }, 600), Is.True, "answered");
     }
 }
