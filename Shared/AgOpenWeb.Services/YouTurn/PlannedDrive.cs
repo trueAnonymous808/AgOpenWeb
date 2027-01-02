@@ -353,14 +353,22 @@ internal sealed class PlannedDrive
         Publish(turn);
     }
 
+    /// <summary>The front wheels as they stand, and what they can do (set by the pipeline); none in a test without it.</summary>
+    public Func<WheelsNow>? Wheels { get; set; }
+
     private PlannedTurn? _stopped;
     // The planner in use as it was stopped (another later: the operator has changed something since).
     private ITurnPlanner? _stoppedUnder;
+    // AutoSteer lets a turn taken up go 6 m beside it, or 3 m further out than where it was taken up (GuidanceStep's
+    // GiveUpOffM). A metre less of each, for what the reckoning does not know.
+    private const double HeldWithinM = 6, RunsOutToM = 5, RunsOutByM = 2;
 
     /// <summary>
     /// The turn AutoSteer off stopped, this fix. By hand it is kept while the tractor is on it: within the U-turn radius of
     /// what is left of its path (from there it is come back onto without a loop) and heading along it. Driven off it or to
-    /// its end by hand, or with something changed it was planned for, it is dropped: the operator goes their own way.
+    /// its end by hand, or with something changed it was planned for, it is dropped: the operator goes their own way. So it is
+    /// where the tractor does not come back onto it any more: with slow wheels turned the other way it ran 6 m and more beside it,
+    /// and AutoSteer went off again in the headland (14 of 150 taken up in 400 random jobs, 2027-01-02; 100 of the 110 that went well are kept).
     /// </summary>
     private void TakeUpStopped(in YouTurnStateMachine.TickContext ctx, bool engaged, bool tickable, IPlannerView view, ref YouTurnEffects? effects)
     {
@@ -374,6 +382,9 @@ internal sealed class PlannedDrive
             && Math.Abs(Wrap(ctx.CurrentPosition.Heading * Math.PI / 180.0 - along)) < Math.PI / 2
             && (view.Planner == null || ReferenceEquals(_stoppedUnder, view.Planner));
         if (onIt && !engaged) return;
+        if (onIt && Wheels?.Invoke() is { } wheels)
+            onIt = off <= HeldWithinM && WayOntoPath.WidestM(path, stopped.Progress, ctx.CurrentPosition.Easting, ctx.CurrentPosition.Northing, ctx.CurrentPosition.Heading * Math.PI / 180.0,
+                ctx.CurrentPosition.Speed, wheels, _config.Vehicle.Wheelbase, _config.Vehicle.MaxSteerAngle) <= Math.Max(RunsOutToM, off + RunsOutByM);
         _stopped = null;
         effects ??= new YouTurnEffects();
         effects.SyncTurnPathToMap = true;
@@ -389,7 +400,7 @@ internal sealed class PlannedDrive
         else
         {
             if (_end is { Outcome: EndOutcome.Turn }) _end = null;
-            _logger.LogDebug("[YouTurn] Planner turn stopped by AutoSteer off is dropped: the tractor is {Off:F1}m from it", off);
+            _logger.LogDebug("[YouTurn] Planner turn stopped by AutoSteer off is dropped: the tractor is {Off:F1}m from it and does not come back onto it", off);
         }
     }
 

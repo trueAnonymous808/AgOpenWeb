@@ -4,6 +4,7 @@
 
 using System;
 using System.Linq;
+using AgOpenWeb.Services.YouTurn;
 using AgOpenWeb.Services.YouTurn.Planner;
 using NUnit.Framework;
 
@@ -144,6 +145,28 @@ public class TurnStoppedByAutoSteerOffTests
         Assert.That(rig.Last!.YouTurn?.TurnPath, Is.Null, "gone from the map");
         rig.Pipeline.SetAutoSteerEngaged(true);
         Assert.That(rig.Fix().YouTurn?.IsExecuting ?? false, Is.False);
+        Assert.That(rig.CycleErrors, Is.Empty);
+    }
+
+    /// <summary>Near the turn and along it, but with slow wheels turned away: it ran 6 m beside it, and AutoSteer went off again.</summary>
+    [Test]
+    public void Where_the_tractor_cannot_come_back_onto_it_the_turn_is_dropped([Values] bool slow)
+    {
+        var (rig, _) = InTheTurn(15);
+        using var _rig = rig;
+
+        ByHand(rig, 5);
+        var turn = rig.Last!.YouTurn!;
+        double away = turn.IsTurnLeft ? 1 : -1;
+        rig.Displace(metresRight: 1.5 * away, turned: 0.4 * away);
+        rig.Fix();
+        var drive = rig.Pipeline.PlannerDrive!;
+        Assert.That(drive.TurnKept, Is.True, "by hand it is kept: the wheels may yet come round");
+        drive.Wheels = () => slow ? new WheelsNow(25 * away, 8, 0.5) : new WheelsNow(0, 40, 0.1);
+        rig.Pipeline.SetAutoSteerEngaged(true);
+        Assert.That(rig.Fix().YouTurn?.IsExecuting ?? false, Is.EqualTo(!slow));
+        Assert.That(drive.TurnKept, Is.EqualTo(false));
+        Assert.That(rig.AutoSteerOn, Is.True);
         Assert.That(rig.CycleErrors, Is.Empty);
     }
 
