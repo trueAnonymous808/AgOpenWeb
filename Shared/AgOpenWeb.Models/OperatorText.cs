@@ -53,8 +53,10 @@ public sealed class OperatorText
     /// <summary>A speed in km/h, shown to the operator in the units they use, whole.</summary>
     public static OperatorValue KmH(string name, double kmh) => new(name, kmh.ToString("F0", CultureInfo.InvariantCulture), "kmh");
 
+    /// <summary>A rate in kg/ha, or of a liquid in l/ha, shown to the operator in the units they use, whole.</summary>
+    public static OperatorValue RateHa(string name, double rate, bool liquid) => new(name, rate.ToString("F0", CultureInfo.InvariantCulture), liquid ? "lha" : "kgha");
+
     /// <summary>Words that are not translated (a name, a message from elsewhere).</summary>
-    public static OperatorValue KgHa(string name, double kgHa) => new(name, kgHa.ToString("F0", CultureInfo.InvariantCulture), "kgha");
 
     public static OperatorValue Words(string name, string text) => new(name, text, null);
 
@@ -98,7 +100,7 @@ public sealed class OperatorText
                 var key = parts[j][..eq];
                 var value = parts[j][(eq + 1)..];
                 int colon = key.IndexOf(':');
-                if (colon >= 0) { string unit = key[(colon + 1)..]; value += " " + (unit == "kmh" ? "km/h" : unit == "kgha" ? "kg/ha" : unit); key = key[..colon]; }
+                if (colon >= 0) { string unit = key[(colon + 1)..]; value += " " + (unit == "kmh" ? "km/h" : unit == "kgha" ? "kg/ha" : unit == "lha" ? "l/ha" : unit); key = key[..colon]; }
                 text = text.Replace("{" + key + "}", value, StringComparison.Ordinal);
             }
             sentences[i] = text;

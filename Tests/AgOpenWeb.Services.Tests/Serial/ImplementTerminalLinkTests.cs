@@ -17,6 +17,7 @@ public class ImplementTerminalLinkTests
 #pragma warning disable NUnit1032   // (Down clears them up)
     private EmulatedQuantron _q = null!, _other = null!;
     private EmulatedAsd _asd = null!;
+    private EmulatedHardi _hardi = null!;
 #pragma warning restore NUnit1032
     private IUdpCommunicationService _udp = null!;
     private AppSettings _set = null!;
@@ -32,6 +33,7 @@ public class ImplementTerminalLinkTests
         _q = new EmulatedQuantron();
         _other = new EmulatedQuantron();
         _asd = new EmulatedAsd();
+        _hardi = new EmulatedHardi();
         _udp = Substitute.For<IUdpCommunicationService>();
         _set = new AppSettings();
         _links = new SerialLinks(_udp, Settings(), null, new HostSerialPorts(() => ["COM3", "COM4"], _ => false, (p, b) => p == "COM5" ? _asd.Open(b) : (p == "COM3" ? _q : _other).Open(b)))
@@ -70,6 +72,7 @@ public class ImplementTerminalLinkTests
         _q.In.Dispose();
         _other.In.Dispose();
         _asd.In.Dispose();
+        _hardi.In.Dispose();
     }
 
     private ISettingsService Settings()
@@ -226,6 +229,26 @@ public class ImplementTerminalLinkTests
         Until(() => _q.Sections == "11111111", "the other one's sections open");
         Assert.That(_links.ImplementTerminal.Name, Is.EqualTo("TUVR"));
         Assert.That(_set.SerialLinks.Single(s => s.Use == "terminal").Terminal, Is.EqualTo("auto"));
+    }
+
+    [Test]
+    public void A_sprayers_controller_is_found_by_itself_too()
+    {
+        _links.Dispose();
+        _links = new SerialLinks(_udp, Settings(), null, new HostSerialPorts(() => ["COM6"], _ => false, (_, b) => _hardi.Open(b)))
+        {
+            Retry = TimeSpan.FromMilliseconds(50), Listen = TimeSpan.FromMilliseconds(200), Implement = () => (8, 2.5, true),
+        };
+        _links.Start();
+        Want(0xFF);
+        Assert.That(_links.Set("terminal", "COM6", 0, true, "auto"), Is.True);
+        Until(() => _hardi.Sections == "11111111", "the sections open");
+        Assert.That((_hardi.Baud, _links.ImplementTerminal.Name, _links.ImplementTerminal.Status.Sort), Is.EqualTo((9600, "Hardi", ImplementSort.Sprayer)));
+        Until(() => _links.ImplementTerminal.Status.Rate == 150, "the rate that is set there");
+        Assert.That(_links.SetRate(180), Is.True);
+        Until(() => Math.Abs(_hardi.Rate - 180) < 0.01 && _links.ImplementTerminal.Status.Rate == 180, "the rate");
+        Assert.That(_links.Set("terminal", "COM6", 0, false, "auto"), Is.True);
+        Assert.That(_hardi.Sections, Is.EqualTo("00000000"), "shut before the port is let go");
     }
 
     [Test]

@@ -10,7 +10,7 @@ using AgOpenWeb.Services.Interfaces;
 namespace AgOpenWeb.Services.Serial;
 
 /// <summary>What a terminal has said: whether it is started (its own master switch), how many sections it has and which are open
-/// (section 1 in bit 0), the rate that is set there in kg/ha, and the rest (what is null in there it has not said). Null: it said nothing
+/// (section 1 in bit 0), the rate that is set there in kg/ha (a sprayer's in l/ha), and the rest (what is null in there it has not said). Null: it said nothing
 /// of that. Any answer shows that it is there.</summary>
 public readonly record struct TerminalAnswer(bool? Started = null, (int Count, ulong Open)? Sections = null, double? Rate = null, TerminalReadings? More = null);
 
@@ -36,6 +36,8 @@ public interface ITerminalProtocol
     IReadOnlyList<TerminalAnswer> Take(byte[] bytes, int count);
     /// <summary>It says something only when asked, and is told or asked one thing at a time.</summary>
     bool OneAtATime => false;
+    /// <summary>It is to be told its sections again so long after the last time (ms), though nothing has changed.</summary>
+    int OrderEvery => int.MaxValue;
     /// <summary>The orders that set the rate, in kg/ha: the first that it takes counts, each of one or more frames. Empty: this
     /// terminal takes none, or nobody knows how.</summary>
     IReadOnlyList<IReadOnlyList<byte[]>> RateOrders(double kgHa) => [];
@@ -60,6 +62,8 @@ public static class TerminalKinds
 {
     public static readonly IReadOnlyList<TerminalKind> All =
     [
+        new("hardi-hc5500", "Hardi HC 5500", true, Hardi.Baud, () => new HardiProtocol(), ImplementSort.Sprayer),
+        new("hardi-hc6500", "Hardi HC 6500", false, Hardi.Baud, () => new HardiProtocol(), ImplementSort.Sprayer),
         ByAsd("kuhn-quantron-a-asd", "Kuhn QUANTRON-A (GPS Control)"),
         Of("kuhn-quantron-a", "Kuhn QUANTRON-A (TUVR)", false),
         ByAsd("kuhn-quantron-e2-asd", "Kuhn QUANTRON-E2 (GPS Control)"),
@@ -74,11 +78,12 @@ public static class TerminalKinds
     /// <summary>In the settings, in the place of a terminal: which one it is, is found out.</summary>
     public const string Auto = "auto";
 
-    /// <summary>What it is found out among: each language once, asked in turn whether anybody is there. They do not say what implement they drive.</summary>
+    /// <summary>What it is found out among: each language once, asked in turn whether anybody is there. Most do not say what implement they drive.</summary>
     public static readonly IReadOnlyList<TerminalKind> Found =
     [
         new("tuvr", "TUVR", true, Tuvr.Baud, () => new TuvrProtocol(), ImplementSort.Unknown),
         new("asd", "GPS Control", true, Asd.Baud, () => new AsdProtocol(), ImplementSort.Unknown),
+        new("hardi", "Hardi", true, Hardi.Baud, () => new HardiProtocol(), ImplementSort.Sprayer),
     ];
 
     /// <summary>The ones a setting stands for; none: it is not known here.</summary>

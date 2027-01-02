@@ -81,6 +81,16 @@ public class ImplementTerminalTests
     }
 
     [Test]
+    public void A_sprayers_rate_is_told_in_litres()
+    {
+        Look(0, 0, times: 3);
+        _b.Terminal.Status.Returns(_b.Terminal.Status with { Sort = ImplementSort.Sprayer });
+        _b.Terminal.TakeRefusedRate().Returns(new RateRefused(185, 220), (RateRefused?)null);
+        Again(3);
+        Assert.That(_told.Select(OperatorText.English), Does.Contain("The implement's terminal did not take the rate 185 l/ha: it says 220 l/ha. Set the rate at the terminal"));
+    }
+
+    [Test]
     public void A_rate_on_its_way_to_a_terminal_that_goes_is_told()
     {
         _b.Terminal.TakeRefusedRate().Returns(new RateRefused(450, null), (RateRefused?)null);

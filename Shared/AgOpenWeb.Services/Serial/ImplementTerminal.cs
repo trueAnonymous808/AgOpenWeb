@@ -286,7 +286,7 @@ public sealed class ImplementTerminal : IImplementTerminal
         _held &= ~(_told & ~wish.Open);
         ulong open = _shutFirst ? 0 : wish.Open & Mask(count) & ~_held;
         if (open != _ordered || count != _orderedCount || _again) Order(talk, open, count, now, frames);
-        else if (!_followed && now - _orderedAt >= Again())
+        else if (!_followed && now - _orderedAt >= Again() || now - _orderedAt >= talk.OrderEvery)
         {
             _orderedAt = now;
             _tries++;

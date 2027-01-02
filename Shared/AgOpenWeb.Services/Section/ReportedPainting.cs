@@ -237,11 +237,12 @@ public sealed class ReportedPainting
 
     private void TellRate(RateRefused refused, Action<string> tell)
     {
-        _logger.LogWarning("[Terminal] The rate {Ordered} kg/ha was not taken: the terminal says {Says}", refused.Ordered, refused.Says);
+        bool liquid = _terminal.Status.Sort == ImplementSort.Sprayer;
+        _logger.LogWarning("[Terminal] The rate {Ordered} {Unit} was not taken: the terminal says {Says}", refused.Ordered, liquid ? "l/ha" : "kg/ha", refused.Says);
         _audio.Play(SoundEffect.SectionOff);
         tell((refused.Says is { } says
-            ? OperatorText.Say("The implement's terminal did not take the rate {n}: it says {m}. Set the rate at the terminal", OperatorText.KgHa("n", refused.Ordered), OperatorText.KgHa("m", says))
-            : OperatorText.Say("The implement's terminal did not confirm the rate {n}: check the rate at the terminal", OperatorText.KgHa("n", refused.Ordered))).Wire);
+            ? OperatorText.Say("The implement's terminal did not take the rate {n}: it says {m}. Set the rate at the terminal", OperatorText.RateHa("n", refused.Ordered, liquid), OperatorText.RateHa("m", says, liquid))
+            : OperatorText.Say("The implement's terminal did not confirm the rate {n}: check the rate at the terminal", OperatorText.RateHa("n", refused.Ordered, liquid))).Wire);
     }
 
     // True while the numbers differ.

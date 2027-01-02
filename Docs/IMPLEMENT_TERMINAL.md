@@ -1,7 +1,7 @@
 # Implement terminals on a serial cable: section control, speed and rate
 
-AgOpenWeb can switch the sections of an implement through the implement's own terminal in the cab (a fertiliser spreader's,
-for example), give that terminal the GPS speed or the application rate, and show in a window of its own all that the
+AgOpenWeb can switch the sections of an implement through the implement's own terminal in the cab (a fertiliser spreader's or a
+sprayer's), give that terminal the GPS speed or the application rate, and show in a window of its own all that the
 terminal says. The two talk over an ordinary RS232 cable. It works the same on Windows, on Linux and on AgOpenOS.
 
 **Nothing here was tried on a working implement by us.** It was tested with a program that plays the terminal, and a real
@@ -10,6 +10,8 @@ AgOpenWeb.
 
 | Terminal | Protocol | Seen working |
 |---|---|---|
+| Hardi HC 5500 | Hardi | by others: [a bridge](https://github.com/gunicsba/AOG_Hardi_SectionControl) switches its sections |
+| Hardi HC 6500 | Hardi | not yet; a display maker's manual names both controllers together |
 | Rauch QUANTRON-A | TUVR | by others, in a [video](https://www.youtube.com/shorts/zL7RpgMYk8s) |
 | Rauch QUANTRON-E2 | TUVR | on a bench, without the spreader: sections, speed and rate |
 | Rauch QUANTRON-E2 | GPS Control (ASD) | on a bench, without the spreader: sections and rate |
@@ -56,6 +58,16 @@ the terminal has no TUVR, or is to keep the speed of the tractor or of a sensor 
 manual gives for a rate set from outside: tick that one where there is one (RAUCH names QUANTRON-A 3.40.00 and QUANTRON-E2 3.03.00
 as the oldest versions for it). A QUANTRON-E2 without that line says and takes the rate with the plain **GPS Control** too.
 
+## A Hardi HC 5500 or HC 6500
+
+- It takes the sections and the rate in l/ha, and says how many sections and what width its boom has. It takes no speed: it has its own.
+- It does not say what comes out of the boom. What AgOpenWeb shows as put out is reckoned from the rate that is set.
+- **What it means by its word of the sections is not known for sure**: what is open, or what is switched on at its own box. The map
+  paints a section only when AgOpenWeb has switched it on and the controller says it too.
+- It is told its sections five times a second, as the display did that others listened to. What the sprayer does when that stops (cable
+  pulled, computer off) nobody has written down: find it out with clean water, and keep the main switch within reach.
+- The manual of that display asks for firmware 6.00 or newer on the controller and for the JobCom box on the sprayer.
+
 ## What you need
 
 - A USB to RS232 adapter with a DB9 plug (real RS232 levels, not a 3.3 V or 5 V "TTL" one). An isolated one is the safer
@@ -69,6 +81,9 @@ as the oldest versions for it). A QUANTRON-E2 without that line says and takes t
 | 3 (GND) | 5 (GND) |
 | **2 (+12 V)** | **leave it unconnected, and insulate it** |
 
+For a Hardi: its plug **COM 2**, a DB9 at the back. It needs a null-modem cable with three wires only: 2 to 3, 3 to 2 and 5 to 5.
+**Its pin 4 carries +12 V: leave it unconnected.** An ordinary null-modem cable connects it, so make your own.
+
 Connect nothing else. Check the pin numbers in your terminal's own manual, and with a meter, before you plug the adapter in:
 +12 V on the wrong pin destroys it.
 
@@ -77,6 +92,8 @@ Connect nothing else. Check the pin numbers in your terminal's own manual, and w
 On a QUANTRON: in **System/Test > data transfer** tick **TUVR** and **GPS km/h**, or **GPS Control** (**GPS Control VRA** where there is one), whichever you chose. The
 names may differ a little between versions. For GPS Control the kind of section control there has to be by distance or
 length (DIST./LENGTH).
+
+On a Hardi: menu **2.3 VRA/Remote: Enable**. In the extended menu (**E.4**, data exchange) COM 2 has to stand at VRA/remote and 9600 baud.
 
 ## In AgOpenWeb
 
@@ -108,7 +125,7 @@ asked whether it is there. After the cable was pulled, the connection comes back
 - Under the section buttons a row with the terminal's name shows which sections it says are open. The map paints those.
 - A section that you shut at the terminal goes off in AgOpenWeb too. Open it at the terminal again and it comes back as it
   was, if the terminal says so; if it does not come back, tap its button in AgOpenWeb. Stop at the terminal does the same with all
-  sections. After Start they come back by themselves with TUVR; with GPS Control, where the terminal does not tell that it was started,
+  sections, and so does the main switch of a sprayer. After Start they come back by themselves with TUVR; with GPS Control, where the terminal does not tell that it was started,
   tap them on again.
 - When the terminal stops answering, AgOpenWeb says so, the row turns red and the map paints nothing until it answers
   again. To work without the terminal, switch its line off under COM ports.
@@ -130,12 +147,13 @@ with ⤢.
 - **Auto** and **Manual** are the two master switches; **Stop** switches all sections off.
 - The rest is what the terminal says, as far as it says it:
 
-| | TUVR | GPS Control |
-|---|---|---|
-| Sections | yes | yes |
-| Rate set | yes | yes |
-| Rate coming out now | yes, where the terminal measures it | yes |
-| Working width, speed, area and distance of the terminal's own counters | no | yes |
+| | TUVR | GPS Control | Hardi |
+|---|---|---|---|
+| Sections | yes | yes | yes |
+| Rate set | yes | yes | yes |
+| Rate coming out now | yes, where the terminal measures it | yes | no |
+| Working width | no | yes | the boom's |
+| Speed, area and distance of the terminal's own counters | no | yes | no |
 
 - **Put out since the field was opened** is reckoned here from the worked area and the rate. It is not weighed: take the
   terminal's own counter or a scale for the books.
@@ -186,6 +204,7 @@ drive. Switch the line off under COM ports before you play with the simulator at
 | What you see | What to look at |
 |---|---|
 | The dot stays yellow | Another port, or another terminal chosen than is there; take Automatic for both; TXD and RXD swapped; the ticks at the terminal, which have to fit what is chosen here; the terminal is off |
+| A Hardi takes nothing | Menu 2.3 has to stand at Enable; the cable belongs in COM 2 |
 | "The implement keeps section … shut" | Start at the terminal; section control not allowed there |
 | "No free serial port", or the port is missing from the list | The adapter's driver (Windows); unplug the adapter and plug it in again |
 | The wrong device after a restart | Two USB adapters can swap their names: take Automatic for the port, or choose it again |
