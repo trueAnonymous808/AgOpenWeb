@@ -27,10 +27,11 @@ AgOpenWeb.
 - **An outer section opens only together with the one inside of it**, in both protocols: of its four sections it opened 1-2-3-4, 1-2-3,
   2-3-4, 1-2, 2-3, 3-4, 2 and 3. Told to open 1 or 4 alone, or 1 and 4, it opened none; told 1, 3 and 4 it opened 3 and 4.
 - **The rate**: it took a new one and showed it on its screen, standing and while spreading was started, with GPS Control each time and with
-  TUVR nearly each time. With TUVR it refused it for some seconds after a rate had been typed in at the terminal itself, most likely while
-  the page with the fertiliser settings was still open.
+  TUVR nearly each time. With TUVR it refused it right after a rate had been typed in at the terminal itself, and took it some seconds
+  later; why is not known.
 - **It does not shut by itself when nobody talks to it any more**: after four seconds without a word its sections were still open.
 - The speed (TUVR): 8.0 km/h were sent, and it showed 8.0.
+- Spreading cannot be started from outside: only its own Start/Stop key does that.
 - Without the spreader plugged in it stops soon after each start, with the alarm of a fault at the metering unit. That is no fault of the cable.
 
 **Not tried on it yet:** any of this with a spreader on it.
@@ -42,7 +43,7 @@ AgOpenWeb.
 | Sections switched by AgOpenWeb | yes | yes |
 | GPS speed from AgOpenWeb | yes | **no**: the terminal takes the speed from its own wheel or radar signal |
 | Application rate shown in AgOpenWeb | yes | yes |
-| Application rate set in AgOpenWeb | yes; a QUANTRON-E2 not while its page with the rate is open | yes |
+| Application rate set in AgOpenWeb | yes; a QUANTRON-E2 not right after one was typed in there | yes |
 | Number of sections checked | yes | yes; at most 16 |
 | Back by themselves after Stop and Start at the terminal | yes | no: tap the sections on again |
 | How sure | sections seen switched on a QUANTRON-A (by others); sections, rate and speed on a QUANTRON-E2 | sections and rate seen on a QUANTRON-E2 |
@@ -145,7 +146,7 @@ with ⤢.
   for the whole implement and the whole field.
 - While the button shows two rates and is yellow, the terminal has not said the new one yet. A new rate counts only when the
   terminal says it itself. When it still says another one after ten seconds, AgOpenWeb tells you, and the terminal's is the one that is
-  spread. On a QUANTRON-E2 go back to the working screen then, and set it again.
+  spread. Set it again then, or set it at the terminal. A rate that somebody sets at the terminal meanwhile stays.
 - A rate more than twice or less than half of the one set is asked about first.
 - AgOpenWeb sends a rate only when you set it: never by itself, not after the cable was out, not after a restart. What you change at
   the terminal is shown in AgOpenWeb.

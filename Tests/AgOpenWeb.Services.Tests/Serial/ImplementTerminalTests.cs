@@ -549,7 +549,22 @@ public class ImplementTerminalTests
     }
 
     [Test]
-    public void A_rate_it_takes_only_when_its_page_with_the_rate_is_left_gets_there()
+    public void A_rate_set_at_the_terminal_meanwhile_wins_over_the_one_on_its_way()
+    {
+        Working();
+        Run(1500);
+        _q.KeepsRate = true;
+        _t.SetRate(250);
+        Run(3000);
+        _q.Rate = 320;   // typed in there
+        _q.KeepsRate = false;
+        Run(10_000);
+        Assert.That((_q.Rate, _t.Status.Rate), Is.EqualTo((320.0, (double?)320)));
+        Assert.That(_t.TakeRefusedRate(), Is.EqualTo(new AgOpenWeb.Services.Interfaces.RateRefused(250, 320)), "told at the screen here");
+    }
+
+    [Test]
+    public void A_rate_it_takes_only_after_some_seconds_gets_there()
     {
         Working();
         Run(1500);

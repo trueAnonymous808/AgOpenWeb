@@ -23,6 +23,7 @@ internal sealed class TerminalRate
     private readonly Queue<byte[]> _frames = new();
     private long _sent, _asked;
     private bool _heardSince;   // it has said one since the last order
+    private double _before;     // what it said when the order was given
     private RateRefused? _refused;
 
     /// <summary>As the terminal says; null: it says none.</summary>
@@ -40,6 +41,7 @@ internal sealed class TerminalRate
         _frames.Clear();
         foreach (var w in ways) _ways.Enqueue(w);
         Ordered = kgHa;
+        _before = Says.Value;
         NextWay();
         return true;
     }
@@ -58,7 +60,8 @@ internal sealed class TerminalRate
         if (Ordered is null) return null;
         if (_frames.Count == 0 && now - _sent >= Settle)
         {
-            if (_ways.Count == 0) { Refuse(); return null; }
+            // Another one than before and than the one ordered: somebody has set it at the terminal meanwhile, or it takes ours for something else.
+            if (_ways.Count == 0 || _heardSince && Math.Abs(Says!.Value - _before) >= 0.51) { Refuse(); return null; }
             NextWay();
         }
         if (_frames.TryDequeue(out byte[]? order))

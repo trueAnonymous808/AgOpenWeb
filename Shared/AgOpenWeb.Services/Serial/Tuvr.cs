@@ -161,7 +161,7 @@ public sealed class TuvrProtocol : ITerminalProtocol
     {
         uint tenths = (uint)Math.Round(kgHa * 10);
         byte[] order = Tuvr.Frame(Tuvr.Rate, (byte)tenths, (byte)(tenths >> 8), (byte)(tenths >> 16), (byte)(tenths >> 24));
-        return [[order], [order], [order], [order], [order]];   // (ten seconds: a QUANTRON-E2 takes none while its page with the rate is open)
+        return [[order], [order], [order], [order], [order]];   // (ten seconds: a QUANTRON-E2 takes none for a while after one was typed in there)
     }
 
     public byte[] Order(ulong open, int count)
