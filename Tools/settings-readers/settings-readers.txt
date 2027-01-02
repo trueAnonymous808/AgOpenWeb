@@ -343,6 +343,7 @@ autosteer.maxSteerAngle
   app      GuidanceStep.UpdateDisplayTrack  (via VehicleConfig.MinTurningRadius > ConfigurationStore.PassCornerRadius)
   app      MaxSteeringAngleStepViewModel.OnEntering
   app      PgnBuilder.BuildVehicleGeometryPgn
+  app      PlannedDrive.TakeUpStopped
   app      PlannerInputsFromApp.Build  (via VehicleConfig.MinTurningRadius > ConfigurationStore.PassCornerRadius)
   app      SmartSteeringStep.Finish
   app      SmartSteeringStep.StepBend
@@ -2589,6 +2590,7 @@ vehicle.wheelbase
   app      MainViewModel.LoadDefaultVehicleProfile
   app      MainViewModel.SteeringGeometry
   app      PgnBuilder.BuildVehicleGeometryPgn
+  app      PlannedDrive.TakeUpStopped
   app      PlannerInputsFromApp.Build  (via VehicleConfig.MinTurningRadius > ConfigurationStore.PassCornerRadius)
   app      PoseStep.Locate
   app      PoseStep.WatchImu
