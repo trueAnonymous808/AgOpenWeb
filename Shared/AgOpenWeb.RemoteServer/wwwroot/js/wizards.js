@@ -163,7 +163,7 @@ function buildWizardContent(w) {
       return head + wzLive(tr('Live Steer Angle'), 'angle') +
         '<div class="wz-rows"><div class="wz-row"><div class="lbl">Zero WAS</div><button class="wz-testbtn" data-act="ZeroWas">Zero WAS</button></div>' +
         wzTgl(tr('Invert WAS'), tr('Enable if steering reads backwards'), 'autosteer.invertWas') +
-        '<div class="wz-row"><div class="lbl">WAS Offset</div><div class="lbl"><span data-live="wasoffset">—</span> counts</div></div></div>' +
+        '<div class="wz-row"><div class="lbl">WAS Offset</div><div class="lbl"><span data-live="wasoffset">—</span></div></div></div>' +
         '<div class="wz-desc" data-live="result"></div>';
     case 'motor':
       return head + wzLive(tr('Live Steer Angle'), 'angle') + '<div class="wz-center wz-testcol"><button class="wz-testbtn" data-act="StartTest">Start Motor Test</button>' +
@@ -232,7 +232,7 @@ function renderWizard() {
   live('angle', (w.liveAngle || 0).toFixed(1) + '°'); live('roll', (w.liveRoll || 0).toFixed(2) + '°');
   live('error', (w.liveError || 0).toFixed(1)); live('phase', wizardText(w.testPhase)); live('result', wizardText(w.testResult));
   live('fix', w.fixLabel || (w.statusGps || '—')); live('speed', fmtUnit(w.statusSpeed || 0, 'kmh', 1));
-  live('rollzero', wzVal('roll.rollZero').toFixed(2)); live('wasoffset', wzVal('autosteer.wasOffset') | 0);
+  live('rollzero', wzVal('roll.rollZero').toFixed(2)); live('wasoffset', fmtRo(wzVal('autosteer.wasOffset'), 'wasdeg'));
   // Roll gauge (roll-calibration step): rotate the bar by the live roll, like the map.
   const rb = document.getElementById('wz-roll-bar');
   if (rb) { const rv = w.liveRoll || w.statusRoll || 0; rb.setAttribute('transform', 'rotate(' + rv.toFixed(2) + ' 100 40)'); const rd = document.getElementById('wz-roll-deg'); if (rd) rd.textContent = rv.toFixed(1); }

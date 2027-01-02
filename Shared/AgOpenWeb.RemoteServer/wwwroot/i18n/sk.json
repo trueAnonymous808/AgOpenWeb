@@ -415,7 +415,6 @@
   "Couldn't calculate: the steer angle moved from {0}° to {1}° during the circle.": "Nedá sa vypočítať: uhol riadenia sa počas kruhu zmenil z {0}° na {1}°.",
   "Couldn't calculate: the steer angle sensor reads {0}°.": "Nedá sa vypočítať: snímač uhla riadenia ukazuje {0}°.",
   "Couldn't make a job for the coverage, so the field stays open: {0}": "Pre pokrytie sa nepodarilo vytvoriť úlohu, preto pole zostáva otvorené: {0}",
-  "counts": "impulzy",
   "Counts Per Degree": "Impulzov na stupeň",
   "Counts per degree": "Impulzov na stupeň",
   "Counts Per Degree must be between 1 and 255": "Impulzov na stupeň musí byť medzi 1 a 255",

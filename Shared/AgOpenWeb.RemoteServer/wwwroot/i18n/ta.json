@@ -504,7 +504,6 @@
   "Couldn't calculate: the steer angle moved from {0}° to {1}° during the circle.": "கணிக்க முடியவில்லை: வட்டத்தின்போது ஸ்டீயர் கோணம் {0}°-இலிருந்து {1}° ஆக மாறியது.",
   "Couldn't calculate: the steer angle sensor reads {0}°.": "கணிக்க முடியவில்லை: ஸ்டீயர் கோண சென்சார் {0}° காட்டுகிறது.",
   "Couldn't make a job for the coverage, so the field stays open: {0}": "பரப்புக்குப் பணி உருவாக்க முடியவில்லை, எனவே வயல் திறந்தே இருக்கும்: {0}",
-  "counts": "எண்ணிக்கை",
   "Counts per degree": "ஒரு டிகிரிக்கு எண்ணிக்கை",
   "Counts Per Degree must be between 1 and 255": "ஒரு டிகிரிக்கு எண்ணிக்கை 1 முதல் 255 வரை இருக்க வேண்டும்",
   "Coupling type": "இணைப்பு வகை",

@@ -505,7 +505,6 @@
   "Couldn't calculate: the steer angle moved from {0}° to {1}° during the circle.": "ગણતરી ન થઈ: વર્તુળ દરમિયાન સ્ટીયર એંગલ {0}° થી {1}° સુધી ખસ્યો.",
   "Couldn't calculate: the steer angle sensor reads {0}°.": "ગણતરી ન થઈ: સ્ટીયર એંગલ સેન્સર {0}° બતાવે છે.",
   "Couldn't make a job for the coverage, so the field stays open: {0}": "કવરેજ માટે કામ બનાવી ન શકાયું, તેથી ખેતર ખુલ્લું રહે છે: {0}",
-  "counts": "કાઉન્ટ",
   "Counts per degree": "ડિગ્રી દીઠ કાઉન્ટ",
   "Counts Per Degree must be between 1 and 255": "ડિગ્રી દીઠ કાઉન્ટ 1 થી 255 વચ્ચે હોવા જોઈએ",
   "Coupling type": "કપલિંગ પ્રકાર",

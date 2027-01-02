@@ -523,7 +523,6 @@
   "Couldn't calculate: the steer angle moved from {0}° to {1}° during the circle.": "无法计算：转圈时转向角从 {0}° 变到了 {1}°。",
   "Couldn't calculate: the steer angle sensor reads {0}°.": "无法计算：转向角传感器读数为 {0}°。",
   "Couldn't make a job for the coverage, so the field stays open: {0}": "无法为覆盖区域创建作业任务，因此田块保持打开：{0}",
-  "counts": "计数",
   "Counts per degree": "每度计数",
   "Counts Per Degree must be between 1 and 255": "每度计数必须在 1 到 255 之间",
   "Coupling type": "挂接类型",

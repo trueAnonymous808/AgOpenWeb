@@ -98,7 +98,7 @@ autosteer.countsPerDegree
   app      WorkWatchService.SignalEndDeg
   page     SceneProjector.BuildAutoSteer -> CountsPerDegree
   page     SceneProjector.ConfigFingerprint
-  js       countsPerDegree: app-menu.js, wizards.js; shown in config-panels.js, index.html
+  js       countsPerDegree: app-menu.js, wizards.js; shown in cfg-controls.js, config-panels.js, index.html
   save     AgOpenGpsSettings, ConfigurationService
 
 autosteer.currentSensorEnabled

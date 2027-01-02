@@ -594,7 +594,6 @@
   "Couldn't calculate: the steer angle moved from {0}° to {1}° during the circle.": "Не рассчитано: угол колёс за круг изменился с {0}° до {1}°.",
   "Couldn't calculate: the steer angle sensor reads {0}°.": "Не рассчитано: датчик угла колёс показывает {0}°.",
   "Couldn't make a job for the coverage, so the field stays open: {0}": "Не удалось создать работу для обработанной площади, поэтому поле остаётся открытым: {0}",
-  "counts": "отсч.",
   "Counts per degree": "Отсчётов на градус",
   "Counts Per Degree must be between 1 and 255": "Число отсчётов на градус должно быть от 1 до 255",
   "Coupling type": "Тип сцепки",

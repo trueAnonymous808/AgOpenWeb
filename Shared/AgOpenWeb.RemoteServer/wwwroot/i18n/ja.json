@@ -526,7 +526,6 @@
   "Couldn't calculate: the steer angle moved from {0}° to {1}° during the circle.": "計算不可：円の途中で舵角が{0}°から{1}°に変わりました。",
   "Couldn't calculate: the steer angle sensor reads {0}°.": "計算不可：舵角センサーの値が{0}°です。",
   "Couldn't make a job for the coverage, so the field stays open: {0}": "作業済みエリア用のジョブを作れないため、フィールドは開いたままです: {0}",
-  "counts": "カウント",
   "Counts per degree": "1度あたりのカウント数",
   "Counts Per Degree must be between 1 and 255": "1度あたりのカウント数は1～255にしてください",
   "Coupling type": "連結の種類",

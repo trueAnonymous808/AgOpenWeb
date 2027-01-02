@@ -643,7 +643,6 @@
   "Couldn't calculate: the steer angle moved from {0}° to {1}° during the circle.": "No se pudo calcular: el ángulo de dirección pasó de {0}° a {1}° durante el círculo.",
   "Couldn't calculate: the steer angle sensor reads {0}°.": "No se pudo calcular: el sensor de ángulo de dirección marca {0}°.",
   "Couldn't make a job for the coverage, so the field stays open: {0}": "No se pudo crear un trabajo para el área trabajada, así que la parcela sigue abierta: {0}",
-  "counts": "cuentas",
   "Counts per degree": "Cuentas por grado",
   "Counts Per Degree must be between 1 and 255": "Las cuentas por grado deben estar entre 1 y 255",
   "Coupling type": "Tipo de acople",

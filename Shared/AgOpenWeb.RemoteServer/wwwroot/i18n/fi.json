@@ -600,7 +600,6 @@
   "Couldn't calculate: the steer angle moved from {0}° to {1}° during the circle.": "Laskenta epäonnistui: ohjauskulma muuttui ympyrän aikana {0}°:sta {1}°:een.",
   "Couldn't calculate: the steer angle sensor reads {0}°.": "Laskenta epäonnistui: kulma-anturi näyttää {0}°.",
   "Couldn't make a job for the coverage, so the field stays open: {0}": "Käsitellylle alueelle ei voitu luoda tehtävää, joten pelto jää auki: {0}",
-  "counts": "pulssit",
   "Counts per degree": "Pulsseja per aste",
   "Counts Per Degree must be between 1 and 255": "Pulsseja per aste -arvon on oltava 1–255",
   "Coupling type": "Kytkennän tyyppi",

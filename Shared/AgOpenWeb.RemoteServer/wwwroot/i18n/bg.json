@@ -516,7 +516,6 @@
   "Couldn't calculate: the steer angle moved from {0}° to {1}° during the circle.": "Не може да се изчисли: ъгълът на управление се промени от {0}° до {1}° по време на кръга.",
   "Couldn't calculate: the steer angle sensor reads {0}°.": "Не може да се изчисли: сензорът за ъгъла показва {0}°.",
   "Couldn't make a job for the coverage, so the field stays open: {0}": "Не можа да се създаде задача за покритието, затова полето остава отворено: {0}",
-  "counts": "отчети",
   "Counts per degree": "Отчети за градус",
   "Counts Per Degree must be between 1 and 255": "Отчетите за градус трябва да са между 1 и 255",
   "Coupling type": "Тип прикачване",

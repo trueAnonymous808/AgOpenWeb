@@ -522,7 +522,6 @@
   "Couldn't calculate: the steer angle moved from {0}° to {1}° during the circle.": "Kunde inte beräkna: styrvinkeln gick från {0}° till {1}° under cirkeln.",
   "Couldn't calculate: the steer angle sensor reads {0}°.": "Kunde inte beräkna: styrvinkelgivaren visar {0}°.",
   "Couldn't make a job for the coverage, so the field stays open: {0}": "Kunde inte skapa ett jobb för den bearbetade ytan, så fältet förblir öppet: {0}",
-  "counts": "pulser",
   "Counts per degree": "Pulser per grad",
   "Counts Per Degree must be between 1 and 255": "Pulser per grad måste vara mellan 1 och 255",
   "Coupling type": "Kopplingstyp",

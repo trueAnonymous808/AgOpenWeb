@@ -415,7 +415,6 @@
   "Couldn't calculate: the steer angle moved from {0}° to {1}° during the circle.": "Kunne ikke beregne: styrevinkelen endret seg fra {0}° til {1}° i løpet av sirkelen.",
   "Couldn't calculate: the steer angle sensor reads {0}°.": "Kunne ikke beregne: styrevinkelsensoren viser {0}°.",
   "Couldn't make a job for the coverage, so the field stays open: {0}": "Kunne ikke lage en jobb for dekningen, så skiftet forblir åpent: {0}",
-  "counts": "tellinger",
   "Counts Per Degree": "Tellinger per grad",
   "Counts per degree": "Tellinger per grad",
   "Counts Per Degree must be between 1 and 255": "Tellinger per grad må være mellom 1 og 255",

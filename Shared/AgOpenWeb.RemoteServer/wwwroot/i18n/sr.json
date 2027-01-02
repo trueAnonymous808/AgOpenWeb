@@ -514,7 +514,6 @@
   "Couldn't calculate: the steer angle moved from {0}° to {1}° during the circle.": "Nije moguće izračunati: ugao upravljanja se tokom kruga pomerio sa {0}° na {1}°.",
   "Couldn't calculate: the steer angle sensor reads {0}°.": "Nije moguće izračunati: senzor ugla točkova pokazuje {0}°.",
   "Couldn't make a job for the coverage, so the field stays open: {0}": "Posao za obrađenu površinu nije napravljen, pa parcela ostaje otvorena: {0}",
-  "counts": "impulsi",
   "Counts per degree": "Impulsa po stepenu",
   "Counts Per Degree must be between 1 and 255": "Impulsa po stepenu mora biti između 1 i 255",
   "Coupling type": "Tip kuke",

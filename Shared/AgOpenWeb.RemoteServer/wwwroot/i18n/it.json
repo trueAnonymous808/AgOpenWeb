@@ -513,7 +513,6 @@
   "Couldn't calculate: the steer angle moved from {0}° to {1}° during the circle.": "Calcolo impossibile: l'angolo di sterzo è passato da {0}° a {1}° durante il cerchio.",
   "Couldn't calculate: the steer angle sensor reads {0}°.": "Calcolo impossibile: il sensore angolo sterzo segna {0}°.",
   "Couldn't make a job for the coverage, so the field stays open: {0}": "Impossibile creare un lavoro per la copertura, quindi il campo resta aperto: {0}",
-  "counts": "conteggi",
   "Counts per degree": "Conteggi per grado",
   "Counts Per Degree must be between 1 and 255": "I conteggi per grado devono essere tra 1 e 255",
   "Coupling type": "Tipo di attacco",

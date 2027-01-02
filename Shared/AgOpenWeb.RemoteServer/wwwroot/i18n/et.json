@@ -415,7 +415,6 @@
   "Couldn't calculate: the steer angle moved from {0}° to {1}° during the circle.": "Ei saanud arvutada: roolinurk liikus ringi ajal {0}° pealt {1}° peale.",
   "Couldn't calculate: the steer angle sensor reads {0}°.": "Ei saanud arvutada: roolinurga andur näitab {0}°.",
   "Couldn't make a job for the coverage, so the field stays open: {0}": "Töödeldud ala jaoks ei saanud tööd luua, seega jääb põld avatuks: {0}",
-  "counts": "ühikud",
   "Counts Per Degree": "Ühikuid kraadis",
   "Counts per degree": "Ühikuid kraadi kohta",
   "Counts Per Degree must be between 1 and 255": "Ühikuid kraadi kohta peab olema 1 kuni 255",
