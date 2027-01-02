@@ -10,6 +10,7 @@
   const STATE = { checking: tr('Looking for a new version...'), downloading: tr('Downloading...'), unpacking: tr('Unpacking...') };
   const ERRORS = [tr('No answer from the internet'), tr('The download is damaged: nothing was changed'), tr('No update package on a USB stick'),
     tr('This is not a package of this program'), tr('The package is not newer than this program')];
+  const put = (el, text) => { if (el.textContent !== text) el.textContent = text; };
   let looking = false, wasReady = null;
 
   async function look() {
@@ -27,13 +28,16 @@
     $('pu-check').disabled = !may;
     $('pu-get').hidden = !s.can || !s.isNewer || s.ready === s.newest; $('pu-get').disabled = !may;
     $('pu-stick').hidden = !s.can; $('pu-stick').disabled = !may;
+    // The version before is kept on this computer: no internet is needed to go back to it.
+    $('pu-back').hidden = !s.before || !!s.ready; $('pu-back').disabled = !may;
+    put($('pu-back'), s.before ? tr('Back to version {version}', { version: s.before }) : '');
     $('pu-drop').hidden = !s.ready; $('pu-drop').disabled = !may;
     $('pu-notes').hidden = !s.notes || !s.isNewer;
     if ($('pu-notes').textContent !== (s.notes || '')) $('pu-notes').textContent = s.notes || '';
     if (s.ready && wasReady === '') showToast(tr('Version {version} is ready: it is put in place when the program is closed and started again.', { version: s.ready }));
     wasReady = s.ready || '';
   }
-  for (const [id, what] of [['pu-check', 'upd.check'], ['pu-get', 'upd.get'], ['pu-stick', 'upd.stick'], ['pu-drop', 'upd.drop']])
+  for (const [id, what] of [['pu-check', 'upd.check'], ['pu-get', 'upd.get'], ['pu-stick', 'upd.stick'], ['pu-back', 'upd.back'], ['pu-drop', 'upd.drop']])
     $(id).addEventListener('pointerdown', async e => { e.stopPropagation(); if (!$(id).disabled) { await AgIo.ask(what); look(); } });
   $('help-update').addEventListener('pointerdown', e => {
     e.stopPropagation();

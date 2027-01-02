@@ -59,6 +59,7 @@ public sealed class AgIoRemote
             case "upd.check": return _update.Check();
             case "upd.get": return _update.Get();
             case "upd.stick": return _update.FromStick();
+            case "upd.back": return _update.Back();
             case "upd.drop": return _update.Drop();
             case "com.look": return _serial.Look();
             case "com.set":   // use|port|baud|on, and |terminal for the implement's

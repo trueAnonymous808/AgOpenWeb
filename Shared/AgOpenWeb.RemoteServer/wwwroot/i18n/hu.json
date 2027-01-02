@@ -1858,6 +1858,7 @@
   "Track gap wizard": "Nyomköz-varázsló",
   "Preparation": "Előkészület",
   "Back on the same line": "Vissza ugyanazon a vonalon",
+  "Back to version {version}": "Vissza a(z) {version} verzióra",
   "Measure": "Mérés",
   "Measure by turning round": "Bemérés megfordulással",
   "AutoSteer on": "Automata kormányzás be",

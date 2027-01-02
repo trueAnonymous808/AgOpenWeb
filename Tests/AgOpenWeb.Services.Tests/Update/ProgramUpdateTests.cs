@@ -33,9 +33,18 @@ public class ProgramUpdateTests
         Put("AgOpenWeb.Desktop.dll", "old");
         Put("Assets/a.txt", "old a");
         Put("mine.txt", "mine");
+        _versionOf = ProgramFiles.VersionOf;
+        ProgramFiles.VersionOf = path => !File.Exists(path) ? null : File.ReadAllText(path) == "old" ? "26.12.24.2" : "26.12.30.1";   // (no real program files here)
     }
 
-    [TearDown] public void TearDown() => Directory.Delete(_root, true);
+    private Func<string, string?> _versionOf = null!;
+
+    [TearDown]
+    public void TearDown()
+    {
+        ProgramFiles.VersionOf = _versionOf;
+        Directory.Delete(_root, true);
+    }
 
     private void Put(string name, string text) => File.WriteAllText(Path.Combine(_program, name), text);
     private string Text(string name) => File.ReadAllText(Path.Combine(_program, name));
@@ -98,8 +107,119 @@ public class ProgramUpdateTests
         Assert.That((Text("AgOpenWeb.Desktop.dll"), Text("Assets/a.txt"), Text("extra.dll"), Text("mine.txt")), Is.EqualTo(("new", "new a", "extra", "mine")));
         Assert.That(ProgramFiles.AtStart(_program, _ => { }), Is.False, "the new version goes on");
         ProgramFiles.Started(_program);
-        Assert.That(Has(ProgramFiles.OldFolder) || Has(ProgramFiles.NewFolder) || Has("update-state.json") || Has("update-ready.json"), Is.False);
+        Assert.That(Has(ProgramFiles.NewFolder) || Has("update-state.json") || Has("update-ready.json"), Is.False);
         Assert.That(ProgramFiles.AtStart(_program, _ => { }), Is.False);
+    }
+
+    private string Files => string.Join(" ", Directory.EnumerateFiles(_program, "*", SearchOption.AllDirectories)
+        .Select(f => Path.GetRelativePath(_program, f).Replace('\\', '/') + "=" + File.ReadAllText(f)).Where(f => !f.StartsWith("update-")).Order());
+
+    private ProgramUpdate Updated()
+    {
+        CheckAndGet(Update(Package()));
+        Restart();
+        return Update(Package());
+    }
+
+    // closed and started again, twice where the files are changed
+    private void Restart()
+    {
+        if (ProgramFiles.AtStart(_program, _ => { })) Assert.That(ProgramFiles.AtStart(_program, _ => { }), Is.False);
+        ProgramFiles.Started(_program);
+    }
+
+    private const string Old = "AgOpenWeb.Desktop.dll=old Assets/a.txt=old a mine.txt=mine", New = "AgOpenWeb.Desktop.dll=new Assets/a.txt=new a extra.dll=extra mine.txt=mine";
+
+    [Test]
+    public void The_version_before_is_kept_and_can_be_gone_back_to_and_forward_again()
+    {
+        Assert.That(Update(Package()).Look().Before, Is.Null, "none yet");
+        Assert.That(Update(Package()).Back(), Is.False);
+        var u = Updated();
+        Restart();   // (any number of starts later)
+        Assert.That(u.Look().Before, Is.EqualTo("26.12.24.2"));
+        foreach (var (to, before, files) in new[] { ("26.12.24.2", "26.12.30.1", Old), ("26.12.30.1", "26.12.24.2", New), ("26.12.24.2", "26.12.30.1", Old) })
+        {
+            string was = Files;
+            Assert.That(u.Back(), Is.True);
+            Assert.That((Wait(u).Ready, u.Look().Error), Is.EqualTo((to, (string?)null)));
+            Assert.That(Files, Is.EqualTo(was), "nothing changes while the program runs");
+            Restart();
+            Assert.That(Files, Is.EqualTo(files));
+            Assert.That((u.Look().Before, u.Look().Ready), Is.EqualTo((before, (string?)null)));
+        }
+    }
+
+    [Test]
+    public void The_way_back_can_be_called_off_and_gives_way_to_a_newer_one()
+    {
+        var u = Updated();
+        u.Back(); Wait(u);
+        Assert.That(u.Drop(), Is.True);
+        Assert.That((Wait(u).Ready, u.Look().Before), Is.EqualTo(((string?)null, "26.12.24.2")));
+        Restart();
+        Assert.That(Files, Is.EqualTo(New));
+        u.Back(); Wait(u);
+        Assert.That(CheckAndGet(u).Ready, Is.EqualTo("26.12.30.1"), "downloaded after all");
+        Restart();
+        Assert.That(Files, Is.EqualTo(New));
+    }
+
+    [Test]
+    public void A_way_back_cut_off_half_way_changes_nothing_and_stays_open()
+    {
+        var u = Updated();
+        u.Back(); Wait(u);
+        // the power went after one file
+        string old = Path.Combine(_program, ProgramFiles.OldFolder), coming = Path.Combine(_program, ProgramFiles.NewFolder);
+        Directory.Move(old, coming);
+        Directory.CreateDirectory(old);
+        File.Delete(Path.Combine(_program, "update-before.json"));
+        File.Move(Path.Combine(_program, "AgOpenWeb.Desktop.dll"), Path.Combine(old, "AgOpenWeb.Desktop.dll"));
+        File.Move(Path.Combine(coming, "AgOpenWeb.Desktop.dll"), Path.Combine(_program, "AgOpenWeb.Desktop.dll"));
+        Put("update-state.json", """{"Version":"26.12.24.2","Done":false,"Starts":0,"Added":[],"Back":{"Version":"26.12.24.2","Added":["extra.dll"]}}""");
+        Assert.That(ProgramFiles.AtStart(_program, _ => { }), Is.True);
+        Assert.That(Files, Is.EqualTo(New));
+        Restart();
+        Assert.That(u.Look().Before, Is.EqualTo("26.12.24.2"));
+        u.Back(); Wait(u);
+        Restart();
+        Assert.That(Files, Is.EqualTo(Old));
+    }
+
+    [Test]
+    public void A_file_that_is_in_use_leaves_this_version_and_the_way_back_as_they_are()
+    {
+        if (!OperatingSystem.IsWindows()) Assert.Ignore("Only Windows keeps a file in use from being moved");
+        var u = Updated();
+        u.Back(); Wait(u);
+        using (new FileStream(Path.Combine(_program, "extra.dll"), FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.That(ProgramFiles.AtStart(_program, _ => { }), Is.False);
+        Assert.That(Files, Is.EqualTo(New));
+        Restart();
+        Assert.That((u.Look().Before, u.Look().Ready), Is.EqualTo(("26.12.24.2", (string?)null)));
+    }
+
+    [Test]
+    public void A_version_before_that_never_gets_running_is_not_kept()
+    {
+        var u = Updated();
+        u.Back(); Wait(u);
+        ProgramFiles.AtStart(_program, _ => { });
+        ProgramFiles.AtStart(_program, _ => { });   // it starts, and dies before Started
+        Assert.That(ProgramFiles.AtStart(_program, _ => { }), Is.True);
+        Restart();
+        Assert.That(Files, Is.EqualTo(New));
+        Assert.That(u.Look().Before, Is.Null);
+        Assert.That(Has(ProgramFiles.OldFolder) || Has(ProgramFiles.NewFolder), Is.False);
+    }
+
+    [Test]
+    public void A_program_that_is_not_updated_from_here_offers_no_way_back()
+    {
+        Updated();
+        var u = Update(Package(), can: false);
+        Assert.That((u.Look().Before, u.Back()), Is.EqualTo(((string?)null, false)));
     }
 
     [Test]

@@ -25,8 +25,8 @@ public sealed class ProgramUpdate
     public const string Releases = "https://api.github.com/repos/trueAnonymous808/AgOpenWeb/releases/latest";
 
     /// <summary>What the page shows: <c>Can</c> false = this program is not updated from here (a system service, AgOpenOS, a build
-    /// from source).</summary>
-    public sealed record View(string Version, bool Can, string? Newest, string? Notes, bool IsNewer, string State, double Progress, string? Ready, string? Error);
+    /// from source). <c>Before</c>: the version that was here before and is kept, to go back to.</summary>
+    public sealed record View(string Version, bool Can, string? Newest, string? Notes, bool IsNewer, string State, double Progress, string? Ready, string? Error, string? Before = null);
 
     private readonly string _program;
     private readonly Func<HttpClient> _web;
@@ -57,7 +57,7 @@ public sealed class ProgramUpdate
     {
         lock (_lock)
             return new View(Version, _can, _newest?.Version, _newest?.Notes, _newest != null && Newer(_newest.Version, Version), _state, _progress,
-                _can ? ProgramFiles.Waiting(_program)?.Version : null, _error);
+                _can ? ProgramFiles.Waiting(_program)?.Version : null, _error, _can ? ProgramFiles.Before(_program) : null);
     }
 
     /// <summary>Asks for the newest release. False: something is being done already.</summary>
@@ -96,7 +96,10 @@ public sealed class ProgramUpdate
         return Task.CompletedTask;
     });
 
-    /// <summary>The downloaded version is not wanted after all.</summary>
+    /// <summary>The next start takes the version that was here before this one: it is kept on this computer.</summary>
+    public bool Back() => _can && ProgramFiles.Before(_program) is not null && Start("", () => { ProgramFiles.SetBack(_program); return Task.CompletedTask; });
+
+    /// <summary>The version that is waiting is not wanted after all.</summary>
     public bool Drop() => _can && Start("", () => { ProgramFiles.Forget(_program); return Task.CompletedTask; });
 
     private bool Start(string state, Func<Task> work)
