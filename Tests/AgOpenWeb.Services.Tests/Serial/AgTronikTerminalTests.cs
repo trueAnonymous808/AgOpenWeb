@@ -159,6 +159,18 @@ public class AgTronikTerminalTests
     }
 
     [Test]
+    public void With_its_main_switch_off_from_the_start_nothing_is_open()
+    {
+        _q.Main(false);
+        Want("1111111");
+        Run(3000);
+        Assert.That((_q.Sections, _t.Status.Answers, _t.Status.Open), Is.EqualTo(("0000000", true, 0UL)));
+        _q.Main(true);
+        Run(1500);
+        Assert.That((_q.Sections, _t.Status.Open), Is.EqualTo(("1111111", 0x7FUL)));
+    }
+
+    [Test]
     public void By_hand_its_own_switches_say_what_is_open()
     {
         Working("0000000");

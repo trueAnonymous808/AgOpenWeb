@@ -29,6 +29,8 @@ public interface ITerminalProtocol
     byte[]? Greeting();
     /// <summary>The order which sections are to be open, section 1 in bit 0.</summary>
     byte[] Order(ulong open, int count);
+    /// <summary>The next word that belongs to the last order, where one is not enough; null: all is said.</summary>
+    byte[]? Rest() => null;
     /// <summary>Which sections are open? It must do nothing but answer. Null: it cannot be asked, and says it by itself.</summary>
     byte[]? AskSections();
     /// <summary>The speed in m/s; one that is not known must not go as a true one. Null: this terminal takes none.</summary>
@@ -68,6 +70,11 @@ public static class TerminalKinds
     public static readonly IReadOnlyList<TerminalKind> All =
     [
         new("agromehanika-ag-tronik", "Agromehanika AG-Tronik", false, AgTronik.Baud, () => new AgTronikProtocol(), ImplementSort.Sprayer),
+        OfBogballe("bogballe-adon", "ADON"),
+        OfBogballe("bogballe-icon", "ICON"),
+        OfBogballe("bogballe-totz", "TOTZ") with { Seen = true },
+        OfBogballe("bogballe-uniq", "UNIQ"),
+        OfBogballe("bogballe-zurf", "ZURF"),
         new("hardi-hc5500", "Hardi HC 5500", true, Hardi.Baud, () => new HardiProtocol(), ImplementSort.Sprayer),
         new("hardi-hc6500", "Hardi HC 6500", false, Hardi.Baud, () => new HardiProtocol(), ImplementSort.Sprayer),
         ByAsd("kuhn-quantron-a-asd", "Kuhn QUANTRON-A (GPS Control)"),
@@ -91,12 +98,14 @@ public static class TerminalKinds
         new("asd", "GPS Control", true, Asd.Baud, () => new AsdProtocol(), ImplementSort.Unknown),
         new("hardi", "Hardi", true, Hardi.Baud, () => new HardiProtocol(), ImplementSort.Sprayer),
         new("ag-tronik", "AG-Tronik", false, AgTronik.Baud, () => new AgTronikProtocol(), ImplementSort.Sprayer),
+        new("bogballe", "Bogballe CALIBRATOR", true, Bogballe.Baud, () => new BogballeProtocol()),
     ];
 
     /// <summary>The ones a setting stands for; none: it is not known here.</summary>
     public static IReadOnlyList<TerminalKind> For(string id) => id == Auto ? Found : Find(id) is { } one ? [one] : [];
 
     private static TerminalKind Of(string id, string name, bool seen) => new(id, name, seen, Tuvr.Baud, () => new TuvrProtocol());
+    private static TerminalKind OfBogballe(string id, string name) => new(id, "Bogballe CALIBRATOR " + name, false, Bogballe.Baud, () => new BogballeProtocol());
     private static TerminalKind ByAsd(string id, string name) => new(id, name, false, Asd.Baud, () => new AsdProtocol());
 
     public static TerminalKind? Find(string id) => All.FirstOrDefault(k => k.Id == id);

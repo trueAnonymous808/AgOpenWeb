@@ -11,6 +11,8 @@ AgOpenWeb.
 | Terminal | Protocol | Seen working |
 |---|---|---|
 | Agromehanika AG-Tronik | AG-Tronik | not yet; [a bridge](https://github.com/gunicsba/AOG_AGTronik_bridge) was written from what was heard on its cable |
+| Bogballe CALIBRATOR TOTZ | Bogballe | sections and speed by others: [a bridge](https://github.com/charlesquick/AOG-Bogballe-Bridge) was used in the field with one; the rest is from the maker's description |
+| Bogballe CALIBRATOR ZURF, ADON, ICON, UNIQ | Bogballe | not yet; the maker describes them together with the TOTZ |
 | Hardi HC 5500 | Hardi | by others: [a bridge](https://github.com/gunicsba/AOG_Hardi_SectionControl) switches its sections |
 | Hardi HC 6500 | Hardi | not yet; a display maker's manual names both controllers together |
 | Rauch QUANTRON-A | TUVR | by others, in a [video](https://www.youtube.com/shorts/zL7RpgMYk8s) |
@@ -79,6 +81,25 @@ as the oldest versions for it). A QUANTRON-E2 without that line says and takes t
 - Should it not tell its switches by itself, the map paints nothing: move one of them once. What it does when the cable is pulled is not
   known: find it out with clean water, and keep the main switch within reach.
 
+## A Bogballe CALIBRATOR
+
+What is written here comes from the maker's own description of the serial port (Serial Protocol Specification CALIBRATOR ZURF/ADON/TOTZ,
+version 1.47).
+
+- It takes the sections, the GPS speed and the rate, and says which CALIBRATOR it is, how wide it spreads, the rate that is set, the rate of the
+  moment, and whether it is started.
+- **A ZURF, an ADON and a TOTZ have eight sections.** Give the implement in AgOpenWeb 8, 4 or 2 sections (or one): with fewer than eight each stands for
+  several of the spreader's. A ZURF needs software 1.13 or newer for that.
+- **A UNIQ and an ICON have no sections on this cable**: give the implement one section, and AgOpenWeb switches the whole spreader on and off
+  (UNIQ 1.12 or newer, ICON 1.07 or newer).
+- With sections shut it is told too how wide it still spreads, because the amount goes by that.
+- **It spreads only while it is started at its own Start key.** Stopped there, AgOpenWeb's sections go off. After Start they come back if
+  the CALIBRATOR says that it was started; if they do not, tap them on again.
+- What it says of its sections is what it was ordered to do, not what its slides did.
+- Without a GPS speed it is told that it stands: it has no mark for a speed that is not known.
+- It takes up to 1999 kg/ha, in whole kilograms.
+- What it does when the cable is pulled is not written there: find it out with an empty hopper, and keep its Stop key within reach.
+
 ## What you need
 
 - A USB to RS232 adapter with a DB9 plug (real RS232 levels, not a 3.3 V or 5 V "TTL" one). An isolated one is the safer
@@ -95,6 +116,9 @@ as the oldest versions for it). A QUANTRON-E2 without that line says and takes t
 For a Hardi: its plug **COM 2**, a DB9 at the back. It needs a null-modem cable with three wires only: 2 to 3, 3 to 2 and 5 to 5.
 **Its pin 4 carries +12 V: leave it unconnected.** An ordinary null-modem cable connects it, so make your own.
 
+For a Bogballe CALIBRATOR: the DB9 at its left side, with an ordinary null-modem cable with sockets at both ends (2 to 3, 3 to 2 and 5 to 5; its other pins are
+to be left alone, so three wires are best).
+
 For an AG-Tronik: its DB9 plug for a GPS terminal, with the same kind of cable (2 to 3, 3 to 2 and 5 to 5, nothing else).
 
 Connect nothing else. Check the pin numbers in your terminal's own manual, and with a meter, before you plug the adapter in:
@@ -109,6 +133,8 @@ length (DIST./LENGTH).
 On a Hardi: menu **2.3 VRA/Remote: Enable**. In the extended menu (**E.4**, data exchange) COM 2 has to stand at VRA/remote and 9600 baud.
 
 On an AG-Tronik: switch its section control to **automatic**.
+
+On a Bogballe CALIBRATOR: choose RS232 as the source of its speed, and press Start before you drive into the field.
 
 ## In AgOpenWeb
 
@@ -146,7 +172,7 @@ asked whether it is there. After the cable was pulled, the connection comes back
   again. To work without the terminal, switch its line off under COM ports.
 - AgOpenWeb tells you when the terminal has another number of sections than your implement.
 - All sections are switched off when the connection starts, when you close the field, when the GPS is lost and when
-  AgOpenWeb is closed. Without a GPS speed the terminal is told that the speed is not valid (TUVR), or that the implement stands (AG-Tronik).
+  AgOpenWeb is closed. Without a GPS speed the terminal is told that the speed is not valid (TUVR), or that the implement stands (AG-Tronik, Bogballe).
 
 ### The implement's own window
 
@@ -162,13 +188,14 @@ with ⤢.
 - **Auto** and **Manual** are the two master switches; **Stop** switches all sections off.
 - The rest is what the terminal says, as far as it says it:
 
-| | TUVR | GPS Control | Hardi | AG-Tronik |
-|---|---|---|---|---|
-| Sections | yes | yes | yes | yes |
-| Rate set | yes | yes | yes | no |
-| Rate coming out now | yes, where the terminal measures it | yes | no | no |
-| Working width | no | yes | the boom's | the boom's |
-| Speed, area and distance of the terminal's own counters | no | yes | no | no |
+| | TUVR | GPS Control | Hardi | AG-Tronik | Bogballe |
+|---|---|---|---|---|---|
+| Sections | yes | yes | yes | yes | as ordered, while it is started |
+| Rate set | yes | yes | yes | no | yes |
+| Rate coming out now | yes, where the terminal measures it | yes | no | no | yes |
+| Working width | no | yes | the boom's | the boom's | the whole width |
+| Speed that the terminal goes by | no | yes | no | no | yes |
+| Area and distance of the terminal's own counters | no | yes | no | no | no |
 
 - **Put out since the field was opened** is reckoned here from the worked area and the rate. It is not weighed: take the
   terminal's own counter or a scale for the books.
@@ -219,6 +246,7 @@ drive. Switch the line off under COM ports before you play with the simulator at
 | What you see | What to look at |
 |---|---|
 | The dot stays yellow | Another port, or another terminal chosen than is there; take Automatic for both; TXD and RXD swapped; the ticks at the terminal, which have to fit what is chosen here; the terminal is off |
+| A Bogballe answers, and no section opens | Its Start key; the number of sections of the implement (8, 4, 2 or 1; for a UNIQ or an ICON 1); its software's version |
 | A Hardi takes nothing | Menu 2.3 has to stand at Enable; the cable belongs in COM 2 |
 | "The implement keeps section … shut" | Start at the terminal; section control not allowed there |
 | "No free serial port", or the port is missing from the list | The adapter's driver (Windows); unplug the adapter and plug it in again |

@@ -38,7 +38,8 @@ A .NET-et nem kell telepíteni.
   Androidos, iOS-es vagy macOS-es csomagja.
 - **Kész terminál:** az [AgOpenOS](https://github.com/trueAnonymous808/AgOpenOS) olyan terminállá alakít egy
   táblagépet vagy mini PC-t, amely egyenesen az AgOpenWebbel indul.
-- **Frissítés:** Segítség > Frissítések keresése.
+- **Frissítés:** Segítség > Frissítések keresése. Az előző verzió megmarad, és ugyanitt egy érintéssel
+  visszatehető, internet nélkül is.
 - **Nincs kéznél traktor?** A szimulátor be van építve.
 
 Bővebben: [Docs/INSTALLATION.md](Docs/INSTALLATION.md) (angolul).
@@ -63,7 +64,7 @@ Bővebben: [Docs/INSTALLATION.md](Docs/INSTALLATION.md) (angolul).
   mintával a talajon; az önjáró permetező maga viszi a szórókeretét.
 - A munkagép szakaszait a saját, soros kábelen csatlakozó termináljával is kapcsolja, átadja neki a sebességet vagy a
   dózist, és külön ablakban mutatja, amit a terminál mond, bármilyen munkagépnél: Rauch és Kuhn QUANTRON, Väderstad
-  ControlStation, Hardi HC 5500/6500, Agromehanika AG-Tronik
+  ControlStation, Bogballe CALIBRATOR, Hardi HC 5500/6500, Agromehanika AG-Tronik
   ([így csatlakoztasd](Docs/IMPLEMENT_TERMINAL.md), angolul). Valódi munkagépen még nem próbáltuk.
 - Több munka egy táblán. A megművelt területet menet közben menti, és áramszünet után újra nyitva van a tábla és
   a munka.

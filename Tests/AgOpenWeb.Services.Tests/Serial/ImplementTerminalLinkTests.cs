@@ -19,6 +19,7 @@ public class ImplementTerminalLinkTests
     private EmulatedAsd _asd = null!;
     private EmulatedHardi _hardi = null!;
     private EmulatedAgTronik _ag = null!;
+    private EmulatedBogballe _bog = null!;
 #pragma warning restore NUnit1032
     private IUdpCommunicationService _udp = null!;
     private AppSettings _set = null!;
@@ -36,6 +37,7 @@ public class ImplementTerminalLinkTests
         _asd = new EmulatedAsd();
         _hardi = new EmulatedHardi();
         _ag = new EmulatedAgTronik();
+        _bog = new EmulatedBogballe();
         _udp = Substitute.For<IUdpCommunicationService>();
         _set = new AppSettings();
         _links = new SerialLinks(_udp, Settings(), null, new HostSerialPorts(() => ["COM3", "COM4"], _ => false, (p, b) => p == "COM5" ? _asd.Open(b) : (p == "COM3" ? _q : _other).Open(b)))
@@ -269,6 +271,25 @@ public class ImplementTerminalLinkTests
         Assert.That((_ag.Baud, _links.ImplementTerminal.Name, _links.ImplementTerminal.Status.Sections), Is.EqualTo((115200, "AG-Tronik", 7)));
         Assert.That(_links.Set("terminal", "COM6", 0, false, "auto"), Is.True);
         Assert.That(_ag.Sections, Is.EqualTo("0000000"), "shut before the port is let go");
+    }
+
+    [Test]
+    public void A_Bogballe_is_found_by_itself_too()
+    {
+        _links.Dispose();
+        _links = new SerialLinks(_udp, Settings(), null, new HostSerialPorts(() => ["COM6"], _ => false, (_, b) => _bog.Open(b)))
+        {
+            Retry = TimeSpan.FromMilliseconds(50), Listen = TimeSpan.FromMilliseconds(200), Implement = () => (4, 2.5, true),
+        };
+        _bog.Start(true);
+        _links.Start();
+        Want(0b1110);
+        Assert.That(_links.Set("terminal", "COM6", 0, true, "auto"), Is.True);
+        Until(() => _bog.Sections == "00111111" && _links.ImplementTerminal.Status.Open == 0b1110, "the sections open");
+        Assert.That((_bog.Baud, _links.ImplementTerminal.Name, _bog.Spreads), Is.EqualTo((9600, "Bogballe CALIBRATOR", 18.0)));
+        Assert.That(_bog.Heard.Where(h => h.Text.StartsWith("S:SOrl")).First().Text, Is.EqualTo("S:SOrlSE:0:"));
+        Assert.That(_links.Set("terminal", "COM6", 0, false, "auto"), Is.True);
+        Assert.That(_bog.Sections, Is.EqualTo("00000000"), "shut before the port is let go");
     }
 
     [Test]

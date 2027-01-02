@@ -231,10 +231,15 @@ public sealed class ImplementTerminal : IImplementTerminal
     private ulong Can(ulong ordered)
     {
         if (_singly || _sort is not (ImplementSort.Spreader or ImplementSort.Unknown)) return ordered;
-        int half = _sections / 2;
+        return FromInside(ordered, _sections);
+    }
+
+    internal static ulong FromInside(ulong ordered, int sections)
+    {
+        int half = sections / 2;
         for (int step = 1; step < half; step++)
         {
-            int left = half - 1 - step, right = _sections - half + step;
+            int left = half - 1 - step, right = sections - half + step;
             if ((ordered >> (left + 1) & 1) == 0) ordered &= ~(1UL << left);
             if ((ordered >> (right - 1) & 1) == 0) ordered &= ~(1UL << right);
         }
@@ -297,6 +302,7 @@ public sealed class ImplementTerminal : IImplementTerminal
         _held &= ~(_told & ~wish.Open);
         ulong open = _shutFirst ? 0 : wish.Open & Mask(count) & ~_held;
         if (open != _ordered || count != _orderedCount || _again) Order(talk, open, count, now, frames);
+        else if (talk.Rest() is { } rest) frames.Add(rest);
         else if (!_followed && now - _orderedAt >= Again() || now - _orderedAt >= talk.OrderEvery)
         {
             _orderedAt = now;

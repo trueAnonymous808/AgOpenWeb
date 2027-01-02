@@ -137,5 +137,5 @@ public sealed class AgTronikProtocol : ITerminalProtocol
         return found;
     }
 
-    private TerminalAnswer Now() => new(Started: _main, Sections: (_has, _auto ? _switches & _ordered : _switches), Switches: _switches);
+    private TerminalAnswer Now() => new(Started: _main, Sections: (_has, !_main ? 0 : _auto ? _switches & _ordered : _switches), Switches: _switches);
 }
