@@ -1479,6 +1479,7 @@
   "the roll zero": "a dőlés nullázása",
   "The sensor reads {0}°.": "A szenzor most {0}°-ot mutat.",
   "The steer module isn't steering — turn on the steer switch, then try again.": "A kormánymodul nem kormányoz — kapcsold be a kormánykapcsolót, és próbáld újra.",
+  "The steer module stopped answering: check its power and network, then start the test again.": "A kormánymodul nem válaszol: ellenőrizd a tápját és a hálózatát, majd indítsd újra a tesztet.",
   "the WAS zero": "a szögszenzor nullázása",
   "The wheels did not reach the lock in the test's time.": "A kerekek a próba ideje alatt nem érték el a végállást.",
   "The wheels didn't move (start {0}°, right {1}°, left {2}°).": "A kerekek nem mozdultak (kezdet {0}°, jobb {1}°, bal {2}°).",

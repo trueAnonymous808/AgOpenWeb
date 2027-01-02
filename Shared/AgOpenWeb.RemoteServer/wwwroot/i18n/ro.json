@@ -2060,6 +2060,7 @@
   "the simulator now moves the real steering": "simulatorul mișcă acum direcția reală",
   "The steer angle signal jumps: check the plug, the cable and the sensor": "Semnalul unghiului de virare sare: verificați mufa, cablul și senzorul",
   "The steer module isn't steering — turn on the steer switch, then try again.": "Modulul de direcție nu virează — porniți comutatorul de direcție, apoi încercați din nou.",
+  "The steer module stopped answering: check its power and network, then start the test again.": "Modulul de direcție nu mai răspunde: verificați alimentarea și rețeaua, apoi porniți din nou testul.",
   "the steer wizard": "asistentul de ghidare",
   "The steer wizard takes AutoSteer off. Open it?": "Asistentul de ghidare oprește direcția automată. Îl deschideți?",
   "The steer wizard was closed": "Asistentul de ghidare a fost închis",

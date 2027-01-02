@@ -312,6 +312,7 @@ public partial class MainViewModel
         recState.IsEndOfLine = false;
         recState.IsDrivingRecordedPath = true;
         recState.CurrentPositionIndex = startIdx;
+        _replayedSections = null;
 
         // AutoSteer follows the approach, then the route, once the operator engages it on them
         // (P7). Steering on another line stops here, so it never jumps from it to the route.
@@ -413,6 +414,9 @@ public partial class MainViewModel
 
     private int _dubinsClosestIdx;
 
+    /// <summary>What the recorded path last asked of the section master; null before its first point.</summary>
+    private bool? _replayedSections;
+
     private void UpdateDubinsApproach(double vehicleE, double vehicleN, double vehicleH)
     {
         var recState = State.RecordedPath;
@@ -480,11 +484,14 @@ public partial class MainViewModel
             return;
         }
 
-        // Section control replay: match recorded section state
+        // Section control replay: the master goes with the recorded one where that changes. Put there at every fix, it came
+        // straight back on after the operator, or the GPS lost, had switched it off.
         if (closestIdx < points.Count)
         {
             bool recordedAutoState = points[closestIdx].AutoBtnState;
-            if (IsSectionMasterOn != recordedAutoState)
+            bool changed = recordedAutoState != _replayedSections;
+            _replayedSections = recordedAutoState;
+            if (changed && IsSectionMasterOn != recordedAutoState)
             {
                 ToggleSectionMasterCommand?.Execute(null);
             }

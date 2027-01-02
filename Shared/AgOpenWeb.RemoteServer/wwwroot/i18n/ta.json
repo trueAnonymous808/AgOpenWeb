@@ -2058,6 +2058,7 @@
   "the simulator now moves the real steering": "சிமுலேட்டர் இப்போது உண்மையான ஸ்டீயரிங்கை அசைக்கிறது",
   "The steer angle signal jumps: check the plug, the cable and the sensor": "ஸ்டீயர் கோண சிக்னல் தாவுகிறது: பிளக், கேபிள், சென்சார் சரிபார்க்கவும்",
   "The steer module isn't steering — turn on the steer switch, then try again.": "ஸ்டீயர் மாட்யூல் ஸ்டீயர் செய்யவில்லை — ஸ்டீயர் ஆளியை ஆன் செய்து, மீண்டும் முயலவும்.",
+  "The steer module stopped answering: check its power and network, then start the test again.": "ஸ்டீயர் மாட்யூல் பதிலளிப்பதை நிறுத்திவிட்டது: அதன் மின்சாரம், நெட்வொர்க் சரிபார்த்து, சோதனையை மீண்டும் தொடங்கவும்.",
   "the steer wizard": "ஸ்டீயர் வழிகாட்டி",
   "The steer wizard takes AutoSteer off. Open it?": "ஸ்டீயர் வழிகாட்டி AutoSteer-ஐ அணைக்கும். திறக்கவா?",
   "The steer wizard was closed": "ஸ்டீயர் வழிகாட்டி மூடப்பட்டது",

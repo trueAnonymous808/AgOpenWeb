@@ -2182,6 +2182,7 @@
   "the simulator now moves the real steering": "symulator porusza teraz prawdziwym układem kierowniczym",
   "The steer angle signal jumps: check the plug, the cable and the sensor": "Sygnał kąta skrętu skacze: sprawdź wtyczkę, przewód i czujnik",
   "The steer module isn't steering — turn on the steer switch, then try again.": "Moduł kierowania nie kieruje – włącz przycisk autoprowadzenia i spróbuj ponownie.",
+  "The steer module stopped answering: check its power and network, then start the test again.": "Moduł kierowania przestał odpowiadać: sprawdź jego zasilanie i sieć, potem uruchom test ponownie.",
   "the steer wizard": "kreator kierowania",
   "The steer wizard takes AutoSteer off. Open it?": "Kreator kierowania wyłącza autoprowadzenie. Otworzyć?",
   "The steer wizard was closed": "Kreator kierowania został zamknięty",

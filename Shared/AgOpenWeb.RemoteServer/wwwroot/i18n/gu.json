@@ -2059,6 +2059,7 @@
   "the simulator now moves the real steering": "સિમ્યુલેટર હવે સાચું સ્ટીયરિંગ ફેરવે છે",
   "The steer angle signal jumps: check the plug, the cable and the sensor": "સ્ટીયર એંગલ સિગ્નલ ઉછળે છે: પ્લગ, કેબલ અને સેન્સર તપાસો",
   "The steer module isn't steering — turn on the steer switch, then try again.": "સ્ટીયર મોડ્યુલ સ્ટીયર કરતું નથી — સ્ટીયર સ્વીચ ચાલુ કરો, પછી ફરી પ્રયાસ કરો.",
+  "The steer module stopped answering: check its power and network, then start the test again.": "સ્ટીયર મોડ્યુલે જવાબ આપવાનું બંધ કર્યું: તેનો પાવર અને નેટવર્ક તપાસો, પછી ટેસ્ટ ફરી શરૂ કરો.",
   "the steer wizard": "સ્ટીયર વિઝાર્ડ",
   "The steer wizard takes AutoSteer off. Open it?": "સ્ટીયર વિઝાર્ડ ઓટોસ્ટીયરિંગ બંધ કરે છે. ખોલવું?",
   "The steer wizard was closed": "સ્ટીયર વિઝાર્ડ બંધ થયો",

@@ -2060,6 +2060,7 @@
   "the simulator now moves the real steering": "シミュレーターが実際の操舵を動かすようになりました",
   "The steer angle signal jumps: check the plug, the cable and the sensor": "舵角信号が飛びます：コネクター、ケーブル、センサーを確認してください",
   "The steer module isn't steering — turn on the steer switch, then try again.": "ステアモジュールが操舵していません — 操舵スイッチをオンにして、もう一度お試しください。",
+  "The steer module stopped answering: check its power and network, then start the test again.": "ステアモジュールが応答しなくなりました：電源とネットワークを確認し、テストをやり直してください。",
   "the steer wizard": "操舵ウィザード",
   "The steer wizard takes AutoSteer off. Open it?": "操舵ウィザードは自動操舵をオフにします。開きますか？",
   "The steer wizard was closed": "操舵ウィザードを閉じました",

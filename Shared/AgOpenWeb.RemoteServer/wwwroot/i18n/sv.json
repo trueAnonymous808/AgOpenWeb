@@ -2059,6 +2059,7 @@
   "the simulator now moves the real steering": "simulatorn rör nu den riktiga styrningen",
   "The steer angle signal jumps: check the plug, the cable and the sensor": "Styrvinkelsignalen hoppar: kontrollera kontakten, kabeln och givaren",
   "The steer module isn't steering — turn on the steer switch, then try again.": "Styrmodulen styr inte – slå på styrbrytaren och försök igen.",
+  "The steer module stopped answering: check its power and network, then start the test again.": "Styrmodulen slutade svara: kontrollera ström och nätverk och starta sedan testet igen.",
   "the steer wizard": "styrguiden",
   "The steer wizard takes AutoSteer off. Open it?": "Styrguiden stänger av autostyrningen. Öppna den?",
   "The steer wizard was closed": "Styrguiden stängdes",

@@ -2040,6 +2040,7 @@
   "the simulator now moves the real steering": "simulaator liigutab nüüd päris rooli",
   "The steer angle signal jumps: check the plug, the cable and the sensor": "Roolinurga signaal hüppab: kontrolli pistikut, kaablit ja andurit",
   "The steer module isn't steering — turn on the steer switch, then try again.": "Roolimoodul ei rooli — lülita roolilüliti sisse ja proovi uuesti.",
+  "The steer module stopped answering: check its power and network, then start the test again.": "Roolimoodul lakkas vastamast: kontrolli selle toidet ja võrku, siis alusta testi uuesti.",
   "the steer wizard": "rooliviisard",
   "The steer wizard takes AutoSteer off. Open it?": "Rooliviisard lülitab automaatrooli välja. Kas avada?",
   "The steer wizard was closed": "Rooliviisard suleti",

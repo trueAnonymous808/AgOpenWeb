@@ -2040,6 +2040,7 @@
   "the simulator now moves the real steering": "simulátor teraz hýbe skutočným riadením",
   "The steer angle signal jumps: check the plug, the cable and the sensor": "Signál uhla riadenia skáče: skontrolujte konektor, kábel a snímač",
   "The steer module isn't steering — turn on the steer switch, then try again.": "Modul riadenia neriadi — zapnite spínač riadenia a skúste znova.",
+  "The steer module stopped answering: check its power and network, then start the test again.": "Modul riadenia prestal odpovedať: skontrolujte jeho napájanie a sieť, potom spustite test znova.",
   "the steer wizard": "sprievodca riadením",
   "The steer wizard takes AutoSteer off. Open it?": "Sprievodca riadením vypne autopilota. Otvoriť?",
   "The steer wizard was closed": "Sprievodca riadením bol zatvorený",

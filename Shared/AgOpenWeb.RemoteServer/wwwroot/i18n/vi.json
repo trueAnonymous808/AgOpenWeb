@@ -2060,6 +2060,7 @@
   "the simulator now moves the real steering": "mô phỏng giờ điều khiển lái thật",
   "The steer angle signal jumps: check the plug, the cable and the sensor": "Tín hiệu góc lái bị nhảy: kiểm tra giắc, dây cáp và cảm biến",
   "The steer module isn't steering — turn on the steer switch, then try again.": "Mô-đun lái không lái — bật công tắc lái rồi thử lại.",
+  "The steer module stopped answering: check its power and network, then start the test again.": "Mô-đun lái ngừng trả lời: kiểm tra nguồn và mạng, rồi bắt đầu lại bài thử.",
   "the steer wizard": "trình hướng dẫn lái",
   "The steer wizard takes AutoSteer off. Open it?": "Trình hướng dẫn lái sẽ tắt lái tự động. Mở không?",
   "The steer wizard was closed": "Trình hướng dẫn lái đã đóng",

@@ -2040,6 +2040,7 @@
   "the simulator now moves the real steering": "سمیلیٹر اب اصل اسٹیئرنگ ہلاتا ہے",
   "The steer angle signal jumps: check the plug, the cable and the sensor": "اسٹیئر زاویہ سگنل اچھلتا ہے: پلگ، تار اور سینسر جانچیں",
   "The steer module isn't steering — turn on the steer switch, then try again.": "اسٹیئر ماڈیول اسٹیئر نہیں کر رہا — اسٹیئر سوئچ چالو کریں، پھر دوبارہ کوشش کریں۔",
+  "The steer module stopped answering: check its power and network, then start the test again.": "اسٹیئر ماڈیول نے جواب دینا بند کر دیا: اس کی بجلی اور نیٹ ورک جانچیں، پھر ٹیسٹ دوبارہ شروع کریں۔",
   "the steer wizard": "اسٹیئر وزرڈ",
   "The steer wizard takes AutoSteer off. Open it?": "اسٹیئر وزرڈ آٹو اسٹیئر بند کر دیتا ہے۔ کھولیں؟",
   "The steer wizard was closed": "اسٹیئر وزرڈ بند ہو گیا",

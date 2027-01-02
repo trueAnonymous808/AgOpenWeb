@@ -2062,6 +2062,7 @@
   "the simulator now moves the real steering": "simulaattori liikuttaa nyt oikeaa ohjausta",
   "The steer angle signal jumps: check the plug, the cable and the sensor": "Ohjauskulman signaali hyppii: tarkista liitin, kaapeli ja anturi",
   "The steer module isn't steering — turn on the steer switch, then try again.": "Ohjausmoduuli ei ohjaa — kytke ohjauskytkin päälle ja yritä uudelleen.",
+  "The steer module stopped answering: check its power and network, then start the test again.": "Ohjausmoduuli lakkasi vastaamasta: tarkista sen virta ja verkko ja aloita testi sitten uudelleen.",
   "the steer wizard": "ohjausvelho",
   "The steer wizard takes AutoSteer off. Open it?": "Ohjausvelho kytkee automaattiohjauksen pois. Avataanko?",
   "The steer wizard was closed": "Ohjausvelho suljettiin",

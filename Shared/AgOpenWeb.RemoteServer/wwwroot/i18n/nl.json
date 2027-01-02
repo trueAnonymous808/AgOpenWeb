@@ -2225,6 +2225,7 @@
   "the simulator now moves the real steering": "de simulator beweegt nu de echte besturing",
   "The steer angle signal jumps: check the plug, the cable and the sensor": "Het stuurhoeksignaal springt: controleer de stekker, de kabel en de sensor",
   "The steer module isn't steering — turn on the steer switch, then try again.": "De stuurmodule stuurt niet — zet de stuurschakelaar aan en probeer opnieuw.",
+  "The steer module stopped answering: check its power and network, then start the test again.": "De stuurmodule antwoordt niet meer: controleer voeding en netwerk en start de test opnieuw.",
   "the steer wizard": "de stuur-wizard",
   "The steer wizard takes AutoSteer off. Open it?": "De stuur-wizard zet AutoSteer uit. Openen?",
   "The steer wizard was closed": "De stuur-wizard is gesloten",

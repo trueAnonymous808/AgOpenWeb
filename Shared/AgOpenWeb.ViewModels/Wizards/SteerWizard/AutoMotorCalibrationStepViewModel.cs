@@ -360,6 +360,7 @@ public class AutoMotorCalibrationStepViewModel : SwitchGatedWizardStep
                                / (KpRampEndInclusive - KpRampStartInclusive);
 
                     await DelayFunc(KpRampSettleMs, token);
+                    await ModuleHeardAsync(token);
 
                     var module = GetCurrentModuleData();
                     LiveSteerAngle = Math.Round(module.ActualSteerAngle, 1);
@@ -491,6 +492,13 @@ public class AutoMotorCalibrationStepViewModel : SwitchGatedWizardStep
                 return;
             }
         }
+        catch (ModuleSilentException)
+        {
+            directionConfirmed = false; // where the wheels are is not known: no driving them to centre
+            Phase = CalibrationPhase.WaitingToStart;
+            Progress = 0;
+            PhaseResult = ModuleSilentText;
+        }
         catch (OperationCanceledException)
         {
             // Cooperative cancel; the finally block restores Kp and
@@ -577,6 +585,7 @@ public class AutoMotorCalibrationStepViewModel : SwitchGatedWizardStep
         for (int waited = 0; waited < RestMaxMs; waited += RestSampleMs)
         {
             await DelayFunc(RestSampleMs, token);
+            await ModuleHeardAsync(token);
             var now = GetCurrentModuleData();
             LiveSteerAngle = Math.Round(now.ActualSteerAngle, 1);
             ReportedModulePwm = now.PwmDisplay;

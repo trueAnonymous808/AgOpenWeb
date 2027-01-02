@@ -86,6 +86,36 @@ public abstract class SwitchGatedWizardStep : WizardStepViewModel
     /// <summary>Live WAS angle; steps with an injectable reader override this.</summary>
     protected virtual double CurrentWasAngle => CurrentModuleData.ActualSteerAngle;
 
+    /// <summary>A last answer older than this is no reading: the module keeps its value while it says nothing.</summary>
+    internal static readonly TimeSpan ReadingFresh = TimeSpan.FromMilliseconds(300);
+    /// <summary>A module silent this long (unplugged, restarted) ends a test.</summary>
+    internal static readonly TimeSpan ModuleSilent = TimeSpan.FromSeconds(1);
+    internal const string ModuleSilentText =
+        "The steer module stopped answering: check its power and network, then start the test again.";
+
+    /// <summary>The clock the module's silence is told by; tests set it.</summary>
+    internal Func<DateTime> UtcNow { get; set; } = () => DateTime.UtcNow;
+
+    private TimeSpan Silence =>
+        AutoSteerService?.LastSteerDataUtc is { } at && at != DateTime.MinValue ? UtcNow() - at : TimeSpan.Zero;
+
+    /// <summary>
+    /// Before each reading a test measures by: waits over a short silence of the module, and after
+    /// <see cref="ModuleSilent"/> throws <see cref="ModuleSilentException"/>. Its last answer was read again and again:
+    /// wheels on their way counted as stopped at the lock, and the motor's gain went on up.
+    /// </summary>
+    protected async Task ModuleHeardAsync(CancellationToken token)
+    {
+        while (Silence > ReadingFresh)
+        {
+            if (Silence > ModuleSilent)
+                throw new ModuleSilentException();
+            await DelayFunc(ArmPollMs, token);
+        }
+    }
+
+    protected sealed class ModuleSilentException : Exception;
+
     /// <summary>PGN 253 says the module isn't steering (steer switch off / not armed).</summary>
     private bool ModuleNotSteering => CurrentModuleData.SteerSwitchActive;
 

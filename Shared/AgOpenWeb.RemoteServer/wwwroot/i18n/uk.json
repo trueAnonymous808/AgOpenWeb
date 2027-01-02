@@ -2059,6 +2059,7 @@
   "the simulator now moves the real steering": "симулятор тепер рухає справжнє кермо",
   "The steer angle signal jumps: check the plug, the cable and the sensor": "Сигнал кута коліс стрибає: перевірте роз'єм, кабель і датчик",
   "The steer module isn't steering — turn on the steer switch, then try again.": "Модуль керування не кермує — увімкніть перемикач керма й спробуйте знову.",
+  "The steer module stopped answering: check its power and network, then start the test again.": "Модуль керування перестав відповідати: перевірте його живлення й мережу, потім запустіть тест знову.",
   "the steer wizard": "майстер керування",
   "The steer wizard takes AutoSteer off. Open it?": "Майстер керування вимикає автокерування. Відкрити?",
   "The steer wizard was closed": "Майстер керування було закрито",

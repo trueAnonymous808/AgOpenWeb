@@ -2060,6 +2060,7 @@
   "the simulator now moves the real steering": "simülatör artık gerçek direksiyonu hareket ettiriyor",
   "The steer angle signal jumps: check the plug, the cable and the sensor": "Direksiyon açı sinyali sıçrıyor: fişi, kabloyu ve sensörü kontrol edin",
   "The steer module isn't steering — turn on the steer switch, then try again.": "Direksiyon modülü yönlendirmiyor — direksiyon anahtarını açıp yeniden deneyin.",
+  "The steer module stopped answering: check its power and network, then start the test again.": "Direksiyon modülü yanıt vermeyi kesti: beslemesini ve ağını kontrol edin, sonra testi yeniden başlatın.",
   "the steer wizard": "direksiyon sihirbazı",
   "The steer wizard takes AutoSteer off. Open it?": "Direksiyon sihirbazı otomatik direksiyonu kapatır. Açılsın mı?",
   "The steer wizard was closed": "Direksiyon sihirbazı kapatıldı",

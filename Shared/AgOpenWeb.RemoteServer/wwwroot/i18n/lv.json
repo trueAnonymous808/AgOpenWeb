@@ -2183,6 +2183,7 @@
   "the simulator now moves the real steering": "simulators tagad kustina īsto stūrēšanu",
   "The steer angle signal jumps: check the plug, the cable and the sensor": "Stūrēšanas leņķa signāls lēkā: pārbaudiet spraudni, kabeli un sensoru",
   "The steer module isn't steering — turn on the steer switch, then try again.": "Stūrēšanas modulis nestūrē — ieslēdziet stūrēšanas slēdzi un mēģiniet vēlreiz.",
+  "The steer module stopped answering: check its power and network, then start the test again.": "Stūrēšanas modulis pārstāja atbildēt: pārbaudiet tā barošanu un tīklu, tad sāciet testu no jauna.",
   "the steer wizard": "stūrēšanas vednis",
   "The steer wizard takes AutoSteer off. Open it?": "Stūrēšanas vednis izslēdz autostūrēšanu. Atvērt?",
   "The steer wizard was closed": "Stūrēšanas vednis tika aizvērts",

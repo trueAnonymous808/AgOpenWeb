@@ -2213,6 +2213,7 @@
   "the simulator now moves the real steering": "der Simulator bewegt jetzt die echte Lenkung",
   "The steer angle signal jumps: check the plug, the cable and the sensor": "Lenkwinkelsignal springt: Stecker, Kabel und Sensor prüfen",
   "The steer module isn't steering — turn on the steer switch, then try again.": "Das Lenkmodul lenkt nicht — Lenkschalter einschalten, dann erneut versuchen.",
+  "The steer module stopped answering: check its power and network, then start the test again.": "Das Lenkmodul antwortet nicht mehr: Strom und Netzwerk prüfen, dann den Test neu starten.",
   "the steer wizard": "der Lenkassistent",
   "The steer wizard takes AutoSteer off. Open it?": "Der Lenkassistent schaltet die autom. Lenkung aus. Öffnen?",
   "The steering answers slowly: check the hydraulics or the motor": "Die Lenkung reagiert langsam: Hydraulik oder Motor prüfen",

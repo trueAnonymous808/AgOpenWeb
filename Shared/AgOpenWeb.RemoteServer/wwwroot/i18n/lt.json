@@ -2197,6 +2197,7 @@
   "the simulator now moves the real steering": "simuliatorius dabar judina tikrą vairą",
   "The steer angle signal jumps: check the plug, the cable and the sensor": "Rato kampo signalas šokinėja: patikrinkite kištuką, kabelį ir jutiklį",
   "The steer module isn't steering — turn on the steer switch, then try again.": "Vairavimo modulis nevairuoja — įjunkite vairavimo jungiklį ir bandykite dar kartą.",
+  "The steer module stopped answering: check its power and network, then start the test again.": "Vairavimo modulis nustojo atsakyti: patikrinkite jo maitinimą ir tinklą, tada pradėkite testą iš naujo.",
   "the steer wizard": "vairavimo vedlys",
   "The steer wizard takes AutoSteer off. Open it?": "Vairavimo vedlys išjungia automatinį vairavimą. Atverti?",
   "The steer wizard was closed": "Vairavimo vedlys buvo uždarytas",

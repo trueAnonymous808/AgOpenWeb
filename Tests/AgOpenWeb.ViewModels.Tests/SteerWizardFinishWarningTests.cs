@@ -132,6 +132,7 @@ public class SteerWizardFinishWarningTests
         var step = new AutoMotorCalibrationStepViewModel(cfg, new InlineUiDispatcher(), sim.Service);
         step.DelayFunc = (ms, _) => { sim.Advance(ms); return Task.CompletedTask; };
         step.ReadModuleData = () => sim.Data;
+        step.UtcNow = () => sim.Utc;
 
         await step.RunKpRampAsync();
 

@@ -2059,6 +2059,7 @@
   "the simulator now moves the real steering": "模拟器现在驱动实车转向",
   "The steer angle signal jumps: check the plug, the cable and the sensor": "转向角信号跳变：请检查插头、线缆和传感器",
   "The steer module isn't steering — turn on the steer switch, then try again.": "转向模块未在转向 — 请打开转向开关后重试。",
+  "The steer module stopped answering: check its power and network, then start the test again.": "转向模块停止应答：请检查其供电和网络，然后重新开始测试。",
   "the steer wizard": "转向向导",
   "The steer wizard takes AutoSteer off. Open it?": "转向向导会关闭自动转向。要打开吗？",
   "The steer wizard was closed": "转向向导已关闭",

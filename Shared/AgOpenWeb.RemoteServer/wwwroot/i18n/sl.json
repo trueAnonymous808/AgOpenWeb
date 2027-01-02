@@ -2040,6 +2040,7 @@
   "the simulator now moves the real steering": "simulator zdaj premika pravo krmilje",
   "The steer angle signal jumps: check the plug, the cable and the sensor": "Signal kota koles skače: preverite vtič, kabel in senzor",
   "The steer module isn't steering — turn on the steer switch, then try again.": "Krmilni modul ne krmili — vklopite stikalo krmiljenja in poskusite znova.",
+  "The steer module stopped answering: check its power and network, then start the test again.": "Krmilni modul se je nehal odzivati: preverite napajanje in omrežje, nato znova zaženite preizkus.",
   "the steer wizard": "čarovnik za krmiljenje",
   "The steer wizard takes AutoSteer off. Open it?": "Čarovnik za krmiljenje izklopi samodejno krmiljenje. Ga odprem?",
   "The steer wizard was closed": "Čarovnik za krmiljenje je bil zaprt",

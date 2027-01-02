@@ -2057,6 +2057,7 @@
   "the simulator now moves the real steering": "il simulatore ora muove lo sterzo reale",
   "The steer angle signal jumps: check the plug, the cable and the sensor": "Il segnale dell'angolo sterzo salta: controlla connettore, cavo e sensore",
   "The steer module isn't steering — turn on the steer switch, then try again.": "Il modulo sterzo non sta sterzando: accendi l'interruttore sterzo, poi riprova.",
+  "The steer module stopped answering: check its power and network, then start the test again.": "Il modulo sterzo ha smesso di rispondere: controlla alimentazione e rete, poi riavvia la prova.",
   "the steer wizard": "la procedura guidata sterzo",
   "The steer wizard takes AutoSteer off. Open it?": "La procedura guidata sterzo spegne la guida automatica. Aprirla?",
   "The steer wizard was closed": "La procedura guidata sterzo è stata chiusa",

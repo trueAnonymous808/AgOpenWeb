@@ -48,7 +48,8 @@ public class SteerWizardMotorDirectionTests
     {
         var step = new AutoMotorCalibrationStepViewModel(Config(), new InlineUiDispatcher(), sim.Service);
         step.DelayFunc = (ms, _) => { sim.Advance(ms); return Task.CompletedTask; };
-        step.ReadModuleData = () => sim.Data;
+        step.ReadModuleData = () => sim.Answer;
+        step.UtcNow = () => sim.Utc;
         return step;
     }
 
@@ -56,8 +57,49 @@ public class SteerWizardMotorDirectionTests
     {
         var step = new MaxSteeringAngleStepViewModel(Config(), new InlineUiDispatcher(), sim.Service);
         step.DelayFunc = (ms, _) => { sim.Advance(ms); return Task.CompletedTask; };
-        step.ReadWasAngle = () => sim.Angle;
+        step.ReadWasAngle = () => sim.Answer.ActualSteerAngle;
+        step.UtcNow = () => sim.Utc;
         return step;
+    }
+
+    /// <summary>The last answer of a module gone silent was read again and again, and five equal readings are the lock: 0.9 s of
+    /// silence at 21 degrees of 36 set the maximum angle to 18.</summary>
+    [Test]
+    public async Task Max_angle_test_does_not_take_a_silent_module_for_the_lock()
+    {
+        int before = ConfigurationStore.Instance.Vehicle.MaxSteerAngle is var m ? (int)m : 0;
+        var sim = new SimulatedSteer { LockDeg = 36, Silent = (21, 900) };
+        var step = MaxStep(sim);
+        await step.RunMaxAngleMeasurementAsync();
+        Assert.That(step.DetectedMaxAngleRight, Is.EqualTo(36).Within(0.5), step.PhaseResult);
+        Assert.That(step.MaxSteerAngle, Is.EqualTo(32));
+
+        sim = new SimulatedSteer { LockDeg = 36, Silent = (21, 60_000) };
+        step = MaxStep(sim);
+        await step.RunMaxAngleMeasurementAsync();
+        Assert.That(step.CalibrationCompleted, Is.False);
+        Assert.That(step.PhaseResult, Is.EqualTo(SwitchGatedWizardStep.ModuleSilentText + " Max steer angle not changed."));
+        Assert.That(step.Phase, Is.EqualTo(MaxSteeringAnglePhase.WaitingToStart));
+        Assert.That(sim.FreeDrive, Is.False, "let go, where the wheels are");
+        Assert.That((int)ConfigurationStore.Instance.Vehicle.MaxSteerAngle, Is.EqualTo(before));
+    }
+
+    /// <summary>The gain went on up while nothing answered.</summary>
+    [Test]
+    public async Task Motor_test_stops_when_the_module_goes_silent_and_gives_the_gain_back()
+    {
+        var sim = new SimulatedSteer { Silent = (0.2, 60_000) };
+        var step = MotorStep(sim);
+        int highest = 0;
+        step.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(step.CurrentKp)) highest = Math.Max(highest, step.CurrentKp); };
+
+        await step.RunKpRampAsync();
+
+        Assert.That(step.PhaseResult, Is.EqualTo(SwitchGatedWizardStep.ModuleSilentText));
+        Assert.That(sim.FreeDrive, Is.False);
+        Assert.That(sim.MaxAngle, Is.LessThan(8), "the nudge at most");
+        Assert.That(highest, Is.LessThan(30));
+        Assert.That(ConfigurationStore.Instance.AutoSteer.ProportionalGain, Is.EqualTo(50), "the operator's own again");
     }
 
     [Test]
@@ -227,7 +269,8 @@ internal sealed class SimulatedSteer
             OnSetAngle?.Invoke(SetPoint);
         });
         Service.IsInFreeDriveMode.Returns(_ => FreeDrive);
-        Service.LastSteerData.Returns(_ => Data);
+        Service.LastSteerData.Returns(_ => Answer);
+        Service.LastSteerDataUtc.Returns(_ => _answerUtc);
         var a = ConfigurationStore.Instance.AutoSteer;
         _sent.Add((-1000, a.ProportionalGain, a.MinPwm, a.MaxPwm, a.InvertMotor)); // the module's settings at the start
     }
@@ -239,6 +282,23 @@ internal sealed class SimulatedSteer
         PwmDisplay = (byte)Math.Min(255, Math.Abs(_pwm)),
         SteerSwitchActive = !FreeDrive,
     };
+
+    /// <summary>The module says nothing (its plug loose, restarting) from the moment the wheels pass this angle, for so long.</summary>
+    public (double AtDeg, int ForMs)? Silent { get; init; }
+    private long _silentUntil = -1;
+
+    /// <summary>The last answer the program has, and when it came.</summary>
+    public SteerModuleData Answer => _answerUtc == Utc ? Data : _answer;
+    public DateTime Utc => new DateTime(2026, 5, 1, 8, 0, 0, DateTimeKind.Utc).AddMilliseconds(_now);
+    private SteerModuleData _answer = SteerModuleData.Empty;
+    private DateTime _answerUtc = new(2026, 5, 1, 8, 0, 0, DateTimeKind.Utc);
+
+    private void Say()
+    {
+        if (Silent is { } s && _silentUntil < 0 && Angle >= s.AtDeg) _silentUntil = _now + s.ForMs;
+        if (_now < _silentUntil) return;
+        (_answer, _answerUtc) = (Data, Utc);
+    }
 
     public double MaxDistanceFrom(double deg) => Math.Max(Math.Abs(MaxAngle - deg), Math.Abs(MinAngle - deg));
 
@@ -285,5 +345,6 @@ internal sealed class SimulatedSteer
         }
         MinAngle = Math.Min(MinAngle, Angle);
         MaxAngle = Math.Max(MaxAngle, Angle);
+        Say();
     }
 }

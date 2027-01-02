@@ -2165,6 +2165,7 @@
   "the simulator now moves the real steering": "the simulator now moves the real steering",
   "The steer angle signal jumps: check the plug, the cable and the sensor": "The steer angle signal jumps: check the plug, the cable and the sensor",
   "The steer module isn't steering — turn on the steer switch, then try again.": "The steer module isn't steering — turn on the steer switch, then try again.",
+  "The steer module stopped answering: check its power and network, then start the test again.": "The steer module stopped answering: check its power and network, then start the test again.",
   "the steer wizard": "the steer wizard",
   "The steer wizard takes AutoSteer off. Open it?": "The steer wizard takes AutoSteer off. Open it?",
   "The steer wizard was closed": "The steer wizard was closed",

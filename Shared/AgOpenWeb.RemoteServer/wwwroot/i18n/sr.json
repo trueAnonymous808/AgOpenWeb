@@ -2059,6 +2059,7 @@
   "the simulator now moves the real steering": "simulator sada pomera pravo upravljanje",
   "The steer angle signal jumps: check the plug, the cable and the sensor": "Signal ugla točkova skače: proverite konektor, kabl i senzor",
   "The steer module isn't steering — turn on the steer switch, then try again.": "Modul autopilota ne upravlja — uključite prekidač upravljanja, pa pokušajte ponovo.",
+  "The steer module stopped answering: check its power and network, then start the test again.": "Modul autopilota je prestao da odgovara: proverite napajanje i mrežu, pa ponovo pokrenite test.",
   "the steer wizard": "pomoćnik upravljanja",
   "The steer wizard takes AutoSteer off. Open it?": "Pomoćnik upravljanja isključuje autopilot. Otvoriti ga?",
   "The steer wizard was closed": "Pomoćnik upravljanja je zatvoren",

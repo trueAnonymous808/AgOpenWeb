@@ -101,6 +101,8 @@ public partial class MainViewModel
             ToggleAutoSteerCommand.Execute(offReason);
             off.Add("AutoSteer");
         }
+        // A recorded path being played switches the sections as they were recorded: on again with nobody at the screen.
+        if (work && State.RecordedPath.IsDrivingRecordedPath) StopDrivingRecordedPath();
         bool sections = work && (IsManualSectionMode || IsSectionMasterOn);
         if (work && IsManualSectionMode && ToggleManualModeCommand?.CanExecute(null) == true)
             ToggleManualModeCommand.Execute(null);

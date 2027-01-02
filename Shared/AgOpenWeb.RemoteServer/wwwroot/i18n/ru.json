@@ -2080,6 +2080,7 @@
   "the simulator now moves the real steering": "симулятор теперь двигает настоящий руль",
   "The steer angle signal jumps: check the plug, the cable and the sensor": "Сигнал угла колёс скачет: проверьте разъём, кабель и датчик",
   "The steer module isn't steering — turn on the steer switch, then try again.": "Модуль руления не рулит — включите выключатель руления и повторите.",
+  "The steer module stopped answering: check its power and network, then start the test again.": "Модуль руления перестал отвечать: проверьте его питание и сеть, затем запустите тест снова.",
   "the steer wizard": "мастер руля",
   "The steer wizard takes AutoSteer off. Open it?": "Мастер руля выключает автопилот. Открыть?",
   "The steer wizard was closed": "Мастер руля закрыт",

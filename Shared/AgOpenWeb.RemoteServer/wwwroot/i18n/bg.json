@@ -2058,6 +2058,7 @@
   "the simulator now moves the real steering": "симулаторът сега движи истинското управление",
   "The steer angle signal jumps: check the plug, the cable and the sensor": "Сигналът за ъгъла скача: проверете щепсела, кабела и сензора",
   "The steer module isn't steering — turn on the steer switch, then try again.": "Модулът за управление не управлява — включете ключа за управление и опитайте пак.",
+  "The steer module stopped answering: check its power and network, then start the test again.": "Модулът за управление спря да отговаря: проверете захранването и мрежата му, после стартирайте теста отново.",
   "the steer wizard": "съветника за управление",
   "The steer wizard takes AutoSteer off. Open it?": "Съветникът за управление изключва автоуправлението. Да се отвори ли?",
   "The steer wizard was closed": "Съветникът за управление беше затворен",

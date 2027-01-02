@@ -223,7 +223,7 @@ public class MaxSteeringAngleStepViewModel : SwitchGatedWizardStep
         double startAngle = CurrentWasAngle;
         Progress = 0;
         PhaseResult = "";
-        bool wrongWay = false;
+        bool wrongWay = false, silent = false;
 
         try
         {
@@ -308,13 +308,20 @@ public class MaxSteeringAngleStepViewModel : SwitchGatedWizardStep
                 $"Left max: {DetectedMaxAngleLeft:F1}\n" +
                 $"Max steer angle (raw WAS): {MaxSteerAngle}";
         }
+        catch (ModuleSilentException)
+        {
+            silent = true;
+            Phase = MaxSteeringAnglePhase.WaitingToStart;
+            Progress = 0;
+            PhaseResult = ModuleSilentText + " Max steer angle not changed.";
+        }
         catch (OperationCanceledException)
         {
             // finally restores free-drive state.
         }
         finally
         {
-            await EndFreeDriveAsync(centre: !wrongWay);
+            await EndFreeDriveAsync(centre: !wrongWay && !silent);
         }
     }
 
@@ -343,6 +350,7 @@ public class MaxSteeringAngleStepViewModel : SwitchGatedWizardStep
             token.ThrowIfCancellationRequested();
             await DelayFunc(PollIntervalMs, token);
             elapsed += PollIntervalMs;
+            await ModuleHeardAsync(token);
 
             double sample = CurrentWasAngle;
             LiveSteerAngle = Math.Round(sample, 1);

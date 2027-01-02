@@ -54,4 +54,66 @@ public class RecordedPathAutoSteerTests
         Assert.That(vm.IsAutoSteerAvailable, Is.False, "no track, no route");
         b.GpsPipelineService.Received().SetRecordedPathGuidance(null, null, 0);
     }
+
+    /// <summary>On the route itself: sections recorded on from 20 m to 60 m, off to 90 m and on again from there.</summary>
+    private static (MainViewModel vm, MainViewModelBuilder b) OnTheRoute()
+    {
+        var (vm, b) = Playing();
+        var r = vm.State.RecordedPath;
+        for (int i = 80; i < 140; i++) r.RecordedPoints[i] = new RecPathPoint(0, 20 + i * 0.5, 0, 8, false);
+        (r.IsFollowingDubinsToPath, r.IsFollowingRecPath) = (false, true);
+        return (vm, b);
+    }
+
+    private static void Drive(MainViewModel vm, double from, double to)
+    {
+        for (double n = from; n <= to; n += 0.5) { vm.State.Vehicle.Northing = n; vm.UpdateRecordedPathPlayback(); }
+    }
+
+    [Test]
+    public void The_sections_follow_the_recorded_ones_where_those_change()
+    {
+        var (vm, _) = OnTheRoute();
+        Drive(vm, 20, 30);
+        Assert.That(vm.IsSectionMasterOn, Is.True);
+        Drive(vm, 30, 65);
+        Assert.That(vm.IsSectionMasterOn, Is.False);
+        Drive(vm, 65, 95);
+        Assert.That(vm.IsSectionMasterOn, Is.True);
+    }
+
+    /// <summary>Switched off by the operator, or as the GPS was lost, the sections came on again at the next fix.</summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Sections_switched_off_while_a_route_plays_stay_off_until_the_recorded_ones_change(bool gpsLost)
+    {
+        var (vm, _) = OnTheRoute();
+        vm.IsSimulatorEnabled = false;
+        Drive(vm, 20, 30);
+        if (gpsLost) GpsLostTests.Silent(vm, new DateTime(2026, 5, 1, 8, 0, 0), 2500);
+        else vm.ToggleSectionMasterCommand!.Execute(null);
+        Assert.That(vm.IsSectionMasterOn, Is.False);
+        Drive(vm, 30.5, 55);
+        Assert.That(vm.IsSectionMasterOn, Is.False, "not by itself");
+        Drive(vm, 55, 95);
+        Assert.That(vm.IsSectionMasterOn, Is.True, "where it was switched on as it was recorded");
+    }
+
+    /// <summary>The last screen gone: the sections went off, and on again at the next fix, with nobody to stop them.</summary>
+    [Test]
+    public void With_control_ended_the_route_stops_and_the_sections_stay_off()
+    {
+        var (vm, _) = OnTheRoute();
+        Drive(vm, 20, 30);
+        vm.ToggleAutoSteerCommand!.Execute(null);
+        vm.OnBrowserControlEnded("the screen in control was closed", involuntary: true);
+        Drive(vm, 30.5, 110);
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.State.RecordedPath.IsDrivingRecordedPath, Is.False);
+            Assert.That(vm.IsAutoSteerEngaged, Is.False);
+            Assert.That(vm.IsSectionMasterOn, Is.False);
+            Assert.That(vm.ControlLostNotice, Does.StartWith("AutoSteer and the sections turned off at"));
+        });
+    }
 }

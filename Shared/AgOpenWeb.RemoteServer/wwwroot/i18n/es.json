@@ -2073,6 +2073,7 @@
   "the simulator now moves the real steering": "el simulador ahora mueve la dirección real",
   "The steer angle signal jumps: check the plug, the cable and the sensor": "La señal del ángulo de dirección da saltos: revisa el conector, el cable y el sensor",
   "The steer module isn't steering — turn on the steer switch, then try again.": "El módulo de autoguiado no dirige: activa el interruptor de guiado y prueba de nuevo.",
+  "The steer module stopped answering: check its power and network, then start the test again.": "El módulo de autoguiado dejó de responder: revisa su alimentación y red, y luego inicia la prueba otra vez.",
   "the steer wizard": "el asistente de dirección",
   "The steer wizard takes AutoSteer off. Open it?": "El asistente de dirección apaga el autoguiado. ¿Abrirlo?",
   "The steer wizard was closed": "Se cerró el asistente de dirección",
