@@ -192,4 +192,33 @@ public class GpsLostTests
         Assert.That(vm.IsAutoSteerEngaged, Is.False);
         Assert.That(told, Has.Some.EqualTo("AutoSteer off: the receiver sees no satellites"));
     }
+
+    /// <summary>Pressed with no position coming, AutoSteer went on: the module was told to steer until the check on fresh
+    /// guidance took it off a second later.</summary>
+    [TestCase(false, "AutoSteer not available - no position from the receiver")]
+    [TestCase(true, "AutoSteer not available - the receiver sees no satellites")]
+    public void With_no_position_AutoSteer_does_not_go_on_and_says_why(bool blind, string why)
+    {
+        var b = new MainViewModelBuilder();
+        var vm = b.Build();
+        vm.IsAutoSteerAvailable = true;
+        var told = new List<string>();
+        vm.FailureReported += told.Add;
+        b.GpsService.HasNoPosition.Returns(blind);
+        b.GpsService.IsPositionStale.Returns(true);
+
+        vm.ToggleAutoSteerCommand!.Execute(null);
+
+        Assert.That(vm.IsAutoSteerEngaged, Is.False);
+        Assert.That(told, Is.EqualTo(new[] { why }));
+        b.AutoSteerService.DidNotReceive().Engage();
+
+        b.GpsService.IsPositionStale.Returns(false);
+        vm.ToggleAutoSteerCommand.Execute(null);
+        Assert.That(vm.IsAutoSteerEngaged, Is.True);
+
+        b.GpsService.IsPositionStale.Returns(true);
+        vm.ToggleAutoSteerCommand.Execute(null);
+        Assert.That(vm.IsAutoSteerEngaged, Is.False, "off always, position or not");
+    }
 }

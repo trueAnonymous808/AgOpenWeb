@@ -137,6 +137,38 @@ public class WorkSwitchTests
         Assert.That(_vm.IsManualSectionMode, Is.False, "the implement lifted");
     }
 
+    /// <summary>The steer switch put on with no position coming is refused then, and not taken by itself as the GPS comes back.
+    /// The sections that follow the steer switch stay off with it.</summary>
+    [Test]
+    public void A_steer_switch_put_on_with_no_position_is_refused_then_and_not_taken_as_the_GPS_comes_back()
+    {
+        ConfigurationStore.Instance.AutoSteer.ExternalEnable = 1;
+        ConfigurationStore.Instance.Tool.IsSteerSwitchEnabled = true;
+        WithTrack();
+        _vm.IsSimulatorEnabled = false;
+        var told = new List<string>();
+        _vm.FailureReported += told.Add;
+        ModuleSteering(false);
+
+        _builder.GpsService.IsPositionStale.Returns(true);
+        var t = new DateTime(2026, 5, 1, 8, 0, 0);
+        _builder.AutoSteerService.LastSteerData.Returns(new SteerModuleData(
+            ActualSteerAngle: 0, ImuHeading: 0, ImuRoll: 0, WorkSwitchActive: false,
+            SteerSwitchActive: false, RemoteButtonPressed: false, VwasFusionActive: false, PwmDisplay: 0));
+        for (int i = 0; i < 15; i++) _vm.UpdateGpsLost(false, t = t.AddMilliseconds(100));
+        Assert.That(_vm.IsAutoSteerEngaged, Is.False);
+        Assert.That(_vm.IsSectionMasterOn, Is.False, "its sections neither");
+        Assert.That(told.Where(m => m.StartsWith("AutoSteer")),
+            Is.EqualTo(new[] { "AutoSteer not available - no position from the receiver" }), "at once, and once");
+
+        _builder.GpsService.IsPositionStale.Returns(false);
+        ModuleSteering(true);
+        Assert.That(_vm.IsAutoSteerEngaged, Is.False, "the GPS is back: not by itself");
+        ModuleSteering(false);
+        ModuleSteering(true);
+        Assert.That(_vm.IsAutoSteerEngaged, Is.True, "off and on again: the driver's");
+    }
+
     [Test]
     public void WorkSwitch_Disabled_DoesNothing()
     {

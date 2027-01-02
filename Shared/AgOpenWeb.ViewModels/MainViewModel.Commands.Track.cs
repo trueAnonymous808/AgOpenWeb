@@ -782,6 +782,16 @@ public partial class MainViewModel
                 return;
             }
 
+            // With no position there is nothing to steer by: it went on all the same, and the module was told to
+            // steer until the check on fresh guidance took it off a second later.
+            if (!IsAutoSteerEngaged && _gpsService.IsPositionStale)
+            {
+                ReportFailure(_gpsService.HasNoPosition
+                    ? "AutoSteer not available - the receiver sees no satellites"
+                    : "AutoSteer not available - no position from the receiver");
+                return;
+            }
+
             // A dual heading that doesn't match the way the tractor moves: guidance would steer
             // for a tractor driving across its line (offset 90° out), or backwards along it
             // (180° out, which reads as reversing). Engaging while really reversing isn't needed:

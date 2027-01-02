@@ -202,6 +202,7 @@ NOTICE_FILES = {
     "AgOpenWeb.Services/DataQuality/FixRateSensor.cs": r"^(?:Set the|at the|only)",
     "AgOpenWeb.Services/DataQuality/FixTimeSensor.cs": r"^(?:Use one|in order again)|the same position",
     "AgOpenWeb.Services/DataQuality/RefusedSentenceSensor.cs": r"^Check the|again$|not used$",
+    "AgOpenWeb.Services/DataQuality/RefusedMessageSensor.cs": r"^Check what|again$|not used, the last",
     "AgOpenWeb.Services/DataQuality/StreamQualityMonitor.cs": r"^(?:Check the|arriving)",
     "AgOpenWeb.Services/Gps/GpsSentenceMonitor.cs": r"^GPS (?:position|sentences)",   # the sensors' names
     "AgOpenWeb.Services/UdpCommunicationService.cs": r" data \(PGN",
