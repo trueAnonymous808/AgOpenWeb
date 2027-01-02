@@ -244,6 +244,9 @@ function vtHit(items, x, y) {
 // key and ends it if control goes. The nav button shows once there is something to connect to (a
 // connection set up, or a gateway found on the network); until then the way in is AgIO's ISOBUS
 // window (Vt.open), so nobody without ISOBUS has a button that does nothing.
+// An implement whose terminal is on a serial cable is one more implement of the first card: chosen
+// in the same box, its screen drawn here in the browser (js/terminal-card.js). Without ISOBUS it is
+// all the card shows.
 const Vt = (() => {
   const navBtn = document.getElementById('ln-vt'), tpl = document.getElementById('vt-card-tpl');
   const SIZES = [320, 400, 480, 600];
@@ -251,6 +254,35 @@ const Vt = (() => {
   let link = null, session = -1, images = new VtImages(); // picture ids are unique across terminals
   let audioCtx = null;
   const terms = []; // one per terminal: its card and what it shows
+  // Which of the two the first card shows when there is an implement on a serial cable: that one, unless ISOBUS was chosen.
+  const PAGE_KEY = 'vt.page', SERIAL = 'serial', ISOBUS = 'isobus';
+  let page = SERIAL, hadSerial = false;
+  try { if (localStorage.getItem(PAGE_KEY) === ISOBUS) page = ISOBUS; } catch (_) {}
+  const keepPage = to => { page = to; try { localStorage.setItem(PAGE_KEY, to); } catch (_) {} };
+  // Something of ISOBUS to show or to connect to.
+  const isobus = () => !document.body.classList.contains('fs-no-vt') && !!link && (link.state !== 'off' || (link.gateways || []).length > 0);
+  const serialShown = () => TerminalCard.here() && page === SERIAL;
+
+  function renderNav() {
+    const here = TerminalCard.here(), some = here || isobus();
+    navBtn.style.display = some ? '' : 'none';
+    document.body.classList.toggle('vt-idle', !some); // and no choice of where the cards go (css/base.css)
+    document.body.classList.toggle('has-terminal', here);
+    navBtn.classList.toggle('active', terms.some(term => term.open()));
+  }
+
+  // The implement on the serial cable came, went, was named or fell silent.
+  function serial() {
+    const here = TerminalCard.here();
+    if (here && !hadSerial) {
+      if (!terms.length) setCount(1);
+      if (terms[0].open() && terms[0].hasScreen()) page = ISOBUS; // not out of the operator's hand
+    }
+    if (!here && hadSerial && terms[0] && terms[0].open() && !isobus()) terms[0].setOpen(false);
+    hadSerial = here;
+    renderNav();
+    if (terms[0]) terms[0].render();
+  }
 
   // The cards to show: the link's count (one while there is no link, for the gateway editor).
   // The cards added after this browser's Connect open with the card it was pressed on.
@@ -272,9 +304,6 @@ const Vt = (() => {
         for (const term of terms) term.reset();
       }
       link = m;
-      const some = m.state !== 'off' || (m.gateways || []).length > 0;
-      navBtn.style.display = some ? '' : 'none';
-      document.body.classList.toggle('vt-idle', !some); // and no choice of where the cards go (css/base.css)
       setCount(m.state === 'off' ? 1 : Math.max(1, Math.min(4, m.count || 1)));
       if (m.state !== 'off') openAdded = false;
       render();
@@ -286,7 +315,7 @@ const Vt = (() => {
   function image(id, w, h, rgba) { images.add(id, w, h, rgba); }
 
   function render() {
-    navBtn.classList.toggle('active', terms.some(term => term.open()));
+    renderNav();
     for (const term of terms) term.render();
   }
 
@@ -294,6 +323,7 @@ const Vt = (() => {
   navBtn.addEventListener('pointerdown', e => {
     e.preventDefault(); e.stopPropagation();
     const any = terms.some(term => term.open());
+    if (!any && !isobus()) page = SERIAL; // opened from AgIO to connect and nothing connected: back to what there is
     for (const term of terms) term.setOpen(!any);
   });
 
@@ -324,18 +354,21 @@ const Vt = (() => {
     const maskCv = q('.vt-mask'), mctx = maskCv.getContext('2d');
     const keysEl = q('.vt-keys'), msgEl = q('.vt-msg'), editEl = q('.vt-edit'), wsSel = q('.vt-ws');
     const dot = q('.vt-dot'), nameEl = q('.vt-name'), identEl = q('.vt-ident');
+    const stateEl = q('.vt-state'), onSerial = () => index === 0 && serialShown();
     const alarmEl = q('.vt-alarm'), alarmText = q('.vt-alarm-text'), alarmBtn = q('.vt-alarm-show');
     const sizeKey = 'vt.size' + (index ? '.' + index : '');
     let screen = null, edit = null, workingSets = null, alarms = [];
     let keyPage = 0, showGateway = false, selecting = null, sizeIx = 1, identTimer = null;
     try { sizeIx = SIZES.indexOf(+localStorage.getItem(sizeKey)); if (sizeIx < 0) sizeIx = 1; } catch (_) {}
     card.style.setProperty('--vt', SIZES[sizeIx] + 'px');
+    if (!index) { TerminalCard.mount(card, q('.vt-body')); TerminalCard.sized(sizeIx); }
     // In the card pane the mask is the largest square that fits beside its soft key columns
     // (a third of the mask wide) under the header.
     const pc = CardPane.track(card, {
       name: () => tr('VT {n}', { n: index + 1 }),
       isOpen: () => card.style.display !== 'none',
       fit(w, h) {
+        if (!index) TerminalCard.fit(w, h);
         if (w == null) { card.style.setProperty('--vt', SIZES[sizeIx] + 'px'); return; }
         const hdr = card.querySelector('.chart-hdr').offsetHeight || 30;
         card.style.setProperty('--vt', Math.max(120, Math.floor(Math.min((w - 12) * 3 / 4, h - hdr - 12))) + 'px');
@@ -346,11 +379,14 @@ const Vt = (() => {
     const term = {
       audioTimer: null,
       open: () => card.style.display !== 'none',
+      hasScreen: () => !!(screen && screen.kind),
+      hasImplement: () => (workingSets && workingSets.list || []).some(w => !isTc(w)),
       setOpen(on) {
         card.style.display = on ? '' : 'none';
         navBtn.classList.toggle('active', terms.some(x => x.open()));
-        CardPane.shown(pc, on);
         if (on) this.render();
+        CardPane.shown(pc, on);
+        if (on && onSerial()) TerminalCard.shown();
       },
       reset() { screen = null; edit = null; workingSets = null; alarms = []; },
       remove() { clearTimeout(term.audioTimer); clearTimeout(identTimer); CardPane.untrack(pc); card.remove(); },
@@ -375,7 +411,7 @@ const Vt = (() => {
     function onAlarms(list) {
       const before = new Set(alarms.map(a => a.ws + ':' + a.mask));
       alarms = list;
-      if (list.some(a => !before.has(a.ws + ':' + a.mask)) && !term.open()) term.setOpen(true);
+      if (list.some(a => !before.has(a.ws + ':' + a.mask)) && !term.open()) { if (!index) page = ISOBUS; term.setOpen(true); }
     }
 
     // Identify VT: an implement asks every terminal to show its number while the operator picks
@@ -402,8 +438,33 @@ const Vt = (() => {
     const isTc = ws => String(ws.name).padStart(16, '0').slice(4, 6).toLowerCase() === '82';
     function wsLabel(ws) { return (isTc(ws) ? 'TC' : I18n.text(tr('Implement')) + ' ' + ws.address) + (ws.state === 'transferring' ? ' (' + ws.progress + '%)' : ''); }
 
+    // Implement picker: shown with two or more implements on this terminal, one on a serial cable among them.
+    let picks = '';
+    function renderPicker() {
+      const list = (workingSets && workingSets.list || []).filter(w => w.selectable !== false).sort((a, b) => isTc(a) - isTc(b));
+      const here = index === 0 && TerminalCard.here(), on = onSerial();
+      const all = document.body.classList.contains('fs-no-vt') ? [] : list.map(w => [w.name, wsLabel(w), !on && workingSets.active === w.name]);
+      if (here && !all.length && (isobus() || !on)) all.push([ISOBUS, 'ISOBUS', !on]);
+      if (here) all.push([SERIAL, TerminalCard.name(), on]);
+      wsSel.style.display = all.length > 1 ? '' : 'none';
+      const now = JSON.stringify(all);
+      if (now === picks) return all.length > 1;
+      picks = now;
+      wsSel.innerHTML = '';
+      for (const [value, label, selected] of all) {
+        const o = document.createElement('option');
+        o.value = value; o.textContent = label; o.title = value === SERIAL || value === ISOBUS ? label : value; o.selected = selected;
+        wsSel.appendChild(o);
+      }
+      return all.length > 1;
+    }
+
     function renderHeader() {
-      nameEl.textContent = tr('VT {n}', { n: index + 1 }); // the same with one terminal or four
+      const picked = renderPicker(), on = onSerial();
+      nameEl.textContent = tr('VT {n}', { n: index + 1 }) + (on && !picked ? ' \u00b7 ' + TerminalCard.name() : ''); // the same with one terminal or four
+      stateEl.textContent = on && !TerminalCard.answers() ? I18n.text(tr('not answering')) : '';
+      if (card.classList.contains('vt-serial') !== on) { card.classList.toggle('vt-serial', on); if (on) TerminalCard.shown(); }
+      if (on) { dot.className = 'vt-dot ' + (TerminalCard.answers() ? 'ok' : 'bad'); dot.title = ''; return; }
       const st = link ? link.state : 'off';
       dot.className = 'vt-dot ' + (st === 'connected' ? 'ok' : st === 'connecting' || st === 'busy' ? 'wait' : st === 'failed' ? 'bad' : '');
       dot.title = st === 'connected' ? (link.name || link.gateway) + (link.rtt != null ? ' · ' + link.rtt + ' ms' : '') + (link.bus ? ' · ' + link.bus : '')
@@ -414,25 +475,13 @@ const Vt = (() => {
     function render() {
       renderHeader();
       if (!term.open()) return;
-      // Implement picker: shown with two or more implements on this terminal.
-      const list = (workingSets && workingSets.list || []).filter(w => w.selectable !== false).sort((a, b) => isTc(a) - isTc(b));
-      wsSel.style.display = list.length > 1 ? '' : 'none';
-      if (list.length > 1) {
-        wsSel.innerHTML = '';
-        for (const w of list) {
-          const o = document.createElement('option');
-          o.value = w.name; o.textContent = wsLabel(w); o.title = w.name;
-          o.selected = workingSets.active === w.name;
-          wsSel.appendChild(o);
-        }
-      }
       // Alarm from an implement that isn't shown.
-      const away = alarms.find(a => !screen || a.ws !== screen.ws);
+      const away = alarms.find(a => onSerial() || !screen || a.ws !== screen.ws);
       // The alarm shown, when its page has no key to answer it with: the terminal's own ACK key.
-      const here = screen && alarms.find(a => a.ws === screen.ws && a.mask === screen.mask);
+      const here = !onSerial() && screen && alarms.find(a => a.ws === screen.ws && a.mask === screen.mask);
       const keyless = here && !(screen.keys && screen.keys.keys.some(k => k)) && !screen.items.some(i => i.t === 'hit' && i.kind === 'button' && i.on);
       const said = keyless ? here : away;
-      alarmEl.classList.toggle('show', !!said);
+      if (alarmEl.classList.contains('show') !== !!said) { alarmEl.classList.toggle('show', !!said); if (onSerial()) TerminalCard.shown(); }
       if (said) {
         alarmText.textContent = I18n.text(tr('Alarm')) + ': ' + I18n.text(tr('Implement')) + ' ' + said.address;
         alarmBtn.textContent = keyless ? tr('OK') : tr('Show');
@@ -730,16 +779,33 @@ const Vt = (() => {
       sizeIx = (sizeIx + 1) % SIZES.length;
       card.style.setProperty('--vt', SIZES[sizeIx] + 'px');
       try { localStorage.setItem(sizeKey, SIZES[sizeIx]); } catch (_) {}
+      if (!index) TerminalCard.sized(sizeIx);
     });
-    wsSel.addEventListener('change', () => { if (iHoldControl) send('activate', wsSel.value); });
+    wsSel.addEventListener('change', () => {
+      const to = wsSel.value, away = onSerial();
+      if (to === SERIAL) keepPage(SERIAL);
+      else {
+        if (!index && TerminalCard.here()) keepPage(ISOBUS);
+        // (another implement's screen is chosen for every browser, so that needs control)
+        if (to !== ISOBUS && iHoldControl && !(away && workingSets.active === to)) send('activate', to);
+      }
+      picks = ''; render();
+    });
     alarmBtn.addEventListener('pointerdown', e => {
       e.preventDefault();
       if (!iHoldControl) return;
+      if (!index) page = ISOBUS;
       if (alarmEl.dataset.ws) send('activate', alarmEl.dataset.ws); else send('ack');
+      render();
     });
 
     return term;
   }
 
-  return { message, image, render, open: () => { for (const term of terms) term.setOpen(true); } };
+  return {
+    message, image, render, serial,
+    open: () => { page = ISOBUS; for (const term of terms) term.setOpen(true); },
+    implement: () => terms.some(term => term.hasImplement()),
+    openSerial: () => { page = SERIAL; if (terms[0]) terms[0].setOpen(true); },
+  };
 })();

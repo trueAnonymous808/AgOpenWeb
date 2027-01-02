@@ -51,7 +51,7 @@ public class FeatureSwitchesPageTests
     public void The_css_hides_each_feature_and_core_clears_it_from_the_hello()
     {
         var css = File.ReadAllText(Path.Combine(WwwRoot(), "css", "base.css"));
-        foreach (var rule in new[] { ".fs-no-vt #ln-vt", ".fs-no-webcards #ln-web", ".fs-no-webcards .web-card", ".fs-no-agshare .fs-agshare", ".fs-no-vt.fs-no-webcards .fs-cardpane",
+        foreach (var rule in new[] { ".fs-no-vt:not(.has-terminal) #ln-vt", ".fs-no-webcards #ln-web", ".fs-no-webcards .web-card", ".fs-no-agshare .fs-agshare", ".fs-no-vt.fs-no-webcards:not(.has-terminal) .fs-cardpane",
             ".fs-no-planner .fs-planner", ".fs-no-oldturn .fs-oldturn" })
             Assert.That(css, Does.Contain(rule), rule);
         var core = File.ReadAllText(Path.Combine(WwwRoot(), "js", "core.js"));

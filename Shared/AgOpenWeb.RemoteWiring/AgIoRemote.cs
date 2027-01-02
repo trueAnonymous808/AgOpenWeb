@@ -23,14 +23,16 @@ public sealed class AgIoRemote
     private readonly UdpMonitor _monitor;
     private readonly SerialLinks _serial;
     private readonly ProgramUpdate _update;
+    private readonly KeptHopper _hopper;
 
-    public AgIoRemote(ModuleConfigurator configurator, TaskControllerProcess isobus, UdpMonitor monitor, SerialLinks serial, ProgramUpdate update)
+    public AgIoRemote(ModuleConfigurator configurator, TaskControllerProcess isobus, UdpMonitor monitor, SerialLinks serial, ProgramUpdate update, KeptHopper hopper)
     {
         _configurator = configurator;
         _isobus = isobus;
         _monitor = monitor;
         _serial = serial;
         _update = update;
+        _hopper = hopper;
     }
 
     /// <summary>What the page may ask without control.</summary>
@@ -68,6 +70,10 @@ public sealed class AgIoRemote
                     && _serial.Set(s[0], s[1], baud, s[3] == "1", s.Length == 5 ? s[4] : "");
             case "com.rate":   // in kg/ha
                 return double.TryParse(arg, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double rate) && _serial.SetRate(rate);
+            case "com.fill":   // what is in the hopper, in kg; nothing: not known
+                if (!(arg.Length == 0 ? _serial.Fill(null) : double.TryParse(arg, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double kg) && _serial.Fill(kg))) return false;
+                _ = _hopper.Keep();
+                return true;
             case "com.channel": return _serial.SetFrequency(arg);
             case "com.watch":   // from|port|baud: opens the port, so it is not for looking only
                 string[] m = arg.Split('|');

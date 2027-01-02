@@ -62,6 +62,29 @@ public class BogballeTerminalTests(bool startFollowsOrder)
     private string[] Since(long at) => _q.Heard.Where(h => h.At >= at).Select(h => h.Text).ToArray();
 
     [Test]
+    public void It_says_what_is_in_its_hopper()
+    {
+        _q.Hopper = 1840;
+        _q.Start(true);
+        Want("11111111");
+        Run(4000);
+        Assert.That(_t.Status.Hopper, Is.EqualTo(new HopperContents(1840, true, 1840)));
+        _t.Fill(3000);
+        Assert.That(_t.Status.Hopper!.Value.Kg, Is.EqualTo(1840), "what it weighs counts, not what was typed in");
+        foreach (int kg in new[] { 1000, 400, 430, 190 }) { _q.Hopper = kg; Run(2000); }
+        Assert.That(_t.Status.Hopper, Is.EqualTo(new HopperContents(190, true, 1840)), "a scale that wavers is no filling");
+        Assert.That(_t.Status.Hopper!.Value.Low, Is.False);
+        _q.Hopper = 180;
+        Run(2000);
+        Assert.That(_t.Status.Hopper!.Value.Low, Is.True);
+        foreach (int kg in new[] { 300, 700, 1200 }) { _q.Hopper = kg; Run(2000); }
+        Assert.That(_t.Status.Hopper, Is.EqualTo(new HopperContents(1200, true, 1200)), "filled");
+        _q.Hopper = 0;
+        Run(2000);
+        Assert.That(_t.Status.Hopper, Is.EqualTo(new HopperContents(0, true, 1200)), "empty");
+    }
+
+    [Test]
     public void The_telegrams_are_those_of_the_maker()
     {
         Assert.That(Bogballe.Telegram("SB287"), Is.EqualTo("{SB287\u002C}"u8.ToArray()), "the example with its check character 2C");
@@ -88,6 +111,7 @@ public class BogballeTerminalTests(bool startFollowsOrder)
         Assert.That(orders[..2], Is.EqualTo(new[] { "S:SOrlSE:0:", "S:SOrlBs:0:0:0:0:0:0:0:0:" }), "all off first");
         Assert.That(_q.Sections, Is.EqualTo("11111111"));
         Assert.That(_t.Status.More.Actual, Is.EqualTo(248));
+        Assert.That(_t.Status.Hopper, Is.Null, "a spreader without a scale");
     }
 
     [Test]

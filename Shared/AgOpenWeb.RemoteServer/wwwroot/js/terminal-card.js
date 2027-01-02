@@ -2,50 +2,61 @@
 // Copyright (C) 2026 AgOpenWeb Contributors
 // SPDX-License-Identifier: Apache-2.0
 //
-// The window of an implement's terminal on a serial cable.
+// The screen of an implement's terminal on a serial cable.
 
-// ---- The implement's own window ----
+// ---- The implement's own screen ----
 // An ISOBUS implement brings its own screen; one on a serial cable only says numbers. This window is drawn here from what it
-// says and laid out like such a screen: the implement with its sections, the rate, and the keys beside them. It shows what
+// says and laid out like such a screen: the implement with its sections, the rate, and the keys beside them. It is one more
+// implement of the first virtual terminal (Vt in js/vt.js), so there is one window and one button for both. It shows what
 // the terminal says and nothing it does not: a line it has no number for is not there, and a rate it does not take from
-// outside has no keys. The same window for each sort of implement and every terminal (Docs/IMPLEMENT_TERMINAL.md).
+// outside has no keys. The same screen for each sort of implement and every terminal (Docs/IMPLEMENT_TERMINAL.md), and
+// for an implement without one, whose sections this program's own machine module switches: what the program orders.
 const TerminalCard = (() => {
   const $ = id => document.getElementById(id);
-  const card = $('term-card'), navBtn = $('ln-term'), pic = $('ct-pic');
-  const EMS = [12, 14.5, 17, 21], KEY = 'term.size';
+  const page = $('term-page'), pic = $('ct-pic');
+  const EMS = [12, 14.5, 17, 21];   // by the VT card's own sizes
   // Three ways to lay it out, in ems: [name, width, height] without the header (css/terminal-card.css).
-  const LAYOUTS = [['wide', 36, 31], ['tall', 26.5, 41], ['low', 54.5, 17.5]];
-  const BIG = 10, LATER = 700, TOPS = 5000;
-  let size = 1, fitted = null;
-  try { const k = EMS.indexOf(+localStorage.getItem(KEY)); if (k >= 0) size = k; } catch (_) {}
+  const LAYOUTS = [['wide', 36, 31], ['tall', 26.5, 41], ['low', 54.5, 17.5]], LESS = 5.8;   // (without the rate, a row less)
+  const BIG = 10, LATER = 700, TOPS = 5000, EDGE = 8;   // EDGE: the card's own rim round it
+  let size = 1, fitted = null, card = null, had = '';
 
-  wireCardDrag(card);
-  const pane = CardPane.track(card, { name: () => shortName() || tr('Implement terminal'), isOpen: () => isOpen(), fit(w, h) { fitted = w == null ? null : [w, h]; lay(); } });
-  const isOpen = () => card.style.display !== 'none';
-  const now = () => statusBar && statusBar.terminal;
-  const shortName = () => { const t = now(); return t ? t.name.replace(MAKER, '$1') : ''; };
+  const isOpen = () => !!card && card.style.display !== 'none' && card.classList.contains('vt-serial');
+  const now = () => statusBar && (statusBar.terminal || plain());
+  const shortName = () => { const t = now(); return !t ? '' : t.own ? profiles && profiles.activeTool || I18n.text(tr('Implement')) : t.name.replace(MAKER, '$1'); };
+
+  // The implement on the program's own module, once that has answered (the simulator plays it too). With an ISOBUS
+  // implement on the tractor there is none: that one has its own screen.
+  let module = false;
+  function plain() {
+    const s = statusBar, iso = s.isobus, ok = s.machineOk || s.simEnabled;
+    module = s.machineConf !== false && (ok || module);
+    return module && !(iso && iso.sections) && !Vt.implement() && tick && tick.sections && tick.sections.length
+      ? { own: true, name: '', answers: ok, sections: 0, reported: [], sort: 0 } : null;
+  }
 
   // As large as chosen, as far as there is room; of the three the one that comes out largest.
   function lay() {
     if (!isOpen()) return;
-    const hdr = card.querySelector('.chart-hdr').offsetHeight || 36, small = innerWidth <= 560 || innerHeight <= 480;
+    const hdr = (card.querySelector('.chart-hdr').offsetHeight || 36) + card.querySelector('.vt-alarm').offsetHeight + EDGE, small = innerWidth <= 560 || innerHeight <= 480;
     const right = $('rightnav').getBoundingClientRect().width / uiZoom, edge = small ? 4 : 80;
-    const [w, h] = fitted || [innerWidth / uiZoom - edge - right - 8, innerHeight / uiZoom - Math.max(0, hudBarBottom) / uiZoom - (small ? 4 : 24) - 6];
+    const [w, h] = fitted || [innerWidth / uiZoom - edge - right - 8 - EDGE, innerHeight / uiZoom - Math.max(0, hudBarBottom) / uiZoom - (small ? 4 : 24) - 6];
     let best = null;
-    for (const [name, ew, eh] of LAYOUTS) {
+    const less = page.classList.contains('own') ? LESS : 0;
+    for (const [name, ew, tall] of LAYOUTS) {
+      const eh = tall - (name === 'low' ? 0 : less);
       const em = Math.min(fitted ? 40 : EMS[size], w / ew, (h - hdr) / eh);
       if (!best || em > best.em + 0.01) best = { name, em };
     }
-    card.style.setProperty('--te', Math.max(6, best.em).toFixed(2) + 'px');
-    for (const [name] of LAYOUTS) card.classList.toggle('ct-' + name, name === best.name);
+    page.style.setProperty('--te', Math.max(6, best.em).toFixed(2) + 'px');
+    for (const [name] of LAYOUTS) page.classList.toggle('ct-' + name, name === best.name);
     fit();
   }
   // Words are longer in one language than in the other: the letters of a tile or a key that holds more than it has room for
   // are made smaller. Looked at only when a text is longer or shorter than before, or the window another size.
-  const boxes = [...card.querySelectorAll('.ct-tile, .ct-key')];
+  const boxes = [...page.querySelectorAll('.ct-tile, .ct-key')];
   let fits = '';
   function fit() {
-    const key = card.className + card.style.getPropertyValue('--te') + boxes.map(b => b.textContent.length).join() + I18n.language;
+    const key = page.className + page.style.getPropertyValue('--te') + boxes.map(b => b.textContent.length).join() + I18n.language;
     if (key === fits) return;
     fits = key;
     for (const b of boxes) {
@@ -55,21 +66,6 @@ const TerminalCard = (() => {
   }
   addEventListener('resize', () => { if (!fitted) lay(); });
   addEventListener('uizoom', () => { if (!fitted) lay(); });
-
-  function setOpen(on) {
-    card.style.display = on ? '' : 'none';
-    navBtn.classList.toggle('active', on);
-    CardPane.shown(pane, on);
-    if (on) { lay(); render(); }
-  }
-  navBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); setOpen(!isOpen()); });
-  $('ct-x').addEventListener('pointerdown', e => { e.stopPropagation(); setOpen(false); });
-  $('ct-size').addEventListener('pointerdown', e => {
-    e.stopPropagation();
-    size = (size + 1) % EMS.length;
-    try { localStorage.setItem(KEY, EMS[size]); } catch (_) {}
-    lay();
-  });
 
   // ---- the implement ----
   // What it is: as the terminal is known to drive, else as the implement is set here.
@@ -108,6 +104,7 @@ const TerminalCard = (() => {
   key('ct-up', () => step(BIG));
   key('ct-down', () => step(-BIG));
   key('ct-type', () => { clearTimeout(later); want = null; openRate(now().rate); });
+  key('ct-amount', openFill);
   key('ct-auto', () => transport.send('section.master'));
   key('ct-hand', () => transport.send('section.manual'));
   key('ct-stop', () => transport.send('section.off'));
@@ -123,19 +120,26 @@ const TerminalCard = (() => {
     put(el.children[1], value);
     put(el.children[2], small || '');
   }
+  // What is in the hopper: as the terminal weighs it, else as it was filled less what went out since.
+  const hopperName = () => sortOf(now()) === 'spray' ? tr('In the tank') : tr('In the hopper');
+  const massOf = () => sortOf(now()) === 'spray' ? 'l' : 'kg';
+  function openFill() {
+    const t = now();
+    if (!t || t.hopperSaid || !iHoldControl) return;
+    openHopper(I18n.text(hopperName()), t.spread >= 0 ? I18n.text(tr('Put out since the field was opened')) + ': \u2248 ' + fmtUnit(t.spread, massOf(), 0) : '', massOf());
+  }
   const says = text => tr('Terminal: {value}', { value: text });
 
   function render() {
     const t = now();
-    navBtn.style.display = t ? '' : 'none';
-    if (!isOpen()) return;
-    if (!t) { setOpen(false); return; }
-    const sort = sortOf(t), unit = rateUnit(sort), mass = sort === 'spray' ? 'l' : 'kg', op = tick && tick.op;
+    // its name on the card and in the box of implements, and the card itself: only when they change
+    const is = t ? [t.own ? shortName() : t.name, t.answers].join('|') : '';
+    if (is !== had) { had = is; Vt.serial(); }
+    if (!t || !isOpen()) return;
+    const sort = sortOf(t), unit = rateUnit(sort), mass = massOf(), op = tick && tick.op;
     const program = tick && tick.sections || [], told = t.sections > 0, n = Math.min(64, t.sections || program.length || 1);
-    put($('ct-name'), t.name || I18n.text(tr('Implement terminal')));
-    put($('ct-state'), t.answers ? '' : I18n.text(tr('not answering')));
-    $('ct-dot').className = 'vt-dot ' + (t.answers ? 'ok' : 'bad');
-    card.classList.toggle('silent', !t.answers);
+    page.classList.toggle('silent', !t.answers);
+    if (page.classList.contains('own') !== !!t.own) { page.classList.toggle('own', !!t.own); lay(); }
 
     draw(sort, n);
     let wide = 0;
@@ -143,14 +147,14 @@ const TerminalCard = (() => {
     pic.querySelectorAll('g[data-i]').forEach((g, i) => {
       const on = told ? t.reported[i] : [1, 2, 3].includes(program[i]);
       g.classList.toggle('on', !!on);
-      g.classList.toggle('guess', !told);
+      g.classList.toggle('guess', !told && !(t.own && t.answers));
       g.querySelector('.ip-way').style.fill = SECTION_COLORS[program[i]] || 'transparent';
       if (on && spans[i]) wide += spans[i].right - spans[i].left;
     });
 
     // The rate: as it is set there; ordered here and not said there yet, in yellow.
     const takes = t.rate >= 0, ordered = want !== null ? want : t.rateOrdered >= 0 ? t.rateOrdered : null;
-    card.classList.toggle('norate', !takes);
+    page.classList.toggle('norate', !takes);
     $('ct-rate').classList.toggle('waits', ordered !== null);
     put($('ct-rate-v'), takes ? String(Math.round(toDisplayUnit(ordered !== null ? ordered : t.rate, unit))) : '\u2013');
     put($('ct-rate-u'), unitLabel(unit));
@@ -162,7 +166,12 @@ const TerminalCard = (() => {
     const worked = scene && scene.hasField ? statusBar.workedAreaSqM || 0 : null;
     tile('ct-area', worked === null ? null : fmtUnit(worked / 10000, 'ha', 2),
       t.area >= 0 || t.way >= 0 ? I18n.text(says([t.area >= 0 ? fmtUnit(t.area / 10000, 'ha', 2) : '', t.way >= 0 ? fmtUnit(t.way / 1000, 'km', 1) : ''].filter(Boolean).join(' \u00b7 '))) : '');
-    tile('ct-amount', t.spread >= 0 ? '\u2248 ' + fmtUnit(t.spread, mass, 0) : null);
+    const filled = t.hopper >= 0, rate = t.actual > 0 ? t.actual : t.rate;
+    $('ct-amount').classList.toggle('low', filled && t.hopperLow);
+    $('ct-amount').classList.toggle('asks', !t.hopperSaid && iHoldControl);
+    put($('ct-amount').children[0], I18n.text(filled ? hopperName() : tr('Put out since the field was opened')));
+    tile('ct-amount', filled ? (t.hopperSaid ? '' : '\u2248 ') + fmtUnit(t.hopper, mass, 0) : t.spread >= 0 ? '\u2248 ' + fmtUnit(t.spread, mass, 0) : t.own || !takes ? null : '\u2013',
+      I18n.text(!filled ? tr('How much is in it now?') : rate > 0 ? tr('Enough for {area}', { area: fmtUnit(t.hopper / rate, 'ha', 1) }) : ''));
 
     const mine = iHoldControl, field = usable();
     for (const id of ['ct-up', 'ct-down', 'ct-type']) $(id).classList.toggle('off', !mine || !t.answers);
@@ -173,5 +182,16 @@ const TerminalCard = (() => {
     fit();
   }
 
-  return { render, open: () => setOpen(true), rateUnit: () => now() ? rateUnit(sortOf(now())) : 'kgha' };
+  return {
+    render,
+    here: () => !!now(),
+    answers: () => !!(now() && now().answers),
+    name: () => shortName() || I18n.text(tr('Implement terminal')),
+    // The VT card it is a page of: its size, and the room it has in the pane beside the map (null: over the map).
+    mount(to, body) { card = to; body.appendChild(page); },
+    sized(ix) { size = ix; lay(); },
+    fit(w, h) { fitted = w == null ? null : [w - EDGE, h]; lay(); },
+    shown() { lay(); render(); },
+    open: () => Vt.openSerial(), rateUnit: () => now() ? rateUnit(sortOf(now())) : 'kgha',
+  };
 })();

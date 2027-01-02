@@ -16,8 +16,19 @@ namespace AgOpenWeb.Services.Interfaces;
 /// <param name="Sort">What sort of implement it drives.</param>
 /// <param name="More">What else it says.</param>
 /// <param name="Spread">About how much it has spread since the field was opened, in kg; null: it says no rate, or no field is open.</param>
+/// <param name="Hopper">What is in its hopper or tank; null: not known.</param>
 public readonly record struct TerminalStatus(bool On, bool Answers, bool Quiet, int Sections, ulong Open, ulong Ordered, double? Rate = null, double? RateOrdered = null,
-    ImplementSort Sort = ImplementSort.Unknown, TerminalReadings More = default, double? Spread = null);
+    ImplementSort Sort = ImplementSort.Unknown, TerminalReadings More = default, double? Spread = null,
+    HopperContents? Hopper = null);
+
+/// <summary>What is in an implement's hopper, in kg (a sprayer's tank: l).</summary>
+/// <param name="Said">The terminal says it (most weigh it); else it is reckoned here from what was filled and what was spread since.</param>
+/// <param name="Full">As much as there was after the last filling.</param>
+public readonly record struct HopperContents(double Kg, bool Said, double Full)
+{
+    /// <summary>It is time to fill it.</summary>
+    public bool Low => Kg <= Full / 10;
+}
 
 /// <summary>The sorts of implements that have a terminal of this kind (on the wire: the number).</summary>
 public enum ImplementSort : byte { Unknown, Spreader, Seeder, Sprayer }
@@ -28,7 +39,8 @@ public enum ImplementSort : byte { Unknown, Spreader, Seeder, Sprayer }
 /// <param name="Speed">The speed it reckons with, m/s.</param>
 /// <param name="Area">Its own counter of the area, m².</param>
 /// <param name="Way">Its own counter of the way, m.</param>
-public readonly record struct TerminalReadings(double? Actual = null, double? Width = null, double? Speed = null, double? Area = null, double? Way = null);
+/// <param name="Hopper">What is in its hopper, kg.</param>
+public readonly record struct TerminalReadings(double? Actual = null, double? Width = null, double? Speed = null, double? Area = null, double? Way = null, double? Hopper = null);
 
 /// <summary>A rate the operator set here that the terminal did not take, and the rate it says instead (null: it went silent). kg/ha.</summary>
 public sealed record RateRefused(double Ordered, double? Says);
@@ -47,6 +59,10 @@ public interface IImplementTerminal
 
     /// <summary>The ground worked on the field so far, in m²; null: no field is open. What the implement has spread follows from it.</summary>
     void Worked(double? squareMetres);
+
+    /// <summary>The operator says what is in the hopper now, in kg; null: it is not known. <paramref name="full"/>: as much as there was after the
+    /// last filling, when that is not now (the program was started again).</summary>
+    void Fill(double? kg, double? full = null);
 
     /// <summary>A rate that was not taken, since the last call.</summary>
     RateRefused? TakeRefusedRate();

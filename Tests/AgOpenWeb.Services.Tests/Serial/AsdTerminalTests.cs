@@ -554,6 +554,30 @@ public class AsdTerminalTests
     }
 
     [Test]
+    public void What_was_filled_goes_down_by_what_is_spread()
+    {
+        Working();
+        Run(2000);
+        Assert.That(_t.Status.Hopper, Is.Null, "nobody said what is in it");
+        _t.Worked(0);
+        _t.Fill(1000);
+        for (int i = 1; i <= 100; i++) _t.Worked(i * 100);                  // 1 ha at 190 kg/ha
+        Assert.That(_t.Status.Hopper!.Value.Kg, Is.EqualTo(810).Within(0.1));
+        Assert.That((_t.Status.Hopper!.Value.Said, _t.Status.Hopper!.Value.Full, _t.Status.Hopper!.Value.Low), Is.EqualTo((false, 1000d, false)));
+        _t.Worked(null);                                                    // on to the next field with what is left
+        _t.Worked(0);
+        for (int i = 1; i <= 400; i++) _t.Worked(i * 100);
+        Assert.That(_t.Status.Hopper!.Value.Kg, Is.EqualTo(50).Within(0.1));
+        Assert.That(_t.Status.Hopper!.Value.Low, Is.True);
+        for (int i = 401; i <= 500; i++) _t.Worked(i * 100);
+        Assert.That(_t.Status.Hopper!.Value.Kg, Is.Zero, "never less than nothing");
+        _t.Fill(600, 2000);                                                 // the program started again
+        Assert.That(_t.Status.Hopper, Is.EqualTo(new HopperContents(600, false, 2000)));
+        _t.Fill(null);
+        Assert.That(_t.Status.Hopper, Is.Null);
+    }
+
+    [Test]
     public void Without_a_word_of_what_comes_out_the_rate_that_is_set_counts()
     {
         _q.Unknown = [0x20];

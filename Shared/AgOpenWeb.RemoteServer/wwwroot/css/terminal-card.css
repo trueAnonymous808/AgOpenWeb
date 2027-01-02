@@ -1,14 +1,18 @@
-/* The window of an implement's terminal on a serial cable (js/terminal-card.js). Everything in it is measured in --te, the size
-   it is drawn at, so that it keeps its shape from a phone to a big screen. */
-.term-card { width: auto; max-width: none; top: calc(var(--bar-bottom) + 24px); left: calc(80px + var(--sal)); --te: 14px; }
-@media (max-width: 560px), (max-height: 480px) { .term-card { top: calc(var(--bar-bottom) + 4px); left: calc(4px + var(--sal)); } }
-.term-card .chart-hdr > span:last-child { display: flex; align-items: center; flex: none; }
-.term-card .chart-x { width: 44px; height: 36px; font-size: 18px; }
-.term-card.in-pane #ct-size { display: none; }
-.ct-title { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 14px; }
-#ct-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#ct-state { color: #ff6b5e; }
-.ct-main { display: grid; gap: 0.5em; padding: 0.5em; font-size: var(--te); line-height: 1.2; color: #e8ecf1; background: #0d1116; }
+/* The screen of an implement's terminal on a serial cable (js/terminal-card.js), in the first VT card. Everything in it is
+   measured in --te, the size it is drawn at, so that it keeps its shape from a phone to a big screen. */
+#term-page { --te: 14px; display: none;
+  --tc-ground: #0d1116; --tc-tile: #171d24; --tc-line: #2b323b; --tc-text: #fff; --tc-soft: #a5b0bc; --tc-plain: #cbd3dc;
+  --tc-good: #7fdc9f; --tc-wait: #ffc861; --tc-key: #232b35; --tc-key-line: #46505c; --tc-key-soft: #c3ccd6; --tc-hose: #7fe0a3; }
+/* By day as the other windows: light, for the sun on the screen. */
+:root[data-theme="day"] #term-page {
+  --tc-ground: #dfe5ec; --tc-tile: #fbfcfe; --tc-line: #b4bfcb; --tc-text: #0e1726; --tc-soft: #465463; --tc-plain: #2b3644;
+  --tc-good: #0b6b3a; --tc-wait: #8a4b00; --tc-key: #fff; --tc-key-line: #7f8c9a; --tc-key-soft: #465463; --tc-hose: #14803f; }
+.vt-serial #term-page { display: block; }
+.vt-serial .vt-mask, .vt-serial .vt-keys, .vt-serial .vt-msg, .vt-serial .vt-edit, .vt-serial .vt-gear { display: none !important; }
+.vt-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vt-state { color: #ff6b5e; flex: none; }
+.vt-state:empty { display: none; }
+.ct-main { display: grid; gap: 0.5em; padding: 0.5em; font-size: var(--te); line-height: 1.2; color: var(--tc-text); background: var(--tc-ground); }
 .ct-wide .ct-main { grid-template: auto auto / 25.5em 8.5em; }
 .ct-tall .ct-main { grid-template: auto auto auto / 25.5em; }
 .ct-low .ct-main { grid-template: auto / 16em 22.5em 14em; }
@@ -22,29 +26,40 @@
 .ct-low .ct-keys { grid-template: repeat(3, minmax(0, 1fr)) / 1fr 1fr; grid-auto-flow: column; height: 16.5em; }
 .ct-tall .ct-keys { grid-template: 4.4em 4.4em / repeat(3, minmax(0, 1fr)); }
 
-.ct-tile { min-width: 0; padding: 0.45em 0.7em; border: 1px solid #2b323b; border-radius: 0.5em; background: #171d24; display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
-.ct-tile > span { color: #a5b0bc; font-size: 0.9em; }
-.ct-tile > b { font-size: 1.6em; font-weight: 700; color: #fff; white-space: nowrap; }
-.ct-tile > small { color: #a5b0bc; font-size: 0.85em; }
+.ct-tile { min-width: 0; padding: 0.45em 0.7em; border: 1px solid var(--tc-line); border-radius: 0.5em; background: var(--tc-tile); display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
+.ct-tile > span { color: var(--tc-soft); font-size: 0.9em; }
+.ct-tile > b { font-size: 1.6em; font-weight: 700; color: var(--tc-text); white-space: nowrap; }
+.ct-tile > small { color: var(--tc-soft); font-size: 0.85em; }
 .ct-tile > small:empty { display: none; }
 .ct-tile.none { display: none; }
 #ct-rate { grid-row: span 2; }
 #ct-rate > b { font-size: 1.25em; }
 #ct-rate-v { font-size: 2.6em; }
-#ct-rate > small { color: #7fdc9f; font-size: 0.95em; }
-#ct-rate > #ct-rate-a { color: #cbd3dc; }
+#ct-rate > small { color: var(--tc-good); font-size: 0.95em; }
+#ct-rate > #ct-rate-a { color: var(--tc-plain); }
 #ct-rate.waits { border-color: #f59e0b; }
-#ct-rate.waits > b, #ct-rate.waits > #ct-rate-s, .norate #ct-rate-s { color: #ffc861; }
+#ct-rate.waits > b, #ct-rate.waits > #ct-rate-s, .norate #ct-rate-s { color: var(--tc-wait); }
 #ct-amount.none + *, #ct-area.none + * { grid-column: span 1; }
 
-.ct-key { min-width: 0; padding: 0 0.2em; border: 2px solid #46505c; border-radius: 0.6em; background: #232b35; color: #fff; font: inherit; cursor: pointer; touch-action: none;
+#ct-amount.asks { cursor: pointer; touch-action: none; }
+#ct-amount.asks > small { text-decoration: underline; text-underline-offset: 0.2em; }
+#ct-amount.low { border-color: #f59e0b; }
+#ct-amount.low > b { color: var(--tc-wait); }
+/* An implement without a terminal: no rate. */
+.own #ct-rate, .own #ct-amount { display: none; }
+.own .ct-tiles { grid-template: repeat(2, minmax(0, 1fr)) / 1fr 1fr; height: 11.2em; }
+.own #ct-area { grid-column: span 2; }
+.ct-low.own .ct-tiles { grid-template: repeat(3, minmax(0, 1fr)) / 1fr; height: 16.5em; }
+.ct-low.own #ct-area { grid-column: auto; }
+
+.ct-key { min-width: 0; padding: 0 0.2em; border: 2px solid var(--tc-key-line); border-radius: 0.6em; background: var(--tc-key); color: var(--tc-text); font: inherit; cursor: pointer; touch-action: none;
   display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; }
 .ct-key > b { font-size: 1.5em; font-weight: 700; line-height: 1.1; }
-.ct-key > span { font-size: 0.85em; color: #c3ccd6; text-align: center; line-height: 1.05; }
+.ct-key > span { font-size: 0.85em; color: var(--tc-key-soft); text-align: center; line-height: 1.05; }
 .ct-low .ct-key > b { font-size: 1.3em; }
-.ct-key.on { background: #14683a; border-color: #2ecc71; }
-#ct-stop { background: #991b1b; border-color: #d65a5a; }
-#ct-stop > span { color: #ffdcdc; }
+.ct-key.on { background: #14683a; border-color: #2ecc71; color: #fff; }
+#ct-stop { background: #991b1b; border-color: #d65a5a; color: #fff; }
+.ct-key.on > span, #ct-stop > span { color: #ffe9e9; }
 .ct-key.off { opacity: 0.45; }
 .norate #ct-up, .norate #ct-down, .norate #ct-type { display: none; }
 .norate .ct-keys { grid-template-rows: repeat(3, minmax(0, 1fr)); }
@@ -64,7 +79,7 @@
 #ct-pic g.on .ip-lift { transform: none; }
 #ct-pic g.on .ip-out { display: inline; }
 #ct-pic g.on .ip-sec { fill: url(#ip-open); }
-#ct-pic g.on .ip-hose { stroke: #7fe0a3; stroke-width: 3; }
+#ct-pic g.on .ip-hose { stroke: var(--tc-hose); stroke-width: 3; }
 #ct-pic g.on .ip-cap { fill: #35c968; }
 #ct-pic g.on .ip-share { fill: #d5dbe1; stroke: #35c968; stroke-width: 1.6; }
 #ct-pic g.on.guess .ip-sec { fill: url(#ip-ordered); }

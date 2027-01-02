@@ -224,6 +224,7 @@ public sealed class WebClientRig : IAsyncDisposable
         services.AddSingleton<AgOpenWeb.Services.Network.UdpMonitor>();
         services.AddSingleton<AgOpenWeb.Services.Serial.SerialLinks>();
         services.AddSingleton<IImplementTerminal>(sp => sp.GetRequiredService<AgOpenWeb.Services.Serial.SerialLinks>().ImplementTerminal);
+        services.AddSingleton<AgOpenWeb.Services.Serial.KeptHopper>();
         // Never the computer's own serial ports: one nobody has anything on, and one with an implement's terminal.
         services.AddSingleton(new AgOpenWeb.Services.Configurator.HostSerialPorts(() => ["COM3", "COM7", "COM8"], _ => false, (p, baud) => p == "COM7" ? Terminal.Open(baud) : p == "COM8" ? RateTerminal.Open(baud) : new QuietPort()));
         services.AddSingleton(_ => new AgOpenWeb.Services.Update.ProgramUpdate(AppContext.BaseDirectory, "26.1.0.0", () => []));

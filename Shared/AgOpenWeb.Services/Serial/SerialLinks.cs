@@ -166,6 +166,14 @@ public sealed class SerialLinks : IDisposable
         return true;
     }
 
+    /// <summary>What is in the implement's hopper now, in kg, as the operator says; null: not known.</summary>
+    public bool Fill(double? kg)
+    {
+        if (kg is < 0 or > 100_000 or double.NaN) return false;
+        ImplementTerminal.Fill(kg);
+        return true;
+    }
+
     /// <summary>The port is needed by somebody else (a firmware being written): closed, and opened again after a while.</summary>
     public void LendPort(string port)
     {

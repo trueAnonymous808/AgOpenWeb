@@ -30,6 +30,8 @@ internal sealed class EmulatedBogballe : IHostSerialPort
     public int Kind = 3;
     public int OpenNow, Baud, LoseOrders, Rate = 250, Tenths = 240;
     public double Speed = -1, Spreads = 24;
+    /// <summary>In its hopper, kg; 0 and never anything else: it has no scale.</summary>
+    public int Hopper;
     public volatile bool StartFollowsOrder, Mute, NewRatesOnly, KeepsRate;
 
     /// <summary>What it was told and asked, and when: "S:SOrlSE:0:".</summary>
@@ -84,6 +86,7 @@ internal sealed class EmulatedBogballe : IHostSerialPort
             case ["RB"]: Say($"WB{Tenths:000}"); break;
             case ["RD"]: Say($"WD{Rate:000}"); break;
             case ["RA"]: Say($"WA{(Sections.Contains('1') ? Rate - 2 : 0):000}"); break;
+            case ["RI"]: Say($"WI{Hopper:00000}"); break;
             case [var d] when d.StartsWith("SD") && d.Length is 5 or 6 && !NewRatesOnly: if (!KeepsRate) Rate = int.Parse(d[2..]); Say("A" + d[1..]); break;
         }
     }

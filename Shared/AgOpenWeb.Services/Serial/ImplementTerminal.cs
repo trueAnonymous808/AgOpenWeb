@@ -46,6 +46,8 @@ public sealed class ImplementTerminal : IImplementTerminal
     private string _name = "";
     private bool _looking;
     private TerminalReadings _more;
+    private double _fullest, _least;                   // what the terminal said is in its hopper: the most since it was filled, the least since
+    private const double Filled = 50;                  // kg: a scale wavers by less on the move
     private long _moreAsked;
     private readonly SpreadAmount _spread = new();
     private bool _open, _ended;
@@ -80,7 +82,7 @@ public sealed class ImplementTerminal : IImplementTerminal
                 bool there = _open && _answers && silent < LostAfter.TotalMilliseconds;
                 return new TerminalStatus(_talk is not null, there, there && silent >= QuietAfter.TotalMilliseconds, there ? _sections : 0, there ? _now : 0, there ? Can(_ordered) : 0,
                     there ? _rate.Says : null, there ? _rate.Ordered : null,
-                    _sort, there ? _more : default, _spread.Kg);
+                    _sort, there ? _more : default, _spread.Kg, Hopper(there));
             }
         }
     }
@@ -99,6 +101,13 @@ public sealed class ImplementTerminal : IImplementTerminal
     }
 
     public void Worked(double? squareMetres) { lock (_sync) _spread.Worked(squareMetres, _more.Actual is > 0 and var comes ? comes : _rate.Says); }   // (0: not measured yet)
+
+    public void Fill(double? kg, double? full = null) { lock (_sync) _spread.Fill(kg, full); }
+
+    // As the terminal says, where it does; one that never said more than nothing has no scale.
+    private HopperContents? Hopper(bool there) =>
+        there && _fullest > 0 && _more.Hopper is { } said ? new(said, true, _fullest)
+        : _spread.Left is { } left ? new(left, false, _spread.Full) : null;
 
     /// <summary>The operator sets the rate, in kg/ha. False: nobody is there to take it, it takes none, or not this one.</summary>
     public bool SetRate(double kgHa)
@@ -151,6 +160,7 @@ public sealed class ImplementTerminal : IImplementTerminal
         _sections = _orderedCount = 0;
         _rate.Lost();
         _more = default;
+        _fullest = _least = 0;
         _switches = _ordered = _said = _now = _held = _told = _byHand = _byStop = _shut = _opened = 0;
     }
 
@@ -174,7 +184,12 @@ public sealed class ImplementTerminal : IImplementTerminal
                     _switches = there;
                 }
                 _rate.Heard(rate);
-                if (more is { } m) _more = new(Newer(m.Actual, _more.Actual), Newer(m.Width, _more.Width), Newer(m.Speed, _more.Speed), Newer(m.Area, _more.Area), Newer(m.Way, _more.Way));
+                if (more is { } m) _more = new(Newer(m.Actual, _more.Actual), Newer(m.Width, _more.Width), Newer(m.Speed, _more.Speed), Newer(m.Area, _more.Area), Newer(m.Way, _more.Way), Newer(m.Hopper, _more.Hopper));
+                if (more?.Hopper is { } kg)
+                {
+                    if (kg >= _fullest || kg > _least + Filled) _fullest = _least = kg;
+                    else _least = Math.Min(_least, kg);
+                }
             }
             return answers.Count > 0;
         }

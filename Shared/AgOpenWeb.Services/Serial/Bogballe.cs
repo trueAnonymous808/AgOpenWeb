@@ -20,7 +20,7 @@ namespace AgOpenWeb.Services.Serial;
 public static class Bogballe
 {
     public const int Baud = 9600;
-    public const string AskKind = "R:CalSys:", AskStatus = "RS", AskWidth = "RB", AskRate = "RD", AskRateNow = "RA", AskSpeed = "R:SpdKmh:", AskSections = "R:SOrlBs:", AskOn = "R:SOrlSE:";
+    public const string AskKind = "R:CalSys:", AskStatus = "RS", AskWidth = "RB", AskRate = "RD", AskRateNow = "RA", AskHopper = "RI", AskSpeed = "R:SpdKmh:", AskSections = "R:SOrlBs:", AskOn = "R:SOrlSE:";
     /// <summary>The sections of a ZURF, an ADON and a TOTZ.</summary>
     public const int Parts = 8;
     /// <summary>In kg/ha.</summary>
@@ -103,7 +103,7 @@ public sealed class BogballeProtocol : ITerminalProtocol
         : (_asked++ % 4) switch { 1 => _parts > 1 ? Bogballe.AskSections : Bogballe.AskOn, 3 => Bogballe.AskOn, _ => Bogballe.AskStatus });
 
     public byte[] AskMore() => Bogballe.Telegram(_width <= 0 ? Bogballe.AskWidth
-        : (_more++ % 4) switch { 0 => Bogballe.AskRate, 1 => Bogballe.AskWidth, 2 => Bogballe.AskRateNow, _ => Bogballe.AskSpeed });
+        : (_more++ % 5) switch { 0 => Bogballe.AskRate, 1 => Bogballe.AskWidth, 2 => Bogballe.AskRateNow, 3 => Bogballe.AskHopper, _ => Bogballe.AskSpeed });
 
     /// <summary>It has no mark for a speed that is not known: then it is told that it stands.</summary>
     public byte[] Speed(double metresPerSecond, bool known) =>
@@ -190,6 +190,7 @@ public sealed class BogballeProtocol : ITerminalProtocol
                 {
                     case "WD": return new TerminalAnswer(Rate: Number(rest));
                     case "WA": return new TerminalAnswer(More: new TerminalReadings(Actual: Number(rest)));
+                    case "WI": return new TerminalAnswer(More: new TerminalReadings(Hopper: Number(rest)));
                     case "WB":
                         double width = Number(rest) / 10;
                         bool other = _width > 0 && width != _width && width > 0;

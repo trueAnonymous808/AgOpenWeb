@@ -988,7 +988,8 @@ public static class WireCodec
         w.Write((byte)(s.ControlLoopStalled ? 1 : 0));
         // An implement's terminal (append-only): [u8 present] then str name, u8 answers, u8 sections, u32 open low, u32 open high,
         // f32 rate that is set there, f32 rate ordered here and not said there yet (kg/ha; below 0: none), u8 sort of implement, then (below 0: none) f32
-        // rate that comes out (kg/ha), width (m), speed (m/s), area (m²), way (m), amount spread (kg).
+        // rate that comes out (kg/ha), width (m), speed (m/s), area (m²), way (m), amount spread (kg), what is in the hopper (kg),
+        // and u8 1: the terminal says that itself, 2: nearly empty.
         w.Write((byte)(s.Terminal != null ? 1 : 0));
         if (s.Terminal is { } sp)
         {
@@ -1000,7 +1001,8 @@ public static class WireCodec
             w.Write((float)(sp.Rate ?? -1));
             w.Write((float)(sp.RateOrdered ?? -1));
             w.Write(sp.Sort);
-            foreach (double? v in new[] { sp.Actual, sp.Width, sp.Speed, sp.Area, sp.Way, sp.Spread }) w.Write((float)(v ?? -1));
+            foreach (double? v in new[] { sp.Actual, sp.Width, sp.Speed, sp.Area, sp.Way, sp.Spread, sp.Hopper }) w.Write((float)(v ?? -1));
+            w.Write((byte)((sp.HopperSaid ? 1 : 0) | (sp.HopperLow ? 2 : 0)));
         }
         return ms.ToArray();
     }

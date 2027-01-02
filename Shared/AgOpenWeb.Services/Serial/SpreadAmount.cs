@@ -2,6 +2,8 @@
 // Copyright (C) 2026 AgOpenWeb Contributors
 // SPDX-License-Identifier: Apache-2.0
 
+using System;
+
 namespace AgOpenWeb.Services.Serial;
 
 /// <summary>
@@ -17,13 +19,26 @@ internal sealed class SpreadAmount
     /// <summary>In kg; null: no field is open, or no rate was ever said.</summary>
     public double? Kg { get; private set; }
 
+    /// <summary>What the operator said is in the hopper, less what was spread since, in kg. Null: nothing was said.</summary>
+    public double? Left { get; private set; }
+    /// <summary>As much as there was after that filling.</summary>
+    public double Full { get; private set; }
+
+    public void Fill(double? kg, double? full)
+    {
+        Left = kg;
+        Full = Math.Max(kg ?? 0, full ?? 0);
+    }
+
     public void Worked(double? squareMetres, double? kgHa)
     {
         if (squareMetres is null) Kg = null;
         else if (kgHa is { } rate)
         {
             double more = squareMetres.Value - (_before ?? squareMetres.Value);
-            Kg = (Kg ?? 0) + (more is > 0 and <= MostAtOnce ? more / 10_000 * rate : 0);
+            double spread = more is > 0 and <= MostAtOnce ? more / 10_000 * rate : 0;
+            Kg = (Kg ?? 0) + spread;
+            if (Left is { } left) Left = Math.Max(0, left - spread);
         }
         _before = squareMetres;
     }

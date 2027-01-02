@@ -87,6 +87,8 @@ public class PersistentStateService : IPersistentStateService
         return false;
     }
 
+    private readonly object _saving = new();
+
     public bool Save()
     {
         try
@@ -94,8 +96,11 @@ public class PersistentStateService : IPersistentStateService
             if (!Directory.Exists(_settingsDirectory))
                 Directory.CreateDirectory(_settingsDirectory);
 
-            State.LastRunDate = DateTime.Now;
-            AtomicJsonFile.WriteJson(_stateFilePath, State, JsonOptions);
+            lock (_saving)   // (asked for by more than one at the same time)
+            {
+                State.LastRunDate = DateTime.Now;
+                AtomicJsonFile.WriteJson(_stateFilePath, State, JsonOptions);
+            }
             return true;
         }
         catch (Exception ex)
@@ -126,6 +131,8 @@ public class PersistentStateService : IPersistentStateService
         State.RouteRoadOffset = s.RouteRoadOffset;
         State.RouteTrackOffset = s.RouteTrackOffset;
         State.RouteMap = s.RouteMap;
+        State.HopperKg = s.HopperKg;
+        State.HopperFullKg = s.HopperFullKg;
         State.IsDayMode = s.IsDayMode;
         State.Is2DMode = s.Is2DMode;
         State.IsNorthUp = s.IsNorthUp;

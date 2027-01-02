@@ -21,6 +21,7 @@
 .vt-hbtn:hover { color: var(--text); }
 .vt-ws { max-width: 180px; height: 22px; font-size: 12px; background: var(--bg-sunken); color: var(--text-2);
   border: 1px solid var(--border); border-radius: 4px; }
+.vt-title .vt-ws { height: 34px; font-size: 15px; } /* the implement's choice: for a finger */
 .vt-body { position: relative; display: flex; gap: 4px; padding: 4px; }
 /* Web cards (Plans/ADD_ON_CARDS_PLAN.md): an add-on's own page from the bookmark list, in
    a frame. Never wider or taller than the screen leaves room for. */

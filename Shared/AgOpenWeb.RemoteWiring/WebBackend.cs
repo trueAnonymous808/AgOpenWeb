@@ -55,6 +55,8 @@ public sealed class WebBackend
         configService.LoadAppSettings();
         sp.GetRequiredService<IPersistentStateService>().Load();
 
+        sp.GetRequiredService<Services.Serial.KeptHopper>().Start();
+
         WireCrossServices(sp);
 
         // Construct the single MainViewModel (it subscribes), then start the services: on the

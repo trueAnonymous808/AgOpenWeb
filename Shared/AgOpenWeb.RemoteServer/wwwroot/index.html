@@ -314,14 +314,6 @@
         <text x="19.5" y="28" text-anchor="middle" font-size="12" font-weight="700" font-family="system-ui, sans-serif" style="fill:currentColor;stroke:none">VT</text>
       </svg>
     </button>
-    <button id="ln-term" class="ln-btn" title="Implement terminal" style="display:none">
-      <svg class="ln-ic" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" style="fill:none;stroke:currentColor">
-        <path d="M11 7H37L31 20H17Z" stroke-width="2.5" stroke-linejoin="round"/>
-        <path d="M18 24H30" stroke-width="3" stroke-linecap="round"/>
-        <path d="M19 28L7 38M22 28L18 38M26 28L30 38M29 28L41 38" stroke-width="2" stroke-linecap="round" stroke-dasharray="3 3"/>
-        <path d="M5 42H43" stroke-width="3" stroke-dasharray="8 2"/>
-      </svg>
-    </button>
     <button id="ln-web" class="ln-btn" title="Web Cards">
       <svg class="ln-ic" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" style="fill:none;stroke:currentColor">
         <circle cx="24" cy="24" r="17" stroke-width="2.5"/>
@@ -1769,12 +1761,8 @@
   </div>
   <!-- Diagnostic chart cards (floating overlays, drawn by renderCharts each frame).
        Each can be open independently; map stays interactive. Drag by the header. -->
-  <!-- The window of an implement's terminal on a serial cable (TerminalCard in js/terminal-card.js). -->
-  <div id="term-card" class="chart-card term-card" style="display:none">
-    <div class="chart-hdr">
-      <span class="ct-title"><span id="ct-dot" class="vt-dot"></span><span id="ct-name" translate="no"></span><span id="ct-state" translate="no"></span></span>
-      <span><button id="ct-size" class="vt-hbtn" title="Size">⤢</button><button id="ct-x" class="chart-x" title="Close">✕</button></span>
-    </div>
+  <!-- The screen of an implement's terminal on a serial cable (TerminalCard in js/terminal-card.js): a page of the first VT card, which takes it in. -->
+  <div style="display:none"><div id="term-page">
     <div class="ct-main">
       <svg id="ct-pic" xmlns="http://www.w3.org/2000/svg" translate="no"></svg>
       <div class="ct-tiles">
@@ -1782,7 +1770,7 @@
         <div id="ct-speed" class="ct-tile"><span>Speed</span><b translate="no"></b><small translate="no"></small></div>
         <div id="ct-width" class="ct-tile"><span>Working width</span><b translate="no"></b><small translate="no"></small></div>
         <div id="ct-area" class="ct-tile"><span>Worked area</span><b translate="no"></b><small translate="no"></small></div>
-        <div id="ct-amount" class="ct-tile"><span>Put out since the field was opened</span><b translate="no"></b><small translate="no"></small></div>
+        <div id="ct-amount" class="ct-tile" role="button"><span>Put out since the field was opened</span><b translate="no"></b><small translate="no"></small></div>
       </div>
       <div class="ct-keys">
         <button id="ct-up" class="ct-key"><b translate="no">+10</b><span id="ct-up-u" translate="no"></span></button>
@@ -1793,12 +1781,12 @@
         <button id="ct-stop" class="ct-key"><b>Stop</b><span>All sections off</span></button>
       </div>
     </div>
-  </div>
+  </div></div>
   <!-- VT cards: one per terminal, made from this (Vt in js/vt.js). -->
   <template id="vt-card-tpl">
     <div class="chart-card vt-card" style="display:none">
       <div class="chart-hdr">
-        <span class="vt-title"><span class="vt-dot"></span><span class="vt-name">Virtual Terminal</span><select class="vt-ws" style="display:none"></select></span>
+        <span class="vt-title"><span class="vt-dot"></span><span class="vt-name">Virtual Terminal</span><select class="vt-ws" style="display:none"></select><span class="vt-state" translate="no"></span></span>
         <span><button class="vt-size vt-hbtn" title="Size">⤢</button><button class="vt-gear vt-hbtn" title="Gateway">⚙</button><button class="vt-x chart-x" title="Close">✕</button></span>
       </div>
       <div class="vt-alarm"><span class="vt-alarm-text"></span><button class="vt-alarm-show">Show</button></div>
@@ -2455,6 +2443,17 @@
       </div>
     </div>
     <!-- The rate at an implement's terminal (section bar, the terminal's row). -->
+    <div id="dlg-hopper" class="dlg-card">
+      <div class="dlg-title" id="dlgh-title"></div>
+      <div class="dlg-msg" id="dlgh-now" translate="no"></div>
+      <label class="qab-heading">How much is in it now?
+        <input id="dlgh-in" class="cfg-num" type="number" step="1" min="0" inputmode="decimal"><span id="dlgh-unit" translate="no"></span>
+      </label>
+      <div class="dlg-buttons">
+        <button id="dlgh-cancel" class="dlg-btn dlg-cancel">Cancel</button>
+        <button id="dlgh-ok" class="dlg-btn dlg-ok">Set</button>
+      </div>
+    </div>
     <div id="dlg-rate" class="dlg-card">
       <div class="dlg-title">Application rate</div>
       <div class="dlg-msg" id="dlgr-now"></div>

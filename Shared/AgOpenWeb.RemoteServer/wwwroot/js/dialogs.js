@@ -119,6 +119,26 @@ llEl('ll-ok').addEventListener('pointerdown', e => {
   transport.send(cmd);
 });
 
+// What was filled into the implement (kg, a sprayer's l; in the operator's unit). Nothing typed: not known.
+function openHopper(title, spread, unit) {
+  llEl('dlgh-title').textContent = title;
+  llEl('dlgh-now').textContent = spread;
+  llEl('dlgh-unit').textContent = unitLabel(unit);
+  llEl('dlgh-in').value = '';
+  llEl('dlgh-in').dataset.of = unit;
+  openDialog('dlg-hopper');
+  llEl('dlgh-in').focus();
+}
+llEl('dlgh-cancel').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); closeDialog(); });
+llEl('dlgh-ok').addEventListener('pointerdown', e => {
+  e.preventDefault(); e.stopPropagation();
+  const box = llEl('dlgh-in');
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();   // commit the edit
+  const typed = parseFloat(box.value);
+  closeDialog();
+  AgIo.ask('com.fill', typed >= 0 ? fromDisplayUnit(typed, box.dataset.of).toFixed(1) : '');
+});
+
 // The rate at an implement's terminal (kg/ha, a sprayer's l/ha; typed and shown in the operator's unit). It counts when the terminal says it.
 let _rateNow = 0;
 function openRate(now) {

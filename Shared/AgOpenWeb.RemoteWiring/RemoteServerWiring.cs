@@ -1127,7 +1127,8 @@ public static partial class RemoteServerWiring
                     var terminal = services.GetService<AgOpenWeb.Services.Interfaces.IImplementTerminal>();
                     server.TerminalProvider = () => terminal?.Status is { On: true } sp
                         ? new AgOpenWeb.RemoteServer.TerminalDto(terminal.Name, sp is { Answers: true, Quiet: false }, sp.Sections, sp.Open, sp.Rate, sp.RateOrdered, (byte)sp.Sort,
-                            sp.More.Actual, sp.More.Width, sp.More.Speed, sp.More.Area, sp.More.Way, sp.Spread)
+                            sp.More.Actual, sp.More.Width, sp.More.Speed, sp.More.Area, sp.More.Way, sp.Spread,
+                            sp.Hopper?.Kg, sp.Hopper?.Said == true, sp.Hopper?.Low == true)
                         : null;
 
                     // GPS source (#157): the incoming sentence for the GPS detail card, and

@@ -149,6 +149,7 @@ public class PersistentStateServiceTests
             LastOpenedField = "X", BoundaryDrawRightSide = false, BoundaryDrawAtPivot = false, BoundaryOffset = 42,
             RouteRoadOffset = 1, RouteTrackOffset = 0.5, RouteMap = "satellite",
             OpenField = "Y", OpenJob = "spring wheat", OpenTries = 2,
+            HopperKg = 640, HopperFullKg = 1500,
         };
         NewService(save).Save();
 

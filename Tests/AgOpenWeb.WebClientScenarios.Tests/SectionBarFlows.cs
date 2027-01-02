@@ -181,8 +181,8 @@ public static class SectionBarFlows
         if (!await op.SelectAsync("#x5kind", "Automatic", "nothing of the terminal") || !await op.SelectAsync("#x5port", "Automatic", "nor of its port") || !await op.TapAsync("#x5row button", "On")) return;
         Check(await op.SeeAsync($"{Row}.querySelector('small').textContent.includes('COM8 · GPS Control')", 25_000), "TERMINAL-NOT-FOUND", "its port and itself found, and named", "the terminal is not found by itself: " + await op.PageAsync<string>($"() => {Row}.querySelector('small').textContent"));
         await op.CloseAllAsync();
-        if (!await op.TapAsync("#ln-term", "the implement's button")) return;
-        Check(await op.SeeAsync($"{Text("ct-name")} === 'GPS Control' && document.querySelector('#sectionbar .sec-iso-label').textContent === 'GPS Control' && {Text("ct-rate-v")} === '200' && {Text("ct-rate-u")} === 'kg/ha' && {Text("ct-rate-a")}.includes('190 kg/ha') && {Text("ct-width")}.includes('18 / ') && {Text("ct-speed")}.includes('11.5 km/h') && {Text("ct-area")}.includes('0.84 ha') && {Text("ct-area")}.includes('3.2 km')", 6000),
+        if (!await op.TapAsync("#ln-vt", "the virtual terminal's button")) return;
+        Check(await op.SeeAsync($"document.querySelector('#vt-card-0 .vt-name').textContent.endsWith('GPS Control') && document.querySelector('#sectionbar .sec-iso-label').textContent === 'GPS Control' && {Text("ct-rate-v")} === '200' && {Text("ct-rate-u")} === 'kg/ha' && {Text("ct-rate-a")}.includes('190 kg/ha') && {Text("ct-width")}.includes('18 / ') && {Text("ct-speed")}.includes('11.5 km/h') && {Text("ct-area")}.includes('0.84 ha') && {Text("ct-area")}.includes('3.2 km')", 6000),
             "WINDOW-NUMBERS", "the window shows all that the terminal says", "the window does not show what the terminal says: " + await op.PageAsync<string>("() => document.querySelector('.ct-tiles').innerText.replace(/\\n/g, ' ')"));
 
         foreach (var (look, part, unit) in new[] { ("sprayer", "#ct-pic [fill='url(#ip-liquid)']", "l/ha"), ("seeder", "#ct-pic .ip-hose", "kg/ha"), ("cultivator", "#ct-pic .ip-lift .ip-share", "kg/ha"), ("spreader", "#ct-pic ellipse", "kg/ha") })
@@ -201,6 +201,10 @@ public static class SectionBarFlows
         Check(await op.HostAsync(() => op.Rig.Sections.SectionStates[4].ButtonState == SectionButtonState.Auto), "WINDOW-SECTION-DEAD", "a section in the picture is its button", "a tap on section 5 in the picture does nothing");
         if (!await op.TapAsync("#ct-auto", "Auto")) return;
         Check(await op.HostAsync(() => q.Sections.StartsWith("11111111", StringComparison.Ordinal), 6000) && await op.SeeAsync("document.querySelectorAll('#ct-pic g.on').length === 8 && document.getElementById('ct-auto').classList.contains('on')"), "WINDOW-AUTO", "Auto opens them, and the picture shows it", "Auto in the window does not open the sections, or the picture does not show it");
+        // What was filled into it goes down by what is spread.
+        if (!await op.TapAsync("#ct-amount", "the hopper") || !await op.TypeAsync("#dlgh-in", "1200", "1200 kg filled") || !await op.TapAsync("#dlgh-ok", "Set")) return;
+        Check(await op.SeeAsync("/^\u2248 1[12]\\d\\d kg$/.test(document.querySelector('#ct-amount b').textContent) && /\\d ha/.test(document.querySelector('#ct-amount small').textContent)", 5000), "HOPPER-NOT-SHOWN", "what is in the hopper and how far it goes", "what was filled does not show: " + await op.PageAsync<string>("() => document.getElementById('ct-amount').innerText"));
+        Check(await op.SeeAsync("statusBar.terminal.hopper < 1199 && statusBar.terminal.hopper > 1100 && !statusBar.terminal.hopperSaid", 15_000), "HOPPER-STANDS", "it goes down", "what is in the hopper does not go down while it spreads");
         await ShapesAsync(op, Check);
         if (!await op.TapAsync("#ct-stop", "Stop")) return;
         Check(await op.HostAsync(() => !q.Sections.Contains('1') && !op.Rig.Vm.IsSectionMasterOn && op.Rig.Sections.SectionStates.All(s => s.ButtonState == SectionButtonState.Off)), "WINDOW-STOP", "Stop shuts every one", "Stop leaves sections on");
@@ -208,18 +212,54 @@ public static class SectionBarFlows
         await Task.Delay(700);
         Check(await op.HostAsync(() => !q.Sections.Contains('1') && !op.Rig.Vm.IsSectionMasterOn && !op.Rig.Vm.IsManualSectionMode), "WINDOW-STOP-TWICE", "and a second one too", "a second Stop switches the sections on");
 
+        await BesideIsobusAsync(op, Check);
+
         await op.Rig.ReadAsync(() => op.Rig.Store.Tool.Look = "");
         if (!await ComPortsAsync() || !await op.TapAsync("#x5row button", "Off")) return;
         WebClientRig.Terminal.Mute = false;
-        Check(await op.SeeAsync("document.getElementById('term-card').style.display === 'none' && document.getElementById('ln-term').style.display === 'none'", 5000), "WINDOW-LEFT", "switched off, the window and its button are gone", "the terminal is switched off and its window stays");
+        // Without it the implement on the program's own module has the same window: what is ordered, and no rate.
+        Check(await op.SeeAsync("TerminalCard.here() && document.getElementById('term-page').classList.contains('own') && document.getElementById('ln-vt').style.display !== 'none'", 5000), "PLAIN-NO-WINDOW", "without the terminal the implement on our own module has the window", "switched off, nothing of the implement is shown");
+        await op.CloseAllAsync();
+        await op.PageAsync<bool>("() => { Vt.openSerial(); return true; }");
+        Check(await op.SeeAsync("['ct-rate', 'ct-amount', 'ct-up', 'ct-type'].every(id => !document.getElementById(id).getBoundingClientRect().width) && ['ct-speed', 'ct-width', 'ct-area', 'ct-stop'].every(id => document.getElementById(id).getBoundingClientRect().width > 0)", 4000), "PLAIN-WRONG", "no rate and no keys for one", "the window without a terminal shows what nobody says");
+        if (!await op.TapAsync("#ct-auto", "Auto")) return;
+        Check(await op.SeeAsync("document.querySelectorAll('#ct-pic g.on:not(.guess)').length === 8", 6000), "PLAIN-SECTIONS", "its sections show as they are ordered", "the sections of the implement on our own module do not show");
+        await ShapesAsync(op, Check, "plain-");
+        if (!await op.TapAsync("#ct-stop", "Stop")) return;
+        Check(await op.SeeAsync("document.querySelectorAll('#ct-pic g.on').length === 0", 5000), "PLAIN-STOP", "and Stop shuts them", "Stop does not show");
         await op.CloseAllAsync();
     }
 
+    // An ISOBUS implement on the same terminal: both are in the box on top, each with its own screen, and an alarm of the
+    // one that is not shown is told. (The bus's own messages, given to the page as the host would send them.)
+    private static async Task BesideIsobusAsync(FlowOp op, Action<bool, string, string, string> check)
+    {
+        const string Card = "document.getElementById('vt-card-0')", Box = Card + ".querySelector('.vt-ws')";
+        static string Shows(bool serial) => $"(getComputedStyle({Card}.querySelector('.vt-mask')).display === 'none') === {(serial ? "true" : "false")} && (getComputedStyle(document.getElementById('term-page')).display === 'none') === {(serial ? "false" : "true")}";
+        await op.PageAsync<bool>(@"() => {
+            Vt.message({ type: 'link', session: 7, state: 'connected', gateway: '192.168.1.10', name: 'Gateway', count: 1 }, -1);
+            Vt.message({ type: 'workingSets', active: 'a00082000c000001', list: [{ name: 'a00082000c000001', address: 128, state: 'ready' }] }, 0);
+            Vt.message({ type: 'screen', ws: 'a00082000c000001', kind: 'data', mask: 1, w: 480, h: 480, bg: '#123456', items: [], keys: { w: 80, h: 80, bg: '#808080', keys: [] } }, 0);
+            return true; }");
+        check(await op.SeeAsync($"{Box}.options.length === 2 && {Box}.value === 'serial' && {Box}.style.display !== 'none' && {Shows(true)}", 3000), "BOTH-NOT-THERE", "an ISOBUS implement beside it: both are in the box, and the one shown stays", "the box does not hold both: " + await op.PageAsync<string>($"() => {Box}.innerText + ' ' + {Box}.value"));
+        if (Environment.GetEnvironmentVariable("X7_SHOTS") is { } dir) await op.Screen.ShotAsync($"{dir}/both.png");
+        await op.PageAsync<bool>($"() => {{ {Box}.selectedIndex = 0; {Box}.dispatchEvent(new Event('change')); return true; }}");
+        check(await op.SeeAsync($"{Shows(false)} && !{Card}.querySelector('.vt-name').textContent.includes('GPS Control')", 3000), "ISOBUS-NOT-SHOWN", "chosen, the ISOBUS implement's own screen is there", "the ISOBUS implement chosen, its screen is not shown");
+        await op.PageAsync<bool>($"() => {{ {Box}.value = 'serial'; {Box}.dispatchEvent(new Event('change')); return true; }}");
+        check(await op.SeeAsync($"{Shows(true)} && document.getElementById('ct-rate-v').textContent !== ''", 3000), "SERIAL-NOT-BACK", "and back", "chosen again, the serial one is not shown");
+        await op.PageAsync<bool>("() => { Vt.message({ type: 'alarms', list: [{ ws: 'a00082000c000001', mask: 9, address: 128 }] }, 0); return true; }");
+        check(await op.SeeAsync($"{Card}.querySelector('.vt-alarm').classList.contains('show')", 3000), "ALARM-HIDDEN", "an alarm of the ISOBUS implement is told beside it", "an alarm of the ISOBUS implement is not seen behind the serial one");
+        if (!await op.TapAsync("#vt-card-0 .vt-alarm-show", "Show")) return;
+        check(await op.SeeAsync(Shows(false), 3000), "ALARM-NOT-SHOWN", "and shown by a tap", "Show does not bring the alarm");
+        await op.PageAsync<bool>("() => { Vt.message({ type: 'alarms', list: [] }, 0); Vt.message({ type: 'workingSets', active: null, list: [] }, 0); Vt.message({ type: 'link', session: 8, state: 'off', gateways: [], count: 1 }, -1); TerminalCard.open(); return true; }");
+        check(await op.SeeAsync($"{Shows(true)} && {Box}.style.display === 'none'", 3000), "SERIAL-ALONE", "without ISOBUS the serial one is alone again", "without ISOBUS the box still asks");
+    }
+
     // Whole on the screen, nothing cut, every key large enough for a finger.
-    private static async Task ShapesAsync(FlowOp op, Action<bool, string, string, string> check)
+    private static async Task ShapesAsync(FlowOp op, Action<bool, string, string, string> check, string name = "")
     {
         const string Faults = @"() => {
-            const out = [], c = document.getElementById('term-card'), r = c.getBoundingClientRect();
+            const out = [], c = document.getElementById('vt-card-0'), r = c.getBoundingClientRect();
             if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) out.push('sticks out: ' + [r.left, r.top, r.right, r.bottom].map(Math.round) + ' of ' + innerWidth + 'x' + innerHeight);
             for (const el of c.querySelectorAll('.ct-tile, .ct-key')) {
                 const b = el.getBoundingClientRect();
@@ -228,6 +268,8 @@ public static class SectionBarFlows
                 if (el.classList.contains('ct-key') && (b.height < 34 || b.width < 44)) out.push(el.id + ' is small: ' + Math.round(b.width) + 'x' + Math.round(b.height));
                 for (const t of el.querySelectorAll('span, small')) if (t.textContent && parseFloat(getComputedStyle(t).fontSize) < 9) { out.push(el.id + ' has letters of ' + getComputedStyle(t).fontSize); break; }
             }
+            const head = c.querySelector('.vt-title');
+            if (head.scrollWidth > head.clientWidth + 1) out.push('the title is cut: ' + head.innerText);
             return out.join('; ');
         }";
         string? dir = Environment.GetEnvironmentVariable("X7_SHOTS");
@@ -240,13 +282,44 @@ public static class SectionBarFlows
                 await op.PageAsync<bool>($"async () => {{ await I18n.setLanguage('{language}'); return true; }}");
                 await op.SeeAsync("document.querySelector('#ct-hand b').textContent === I18n.text('Manual') && document.querySelector('#ct-rate > span').textContent === I18n.text('Application rate')");
                 await Task.Delay(120);
-                if (dir is not null && language is "hu") await op.Screen.ShotAsync($"{dir}/{w}x{h}.png");
+                if (dir is not null && language is "hu") await op.Screen.ShotAsync($"{dir}/{name}{w}x{h}.png");
                 string faults = await op.PageAsync<string>(Faults);
                 check(faults.Length == 0, "WINDOW-SHAPE", $"whole at {w}x{h}, {language}", $"at {w}x{h}, {language}: {faults}");
             }
         }
         await op.Screen.Page.SetViewportSizeAsync(was.Width, was.Height);
         await Task.Delay(300);
+        await DayAndNightAsync(op, check, dir, name);
+    }
+
+    // Its colours go with the program's day and night, and every word on it can be read in both.
+    private static async Task DayAndNightAsync(FlowOp op, Action<bool, string, string, string> check, string? dir, string name)
+    {
+        const string Pale = @"() => {
+            const rgb = c => c.match(/[\d.]+/g).map(Number);
+            const light = c => { const [r, g, b] = rgb(c).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+            const ground = el => { for (; el; el = el.parentElement) { const c = getComputedStyle(el).backgroundColor, a = rgb(c); if (a.length < 4 || a[3] > 0.99) return c; } return 'rgb(255,255,255)'; };
+            const out = [];
+            for (const el of document.querySelectorAll('#term-page .ct-tile > *, #term-page .ct-key > *')) {
+                if (!el.textContent.trim() || !el.getBoundingClientRect().width) continue;
+                const a = light(getComputedStyle(el).color), b = light(ground(el)), k = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+                if (k < 4.5) out.push((el.id || el.parentElement.id) + ' ' + k.toFixed(1));
+            }
+            return light(ground(document.getElementById('term-page'))).toFixed(2) + '|' + out.join('; ');
+        }";
+        bool day = await op.PageAsync<string>("() => document.documentElement.dataset.theme") == "day";
+        var grounds = new Dictionary<bool, double>();
+        foreach (bool now in new[] { !day, day })
+        {
+            await op.PageAsync<bool>("() => { transport.send('display.toggleTheme'); return true; }");
+            await op.SeeAsync($"document.documentElement.dataset.theme === '{(now ? "day" : "night")}'", 4000);
+            await Task.Delay(400);
+            if (dir is not null) await op.Screen.ShotAsync($"{dir}/{name}{(now ? "day" : "night")}.png");
+            string[] said = (await op.PageAsync<string>(Pale)).Split('|');
+            grounds[now] = double.Parse(said[0], System.Globalization.CultureInfo.InvariantCulture);
+            check(said[1].Length == 0, "WINDOW-PALE", $"every word can be read by {(now ? "day" : "night")}", $"by {(now ? "day" : "night")} hard to read: {said[1]}");
+        }
+        check(grounds[true] > 0.5 && grounds[false] < 0.1, "WINDOW-THEME", "light by day and dark by night", $"the ground is {grounds[true]} by day and {grounds[false]} by night");
     }
 
     private static string Bits(int b) => Convert.ToString(b & 0xFF, 2).PadLeft(8, '0');

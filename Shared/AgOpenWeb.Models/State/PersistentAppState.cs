@@ -103,6 +103,14 @@ public class PersistentAppState : ObservableObject
     private string _routeMap = "street";
     public string RouteMap { get => _routeMap; set => SetProperty(ref _routeMap, value); }
 
+    // ---- The implement's hopper, as the operator filled it ----
+    private double? _hopperKg;
+    /// <summary>What is left in it, kg; null: nobody said what is in it.</summary>
+    public double? HopperKg { get => _hopperKg; set => SetProperty(ref _hopperKg, value); }
+
+    private double _hopperFullKg;
+    public double HopperFullKg { get => _hopperFullKg; set => SetProperty(ref _hopperFullKg, value); }
+
     private bool _isDayMode = true;
     public bool IsDayMode { get => _isDayMode; set => SetProperty(ref _isDayMode, value); }
 

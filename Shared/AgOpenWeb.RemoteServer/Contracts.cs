@@ -392,9 +392,11 @@ public record IsobusDto(bool SectionControl, int Sections, int Clients, ulong Re
 /// <summary>An implement's terminal: its maker and name, whether it answers, how many sections it has (0: not said yet) and which it has open
 /// (section 1 in bit 0), the rate that is set there and the one set here that it has not said yet, in kg/ha (null: none); the sort of the implement
 /// (0 spreader, 1 seeder, 2 sprayer); what else it says (null: it does not): the rate that comes out (kg/ha), the width it works at (m), its speed
-/// (m/s), its counters of the area (m²) and the way (m); about how much it has spread since the field was opened (kg).</summary>
+/// (m/s), its counters of the area (m²) and the way (m); about how much it has spread since the field was opened (kg); what is in
+/// its hopper (kg), whether the terminal says that itself, and whether it is nearly empty.</summary>
 public record TerminalDto(string Name, bool Answers, int Sections, ulong Open, double? Rate = null, double? RateOrdered = null, byte Sort = 0,
-    double? Actual = null, double? Width = null, double? Speed = null, double? Area = null, double? Way = null, double? Spread = null);
+    double? Actual = null, double? Width = null, double? Speed = null, double? Area = null, double? Way = null, double? Spread = null,
+    double? Hopper = null, bool HopperSaid = false, bool HopperLow = false);
 
 /// <summary>GPS values for the System Data card that ride no other frame: attitude, the
 /// heading sources before fusion, the sentence rate and counters, and the latest raw

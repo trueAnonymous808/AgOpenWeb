@@ -174,11 +174,16 @@ asked whether it is there. After the cable was pulled, the connection comes back
 - All sections are switched off when the connection starts, when you close the field, when the GPS is lost and when
   AgOpenWeb is closed. Without a GPS speed the terminal is told that the speed is not valid (TUVR), or that the implement stands (AG-Tronik, Bogballe).
 
-### The implement's own window
+### The implement's own screen
 
-While the line is switched on there is a button with a spreader on it at the left. It opens the implement's window, laid out like an
-ISOBUS implement's screen; a tap on the terminal's row under the section buttons opens it too. Drag it by its header, change its size
-with ⤢.
+While the line is switched on there is the **VT** button at the left, as for an ISOBUS implement. It opens the virtual terminal with the
+implement's screen in it, laid out like an ISOBUS implement's; a tap on the terminal's row under the section buttons opens it too. Drag
+it by its header, change its size with ⤢. With an ISOBUS implement on the tractor as well, the box in the header chooses between them; an
+alarm of the one that is not shown comes up over the other. Its colours go with the program's day and night mode.
+
+An implement without a terminal, whose sections AgOpenWeb's own machine module switches, has the same screen as soon as the module
+has answered (and in the simulator): the picture with the sections as they are ordered, speed, working width and worked area, and
+**Auto**, **Manual** and **Stop**. Nobody says a rate there, so there is none. With an ISOBUS implement on the tractor it is not shown.
 
 - The picture is the kind of implement you have set: a spreader, a sprayer, a seed drill, or a general one (a cultivator; with
   more than one section a row crop hoe, whose shut sections are lifted). Its boxes are the sections: green is open and grey is shut, as the terminal says; orange is open as ordered, because this terminal does not say
@@ -196,9 +201,14 @@ with ⤢.
 | Working width | no | yes | the boom's | the boom's | the whole width |
 | Speed that the terminal goes by | no | yes | no | no | yes |
 | Area and distance of the terminal's own counters | no | yes | no | no | no |
+| What is in the hopper | not seen yet | not seen yet | no | no | yes, where the spreader has a scale |
 
 - **Put out since the field was opened** is reckoned here from the worked area and the rate. It is not weighed: take the
   terminal's own counter or a scale for the books.
+- **In the hopper** (a sprayer: **In the tank**) is what is left, and for how much ground it is enough at the rate of the moment.
+  A Bogballe CALIBRATOR on a spreader with a scale says it itself. Elsewhere tap that field after filling and type how much is in it:
+  AgOpenWeb takes off what is spread (≈), also over several fields and after a restart. It turns orange at a tenth of
+  the filling. Type nothing and tap **Set**, and it is forgotten.
 
 ### The rate
 
