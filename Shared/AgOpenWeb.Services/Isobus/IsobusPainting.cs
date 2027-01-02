@@ -62,7 +62,8 @@ public sealed class IsobusPainting
 
     /// <param name="commanded">The program's sections as they go to the task controller, section 1 in bit 0.</param>
     /// <param name="inUse">Not every section button is off.</param>
-    public Decision Step(IsobusStatus status, int sections, ulong commanded, bool inUse, DateTime now)
+    /// <param name="stopped">The implement says that it is stopped: no answer to a command is to come, what it reports is so at once.</param>
+    public Decision Step(IsobusStatus status, int sections, ulong commanded, bool inUse, DateTime now, bool stopped = false)
     {
         if (!status.IsAlive || status.SectionCount == 0) return Without(status, inUse, now);
 
@@ -95,7 +96,7 @@ public sealed class IsobusPainting
             // What it did before the program commanded it is no answer that is late.
             if (!status.SectionControlEnabled || first) _differs[i] = DateTime.MinValue;
             var since = _differs[i] ??= now;
-            if (since == DateTime.MinValue || now - _anew[i] >= Lag) follow |= bit;
+            if (stopped || since == DateTime.MinValue || now - _anew[i] >= Lag) follow |= bit;
             if (status.SectionControlEnabled && since != DateTime.MinValue && now - since >= TellAfter && (commanded & bit) != 0) shut |= bit;
         }
         bool alarm = false;

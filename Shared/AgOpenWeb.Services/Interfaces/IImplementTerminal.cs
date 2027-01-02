@@ -17,9 +17,10 @@ namespace AgOpenWeb.Services.Interfaces;
 /// <param name="More">What else it says.</param>
 /// <param name="Spread">About how much it has spread since the field was opened, in kg; null: it says no rate, or no field is open.</param>
 /// <param name="Hopper">What is in its hopper or tank; null: not known.</param>
+/// <param name="Stopped">It says that it is stopped at its own master switch: whatever it is ordered, nothing comes out of it.</param>
 public readonly record struct TerminalStatus(bool On, bool Answers, bool Quiet, int Sections, ulong Open, ulong Ordered, double? Rate = null, double? RateOrdered = null,
     ImplementSort Sort = ImplementSort.Unknown, TerminalReadings More = default, double? Spread = null,
-    HopperContents? Hopper = null);
+    HopperContents? Hopper = null, bool Stopped = false);
 
 /// <summary>What is in an implement's hopper, in kg (a sprayer's tank: l).</summary>
 /// <param name="Said">The terminal says it (most weigh it); else it is reckoned here from what was filled and what was spread since.</param>

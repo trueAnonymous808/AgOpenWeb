@@ -82,7 +82,7 @@ public sealed class ImplementTerminal : IImplementTerminal
                 bool there = _open && _answers && silent < LostAfter.TotalMilliseconds;
                 return new TerminalStatus(_talk is not null, there, there && silent >= QuietAfter.TotalMilliseconds, there ? _sections : 0, there ? _now : 0, there ? Can(_ordered) : 0,
                     there ? _rate.Says : null, there ? _rate.Ordered : null,
-                    _sort, there ? _more : default, _spread.Kg, Hopper(there));
+                    _sort, there ? _more : default, _spread.Kg, Hopper(there), there && _masterSeen && !_master);
             }
         }
     }

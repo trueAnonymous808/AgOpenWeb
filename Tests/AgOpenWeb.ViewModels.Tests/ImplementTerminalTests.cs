@@ -231,6 +231,24 @@ public class ImplementTerminalTests
     }
 
     [Test]
+    public void Nothing_is_painted_before_it_is_started_there()
+    {
+        var all = new ImplementSections(0xFF, 0);
+        _b.Terminal.Status.Returns(new TerminalStatus(true, true, false, 8, 0, 0, Stopped: true));
+        Again(20);
+        // The tractor drives into the field: the sections are ordered open, and it says all the while that it is stopped.
+        for (int i = 0; i < 12; i++)
+        {
+            _b.Terminal.Status.Returns(new TerminalStatus(true, true, false, 8, 0, 0xFF, Stopped: true));
+            Again();
+            Assert.That(Control.PaintAsReported, Is.EqualTo(all), $"{i * 100} ms after the order");
+        }
+        _b.Terminal.Status.Returns(new TerminalStatus(true, true, false, 8, 0xFF, 0xFF));
+        Again();
+        Assert.That(Control.PaintAsReported, Is.Null, "started: by the program again");
+    }
+
+    [Test]
     public void One_that_keeps_its_sections_shut_is_told_of()
     {
         Look(0, 0);

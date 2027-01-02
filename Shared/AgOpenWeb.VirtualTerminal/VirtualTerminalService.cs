@@ -255,7 +255,7 @@ public sealed class VirtualTerminalService : IVirtualTerminalService, IDisposabl
         {
             Send = send,
             PacketsPerCts = packetsPerCts,
-            Store = new FilePoolStore(Path.Combine(AppDataRoot.Documents, "VtPools")),
+            Store = new KeptPools(Path.Combine(AppDataRoot.Documents, "VtPools")),
             Count = count,
             PhysicalKeys = 12, // two columns of six, as newer terminals have
             Log = (level, text) => _log?.Log(level >= 3 ? LogLevel.Error : level == 2 ? LogLevel.Warning : LogLevel.Debug,

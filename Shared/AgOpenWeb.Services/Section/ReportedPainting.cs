@@ -174,7 +174,7 @@ public sealed class ReportedPainting
         _mute = 0;
 
         // Sections it does not have are none that are open.
-        var decision = _terminalPainting.Step(new IsobusStatus(true, true, here, 1, s.Open), here, s.Ordered, true, Clock.Current.Now);
+        var decision = _terminalPainting.Step(new IsobusStatus(true, true, here, 1, s.Open), here, s.Ordered, true, Clock.Current.Now, s.Stopped);
         _sections.PaintAsReported = fieldOpen ? decision.Sections : null;
         if (TellCount(s.Sections, here, tell) || decision.Shut == 0) return;
         _audio.Play(SoundEffect.SectionOff);
