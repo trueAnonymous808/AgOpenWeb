@@ -10,9 +10,10 @@ using AgOpenWeb.Services.Interfaces;
 namespace AgOpenWeb.Services.Serial;
 
 /// <summary>What a terminal has said: whether it is started (its own master switch), how many sections it has and which are open
-/// (section 1 in bit 0), the rate that is set there in kg/ha (a sprayer's in l/ha), and the rest (what is null in there it has not said). Null: it said nothing
+/// (section 1 in bit 0), the rate that is set there in kg/ha (a sprayer's in l/ha), the rest (what is null in there it has not said), and which sections are switched on at its own box whether they are
+/// open or not. Null: it said nothing
 /// of that. Any answer shows that it is there.</summary>
-public readonly record struct TerminalAnswer(bool? Started = null, (int Count, ulong Open)? Sections = null, double? Rate = null, TerminalReadings? More = null);
+public readonly record struct TerminalAnswer(bool? Started = null, (int Count, ulong Open)? Sections = null, double? Rate = null, TerminalReadings? More = null, ulong? Switches = null);
 
 /// <summary>
 /// The language of one sort of implement terminal: the frames, and nothing of when they are sent or what follows from the answers
@@ -22,14 +23,14 @@ public interface ITerminalProtocol
 {
     /// <summary>The port is opened anew, or the terminal was gone: nothing of before counts.</summary>
     void Begin();
-    /// <summary>Is it there? It must do nothing but answer.</summary>
-    byte[] Alive();
+    /// <summary>Is it there? It must do nothing but answer. Null: what it says to the rest shows it.</summary>
+    byte[]? Alive();
     /// <summary>What it has to hear once before it takes orders; null: nothing.</summary>
     byte[]? Greeting();
     /// <summary>The order which sections are to be open, section 1 in bit 0.</summary>
     byte[] Order(ulong open, int count);
-    /// <summary>Which sections are open? It must do nothing but answer.</summary>
-    byte[] AskSections();
+    /// <summary>Which sections are open? It must do nothing but answer. Null: it cannot be asked, and says it by itself.</summary>
+    byte[]? AskSections();
     /// <summary>The speed in m/s; one that is not known must not go as a true one. Null: this terminal takes none.</summary>
     byte[]? Speed(double metresPerSecond, bool known);
     /// <summary>The whole answers in what comes in, however it is cut up.</summary>
@@ -38,11 +39,15 @@ public interface ITerminalProtocol
     bool OneAtATime => false;
     /// <summary>It is to be told its sections again so long after the last time (ms), though nothing has changed.</summary>
     int OrderEvery => int.MaxValue;
+    /// <summary>How often it is told the speed (ms).</summary>
+    int SpeedEvery => 200;
+    /// <summary>It needs so long between two of our words (ms).</summary>
+    int Gap => 0;
     /// <summary>The orders that set the rate, in kg/ha: the first that it takes counts, each of one or more frames. Empty: this
     /// terminal takes none, or nobody knows how.</summary>
     IReadOnlyList<IReadOnlyList<byte[]>> RateOrders(double kgHa) => [];
     /// <summary>Which rate is set there? It must do nothing but answer.</summary>
-    byte[] AskRate() => Alive();
+    byte[]? AskRate() => Alive();
     /// <summary>One of them goes out now: what comes in next answers nothing that was asked before.</summary>
     void RateOrderGoes() { }
     /// <summary>The next question for what else it can say; null: there is nothing else, or it says it by itself. It must do nothing but answer.</summary>
@@ -62,6 +67,7 @@ public static class TerminalKinds
 {
     public static readonly IReadOnlyList<TerminalKind> All =
     [
+        new("agromehanika-ag-tronik", "Agromehanika AG-Tronik", false, AgTronik.Baud, () => new AgTronikProtocol(), ImplementSort.Sprayer),
         new("hardi-hc5500", "Hardi HC 5500", true, Hardi.Baud, () => new HardiProtocol(), ImplementSort.Sprayer),
         new("hardi-hc6500", "Hardi HC 6500", false, Hardi.Baud, () => new HardiProtocol(), ImplementSort.Sprayer),
         ByAsd("kuhn-quantron-a-asd", "Kuhn QUANTRON-A (GPS Control)"),
@@ -84,6 +90,7 @@ public static class TerminalKinds
         new("tuvr", "TUVR", true, Tuvr.Baud, () => new TuvrProtocol(), ImplementSort.Unknown),
         new("asd", "GPS Control", true, Asd.Baud, () => new AsdProtocol(), ImplementSort.Unknown),
         new("hardi", "Hardi", true, Hardi.Baud, () => new HardiProtocol(), ImplementSort.Sprayer),
+        new("ag-tronik", "AG-Tronik", false, AgTronik.Baud, () => new AgTronikProtocol(), ImplementSort.Sprayer),
     ];
 
     /// <summary>The ones a setting stands for; none: it is not known here.</summary>

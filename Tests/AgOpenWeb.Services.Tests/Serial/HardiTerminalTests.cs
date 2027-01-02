@@ -126,6 +126,11 @@ public class HardiTerminalTests(bool saysItsSwitches)
         Run(1000);
         Assert.That(_t.TakeByHand(), Is.EqualTo((0b100UL, 0UL)));
         Assert.That(_t.Status.Open, Is.EqualTo(0b11111011UL));
+        _q.Switch(3, true);
+        Run(1000);
+        if (!saysItsSwitches) return;   // (it says nothing of it then, and waits for the button here)
+        Assert.That(_t.TakeByHand(), Is.EqualTo((0UL, 0b100UL)), "switched on there again");
+        Assert.That(_t.Status.Open, Is.EqualTo(0xFFUL));
     }
 
     [Test]

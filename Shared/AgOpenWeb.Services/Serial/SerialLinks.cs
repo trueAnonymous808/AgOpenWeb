@@ -432,7 +432,8 @@ public sealed class SerialLinks : IDisposable
         public void Stop()
         {
             _stop.Cancel();
-            _thread?.Join(1500);   // the port is free again when this returns: the next one may open it
+            // The port is free again when this returns: the next one may open it. The implement shuts first, which takes a busy computer longer.
+            _thread?.Join(Use == Terminal ? 5000 : 1500);
         }
 
         public void Pause(TimeSpan time)

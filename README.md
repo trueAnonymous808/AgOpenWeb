@@ -71,7 +71,7 @@ More in [Docs/INSTALLATION.md](Docs/INSTALLATION.md).
 **Connections**
 - AgIO is part of the program: NTRIP, radio, serial ports, UDP, and the setup and firmware of the modules.
 - Switches the sections of an implement through its own terminal on a serial cable, gives it the speed or the rate and shows what it says in a window of its own, for any kind of implement: Rauch and Kuhn
-  QUANTRON and Väderstad ControlStation ([how to connect it](Docs/IMPLEMENT_TERMINAL.md)). Not tried on a real implement by us yet.
+  QUANTRON, Väderstad ControlStation, Hardi HC 5500/6500 and Agromehanika AG-Tronik ([how to connect it](Docs/IMPLEMENT_TERMINAL.md)). Not tried on a real implement by us yet.
 - Works with the AiO boards. The firmware is in [AOGConfigOMatic](https://github.com/trueAnonymous808/AOGConfigOMatic).
 - ISOBUS task controller and Virtual Terminal, through the bundled
   [AOG-TaskController](https://github.com/AgOpenGPS-Official/AOG-TaskController).

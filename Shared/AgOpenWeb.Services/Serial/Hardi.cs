@@ -134,7 +134,7 @@ public sealed class HardiProtocol : ITerminalProtocol
                     ulong on = 0;
                     for (int i = 0; i < _has; i++) if (values[1 + i] == "1") on |= 1UL << i;
                     // None at all: switched off there, and it is as if it were stopped.
-                    found.Add(new TerminalAnswer(Started: on != 0, Sections: (_has, on & _ordered)));
+                    found.Add(new TerminalAnswer(Started: on != 0, Sections: (_has, on & _ordered), Switches: on));
                     break;
                 default:
                     if (_there) found.Add(new TerminalAnswer());

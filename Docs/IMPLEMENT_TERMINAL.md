@@ -10,6 +10,7 @@ AgOpenWeb.
 
 | Terminal | Protocol | Seen working |
 |---|---|---|
+| Agromehanika AG-Tronik | AG-Tronik | not yet; [a bridge](https://github.com/gunicsba/AOG_AGTronik_bridge) was written from what was heard on its cable |
 | Hardi HC 5500 | Hardi | by others: [a bridge](https://github.com/gunicsba/AOG_Hardi_SectionControl) switches its sections |
 | Hardi HC 6500 | Hardi | not yet; a display maker's manual names both controllers together |
 | Rauch QUANTRON-A | TUVR | by others, in a [video](https://www.youtube.com/shorts/zL7RpgMYk8s) |
@@ -68,6 +69,16 @@ as the oldest versions for it). A QUANTRON-E2 without that line says and takes t
   pulled, computer off) nobody has written down: find it out with clean water, and keep the main switch within reach.
 - The manual of that display asks for firmware 6.00 or newer on the controller and for the JobCom box on the sprayer.
 
+## An Agromehanika AG-Tronik
+
+- It takes the sections and the GPS speed, and says how many sections (5, 7 or 9) and what width its boom has. It takes no rate from outside:
+  set that at its own box.
+- It tells its switches. In automatic a section is open when its switch, the main switch and AgOpenWeb all have it on. With its box on
+  **manual** its own switches decide, and the map paints what they have open.
+- Without a GPS speed it is told that the sprayer stands: it has no mark for a speed that is not known.
+- Should it not tell its switches by itself, the map paints nothing: move one of them once. What it does when the cable is pulled is not
+  known: find it out with clean water, and keep the main switch within reach.
+
 ## What you need
 
 - A USB to RS232 adapter with a DB9 plug (real RS232 levels, not a 3.3 V or 5 V "TTL" one). An isolated one is the safer
@@ -84,6 +95,8 @@ as the oldest versions for it). A QUANTRON-E2 without that line says and takes t
 For a Hardi: its plug **COM 2**, a DB9 at the back. It needs a null-modem cable with three wires only: 2 to 3, 3 to 2 and 5 to 5.
 **Its pin 4 carries +12 V: leave it unconnected.** An ordinary null-modem cable connects it, so make your own.
 
+For an AG-Tronik: its DB9 plug for a GPS terminal, with the same kind of cable (2 to 3, 3 to 2 and 5 to 5, nothing else).
+
 Connect nothing else. Check the pin numbers in your terminal's own manual, and with a meter, before you plug the adapter in:
 +12 V on the wrong pin destroys it.
 
@@ -94,6 +107,8 @@ names may differ a little between versions. For GPS Control the kind of section 
 length (DIST./LENGTH).
 
 On a Hardi: menu **2.3 VRA/Remote: Enable**. In the extended menu (**E.4**, data exchange) COM 2 has to stand at VRA/remote and 9600 baud.
+
+On an AG-Tronik: switch its section control to **automatic**.
 
 ## In AgOpenWeb
 
@@ -131,7 +146,7 @@ asked whether it is there. After the cable was pulled, the connection comes back
   again. To work without the terminal, switch its line off under COM ports.
 - AgOpenWeb tells you when the terminal has another number of sections than your implement.
 - All sections are switched off when the connection starts, when you close the field, when the GPS is lost and when
-  AgOpenWeb is closed. Without a GPS speed the terminal is told that the speed is not valid (TUVR).
+  AgOpenWeb is closed. Without a GPS speed the terminal is told that the speed is not valid (TUVR), or that the implement stands (AG-Tronik).
 
 ### The implement's own window
 
@@ -147,13 +162,13 @@ with ⤢.
 - **Auto** and **Manual** are the two master switches; **Stop** switches all sections off.
 - The rest is what the terminal says, as far as it says it:
 
-| | TUVR | GPS Control | Hardi |
-|---|---|---|---|
-| Sections | yes | yes | yes |
-| Rate set | yes | yes | yes |
-| Rate coming out now | yes, where the terminal measures it | yes | no |
-| Working width | no | yes | the boom's |
-| Speed, area and distance of the terminal's own counters | no | yes | no |
+| | TUVR | GPS Control | Hardi | AG-Tronik |
+|---|---|---|---|---|
+| Sections | yes | yes | yes | yes |
+| Rate set | yes | yes | yes | no |
+| Rate coming out now | yes, where the terminal measures it | yes | no | no |
+| Working width | no | yes | the boom's | the boom's |
+| Speed, area and distance of the terminal's own counters | no | yes | no | no |
 
 - **Put out since the field was opened** is reckoned here from the worked area and the rate. It is not weighed: take the
   terminal's own counter or a scale for the books.

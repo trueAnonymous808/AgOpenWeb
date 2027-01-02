@@ -18,6 +18,7 @@ public class ImplementTerminalLinkTests
     private EmulatedQuantron _q = null!, _other = null!;
     private EmulatedAsd _asd = null!;
     private EmulatedHardi _hardi = null!;
+    private EmulatedAgTronik _ag = null!;
 #pragma warning restore NUnit1032
     private IUdpCommunicationService _udp = null!;
     private AppSettings _set = null!;
@@ -34,6 +35,7 @@ public class ImplementTerminalLinkTests
         _other = new EmulatedQuantron();
         _asd = new EmulatedAsd();
         _hardi = new EmulatedHardi();
+        _ag = new EmulatedAgTronik();
         _udp = Substitute.For<IUdpCommunicationService>();
         _set = new AppSettings();
         _links = new SerialLinks(_udp, Settings(), null, new HostSerialPorts(() => ["COM3", "COM4"], _ => false, (p, b) => p == "COM5" ? _asd.Open(b) : (p == "COM3" ? _q : _other).Open(b)))
@@ -73,6 +75,7 @@ public class ImplementTerminalLinkTests
         _other.In.Dispose();
         _asd.In.Dispose();
         _hardi.In.Dispose();
+        _ag.In.Dispose();
     }
 
     private ISettingsService Settings()
@@ -252,6 +255,23 @@ public class ImplementTerminalLinkTests
     }
 
     [Test]
+    public void An_AG_Tronik_is_found_by_itself_too()
+    {
+        _links.Dispose();
+        _links = new SerialLinks(_udp, Settings(), null, new HostSerialPorts(() => ["COM6"], _ => false, (_, b) => _ag.Open(b)))
+        {
+            Retry = TimeSpan.FromMilliseconds(50), Listen = TimeSpan.FromMilliseconds(200), Implement = () => (7, 2.5, true),
+        };
+        _links.Start();
+        Want(0x7F);
+        Assert.That(_links.Set("terminal", "COM6", 0, true, "auto"), Is.True);
+        Until(() => _ag.Sections == "1111111" && _links.ImplementTerminal.Status.Open == 0x7F, "the sections open");
+        Assert.That((_ag.Baud, _links.ImplementTerminal.Name, _links.ImplementTerminal.Status.Sections), Is.EqualTo((115200, "AG-Tronik", 7)));
+        Assert.That(_links.Set("terminal", "COM6", 0, false, "auto"), Is.True);
+        Assert.That(_ag.Sections, Is.EqualTo("0000000"), "shut before the port is let go");
+    }
+
+    [Test]
     public void While_it_looks_for_it_it_only_asks()
     {
         _q.Mute = _asd.Mute = true;
@@ -260,7 +280,7 @@ public class ImplementTerminalLinkTests
         Until(() => _q.Opened >= 8, "every one tried more than once");
         Assert.That(_links.ImplementTerminal.Name, Is.Empty);
         Assert.That(_links.ImplementTerminal.Status is { On: true, Answers: false }, Is.True);
-        string[] questions = TerminalKinds.Found.Select(k => { var t = k.Talk(); t.Begin(); return Convert.ToHexString(t.Alive()); }).ToArray();
+        string[] questions = TerminalKinds.Found.Select(k => { var t = k.Talk(); t.Begin(); return Convert.ToHexString(t.Alive()!); }).ToArray();
         Assert.That(_q.Noise.Select(Convert.ToHexString).Except(questions), Is.Empty);
         Assert.That(_q.Heard.Select(h => ((int)h.Function, h.Data.Length)).Distinct(), Is.EqualTo(new[] { (0, 1) }), "is anybody there");
         Assert.That(_other.Opened, Is.Zero);
