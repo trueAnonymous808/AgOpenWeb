@@ -4,6 +4,7 @@
 
 using System;
 using System.Collections.Generic;
+using AgOpenWeb.Services.Interfaces;
 
 namespace AgOpenWeb.Services.Serial;
 
@@ -57,11 +58,12 @@ public static class Tuvr
         return Frame(Sections, data);
     }
 
-    /// <summary>The speed, to the millimetre a second; one that is not known goes as standing still, and marked as not valid.</summary>
+    /// <summary>The speed, to the millimetre a second and never below it (8.0 km/h are 2222.2 of them: a QUANTRON-E2 that was told 2222 showed 7.9);
+    /// one that is not known goes as standing still, and marked as not valid.</summary>
     public static byte[] SpeedFrame(double metresPerSecond, bool known)
     {
         known = known && double.IsFinite(metresPerSecond);
-        uint mm = known ? (uint)Math.Round(Math.Min(Math.Abs(metresPerSecond), 100) * 1000) : 0;
+        uint mm = known ? (uint)Math.Ceiling(Math.Min(Math.Abs(metresPerSecond), 100) * 1000 - 0.01) : 0;
         return Frame(Speed, (byte)mm, (byte)(mm >> 8), (byte)(mm >> 16), (byte)(mm >> 24), (byte)(known ? 1 : 0));
     }
 
@@ -159,7 +161,7 @@ public sealed class TuvrProtocol : ITerminalProtocol
     {
         uint tenths = (uint)Math.Round(kgHa * 10);
         byte[] order = Tuvr.Frame(Tuvr.Rate, (byte)tenths, (byte)(tenths >> 8), (byte)(tenths >> 16), (byte)(tenths >> 24));
-        return [[order], [order]];   // (once more should it get lost)
+        return [[order], [order], [order], [order], [order]];   // (ten seconds: a QUANTRON-E2 takes none while its page with the rate is open)
     }
 
     public byte[] Order(ulong open, int count)
@@ -179,10 +181,15 @@ public sealed class TuvrProtocol : ITerminalProtocol
                 // transaction, master switch (bit 0), mode (2), the section switches (4), ...
                 function == Tuvr.Alive && data.Length >= 8 ? (data[1] & 1) != 0 : null,
                 function == Tuvr.Sections ? States(data) : function == Tuvr.Changed ? Change(data) : null,
-                rate < 100_000 ? rate : null));
+                rate < 100_000 ? rate : null,
+                function == Tuvr.Alive && data.Length >= 12 ? new TerminalReadings(Actual: Comes(data)) : null));
         }
         return found;
     }
+
+    // What comes out, in tenths of a kg/ha. It says the last one on when it is stopped, and 0 where it does not measure: -1 is no word of it.
+    private static double Comes(byte[] data) =>
+        (data[1] & 1) != 0 && BitConverter.ToUInt32(data, 8) is > 0 and < 1_000_000 and var tenths ? tenths / 10.0 : -1;
 
     // The answer to an order for the sections may still say what was open before it; then this comes by itself right after it.
     private (int, ulong)? Change(byte[] data)

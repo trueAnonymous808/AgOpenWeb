@@ -536,8 +536,15 @@ public class AsdTerminalTests
         Run(2000);
         for (int i = 1; i <= 50; i++) _t.Worked(60_000 + i * 100);          // half a hectare at 300
         Assert.That(_t.Status.Spread, Is.EqualTo(340).Within(0.1));
+        _q.Actual = 0;
+        Run(2000);
+        for (int i = 1; i <= 50; i++) _t.Worked(65_000 + i * 100);          // just started, nothing measured yet: the rate that is set
+        double all = 340 + 0.5 * _t.Status.Rate!.Value;
+        Assert.That(_t.Status.Spread, Is.EqualTo(all).Within(0.1).And.GreaterThan(400));
+        _q.Actual = 300;
+        Run(2000);
         _t.Worked(20_000);                                                  // the ground was taken back
-        Assert.That(_t.Status.Spread, Is.EqualTo(340).Within(0.1));
+        Assert.That(_t.Status.Spread, Is.EqualTo(all).Within(0.1));
         _t.Worked(null);
         Assert.That(_t.Status.Spread, Is.Null, "no field is open");
         _t.Worked(0);

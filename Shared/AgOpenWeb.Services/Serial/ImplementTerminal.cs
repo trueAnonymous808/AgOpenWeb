@@ -60,6 +60,7 @@ public sealed class ImplementTerminal : IImplementTerminal
     private int _sections;
     private ulong _said, _now;                         // the sections as it said them; the same, or none while it is stopped
     private bool _master, _masterSeen, _saysMaster;   // (it may not say at all whether it is started)
+    private bool _singly;                              // it has had one open further out than a shut one
     private ulong _held;                               // shut by hand: not ordered open
     private ulong _told;                               // ... and the program knows
     private ulong _byHand, _byStop;                    // shut by hand and not opened again since; the ones of them that went all at once
@@ -76,7 +77,7 @@ public sealed class ImplementTerminal : IImplementTerminal
             {
                 long silent = Time() - _heard;
                 bool there = _open && _answers && silent < LostAfter.TotalMilliseconds;
-                return new TerminalStatus(_talk is not null, there, there && silent >= QuietAfter.TotalMilliseconds, there ? _sections : 0, there ? _now : 0, there ? _ordered : 0,
+                return new TerminalStatus(_talk is not null, there, there && silent >= QuietAfter.TotalMilliseconds, there ? _sections : 0, there ? _now : 0, there ? Can(_ordered) : 0,
                     there ? _rate.Says : null, there ? _rate.Ordered : null,
                     _sort, there ? _more : default, _spread.Kg);
             }
@@ -96,7 +97,7 @@ public sealed class ImplementTerminal : IImplementTerminal
         }
     }
 
-    public void Worked(double? squareMetres) { lock (_sync) _spread.Worked(squareMetres, _more.Actual ?? _rate.Says); }
+    public void Worked(double? squareMetres) { lock (_sync) _spread.Worked(squareMetres, _more.Actual is > 0 and var comes ? comes : _rate.Says); }   // (0: not measured yet)
 
     /// <summary>The operator sets the rate, in kg/ha. False: nobody is there to take it, it takes none, or not this one.</summary>
     public bool SetRate(double kgHa)
@@ -145,7 +146,7 @@ public sealed class ImplementTerminal : IImplementTerminal
     private void Forget()
     {
         _talk?.Begin();
-        _answers = _greet = _shutFirst = _followed = _again = _master = _masterSeen = _saysMaster = false;
+        _singly = _answers = _greet = _shutFirst = _followed = _again = _master = _masterSeen = _saysMaster = false;
         _sections = _orderedCount = 0;
         _rate.Lost();
         _more = default;
@@ -201,8 +202,10 @@ public sealed class ImplementTerminal : IImplementTerminal
     {
         ulong open = _masterSeen && !_master ? 0 : _said, before = _now;
         _now = open;
+        _singly |= Can(open) != open;
+        ulong can = Can(_ordered);
         _followed |= open == _ordered;
-        ulong gone = before & ~open & _ordered;
+        ulong gone = before & ~open & can;
         for (int i = 0; i < 64; i++)
             if ((gone >> i & 1) != 0 && Time() - _changed[i] < Settled) gone &= ~(1UL << i);   // (may be the answer to an order before)
         if (gone != 0)
@@ -215,6 +218,21 @@ public sealed class ImplementTerminal : IImplementTerminal
             _opened &= ~gone;
         }
         Back(open & ~before & _byHand);
+    }
+
+    // Of the sections ordered, those the implement can open. A spreader makes its width narrower from the outside in on each side: a section
+    // opens only together with those inside of it (a real QUANTRON-E2 with four of them), and shuts with them without anybody's hand.
+    private ulong Can(ulong ordered)
+    {
+        if (_singly || _sort is not (ImplementSort.Spreader or ImplementSort.Unknown)) return ordered;
+        int half = _sections / 2;
+        for (int step = 1; step < half; step++)
+        {
+            int left = half - 1 - step, right = _sections - half + step;
+            if ((ordered >> (left + 1) & 1) == 0) ordered &= ~(1UL << left);
+            if ((ordered >> (right - 1) & 1) == 0) ordered &= ~(1UL << right);
+        }
+        return ordered;
     }
 
     private void Back(ulong sections)

@@ -335,7 +335,57 @@ public class ImplementTerminalTests
         Assert.That(_q.Sections, Is.EqualTo("11111111"));
     }
 
+    // ---- a spreader shuts from the outside in ----
+
+    private void Spreader(string sections)
+    {
+        _q = new EmulatedQuantron(4) { InnerFirst = true, SaysChangesItself = true };
+        _wish = new(0, 4, 0, true);
+        Want(sections);
+        Run(1500);
+        Assert.That(_q.Sections, Is.EqualTo(sections), "at work");
+    }
+
+    [TestCase("1011", "0011", 0b1100UL)]
+    [TestCase("1101", "1100", 0b0011UL)]
+    [TestCase("1001", "0000", 0UL)]
+    public void An_outer_one_that_goes_with_the_one_inside_of_it_was_not_shut_by_hand(string wanted, string open, ulong can)
+    {
+        Spreader("1111");
+        int before = _q.Orders.Length;
+        Want(wanted);
+        Run(5000);
+        Assert.That(_q.Sections, Is.EqualTo(open));
+        Assert.That(_t.TakeByHand(), Is.EqualTo((0UL, 0UL)), "nobody shut it there");
+        Assert.That((_t.Status.Open, _t.Status.Ordered), Is.EqualTo((can, can)), "no fault to tell of");
+        Assert.That(_q.Orders.Length - before, Is.LessThanOrEqualTo(3), "not ordered for ever");
+        Want("1111");
+        Run(500);
+        Assert.That(_q.Sections, Is.EqualTo("1111"), "it works on with the one inside of it");
+    }
+
+    [Test]
+    public void An_outer_one_shut_by_hand_while_the_inner_one_works_is()
+    {
+        Spreader("1111");
+        _q.Hand(1, false);
+        Run(1000);
+        Assert.That(_t.TakeByHand(), Is.EqualTo((1UL, 0UL)));
+        Assert.That(_q.Sections, Is.EqualTo("0111"));
+    }
+
     // ---- the speed ----
+
+    [TestCase(8.0, 2223u)]   // 2222 mm/s are 7.9992 km/h: a terminal that cuts off showed 7.9
+    [TestCase(60.0, 16667u)]
+    [TestCase(18.0, 5000u)]
+    [TestCase(0.0, 0u)]
+    public void The_speed_is_never_shown_a_tenth_too_low(double kmh, uint mm)
+    {
+        _wish = _wish with { Speed = kmh / 3.6 };
+        Run(1000);
+        Assert.That(_q.Speeds[^1], Is.EqualTo((mm, (byte)1)));
+    }
 
     [Test]
     public void The_speed_goes_five_times_a_second_and_is_not_rounded()
@@ -499,19 +549,49 @@ public class ImplementTerminalTests
     }
 
     [Test]
+    public void A_rate_it_takes_only_when_its_page_with_the_rate_is_left_gets_there()
+    {
+        Working();
+        Run(1500);
+        _q.KeepsRate = true;
+        _t.SetRate(250);
+        Run(6000);
+        Assert.That(_t.Status.RateOrdered, Is.EqualTo(250));
+        _q.KeepsRate = false;
+        Run(2500);
+        Assert.That((_q.Rate, _t.Status.Rate, _t.Status.RateOrdered, _t.TakeRefusedRate()), Is.EqualTo((250.0, (double?)250, (double?)null, (AgOpenWeb.Services.Interfaces.RateRefused?)null)));
+    }
+
+    [Test]
+    public void What_comes_out_is_read_while_it_is_started()
+    {
+        _q.Flow = 7435;
+        Working();
+        Run(1000);
+        Assert.That(_t.Status.More.Actual, Is.EqualTo(743.5));
+        _q.Flow = 0;
+        Run(1500);
+        Assert.That(_t.Status.More.Actual, Is.Null, "nothing said");
+        _q.Flow = 7435;
+        _q.Switch(false);
+        Run(1500);
+        Assert.That(_t.Status.More.Actual, Is.Null, "the last one, and nothing comes out");
+    }
+
+    [Test]
     public void A_rate_it_does_not_take_is_told_and_not_tried_for_ever()
     {
         Working();
         Run(1500);
         _q.KeepsRate = true;
         _t.SetRate(250);
-        Run(10_000);
+        Run(12_000);
         Assert.That(_t.TakeRefusedRate(), Is.EqualTo(new AgOpenWeb.Services.Interfaces.RateRefused(250, 200)));
-        Assert.That(_q.Rates, Has.Length.EqualTo(2));
+        Assert.That(_q.Rates, Has.Length.EqualTo(5));
         _q.KeepsRate = false;
         _q.Takes = r => r / 10;
         _t.SetRate(300);
-        Run(10_000);
+        Run(12_000);
         Assert.That(_t.TakeRefusedRate(), Is.EqualTo(new AgOpenWeb.Services.Interfaces.RateRefused(300, 30)), "never taken for set");
     }
 

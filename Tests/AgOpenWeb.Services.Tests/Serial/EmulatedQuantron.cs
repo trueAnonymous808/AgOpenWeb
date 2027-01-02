@@ -28,6 +28,10 @@ internal sealed class EmulatedQuantron : IHostSerialPort
     /// <summary>To an order for its sections it first says what was open until now, and what is open now by itself after it, in words of their
     /// own (the real QUANTRON-E2 on 2027-01-02).</summary>
     public volatile bool SaysChangesItself;
+    /// <summary>It opens one further out only together with those inside of it on its side (the real QUANTRON-E2).</summary>
+    public volatile bool InnerFirst;
+    /// <summary>What comes out, 0.1 kg/ha; it keeps saying the last one while it is stopped.</summary>
+    public volatile uint Flow;
     /// <summary>The rate that is set there, kg/ha, and what it makes of one it is told.</summary>
     public double Rate = 200;
     public Func<double, double> Takes = r => r;
@@ -132,7 +136,7 @@ internal sealed class EmulatedQuantron : IHostSerialPort
         {
             case 0:
                 Questions++;
-                Say(0, [data[0], (byte)(_master ? 1 : 0), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+                Say(0, [data[0], (byte)(_master ? 1 : 0), 0, 0, 0, 0, 0, 0, .. BitConverter.GetBytes(Flow), 0, 0]);
                 break;
             case 0x80:
                 _greeted = data is [1, 0, 0, 0, 1, 4, 0, 0, 2 or 3, 0];
@@ -153,6 +157,12 @@ internal sealed class EmulatedQuantron : IHostSerialPort
                     (_wanted ??= new bool[_open.Length])[i] = i < order.Length && order[i] == '1';
                     _open[i] = _wanted[i] && _keyOff?[i] != true;
                 }
+                if (InnerFirst)
+                    for (int half = _open.Length / 2, i = 1; i < half; i++)
+                    {
+                        _open[half - 1 - i] &= _open[half - i];
+                        _open[half + i] &= _open[half + i - 1];
+                    }
                 if (!SaysChangesItself) SaySections();
                 else if (Sections != before) SayChange();
                 break;

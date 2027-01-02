@@ -11,7 +11,7 @@ AgOpenWeb.
 | Terminal | Protocol | Seen working |
 |---|---|---|
 | Rauch QUANTRON-A | TUVR | by others, in a [video](https://www.youtube.com/shorts/zL7RpgMYk8s) |
-| Rauch QUANTRON-E2 | TUVR | on a bench, without the spreader: sections and speed; the rate not every time |
+| Rauch QUANTRON-E2 | TUVR | on a bench, without the spreader: sections, speed and rate |
 | Rauch QUANTRON-E2 | GPS Control (ASD) | on a bench, without the spreader: sections and rate |
 | Rauch QUANTRON-A | GPS Control (ASD) | not yet |
 | Kuhn QUANTRON-A, QUANTRON-E2 | TUVR | not yet |
@@ -23,11 +23,14 @@ AgOpenWeb.
 - In both protocols it answers within a few milliseconds, says the rate that is set exactly as it was typed in there, and says that it has
   four sections; with GPS Control also how wide each of them is (3.8, 3.2, 3.2 and 3.8 m, together the 14 m that were set).
 - **It opens sections only while spreading is started at the terminal** (Start/Stop). Before that it says that all are shut, whatever it is
-  told. Started, it opened all four and shut the outer one on the left, in both protocols.
-- It did not open that outer section alone. Whether it opens one only together with those inside of it is not known yet.
-- The rate: with GPS Control it took a new one each time (400 instead of 500 kg/ha) and showed it on its screen. With TUVR it did so one time
-  out of four, and kept the old one the other times; what that hangs on is not known yet.
-- The speed (TUVR): 8.0 km/h were sent, and it showed 7.9.
+  told. With TUVR it remembers what it was told and opens that when it is started.
+- **An outer section opens only together with the one inside of it**, in both protocols: of its four sections it opened 1-2-3-4, 1-2-3,
+  2-3-4, 1-2, 2-3, 3-4, 2 and 3. Told to open 1 or 4 alone, or 1 and 4, it opened none; told 1, 3 and 4 it opened 3 and 4.
+- **The rate**: it took a new one and showed it on its screen, standing and while spreading was started, with GPS Control each time and with
+  TUVR nearly each time. With TUVR it refused it for some seconds after a rate had been typed in at the terminal itself, most likely while
+  the page with the fertiliser settings was still open.
+- **It does not shut by itself when nobody talks to it any more**: after four seconds without a word its sections were still open.
+- The speed (TUVR): 8.0 km/h were sent, and it showed 8.0.
 - Without the spreader plugged in it stops soon after each start, with the alarm of a fault at the metering unit. That is no fault of the cable.
 
 **Not tried on it yet:** any of this with a spreader on it.
@@ -39,15 +42,16 @@ AgOpenWeb.
 | Sections switched by AgOpenWeb | yes | yes |
 | GPS speed from AgOpenWeb | yes | **no**: the terminal takes the speed from its own wheel or radar signal |
 | Application rate shown in AgOpenWeb | yes | yes |
-| Application rate set in AgOpenWeb | sent; a QUANTRON-E2 took it one time out of four | yes; a QUANTRON-E2 took it each time |
+| Application rate set in AgOpenWeb | yes; a QUANTRON-E2 not while its page with the rate is open | yes |
 | Number of sections checked | yes | yes; at most 16 |
-| How sure | sections seen switched on a QUANTRON-A (by others) and on a QUANTRON-E2 | sections and rate seen on a QUANTRON-E2 |
+| Back by themselves after Stop and Start at the terminal | yes | no: tap the sections on again |
+| How sure | sections seen switched on a QUANTRON-A (by others); sections, rate and speed on a QUANTRON-E2 | sections and rate seen on a QUANTRON-E2 |
 
 A rate counts as set only when the terminal itself says the new one; otherwise AgOpenWeb tells you, and you set it at the terminal.
 
 Only one of them works at a time: what is chosen in AgOpenWeb and what is ticked at the terminal have to be the same. Take
-**GPS Control** when the terminal gets its speed from the tractor or from a sensor of its own: setting the rate is surer with it. Take
-**TUVR** when it is to get the speed from AgOpenWeb. Some terminals have a line **GPS Control VRA** as well, which the
+**TUVR**: it does all that GPS Control does, gives the terminal the speed too, and says when spreading is started. Take **GPS Control** when
+the terminal has no TUVR, or is to keep the speed of the tractor or of a sensor of its own. Some terminals have a line **GPS Control VRA** as well, which the
 manual gives for a rate set from outside: tick that one where there is one (RAUCH names QUANTRON-A 3.40.00 and QUANTRON-E2 3.03.00
 as the oldest versions for it). A QUANTRON-E2 without that line says and takes the rate with the plain **GPS Control** too.
 
@@ -129,7 +133,7 @@ with ⤢.
 |---|---|---|
 | Sections | yes | yes |
 | Rate set | yes | yes |
-| Rate coming out now | no | yes |
+| Rate coming out now | yes, where the terminal measures it | yes |
 | Working width, speed, area and distance of the terminal's own counters | no | yes |
 
 - **Put out since the field was opened** is reckoned here from the worked area and the rate. It is not weighed: take the
@@ -140,14 +144,16 @@ with ⤢.
 - The button beside that row shows the rate that is set at the terminal. Tap it, type another one and tap **Set**. It is one rate
   for the whole implement and the whole field.
 - While the button shows two rates and is yellow, the terminal has not said the new one yet. A new rate counts only when the
-  terminal says it itself. When it says another one, AgOpenWeb tells you, and the terminal's is the one that is spread.
+  terminal says it itself. When it still says another one after ten seconds, AgOpenWeb tells you, and the terminal's is the one that is
+  spread. On a QUANTRON-E2 go back to the working screen then, and set it again.
 - A rate more than twice or less than half of the one set is asked about first.
 - AgOpenWeb sends a rate only when you set it: never by itself, not after the cable was out, not after a restart. What you change at
   the terminal is shown in AgOpenWeb.
 - No button: the terminal says no rate.
 
-AgOpenWeb cannot switch anything off once the cable is pulled, the computer loses its power or the program crashes. What the
-implement does then is up to its terminal. **Find that out with an empty hopper**, and keep the terminal within reach.
+**AgOpenWeb cannot switch anything off once the cable is pulled, the computer loses its power or the program crashes. A QUANTRON-E2 left
+its sections open when nobody talked to it any more**: stop it at the terminal (Start/Stop). Find out with an empty hopper what yours does, and keep the terminal
+within reach.
 
 ## First trial, with an empty hopper
 
@@ -170,8 +176,9 @@ drive. Switch the line off under COM ports before you play with the simulator at
   (Fertiliser settings > GPS Control Info: distance on, distance off) and expects you to enter them at the GPS terminal.
   AgOpenWeb has no place for them yet: it switches by the implement's position and the look-ahead times in the implement's
   settings. Check at the headland where it really opens and shuts.
-- **Its sections are steps of its width**, from the outside in on each side. It may not be able to shut one in the middle alone.
-  The row under the section buttons and the map show what it says it has open.
+- **Its sections are steps of its width**, from the outside in on each side. An outer one works only together with those inside of it: where
+  the one inside is shut because its ground is worked already, the outer one is shut too, and comes back with it. The row under the section
+  buttons and the map show what it says it has open; what is left out stays unpainted.
 
 ## When it does not work
 
